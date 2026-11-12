@@ -6,6 +6,7 @@ import Core.Swing.UIComponent;
 import Core.Swing.View;
 import Core.Swing.*;
 import Core.Utilities.AppWarning;
+import Core.Utilities.Theme;
 
 import java.awt.*;
 
@@ -25,11 +26,11 @@ public class Prompt extends Dialog {
 	
 		Color textColor = switch (type) {
 			
-			case WARNING -> Color.YELLOW;
-			case ERROR -> Color.RED;
-			case INFO -> Color.WHITE;
-			case SUCCESS -> Color.GREEN;
-			default -> Color.BLACK;
+			case WARNING -> Theme.WARNING;
+			case ERROR -> Theme.DANGER;
+			case INFO -> Theme.TEXT;
+			case SUCCESS -> Theme.SUCCESS;
+			default -> Theme.TEXT_DARK;
 			
 		};
 		

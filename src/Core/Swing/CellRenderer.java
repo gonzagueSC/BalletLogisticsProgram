@@ -3,7 +3,7 @@ package Core.Swing;
 import javax.swing.*;
 import java.awt.*;
 
-import static Core.Utilities.SwingConstants.*;
+import static Core.Utilities.Theme.*;
 
 public class CellRenderer extends JLabel implements ListCellRenderer<String> {
 	
@@ -23,13 +23,13 @@ public class CellRenderer extends JLabel implements ListCellRenderer<String> {
 		
 		if ( isSelected ) {
 			
-			setBackground(selectedCellBackgroundColor);
-			setForeground(selectedCellBackgroundColor);
+			setBackground(CELL_SELECTED_BACKGROUND);
+			setForeground(CELL_SELECTED_FOREGROUND);
 			
 		} else {
 			
-			setForeground(cellForegroundColor);
-			setBackground(cellBackgroundColor);
+			setForeground(CELL_FOREGROUND);
+			setBackground(CELL_BACKGROUND);
 			
 		}
 		

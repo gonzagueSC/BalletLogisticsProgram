@@ -5,7 +5,7 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
-import static util.SwingConstants.TransparentBackground;
+import static Core.Utilities.Theme.TRANSPARENT;
 
 public class Dialog {
 	
@@ -30,8 +30,8 @@ public class Dialog {
 	public void stylize () {
 		
 		dialog.setUndecorated(true);
-		dialog.setBackground(TransparentBackground);
-		dialog.getRootPane().setBackground(TransparentBackground);
+		dialog.setBackground(TRANSPARENT);
+		dialog.getRootPane().setBackground(TRANSPARENT);
 	
 	}
 	

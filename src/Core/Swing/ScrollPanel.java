@@ -1,6 +1,5 @@
 package Core.Swing;
 
-import org.intellij.lang.annotations.JdkConstants;
 
 import javax.swing.*;
 import java.awt.*;

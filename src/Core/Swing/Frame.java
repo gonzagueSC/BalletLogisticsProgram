@@ -1,7 +1,7 @@
 package Core.Swing;
 
 import Core.Utilities.AppWarning;
-import swingConstants.CoreVariables;
+import Core.Utilities.Theme;
 
 import javax.swing.*;
 import java.awt.*;
@@ -14,7 +14,7 @@ public class Frame extends JFrame {
 		
 		Insets insets = this.getInsets();
 		
-		this.setSize(CoreVariables.SCREENWIDTH + insets.left + insets.right, CoreVariables.SCREENHEIGHT + insets.top + insets.bottom);
+		this.setSize(Theme.SCREEN_WIDTH + insets.left + insets.right, Theme.SCREEN_HEIGHT + insets.top + insets.bottom);
 		this.setLocationRelativeTo(null);
 		this.setResizable(false);
 	
