@@ -7,12 +7,14 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 
 import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import static Core.Utilities.DataConstants.*;
 
 public class Filter extends Dialog {
 	
-	public Filter ( UIComponent<?> parent, String title, EntityField[] filters ) throws AppWarning {
+	public Filter ( UIComponent<?> parent, String title, EntityField[] filters, Consumer<Map<EntityField, String>> onApply ) throws AppWarning {
 		
 		Form filterForm = new Form(filters.length, null);
 		
@@ -22,13 +24,13 @@ public class Filter extends Dialog {
 			
 		}
 		
-		filterForm.changeSaveButtonAction(sendFilters);
+		filterForm.onSubmit(onApply);
 		
 		super(parent, title, filterForm);
 		
 	}
 	
-	public Filter ( UIComponent<?> parent, String title, EntityField[] filters, HashMap<EntityField, String> fields) throws AppWarning {
+	public Filter ( UIComponent<?> parent, String title, EntityField[] filters, HashMap<EntityField, String> fields, Consumer<Map<EntityField, String>> onApply ) throws AppWarning {
 		
 		Form filterForm = new Form(filters.length, null);
 		
@@ -38,7 +40,7 @@ public class Filter extends Dialog {
 			
 		}
 		
-		filterForm.changeSaveButtonAction(sendFilters);
+		filterForm.onSubmit(onApply);
 		
 		super(parent, title, filterForm);
 		

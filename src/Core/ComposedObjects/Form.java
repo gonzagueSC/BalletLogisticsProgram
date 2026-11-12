@@ -3,9 +3,14 @@ package Core.ComposedObjects;
 import Core.Swing.Button;
 import Core.Swing.UIComponent;
 import Core.Swing.View;
-import Core.Utilities.Action;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import static Core.Utilities.DataConstants.*;
 import static Core.Utilities.SwingConstants.*;
@@ -15,6 +20,10 @@ public class Form extends View {
 	View generalFormView;
 	Button saveButton;
 	View formContentView;
+	List<FormField> fields = new ArrayList<>();
+	
+	Consumer<Map<EntityField, String>> onSubmit = values -> { };
+	
 	int fieldsUsed = 0;
 	int totalFields;
 	
@@ -72,7 +81,7 @@ public class Form extends View {
 		
 		saveButton.setText("Submit");
 		
-		saveButton.setAction(this, saveForm);
+		saveButton.onClick(this::submit);
 		
 		generalFormView.add(saveButton, 1, 2);
 		
@@ -90,9 +99,29 @@ public class Form extends View {
 		
 	}
 	
-	public void changeSaveButtonAction( Action action) {
+	public void onSubmit ( Consumer<Map<EntityField, String>> onSubmit ) {
 		
-		saveButton.setAction(this, action);
+		this.onSubmit = onSubmit;
+		
+	}
+	
+	public Map<EntityField, String> getValues () {
+		
+		Map<EntityField, String> values = new LinkedHashMap<>();
+		
+		for ( FormField formField : fields ) {
+			
+			values.put(formField.getField(), formField.getValue());
+			
+		}
+		
+		return values;
+		
+	}
+	
+	public void submit () {
+		
+		onSubmit.accept(getValues());
 		
 	}
 	
@@ -104,6 +133,8 @@ public class Form extends View {
 		int nextY = fieldsUsed/formContentView.getYLength();
 		
 		FormField formField = new FormField(this, field, value);
+		
+		fields.add(formField);
 		
 		formContentView.add(formField, nextX, nextY);
 		

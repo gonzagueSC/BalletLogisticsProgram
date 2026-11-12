@@ -1,12 +1,7 @@
 package Core.Utilities;
 
-
 public class SwingConstants {
 	
-	public static final String SAVE = "SAVE";
-	public static final String REDIRECT = "REDIRECT";
-	public static final String DELETE = "DELETE";
-
 	public static final int PADDING_PERCENTAGE = 2;
 	
 	public static final int BORDER_PADDING = 5;
@@ -30,10 +25,6 @@ public class SwingConstants {
 	public static final int FIELD_HEIGHT = 2;
 	
 	public static final int DEFAULT_TITLE = 2;
-	
-	
-	
-	
 	
 	public static final String WARNING = "WARNING";
 	public static final String ERROR = "ERROR";

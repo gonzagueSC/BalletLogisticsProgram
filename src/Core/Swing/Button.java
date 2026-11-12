@@ -1,7 +1,5 @@
 package Core.Swing;
 
-import Core.Utilities.Action;
-import Core.Utilities.ButtonRouter;
 
 import javax.swing.JButton;
 import java.awt.*;
@@ -9,9 +7,6 @@ import java.awt.event.*;
 
 public class Button extends RatioComponent<JButton> {
 	
-	private Object payload;
-	
-	private Action action;
 	
 	public Button ( UIComponent<?> parent ) {
 		
@@ -44,26 +39,13 @@ public class Button extends RatioComponent<JButton> {
 		
 	}
 	
-	public void setAction ( Object payload, Action action ) {
-		
-		this.payload = payload;
-		this.action = action;
+	public void onClick ( Runnable action ) {
 		
 		for ( ActionListener actionListener : component.getActionListeners() ) {
-			
 			component.removeActionListener(actionListener);
-			
 		}
 		
-		this.component.addActionListener(new ActionListener() {
-			
-			@Override
-			public void actionPerformed ( ActionEvent e ) {
-				
-				ButtonRouter.directButton(payload, action);
-				
-			}
-		});
+		this.component.addActionListener(e -> action.run());
 		
 	}
 	

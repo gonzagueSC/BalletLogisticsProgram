@@ -81,11 +81,7 @@ public class DataConstants {
 	
 	public static final EntityField[] Permissions = {};
 	
-	public static final String saveFormAction = "save";
-	public static final String filterFormAction = "filter";
 	
-	public static final Action saveForm = new Action(saveFormAction, null);
-	public static final Action sendFilters = new Action(filterFormAction, null);
 	
 	//All permissions shall be added here as they are created.
 
