@@ -1,0 +1,156 @@
+package Core.ComposedObjects;
+
+import Core.Swing.Button;
+import Core.Swing.Label;
+import Core.Swing.UIComponent;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
+
+import static Core.Utilities.SwingConstants.*;
+
+public class Screen extends View {
+
+	private final View header;
+
+	private final Label titleLabel;
+
+	private Button leftButton;
+
+	private Button rightButton;
+
+	private View body;
+
+	public Screen ( UIComponent<?> parent, String title ) {
+
+		super(parent, new int[]{ 1 }, new int[]{ SCREEN_HEADER_HEIGHT, SCREEN_BODY_HEIGHT });
+
+		this.setFill(Theme.BACKGROUND);
+		this.setPadding(2, 2);
+
+		header = new View(this, new int[]{ SCREEN_SIDE_WIDTH, SCREEN_TITLE_WIDTH, SCREEN_SIDE_WIDTH },
+			   new int[]{ 1 });
+		header.setPadding(0, 2);
+
+		titleLabel = new Label(header, title, TextRole.TITLE);
+
+		try {
+
+			header.add(titleLabel, 2, 1);
+			this.add(header, 1, 1);
+
+		} catch ( AppWarning e ) {
+
+			e.printStackTrace();
+
+		}
+
+	}
+
+	public void setTitle ( String title ) {
+
+		titleLabel.setText(title);
+
+	}
+
+	public Label getTitleLabel () {
+
+		return titleLabel;
+
+	}
+
+	public Button setLeftButton ( String text, ButtonStyle style, Runnable action ) {
+
+		if ( leftButton == null ) {
+
+			leftButton = new Button(header, text, style);
+
+			placeInHeader(leftButton, 1);
+
+		}
+
+		leftButton.setText(text);
+		leftButton.setStyle(style);
+		leftButton.onClick(action);
+
+		return leftButton;
+
+	}
+
+	public Button setRightButton ( String text, ButtonStyle style, Runnable action ) {
+
+		if ( rightButton == null ) {
+
+			rightButton = new Button(header, text, style);
+
+			placeInHeader(rightButton, 3);
+
+		}
+
+		rightButton.setText(text);
+		rightButton.setStyle(style);
+		rightButton.onClick(action);
+
+		return rightButton;
+
+	}
+
+	private void placeInHeader ( Button button, int column ) {
+
+		View holder = new View(header, new int[]{ 1 }, new int[]{ 1, 3, 1 });
+		holder.setPadding(0, 0);
+
+		try {
+
+			holder.add(button, 1, 2);
+			header.add(holder, column, 1);
+
+		} catch ( AppWarning e ) {
+
+			e.printStackTrace();
+
+		}
+
+	}
+
+	public View getHeader () {
+
+		return header;
+
+	}
+
+	public View getBody () {
+
+		return body;
+
+	}
+
+	public void setBody ( View body ) {
+
+		this.body = body;
+
+		try {
+
+			this.add(body, 1, 2);
+
+		} catch ( AppWarning e ) {
+
+			e.printStackTrace();
+
+		}
+
+	}
+
+	public View createBody ( int[] X, int[] Y ) {
+
+		View newBody = new View(this, X, Y);
+
+		setBody(newBody);
+
+		return newBody;
+
+	}
+
+}

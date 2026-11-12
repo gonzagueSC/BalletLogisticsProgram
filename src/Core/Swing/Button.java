@@ -20,6 +20,8 @@ public class Button extends RatioComponent<JButton> {
 
 	private TextRole textRole = TextRole.BUTTON;
 
+	private boolean interactive = true;
+
 	public Button ( UIComponent<?> parent ) {
 
 		super(parent);
@@ -136,13 +138,36 @@ public class Button extends RatioComponent<JButton> {
 
 	}
 
+	public void setInteractive ( boolean interactive ) {
+
+		this.interactive = interactive;
+
+		component.setFocusable(interactive);
+		component.setRolloverEnabled(interactive);
+
+		if ( !interactive ) {
+
+			for ( ActionListener actionListener : component.getActionListeners() ) {
+				component.removeActionListener(actionListener);
+			}
+
+		}
+
+		component.repaint();
+
+	}
+
 	public void onClick ( Runnable action ) {
 
 		for ( ActionListener actionListener : component.getActionListeners() ) {
 			component.removeActionListener(actionListener);
 		}
 
-		this.component.addActionListener(e -> action.run());
+		this.component.addActionListener(e -> {
+
+			if ( interactive ) action.run();
+
+		});
 
 	}
 
@@ -163,7 +188,7 @@ public class Button extends RatioComponent<JButton> {
 
 		Insets insets = component.getInsets();
 
-		int textWidth = interior.width - insets.left - insets.right - interior.height / 2;
+		int textWidth = interior.width - insets.left - insets.right - interior.height / 4;
 
 		component.setFont(Theme.fitFont(component, (textRole == null) ? TextRole.BUTTON : textRole,
 			   component.getText(), textWidth, interior.height));
@@ -203,7 +228,7 @@ public class Button extends RatioComponent<JButton> {
 		Color base = getColor();
 		ButtonModel model = component.getModel();
 
-		if ( !component.isEnabled() ) {
+		if ( !component.isEnabled() || !interactive ) {
 			g2.setColor(base);
 		} else if ( model.isPressed() ) {
 			g2.setColor(base.darker());

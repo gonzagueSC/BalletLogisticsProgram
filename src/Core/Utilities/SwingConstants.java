@@ -26,6 +26,18 @@ public class SwingConstants {
 
 	public static final int FIELD_HEIGHT = 3;
 
+	public static final int SCREEN_HEADER_HEIGHT = 3;
+	
+	public static final int SCREEN_BODY_HEIGHT = 13;
+	
+	public static final int SCREEN_SIDE_WIDTH = 1;
+	
+	public static final int SCREEN_TITLE_WIDTH = 8;
+	
+	public static final int LIST_ROW_HEIGHT = 100;
+	
+	public static final int LIST_ROW_GAP = 10;
+	
 	public static final String WARNING = "WARNING";
 	public static final String ERROR = "ERROR";
 	public static final String INFO = "INFO";

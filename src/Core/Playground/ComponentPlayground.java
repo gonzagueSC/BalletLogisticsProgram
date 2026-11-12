@@ -1,8 +1,6 @@
 package Core.Playground;
 
-import Core.ComposedObjects.Filter;
-import Core.ComposedObjects.Form;
-import Core.ComposedObjects.Prompt;
+import Core.ComposedObjects.*;
 import Core.Swing.*;
 import Core.Swing.Button;
 import Core.Swing.Checkbox;
@@ -16,7 +14,9 @@ import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 
 import javax.swing.*;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -32,6 +32,8 @@ public class ComponentPlayground {
 		PAGES.put("Form", ComponentPlayground::formPage);
 		PAGES.put("Dialogs", ComponentPlayground::dialogsPage);
 		PAGES.put("Scrolling", ComponentPlayground::scrollPage);
+		PAGES.put("Menu Screen", ComponentPlayground::menuScreenPage);
+		PAGES.put("Manager", ComponentPlayground::managerPage);
 
 	}
 
@@ -276,4 +278,70 @@ public class ComponentPlayground {
 
 	}
 
+	public static View menuScreenPage ( View parent ) {
+		
+		Screen screen = new Screen(parent, "Admin");
+		
+		screen.setLeftButton("Menu", ButtonStyle.NAVIGATION, () -> Prompt.info(screen, "Menu pressed"));
+		
+		MenuGrid grid = new MenuGrid(screen, 2, 3);
+		
+		try {
+			
+			grid.addButton("Schedules", ButtonStyle.MENU, () -> { });
+			grid.addButton("Add Students", ButtonStyle.MENU, () -> { });
+			grid.addButton("Student Directory", ButtonStyle.MENU, () -> { });
+			grid.addButton("Show Center", ButtonStyle.MENU, () -> { });
+			grid.addButton("System Settings", ButtonStyle.FEATURED, () -> { });
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		screen.setBody(grid);
+		
+		return screen;
+		
+	}
+	
+	public static View managerPage ( View parent ) {
+		
+		List<String> levels = new ArrayList<>(List.of("Level 1", "Level 2", "Level 3", "Pre-Professional", "Level 5"));
+		
+		RegistryManagerView manager = new RegistryManagerView(parent, "All Levels",
+			   () -> levels.toArray(String[]::new));
+		
+		manager.setLeftButton("Back", ButtonStyle.NAVIGATION, () -> { });
+		manager.setHint("Up means higher level");
+		manager.setAddButton("+ ADD NEW LEVEL", () -> {
+			
+			levels.add("Level " + (levels.size() + 1));
+			
+			manager.refresh();
+			
+		});
+		
+		manager.setMoveActions(item -> move(levels, item, -1), item -> move(levels, item, 1));
+		manager.addRowAction("Remove", ButtonStyle.DANGER, levels::remove);
+		
+		manager.refresh();
+		
+		return manager;
+		
+	}
+	
+	private static void move ( List<String> items, String item, int direction ) {
+		
+		int index = items.indexOf(item);
+		int target = index + direction;
+		
+		if ( index < 0 || target < 0 || target >= items.size() ) return;
+		
+		items.set(index, items.get(target));
+		items.set(target, item);
+		
+	}
+	
 }
