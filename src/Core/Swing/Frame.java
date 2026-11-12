@@ -1,46 +1,50 @@
 package Core.Swing;
 
-import Core.Utilities.AppWarning;
 import Core.Utilities.Theme;
 
 import javax.swing.*;
 import java.awt.*;
 
 public class Frame extends JFrame {
-	
-	View currentView;
 
-	public Frame() {
-		
-		Insets insets = this.getInsets();
-		
-		this.setSize(Theme.SCREEN_WIDTH + insets.left + insets.right, Theme.SCREEN_HEIGHT + insets.top + insets.bottom);
+	private View currentView;
+
+	public Frame () {
+
+		this.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+		this.getContentPane().setPreferredSize(new Dimension(Theme.SCREEN_WIDTH, Theme.SCREEN_HEIGHT));
+		this.getContentPane().setBackground(Theme.BACKGROUND);
+
+		this.pack();
+
 		this.setLocationRelativeTo(null);
-		this.setResizable(false);
-	
+
 	}
-	
-	public View getCurrentView() {
-		
+
+	public View getCurrentView () {
+
 		return currentView;
-		
+
 	}
-	
-	public void changeFrameSize(int width, int height) throws AppWarning {
-	
-		this.setSize(width, height);
-		this.getCurrentView().setSize(width, height);
-		this.getCurrentView().Update();
-	
+
+	public void changeFrameSize ( int width, int height ) {
+
+		this.getContentPane().setPreferredSize(new Dimension(width, height));
+
+		this.pack();
+
 	}
-	
-	public void changeView (View newView) {
-	
-		this.removeAll();
-		
+
+	public void changeView ( View newView ) {
+
 		this.currentView = newView;
-		this.add(newView.getComponent());
-		
+
+		this.setContentPane(newView.getComponent());
+
+		this.revalidate();
+		this.repaint();
+
 	}
 
 }

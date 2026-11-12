@@ -3,6 +3,7 @@ package control;
 import java.awt.CardLayout;
 
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 import Core.Databases.EntityMapper;
 import databaseAccess.*;
@@ -21,6 +22,12 @@ public class Main {
 	public static Router Router;
 
 	public static void main(String[] args) {
+
+		SwingUtilities.invokeLater(Main::start);
+
+	}
+
+	private static void start() {
 
 		cardLayout = new CardLayout();
 		deckPanel = new NFDeckPanel(cardLayout);
