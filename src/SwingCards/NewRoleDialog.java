@@ -1,111 +1,88 @@
 package SwingCards;
 
-import java.awt.Dimension;
-import java.io.File;
-
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-
+import Core.ComposedObjects.FormDialog;
+import Core.ComposedObjects.Prompt;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
 import control.Main;
-import control.PromptsService;
+import databaseAccess.ProductionsModule;
 import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.FilterPanel;
-import systemSwing.Input;
-import systemSwing.TitleLabel;
 import util.Globals;
-import static util.SwingConstants.*;
 
-import databaseAccess.*;
+import javax.swing.*;
+import java.io.File;
+import java.util.Map;
 
-public class NewRoleDialog extends JDialog {
+public class NewRoleDialog extends FormDialog {
 	
-	private String productionName;
-
-	public NewRoleDialog(JFrame parent, String name) {
+	private static final EntityField ROLE_NAME = FieldRules.text("Role Name");
+	
+	private final String productionName;
+	
+	public NewRoleDialog ( JFrame parent, String name ) {
 		
-		super(parent, "", true);
+		super(parent, "New Role", 1, 1, DEFAULT_WIDTH, SMALL_HEIGHT);
 		
 		productionName = name;
-
-		this.setUndecorated(true);
-		this.setBackground(TransparentBackground);
-		this.getContentPane().setBackground(MainPurple);
-		this.setUndecorated(true);
-		this.setResizable(false);
-		this.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-
-		FilterPanel newRoleDial = new FilterPanel();
-
-		TitleLabel title = new TitleLabel("New Role", 50, 20, 700, 30, 30, TextColor);
-
-		TitleLabel RoleNameLabel = new TitleLabel("Role Name", 75, 130, 650, 30, 20, TextColor);
-		Input RoleName = new Input(75, 160, 650, 30, 20, TextColor, 15);
 		
-		Button Cancel = new Button("Cancel", (e -> {
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(150, 50), 50, 10, TextColor, 25, ChangeButtonFontSize);
-
-		Button Save = new Button("Save", (e -> {
+		try {
 			
-			Button btn = (Button) e.getSource();
-		    btn.setEnabled(false);
-
-			String consoleData = RoleName.getText();
-
-			if (consoleData.isBlank()) {
-				PromptsService.FailurePrompt("Please do not leave Role Name Empty", this);
-				btn.setEnabled(true);
-				return;
-			}
-			File ShowFolder = new File(Globals.ProductionsFolder, productionName);
-			File Roles = new File(ShowFolder, "Roles");
-			try {
-
-				ProductionsModule.checkForRole(Roles, consoleData);
-
-			} catch (Exception ex) {
-
-				PromptsService.FailurePrompt("Role already Exists", this);
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			try {
-				
-				ProductionsModule.addRole(productionName, consoleData);
-
-			} catch (Exception ex) {
-
-				PromptsService.FailurePrompt("Some other error occured", this);
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-			Main.Router.showDynamicView(ViewConstants.SHOW_VIEW, productionName);
-		}), new Dimension(300, 50), 250, 305, TextColor, 50, 24);
-
-		newRoleDial.setLayout(null);
-		newRoleDial.add(title);
-
-		newRoleDial.add(RoleNameLabel);
-		newRoleDial.add(RoleName);
-		newRoleDial.add(Save);
-		newRoleDial.add(Cancel);
-
-		this.add(newRoleDial);
-		this.setSize(800, 400);
-		this.setLocationRelativeTo(parent);
-		this.setVisible(true);
-
+			form.addField(ROLE_NAME);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		onSave(this::save);
+		
+		show();
+		
 	}
-
+	
+	private boolean save ( Map<EntityField, String> values ) {
+		
+		String roleName = values.get(ROLE_NAME);
+		
+		if ( roleName.isBlank() ) {
+			
+			Prompt.error(form, "Please do not leave Role Name Empty");
+			
+			return false;
+			
+		}
+		
+		File roles = new File(new File(Globals.ProductionsFolder, productionName), "Roles");
+		
+		try {
+			
+			ProductionsModule.checkForRole(roles, roleName);
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(form, "Role already Exists");
+			
+			return false;
+			
+		}
+		
+		try {
+			
+			ProductionsModule.addRole(productionName, roleName);
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(form, "Some other error occured");
+			
+			return false;
+			
+		}
+		
+		Main.Router.showDynamicView(ViewConstants.SHOW_VIEW, productionName);
+		
+		return true;
+		
+	}
+	
 }

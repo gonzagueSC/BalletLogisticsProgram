@@ -1,98 +1,76 @@
 package SwingCards;
 
-import java.awt.Dimension;
+import Core.ComposedObjects.FormDialog;
+import Core.ComposedObjects.Prompt;
+import Core.Swing.TextField;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
+import databaseAccess.DatabaseCore;
+import databaseAccess.SchedulesModule;
+
+import javax.swing.*;
 import java.time.LocalDate;
+import java.util.Map;
 
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-
-import control.PromptsService;
-import systemSwing.Button;
-import systemSwing.FilterPanel;
-import systemSwing.Input;
-import systemSwing.TitleLabel;
-import static util.SwingConstants.*;
-
-import databaseAccess.*;
-
-public class SchedulesClassesPauseDialog extends JDialog {
-
-	public SchedulesClassesPauseDialog(JFrame parent, SchedulesClasses panel, String classString) {
-
-		super(parent, "", true);
-
-		this.setUndecorated(true);
-		this.setBackground(TransparentBackground);
-		this.getContentPane().setBackground(MainPurple);
-		this.setUndecorated(true);
-		this.setResizable(false);
-		this.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-
-		FilterPanel SchedulesClassesPauseDial = new FilterPanel();
-
-		TitleLabel title = new TitleLabel("Pause Class", 50, 20, 700, 30, 30, TextColor);
-
-		TitleLabel ProductionNameLabel = new TitleLabel("Start Date", 75, 100, 650, 30, 20, TextColor);
-		Input ProductionName = new Input(75, 130, 650, 30, 20, TextColor, 15);
-		ProductionName.setPlaceholderText("MM/dd/yyyy");
-
-		TitleLabel EndDateLabel = new TitleLabel("End Date", 75, 170, 650, 30, 20, TextColor);
-		Input EndDate = new Input(75, 200, 650, 30, 20, TextColor, 15);
-		EndDate.setPlaceholderText("MM/dd/yyyy");
-
-		Button Cancel = new Button("Cancel", (e -> {
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(150, 50), 50, 10, TextColor, 25, ChangeButtonFontSize);
-
-		Button Save = new Button("Save", (e -> {
-
-			String consoleData = ProductionName.getText();
-
-			try {
-				
-				LocalDate startDate = LocalDate.now();
-				
-				if (!consoleData.isBlank()) {
-					
-					startDate = DatabaseCore.isValidDate(consoleData);
-					
-				}
-
-				LocalDate endDate = DatabaseCore.isValidDate(EndDate.getText());
-				
-				SchedulesModule.pauseClass(classString, startDate.toString(), endDate.toString());
-
-			} catch (Exception ex) {
-
-				PromptsService.FailurePrompt("Please format date as: MM/dd/yyyy", this);
-				return;
-
-			}
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
+public class SchedulesClassesPauseDialog extends FormDialog {
+	
+	private static final EntityField START_DATE = FieldRules.text("Start Date");
+	private static final EntityField END_DATE = FieldRules.text("End Date");
+	
+	private final SchedulesClasses panel;
+	
+	private final String classString;
+	
+	public SchedulesClassesPauseDialog ( JFrame parent, SchedulesClasses panel, String classString ) {
+		
+		super(parent, "Pause Class", 2, 1, DEFAULT_WIDTH, SMALL_HEIGHT);
+		
+		this.panel = panel;
+		this.classString = classString;
+		
+		try {
 			
-			panel.Update();
-		}), new Dimension(300, 50), 250, 305, TextColor, 50, 24);
-
-		SchedulesClassesPauseDial.setLayout(null);
-		SchedulesClassesPauseDial.add(title);
-
-		SchedulesClassesPauseDial.add(ProductionNameLabel);
-		SchedulesClassesPauseDial.add(ProductionName);
-		SchedulesClassesPauseDial.add(EndDateLabel);
-		SchedulesClassesPauseDial.add(EndDate);
-		SchedulesClassesPauseDial.add(Save);
-		SchedulesClassesPauseDial.add(Cancel);
-
-		this.add(SchedulesClassesPauseDial);
-		this.setSize(800, 400);
-		this.setLocationRelativeTo(parent);
-		this.setVisible(true);
-
+			form.addField(START_DATE);
+			form.addField(END_DATE);
+			
+			((TextField) form.getInput(START_DATE)).setPlaceholder("MM/dd/yyyy");
+			((TextField) form.getInput(END_DATE)).setPlaceholder("MM/dd/yyyy");
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		onSave(this::save);
+		
+		show();
+		
 	}
-
+	
+	private boolean save ( Map<EntityField, String> values ) {
+		
+		String start = values.get(START_DATE);
+		
+		try {
+			
+			LocalDate startDate = start.isBlank() ? LocalDate.now() : DatabaseCore.isValidDate(start);
+			LocalDate endDate = DatabaseCore.isValidDate(values.get(END_DATE));
+			
+			SchedulesModule.pauseClass(classString, startDate.toString(), endDate.toString());
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(form, "Please format date as: MM/dd/yyyy");
+			
+			return false;
+			
+		}
+		
+		panel.Update();
+		
+		return true;
+		
+	}
+	
 }

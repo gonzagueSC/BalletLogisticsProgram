@@ -1,116 +1,82 @@
 package SwingCards;
 
-import javax.swing.JPanel;
+import Core.ComposedObjects.MenuGrid;
+import Core.ComposedObjects.Screen;
+import Core.Swing.Button;
+import Core.Swing.Label;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
+import control.Main;
+import swingConstants.ViewConstants;
 
-import systemSwing.Button;
-import systemSwing.TitleLabel;
-import static util.SwingConstants.*;
-import control.*;
-import swingConstants.*;
-
-public class IndividualStudentView extends JPanel {
-
-	private TitleLabel title;
-	private TitleLabel Student;
-	private Button Profile;
-	private Button Enrollment;
-	private Button Medical;
-	private Button Costumes;
-	private Button Teacher;
-	private Button AttendanceLog;
-	private Button MainMenu;
-
-	public IndividualStudentView() {
-
-		this.setBackground(MainGray);
-		title = new TitleLabel("Student", TITLELABELX, TITLELABELY, TITLELABELWIDTH, TITLELABELHEIGHT,
-				TITLELABELFONTSIZE, TextColor);
-
-		Student = new TitleLabel("", TITLELABELX, 140, TITLELABELWIDTH, 100, LOGINSIGNUPLABELFONTSIZE, TextColor);
-
-		Profile = new Button("Student Profile", null, BUTTONPANELBUTTONDIM, BUTTONPANELLEFTX, BUTTONFORM2STARTY,
-				TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Enrollment = new Button("Enrollment Details", null, BUTTONPANELBUTTONDIM, BUTTONPANELRIGHTX, BUTTONFORM2STARTY,
-				TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Medical = new Button("Medical Information", null, BUTTONPANELBUTTONDIM, BUTTONPANELLEFTX,
-				BUTTONFORM2STARTY + BUTTONFORM2GAP * 1, TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Costumes = new Button("Costume Measurements", null, BUTTONPANELBUTTONDIM, BUTTONPANELRIGHTX,
-				BUTTONFORM2STARTY + BUTTONFORM2GAP * 1, TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Teacher = new Button("Teacher Panel", null, BUTTONPANELBUTTONDIM, BUTTONPANELLEFTX,
-				BUTTONFORM2STARTY + BUTTONFORM2GAP * 2, SecondaryPurple, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		AttendanceLog = new Button("Attendance", null, BUTTONPANELBUTTONDIM, BUTTONPANELRIGHTX,
-				BUTTONFORM2STARTY + BUTTONFORM2GAP * 2, SecondaryPurple, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-
-		MainMenu = new Button("Back", null, ChangeButtonD, LeftChangeButtonX, ChangeButtonY, TextColor,
-				ChangeButtonArcRad, ChangeButtonFontSize);
-
-		this.setLayout(null);
-		this.add(title);
-		this.add(Student);
-		this.add(Profile);
-		this.add(Enrollment);
-		this.add(Medical);
-		this.add(Costumes);
-		this.add(Teacher);
-		this.add(AttendanceLog);
-		this.add(MainMenu);
-
-		this.revalidate();
-		this.repaint();
-
+public class IndividualStudentView extends Screen {
+	
+	private final Label student;
+	
+	private final Button profile;
+	private final Button enrollment;
+	private final Button medical;
+	private final Button costumes;
+	private final Button teacher;
+	private final Button attendanceLog;
+	
+	public IndividualStudentView () {
+		
+		super(null, "Student");
+		
+		setLeftButton("Back", ButtonStyle.NAVIGATION,
+			   () -> Main.Router.showView(ViewConstants.STUDENT_DIRECTORY_VIEW));
+		
+		View body = createBody(new int[]{ 1 }, new int[]{ 1, 6 });
+		body.setPadding(0, 1);
+		
+		student = new Label(body, "", TextRole.HEADING);
+		
+		MenuGrid menu = new MenuGrid(body, 2, 3);
+		
+		Button[] buttons = new Button[6];
+		
+		try {
+			
+			body.add(student, 1, 1);
+			body.add(menu, 1, 2);
+			
+			buttons[0] = menu.addButton("Student Profile", ButtonStyle.MENU, () -> { });
+			buttons[1] = menu.addButton("Enrollment Details", ButtonStyle.MENU, () -> { });
+			buttons[2] = menu.addButton("Medical Information", ButtonStyle.MENU, () -> { });
+			buttons[3] = menu.addButton("Costume Measurements", ButtonStyle.MENU, () -> { });
+			buttons[4] = menu.addButton("Teacher Panel", ButtonStyle.FEATURED, () -> { });
+			buttons[5] = menu.addButton("Attendance", ButtonStyle.FEATURED, () -> { });
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		profile = buttons[0];
+		enrollment = buttons[1];
+		medical = buttons[2];
+		costumes = buttons[3];
+		teacher = buttons[4];
+		attendanceLog = buttons[5];
+		
 	}
-
-	public void Update(String name) {
-
-		this.remove(Profile);
-		this.remove(Enrollment);
-		this.remove(Medical);
-		this.remove(Costumes);
-		this.remove(Teacher);
-		this.remove(AttendanceLog);
-		this.remove(MainMenu);
-
-		Profile = new Button("Student Profile", null, BUTTONPANELBUTTONDIM, BUTTONPANELLEFTX, BUTTONFORM2STARTY,
-				TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Enrollment = new Button("Enrollment Details", null, BUTTONPANELBUTTONDIM, BUTTONPANELRIGHTX, BUTTONFORM2STARTY,
-				TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Medical = new Button("Medical Information", null, BUTTONPANELBUTTONDIM, BUTTONPANELLEFTX,
-				BUTTONFORM2STARTY + BUTTONFORM2GAP * 1, TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Costumes = new Button("Costume Measurements", null, BUTTONPANELBUTTONDIM, BUTTONPANELRIGHTX,
-				BUTTONFORM2STARTY + BUTTONFORM2GAP * 1, TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Teacher = new Button("Teacher Panel", null, BUTTONPANELBUTTONDIM, BUTTONPANELLEFTX,
-				BUTTONFORM2STARTY + BUTTONFORM2GAP * 2, SecondaryPurple, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		AttendanceLog = new Button("Attendance", null, BUTTONPANELBUTTONDIM, BUTTONPANELRIGHTX,
-				BUTTONFORM2STARTY + BUTTONFORM2GAP * 2, SecondaryPurple, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-
-		MainMenu = new Button("Back", null, ChangeButtonD, LeftChangeButtonX, ChangeButtonY, TextColor,
-				ChangeButtonArcRad, ChangeButtonFontSize);
-
-		Student.setText(name.split(" ")[0] + " " + name.split(" ")[1]);
-		Profile.addActionListener(e -> Main.Router.showDynamicView(ViewConstants.STUDENT_PROFILE_VIEW, name));
-		Enrollment.addActionListener(e -> Main.Router.showDynamicView(ViewConstants.ENROLLMENT_DETAILS_VIEW, name));
-		Medical.addActionListener(e -> Main.Router.showDynamicView(ViewConstants.MEDICAL_CONDITIONS_VIEW, name));
-		Costumes.addActionListener(e -> Main.Router.showDynamicView(ViewConstants.COSTUME_MEASUREMENTS_VIEW, name));
-		Teacher.addActionListener(e -> Main.Router.showDynamicView(ViewConstants.TEACHER_VIEW, name));
-		AttendanceLog.addActionListener(e -> Main.Router.showDynamicView(ViewConstants.ADMIN_ATTENDANCE_VIEW,
-				name.split(" ")[name.split(" ").length - 1]));
-		MainMenu.addActionListener(e -> {
-
-			Main.Router.showView(ViewConstants.STUDENT_DIRECTORY_VIEW);
-
-		});
-
-		this.revalidate();
-		this.repaint();
-
-		this.add(Profile);
-		this.add(Enrollment);
-		this.add(Medical);
-		this.add(Costumes);
-		this.add(Teacher);
-		this.add(AttendanceLog);
-		this.add(MainMenu);
-
+	
+	public void Update ( String name ) {
+		
+		student.setText(FieldRules.fullName(name));
+		
+		profile.onClick(() -> Main.Router.showDynamicView(ViewConstants.STUDENT_PROFILE_VIEW, name));
+		enrollment.onClick(() -> Main.Router.showDynamicView(ViewConstants.ENROLLMENT_DETAILS_VIEW, name));
+		medical.onClick(() -> Main.Router.showDynamicView(ViewConstants.MEDICAL_CONDITIONS_VIEW, name));
+		costumes.onClick(() -> Main.Router.showDynamicView(ViewConstants.COSTUME_MEASUREMENTS_VIEW, name));
+		teacher.onClick(() -> Main.Router.showDynamicView(ViewConstants.TEACHER_VIEW, name));
+		attendanceLog.onClick(() -> Main.Router.showDynamicView(ViewConstants.ADMIN_ATTENDANCE_VIEW,
+			   name.split(" ")[name.split(" ").length - 1]));
+		
 	}
-
+	
 }

@@ -1,39 +1,40 @@
 package SwingCards;
 
-import static util.SwingConstants.*;
+import Core.Swing.UIComponent;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
 
-import systemSwing.Panel;
-
-public class ShowRolesAndCasting extends Panel {
+public class ShowRolesAndCasting extends View {
 	
+	private final ShowRolesAndCastingLeft leftPanel;
 	
-	private String showName;
-	private ShowRolesAndCastingLeft leftPanel;
-	private ShowRolesAndCastingRight rightPanel;
-
-
-	public ShowRolesAndCasting(String name) {
+	private final ShowRolesAndCastingRight rightPanel;
+	
+	public ShowRolesAndCasting ( UIComponent<?> parent, String name ) {
 		
-		super(false, false, true, true);
+		super(parent, new int[]{ 1, 1 }, new int[]{ 1 });
 		
-		showName = name;
+		this.setPadding(0, 2);
 		
 		leftPanel = new ShowRolesAndCastingLeft(this);
 		rightPanel = new ShowRolesAndCastingRight(this);
 		
-		this.setBackground(MainGray.brighter());
-		this.setLayout(null);
-		this.setBounds(0, 200, 1200, 600);
+		try {
+			
+			this.add(leftPanel, 1, 1);
+			this.add(rightPanel, 2, 1);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
 		
-		this.add(leftPanel);
-		this.add(rightPanel);
 		leftPanel.Update(name, "N/A");
 		
 	}
 	
-	public void Update(String showName, String roleName) {
-		
-		this.showName = showName;
+	public void Update ( String showName, String roleName ) {
 		
 		leftPanel.Update(showName, roleName);
 		rightPanel.Update(showName, roleName);

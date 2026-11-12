@@ -1,139 +1,113 @@
 package SwingCards;
 
-import static util.SwingConstants.*;
-
-import java.awt.Dimension;
-
-import javax.swing.JPanel;
-
+import Core.ComposedObjects.Screen;
+import Core.ComposedObjects.TabBar;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.TitleLabel;
 
-public class ShowMainView extends JPanel {
-
-	private TitleLabel title;
-	private Button MainMenu;
-	private Button sortByUpcoming;
-	private Button sortByPast;
-	private Button RolesAndCastingTab;
-	private Button PerformancesTab;
-	private Button CostumesTab;
-	private String name = "";
-	private String role = "N/A";
+public class ShowMainView extends Screen {
+	
+	private static final int ROLES_AND_CASTING = 1;
+	private static final int PERFORMANCES = 2;
+	private static final int COSTUMES = 3;
+	
+	private final View body;
+	
+	private final TabBar tabs;
+	
+	private final View costumesPanel;
+	
 	private ShowRolesAndCasting rolesCastingPanel;
+	
 	private ShowPerformances showPerformancesPanel;
-	private ShowCostumesManager showCostumesPanel;
-	private boolean RolesAndCasting = true;
-	private boolean Performances = false;
-	private boolean Costumes = false;
-
-	public ShowMainView() {
-
-		this.setLayout(null);
-		this.setBackground(MainGray);
-		title = new TitleLabel(name, TITLELABELX, TITLELABELY, TITLELABELWIDTH, TITLELABELHEIGHT, TITLELABELFONTSIZE,
-				TextColor);
-		MainMenu = new Button("Back", (e -> Main.Router.showView(ViewConstants.SHOW_DIRECTORY_VIEW)), ChangeButtonD, LeftChangeButtonX, ChangeButtonY,
-				TextColor, ChangeButtonArcRad, ChangeButtonFontSize);
-		RolesAndCastingTab = new Button("Roles & Casting", (e -> Update(name, 1)),
-				new Dimension(TABWIDTH, TABHEIGHT), TABSTARTX, TABY,
-				(RolesAndCasting) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter(), TABARCRAD,
-				TABFONTSIZE);
-		PerformancesTab = new Button("Performances", (e -> Update(name, 2)),
-				new Dimension(TABWIDTH, TABHEIGHT), TABSTARTX + (TABWIDTH + TABGAP) * 1, TABY,
-				(Performances) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter(), TABARCRAD,
-				TABFONTSIZE);
-		CostumesTab = new Button("Costumes", (e -> Update(name, 3)), new Dimension(TABWIDTH, TABHEIGHT),
-				TABSTARTX + (TABWIDTH + TABGAP) * 2, TABY,
-				(Costumes) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter(), TABARCRAD, TABFONTSIZE);
-
-		this.add(title);
-		this.add(MainMenu);
-		this.add(PerformancesTab);
-		this.add(CostumesTab);
-		this.add(RolesAndCastingTab);
-
-		this.repaint();
-
-	}
-
-	public void Update(String name, int tab) {
-
-		RolesAndCasting = false;
-		Performances = false;
-		Costumes = false;
-
-		switch (tab) {
-
-		case 1:
-			RolesAndCasting = true;
-			break;
-		case 2:
-			Performances = true;
-			break;
-		case 3:
-			Costumes = true;
-			break;
-
-		}
-		Update(name);
-
-	}
-
-	public void Update(String name) {
+	
+	private String name = "";
+	
+	private String role = "N/A";
+	
+	private int currentTab = ROLES_AND_CASTING;
+	
+	public ShowMainView () {
 		
-		this.name = name;
-
-		if (RolesAndCasting) {
-
-			if (rolesCastingPanel == null)
-				rolesCastingPanel = new ShowRolesAndCasting(this.name);
-			rolesCastingPanel.setVisible(true);
-			this.add(rolesCastingPanel);
-			this.setComponentZOrder(rolesCastingPanel, 0);
-
-		} else if (rolesCastingPanel.isVisible()) {
-
-			this.remove(rolesCastingPanel);
-			rolesCastingPanel.setVisible(false);
-
+		super(null, "");
+		
+		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.SHOW_DIRECTORY_VIEW));
+		
+		body = createBody(new int[]{ 3, 2 }, new int[]{ 1, 6 });
+		body.setPadding(0, 2);
+		
+		tabs = new TabBar(body, new String[]{ "Roles & Casting", "Performances", "Costumes" },
+			   index -> Update(name, index + 1));
+		
+		costumesPanel = new View(body, new int[]{ 1 }, new int[]{ 1 });
+		
+		try {
+			
+			body.add(tabs, 1, 1);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
 		}
 		
-		if (Performances) {
-
-			if (showPerformancesPanel == null)
-				showPerformancesPanel = new ShowPerformances(this.name);
-			showPerformancesPanel.setVisible(true);
-			this.add(showPerformancesPanel);
-			this.setComponentZOrder(showPerformancesPanel, 0);
-
-		} else if (showPerformancesPanel != null && showPerformancesPanel.isVisible()) {
-
-			this.remove(showPerformancesPanel);
-			showPerformancesPanel.setVisible(false);
-
-		}
-
-		title.setText(this.name);
-
-		RolesAndCastingTab
-				.setBackground((RolesAndCasting) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter());
-		rolesCastingPanel.Update(this.name, role);
-		PerformancesTab
-				.setBackground((Performances) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter());
-		CostumesTab.setBackground((Costumes) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter());
-
-		this.revalidate();
-		this.repaint();
-
 	}
 	
-	public void setRoles(String role) {
+	public void Update ( String name, int tab ) {
+		
+		currentTab = tab;
+		
+		Update(name);
+		
+	}
+	
+	public void Update ( String name ) {
+		
+		this.name = name;
+		
+		setTitle(name);
+		
+		tabs.setSelected(currentTab - 1);
+		
+		if ( rolesCastingPanel == null ) rolesCastingPanel = new ShowRolesAndCasting(body, name);
+		
+		rolesCastingPanel.Update(name, role);
+		
+		View panel = switch ( currentTab ) {
+			
+			case PERFORMANCES -> {
+				
+				if ( showPerformancesPanel == null ) showPerformancesPanel = new ShowPerformances(body, name);
+				
+				yield showPerformancesPanel;
+				
+			}
+			
+			case COSTUMES -> costumesPanel;
+			
+			default -> rolesCastingPanel;
+			
+		};
+		
+		try {
+			
+			body.add(panel, 1, 2, 2, 1);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+	}
+	
+	public void setRoles ( String role ) {
 		
 		this.role = role;
 		
 	}
-
+	
 }

@@ -1,77 +1,77 @@
 package SwingCards;
 
-import static util.SwingConstants.*;
-
+import Core.ComposedObjects.MenuGrid;
+import Core.ComposedObjects.Prompt;
+import Core.ComposedObjects.Screen;
+import Core.Swing.Button;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
 import control.Main;
-import control.PromptsService;
+import databaseAccess.AttendanceModule;
+import databaseAccess.DatabaseCore;
+import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.Panel;
-import systemSwing.TitleLabel;
 
-import databaseAccess.*;
-
-public class StudentView extends Panel {
-
+public class StudentView extends Screen {
+	
 	private String studentID = "";
-	private TitleLabel title;
-	private Button CheckInOut;
-	private Button Reservations;
-
-	public StudentView() {
-
-		this.setLayout(null);
-
-		title = new TitleLabel("Welcome" + "!", TITLELABELX, TITLELABELY, TITLELABELWIDTH, TITLELABELHEIGHT,
-				TITLELABELFONTSIZE, TextColor);
-		CheckInOut = new Button("Check In/Out",
-				!DatabaseCore.isStudentIn(studentID) ? (e -> DialogGenerator.createCheckInDialog(studentID, this)) : (e -> {
-
-					AttendanceModule.CheckStudentOut(studentID);
-					PromptsService.SuccessPrompt("Successfully checked out");
-					Update(studentID);
-
-				}), BUTTONPANELBUTTONDIM, BUTTONPANELCENTERX, BUTTONFORM1STARTY, GreenColor, BUTTONPANELARCRAD,
-				BUTTONPANELFONTSIZE);
-		Reservations = new Button("Reservations", null, BUTTONPANELBUTTONDIM, BUTTONPANELCENTERX,
-				BUTTONFORM1STARTY + BUTTONFORM1GAP, RedColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Button MainMenu = new Button("Log out", (e -> Main.Router.showDynamicView(ViewConstants.ATTENDANCE_VIEW)), ChangeButtonD, LeftChangeButtonX,
-				ChangeButtonY, TextColor, ChangeButtonArcRad, ChangeButtonFontSize - 5);
-
-		this.setLayout(null);
-		this.add(title);
-		this.add(MainMenu);
-		this.add(CheckInOut);
-		this.add(Reservations);
-
-	}
-
-	public void Update(String studentID) {
-
-		this.studentID = studentID;
-
-		title.setText("Welcome, " + StudentsModule.getStudentDisplayByID(studentID).split(" ")[0] + "!");
+	
+	private Button checkInOut;
+	
+	public StudentView () {
 		
-		if (CheckInOut != null) {
+		super(null, "Welcome!");
+		
+		setLeftButton("Log out", ButtonStyle.NAVIGATION,
+			   () -> Main.Router.showDynamicView(ViewConstants.ATTENDANCE_VIEW));
+		
+		MenuGrid menu = new MenuGrid(this, 1, 3);
+		
+		try {
 			
-			this.remove(CheckInOut);
+			checkInOut = menu.addButton("Check In/Out", ButtonStyle.SUCCESS, () -> { });
+			
+			menu.addButton("Reservations", ButtonStyle.DANGER, () -> { });
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
 			
 		}
 		
-		CheckInOut = new Button(DatabaseCore.isStudentIn(studentID) ? "Check Out" : "Check In",
-				!DatabaseCore.isStudentIn(studentID) ? (e -> DialogGenerator.createCheckInDialog(studentID, this)) : (e -> {
-
-					AttendanceModule.CheckStudentOut(studentID);
-					Update(studentID);
-					PromptsService.SuccessPrompt("Successfully checked out");
-
-				}), BUTTONPANELBUTTONDIM, BUTTONPANELCENTERX, BUTTONFORM1STARTY, GreenColor, BUTTONPANELARCRAD,
-				BUTTONPANELFONTSIZE);
-		this.add(CheckInOut);
-		this.revalidate();
-		this.repaint();
-
+		setBody(menu);
+		
 	}
-
+	
+	public void Update ( String studentID ) {
+		
+		this.studentID = studentID;
+		
+		setTitle("Welcome, " + StudentsModule.getStudentDisplayByID(studentID).split(" ")[0] + "!");
+		
+		boolean checkedIn = DatabaseCore.isStudentIn(studentID);
+		
+		checkInOut.setText(checkedIn ? "Check Out" : "Check In");
+		
+		if ( checkedIn ) {
+			
+			checkInOut.onClick(() -> {
+				
+				AttendanceModule.CheckStudentOut(this.studentID);
+				
+				Update(this.studentID);
+				
+				Prompt.success(this, "Successfully checked out");
+				
+			});
+			
+		} else {
+			
+			checkInOut.onClick(() -> DialogGenerator.createCheckInDialog(this.studentID, this));
+			
+		}
+		
+	}
+	
 }

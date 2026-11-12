@@ -1,88 +1,100 @@
 package SwingCards;
-import java.awt.Dimension;
+
+import Core.ComposedObjects.Prompt;
+import Core.Swing.Button;
+import Core.Swing.Dialog;
+import Core.Swing.Label;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
+import databaseAccess.StudentsModule;
 
 import javax.swing.*;
+import java.util.Arrays;
 
-import control.PromptsService;
-import systemSwing.*;
-
-import static util.SwingConstants.*;
-
-import databaseAccess.*;
-
-public class AssignStudentDialog extends JDialog {
-
+public class AssignStudentDialog extends Dialog {
+	
 	private String[] casts = new String[0];
-	private String StudentID;
-
-	public AssignStudentDialog(JFrame parent, ShowRolesAndCastingRight panel, String productionName, String role) {
-
-		this.setUndecorated(true);
-		this.setBackground(TransparentBackground);
-		this.setResizable(false);
-		this.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+	
+	private String studentID;
+	
+	private final Label studentLabel;
+	
+	private final Label castsLabel;
+	
+	public AssignStudentDialog ( JFrame parent, ShowRolesAndCastingRight panel, String productionName, String role ) {
 		
-		Button Cancel = new Button("Cancel", (e -> {
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(150, 50), 50, 10, TextColor, 25, ChangeButtonFontSize);
-
-		FilterPanel AssignStudentSelection = new FilterPanel();
-
-		TitleLabel title = new TitleLabel("Assign Student", 50, 20, 700, 30, 30, TextColor);
-
-		Button selectStudents = new Button("Select Students",
-				(e -> new StudentSelectionDialog(this, productionName, role)), new Dimension(400, 50), 200, 180,
-				SecondaryPurple, 50, 20);
-		Button selectCasts = new Button("Select Casts",
-				(e -> new CastSelectionDialog(this, productionName, role, casts)), new Dimension(400, 50), 200, 300,
-				SecondaryPurple, 50, 20);
-
-		Button Save = new Button("Assign", (e -> {
-
-			if (!StudentID.isBlank() && casts.length != 0) {
-
-				StudentsModule.UpdateStudentRoles(StudentID, productionName, role, casts);
+		View content = new View(null, new int[]{ 1, 2, 1 }, new int[]{ 2, 2, 1, 2, 1, 2 });
+		
+		super(parent, "Assign Student", content, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+		
+		studentLabel = new Label(content, "No student selected", TextRole.BODY);
+		castsLabel = new Label(content, "No casts selected", TextRole.BODY);
+		
+		Button selectStudents = new Button(content, "Select Students", ButtonStyle.FEATURED);
+		selectStudents.onClick(() -> new StudentSelectionDialog(dialog, this::setStudent));
+		
+		Button selectCasts = new Button(content, "Select Casts", ButtonStyle.FEATURED);
+		selectCasts.onClick(() -> new CastSelectionDialog(dialog, productionName, casts, this::setCasts));
+		
+		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.onClick(this::close);
+		
+		Button assign = new Button(content, "Assign", ButtonStyle.NAVIGATION);
+		
+		assign.onClick(() -> {
+			
+			if ( studentID != null && !studentID.isBlank() && casts.length != 0 ) {
+				
+				StudentsModule.UpdateStudentRoles(studentID, productionName, role, casts);
+				
 				panel.Update(productionName, role);
-
-				this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-				this.dispose();
+				
+				close();
+				
 			} else {
 				
-				PromptsService.FailurePrompt("Please select one of each", this);
+				Prompt.error(content, "Please select one of each");
 				
 			}
-
-		}), new Dimension(300, 50), 250, 435, TextColor, 50, 24);
-
-		AssignStudentSelection.setLayout(null);
-		AssignStudentSelection.add(title);
-
-		AssignStudentSelection.add(Save);
-
-		this.add(selectCasts);
-		this.add(selectStudents);
-		this.add(Cancel);
-
-		this.add(AssignStudentSelection);
-		this.setSize(800, 533);
-		this.setLocationRelativeTo(parent);
-		this.setVisible(true);
-
+			
+		});
+		
+		try {
+			
+			content.add(new Label(content, "Assign Student", TextRole.HEADING), 1, 1, 3, 1);
+			content.add(selectStudents, 2, 2);
+			content.add(studentLabel, 1, 3, 3, 1);
+			content.add(selectCasts, 2, 4);
+			content.add(castsLabel, 1, 5, 3, 1);
+			content.add(cancel, 1, 6);
+			content.add(assign, 3, 6);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		show();
+		
 	}
-
-	public void setCasts(String[] arr) {
-
+	
+	public void setCasts ( String[] arr ) {
+		
 		casts = arr;
-
+		
+		castsLabel.setText(arr.length == 0 ? "No casts selected" : Arrays.toString(arr));
+		
 	}
-
-	public void setStudent(String ID) {
-
-		StudentID = ID;
-
+	
+	public void setStudent ( String ID ) {
+		
+		studentID = ID;
+		
+		studentLabel.setText(ID == null ? "No student selected" : StudentsModule.getStudentDisplayByID(ID));
+		
 	}
-
+	
 }

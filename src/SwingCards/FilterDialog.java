@@ -1,116 +1,91 @@
 package SwingCards;
 
-import java.awt.Dimension;
-
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-
+import Core.ComposedObjects.Filter;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
 import control.Main;
-import systemSwing.Button;
-import systemSwing.Checkbox;
-import systemSwing.FilterPanel;
-import systemSwing.Input;
-import systemSwing.TitleLabel;
-import static util.SwingConstants.*;
 
-public class FilterDialog extends JDialog {
+import javax.swing.*;
+import java.util.HashMap;
+import java.util.Map;
 
-	public FilterDialog(JFrame parent, int page, String[] filters) {
-
-		super(parent, "Filter Students", true);
-
-		this.setUndecorated(true);
-		this.setBackground(TransparentBackground);
-		this.setResizable(false);
-		this.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-
-		FilterPanel filterSelection = new FilterPanel();
-
-		TitleLabel title = new TitleLabel("Filters", 50, 20, 700, 30, 30, TextColor);
-		Checkbox MedicalConditions = new Checkbox("Medical Conditions", new Dimension(300, 30), 75, 370, TextColor, 24);
-		MedicalConditions.setSelected(!(filters[4] == null));
-		Checkbox MoneyOwed = new Checkbox("Money Owed", new Dimension(300, 30), 425, 370, TextColor, 24);
-		MoneyOwed.setSelected(!(filters[7] == null));
-
-		TitleLabel FirstNameLabel = new TitleLabel("First Name", 75, 70, 300, 30, 20, TextColor);
-		Input FirstName = new Input(75, 100, 300, 30, 20, TextColor, 15);
-		FirstName.setText(filters[0]);
-
-		TitleLabel LastNameLabel = new TitleLabel("Last Name", 425, 70, 300, 30, 20, TextColor);
-		Input LastName = new Input(425, 100, 300, 30, 20, TextColor, 15);
-		LastName.setText(filters[1]);
-
-		TitleLabel AgeLabel = new TitleLabel("Age", 75, 170, 300, 30, 20, TextColor);
-		Input Age = new Input(75, 200, 300, 30, 20, TextColor, 15);
-		Age.setText(filters[6]);
-
-		TitleLabel GenderLabel = new TitleLabel("Gender", 425, 170, 300, 30, 20, TextColor);
-		Input Gender = new Input(425, 200, 300, 30, 20, TextColor, 15);
-		Gender.setText(filters[8]);
-
-		TitleLabel LevelLabel = new TitleLabel("Level", 75, 270, 300, 30, 20, TextColor);
-		Input Level = new Input(75, 300, 300, 30, 20, TextColor, 15);
-		Level.setText(filters[9]);
-
-		TitleLabel ActivityLabel = new TitleLabel("Activity Status", 425, 270, 300, 30, 20, TextColor);
-		Input Activity = new Input(425, 300, 300, 30, 20, TextColor, 15);
-		Activity.setText(filters[10]);
-
-		Button Save = new Button("Save", (e -> {
-			String[] newFilters = new String[filters.length];
-			newFilters[2] = filters[2];
-			newFilters[3] = filters[3];
-			newFilters[5] = filters[5];
-			newFilters[7] = filters[7];
-			if (MedicalConditions.isSelected())
-				newFilters[4] = "Yes";
-			if (MoneyOwed.isSelected())
-				newFilters[7] = "Yes";
-
-			if (!FirstName.getText().equals(""))
-				newFilters[0] = FirstName.getText();
-			if (!LastName.getText().equals(""))
-				newFilters[1] = LastName.getText();
-			if (!Age.getText().equals(""))
-				newFilters[6] = Age.getText();
-			if (!Gender.getText().equals(""))
-				newFilters[8] = Gender.getText().toLowerCase();
-			if (!Level.getText().equals(""))
-				newFilters[9] = Level.getText().toLowerCase();
-			if (!Activity.getText().equals(""))
-				newFilters[10] = Activity.getText().toLowerCase();
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-			Main.Router.showStudentDirectoryView(0, newFilters);
-		}), new Dimension(300, 50), 250, 435, TextColor, 50, 24);
-
-		filterSelection.setLayout(null);
-		filterSelection.add(title);
-		filterSelection.add(MedicalConditions);
-		filterSelection.add(MoneyOwed);
-
-		filterSelection.add(FirstNameLabel);
-		filterSelection.add(FirstName);
-		filterSelection.add(LastNameLabel);
-		filterSelection.add(LastName);
-		filterSelection.add(AgeLabel);
-		filterSelection.add(Age);
-		filterSelection.add(GenderLabel);
-		filterSelection.add(Gender);
-		filterSelection.add(LevelLabel);
-		filterSelection.add(Level);
-		filterSelection.add(ActivityLabel);
-		filterSelection.add(Activity);
-
-		filterSelection.add(Save);
+public class FilterDialog {
+	
+	private static final EntityField FIRST_NAME = FieldRules.text("First Name");
+	private static final EntityField LAST_NAME = FieldRules.text("Last Name");
+	private static final EntityField AGE = FieldRules.text("Age");
+	private static final EntityField GENDER = FieldRules.text("Gender");
+	private static final EntityField LEVEL = FieldRules.text("Level");
+	private static final EntityField ACTIVITY_STATUS = FieldRules.text("Activity Status");
+	private static final EntityField MEDICAL_CONDITIONS = new EntityField("Medical Conditions", Boolean.class);
+	private static final EntityField MONEY_OWED = new EntityField("Money Owed", Boolean.class);
+	
+	private static final int FIRST_NAME_INDEX = 0;
+	private static final int LAST_NAME_INDEX = 1;
+	private static final int SORT_FIRST_NAME_INDEX = 2;
+	private static final int SORT_LAST_NAME_INDEX = 3;
+	private static final int MEDICAL_CONDITIONS_INDEX = 4;
+	private static final int SORT_DATE_JOINED_INDEX = 5;
+	private static final int AGE_INDEX = 6;
+	private static final int SORT_AGE_INDEX = 7;
+	private static final int GENDER_INDEX = 8;
+	private static final int LEVEL_INDEX = 9;
+	private static final int ACTIVITY_STATUS_INDEX = 10;
+	private static final int OWES_MONEY_INDEX = 11;
+	
+	public FilterDialog ( JFrame parent, int page, String[] filters ) {
 		
-		this.add(filterSelection);
-		this.setSize(800, 533);
-		this.setLocationRelativeTo(parent);
-		this.setVisible(true);
-
+		Map<EntityField, String> current = new HashMap<>();
+		
+		current.put(FIRST_NAME, filters[FIRST_NAME_INDEX]);
+		current.put(LAST_NAME, filters[LAST_NAME_INDEX]);
+		current.put(AGE, filters[AGE_INDEX]);
+		current.put(GENDER, filters[GENDER_INDEX]);
+		current.put(LEVEL, filters[LEVEL_INDEX]);
+		current.put(ACTIVITY_STATUS, filters[ACTIVITY_STATUS_INDEX]);
+		current.put(MEDICAL_CONDITIONS, String.valueOf(filters[MEDICAL_CONDITIONS_INDEX] != null));
+		current.put(MONEY_OWED, String.valueOf(filters[OWES_MONEY_INDEX] != null));
+		
+		try {
+			
+			new Filter(parent, "Filters", new EntityField[]{ FIRST_NAME, LAST_NAME, AGE, GENDER, LEVEL, ACTIVITY_STATUS,
+				   MEDICAL_CONDITIONS, MONEY_OWED }, current, values -> apply(filters, values)).show();
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
 	}
-
+	
+	private static void apply ( String[] filters, Map<EntityField, String> values ) {
+		
+		String[] newFilters = new String[filters.length];
+		
+		newFilters[SORT_FIRST_NAME_INDEX] = filters[SORT_FIRST_NAME_INDEX];
+		newFilters[SORT_LAST_NAME_INDEX] = filters[SORT_LAST_NAME_INDEX];
+		newFilters[SORT_DATE_JOINED_INDEX] = filters[SORT_DATE_JOINED_INDEX];
+		newFilters[SORT_AGE_INDEX] = filters[SORT_AGE_INDEX];
+		
+		if ( Boolean.parseBoolean(values.get(MEDICAL_CONDITIONS)) ) newFilters[MEDICAL_CONDITIONS_INDEX] = "Yes";
+		if ( Boolean.parseBoolean(values.get(MONEY_OWED)) ) newFilters[OWES_MONEY_INDEX] = "Yes";
+		
+		setIfFilled(newFilters, FIRST_NAME_INDEX, values.get(FIRST_NAME), false);
+		setIfFilled(newFilters, LAST_NAME_INDEX, values.get(LAST_NAME), false);
+		setIfFilled(newFilters, AGE_INDEX, values.get(AGE), false);
+		setIfFilled(newFilters, GENDER_INDEX, values.get(GENDER), true);
+		setIfFilled(newFilters, LEVEL_INDEX, values.get(LEVEL), true);
+		setIfFilled(newFilters, ACTIVITY_STATUS_INDEX, values.get(ACTIVITY_STATUS), true);
+		
+		Main.Router.showStudentDirectoryView(0, newFilters);
+		
+	}
+	
+	private static void setIfFilled ( String[] filters, int index, String value, boolean lowerCase ) {
+		
+		if ( value != null && !value.isEmpty() ) filters[index] = lowerCase ? value.toLowerCase() : value;
+		
+	}
+	
 }

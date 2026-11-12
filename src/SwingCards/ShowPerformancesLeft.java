@@ -1,105 +1,70 @@
 package SwingCards;
 
-import static util.SwingConstants.*;
-
-import java.awt.Dimension;
-
-import javax.swing.BorderFactory;
-import javax.swing.JScrollPane;
-import javax.swing.SwingUtilities;
-
+import Core.ComposedObjects.ItemList;
+import Core.Swing.Button;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
-import systemSwing.Button;
-import systemSwing.Panel;
+import databaseAccess.ProductionsModule;
 
-import databaseAccess.*;
-
-public class ShowPerformancesLeft extends Panel {
-
-	private JScrollPane RoleScroller;
-	private Panel ScrollPanel;
-	private String showName;
-	private ShowPerformances parent;
-	private String selected;
-	private int Loc = 0;
-	private Button newPerformance;
-
-	// LOCAL VARIABLES
-
-	private int BUTTONWIDTH = 570;
-	private int BUTTONX = 5;
-	private int BUTTONHEIGHT = 70;
-	private int BUTTONGAP = 30;
-	private int BUTTONARCRAD = 70;
-	private int BUTTONFONTSIZE = 20;
-
-	public ShowPerformancesLeft(ShowPerformances Panel) {
-
-		super(false, false, true, true);
-
-		parent = Panel;
-
-		this.setBackground(MainGray.brighter());
-		this.setBorder(BorderFactory.createMatteBorder(0, 2, 0, 0, SecondaryPurple.darker().darker().darker()));
-		this.setLayout(null);
-		this.setBounds(0, 0, 600, 600);
-
-	}
-
-	public void Update(String name) {
-
-		if (RoleScroller != null)
-			Loc = RoleScroller.getVerticalScrollBar().getValue();
-		ScrollPanel = new Panel();
-
-		if (RoleScroller != null)
-			this.remove(RoleScroller);
-
-		showName = name;
-		newPerformance = new Button("+ Performance", (e -> DialogGenerator.newPerformanceDialog(name, this)), BOTTOMADDDim, BOTTOMADDLEFTX,
-				BOTTOMADDY, TextColor, BOTTOMADDARCRAD, BOTTOMADDFONTSIZE);
-
-		String[] allRoles = ProductionsModule.getAllPerformancesByProduction(name);
-
-		int panelHeight = 530;
-		for (int i = 0; i < allRoles.length; i++) {
-
-			int finalI = i;
-			final String RoleName = allRoles[finalI];
-
-			Button Production = new Button(RoleName.split(", ")[0], (e -> parent.Update(RoleName)),
-					new Dimension(BUTTONWIDTH, BUTTONHEIGHT), BUTTONX, i * (BUTTONHEIGHT + BUTTONGAP) + BUTTONGAP,
-					(RoleName.equals(selected)) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter(),
-					BUTTONARCRAD, BUTTONFONTSIZE);
-			if (panelHeight < Production.getY() + BUTTONGAP + BUTTONHEIGHT) {
-				panelHeight = Production.getY() + BUTTONGAP + BUTTONHEIGHT;
-			}
-			ScrollPanel.add(Production);
-
+public class ShowPerformancesLeft extends View {
+	
+	private static final int ROW_HEIGHT = 70;
+	private static final int ROW_GAP = 20;
+	
+	private final ShowPerformances parent;
+	
+	private final ItemList performances;
+	
+	private final Button newPerformance;
+	
+	public ShowPerformancesLeft ( ShowPerformances parent ) {
+		
+		super(parent, new int[]{ 1, 1 }, new int[]{ 6, 1 });
+		
+		this.parent = parent;
+		this.setPadding(1, 2);
+		
+		performances = new ItemList(this);
+		performances.setRowHeight(ROW_HEIGHT, ROW_GAP);
+		
+		newPerformance = new Button(this, "+ Performance", ButtonStyle.NAVIGATION);
+		
+		try {
+			
+			this.add(performances, 1, 1, 2, 1);
+			this.add(newPerformance, 1, 2);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
 		}
-		ScrollPanel.setPreferredSize(new Dimension(580, panelHeight));
-		ScrollPanel.setBackground(MainPurple.brighter());
-
-		RoleScroller = new JScrollPane(ScrollPanel);
-		RoleScroller.getViewport().setBackground(MainPurple.brighter());
-
-		RoleScroller.setBounds(10, 10, 580, 490);
-		RoleScroller.setBorder(null);
-		RoleScroller.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
-		RoleScroller.getVerticalScrollBar().setUnitIncrement(5);
-		RoleScroller.setBackground(SecondaryPurple);
-
-		this.add(RoleScroller);
-		this.add(newPerformance);
-		this.setComponentZOrder(RoleScroller, 0);
-
-		this.revalidate();
-		this.repaint();
-
-		SwingUtilities.invokeLater(() -> {
-			RoleScroller.getVerticalScrollBar().setValue(Loc);
-		});
-
+		
 	}
-
+	
+	public void Update ( String name ) {
+		
+		Update(name, null);
+		
+	}
+	
+	public void Update ( String name, String selected ) {
+		
+		newPerformance.onClick(() -> DialogGenerator.newPerformanceDialog(name, this));
+		
+		String[] allPerformances = ProductionsModule.getAllPerformancesByProduction(name);
+		
+		performances.setRows(allPerformances.length, ( row, index ) -> {
+			
+			String performance = allPerformances[index];
+			
+			return ItemList.selectableButton(row, performance.split(", ")[0], performance.equals(selected),
+				   () -> parent.Update(performance));
+			
+		});
+		
+	}
+	
 }

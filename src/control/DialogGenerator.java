@@ -85,7 +85,7 @@ public class DialogGenerator {
 	
 	public static void createRoleSelectionDialog(NewRehearsalDialog parent, String productionName, String[] roles) {
 		
-		new RoleSelectionDialog(parent, productionName, roles);
+		new RoleSelectionDialog(parent.getDialog(), productionName, roles, parent::setRoles);
 		
 	}
 	
@@ -109,7 +109,7 @@ public class DialogGenerator {
 	
 	public static void createLevelSelectionDialog(NewClassDialog parent, String[] levels) {
 		
-		new LevelSelectionDialog(parent, levels);
+		new LevelSelectionDialog(parent.getDialog(), levels, parent::setLevels);
 		
 	}
 

@@ -1,81 +1,90 @@
 package SwingCards;
 
+import Core.ComposedObjects.Form;
+import Core.ComposedObjects.Prompt;
+import Core.ComposedObjects.Screen;
+import Core.Swing.PasswordBox;
+import Core.Swing.TextField;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
+import Core.Utilities.Theme.ButtonStyle;
+import control.Main;
+import databaseAccess.DatabaseCore;
+import databaseAccess.LogInModule;
 import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.Input;
-import systemSwing.Panel;
-import systemSwing.TitleLabel;
-import systemSwing.passwordInput;
 import util.Globals;
 
-import static util.SwingConstants.*;
+import static Core.Utilities.DataConstants.PASSWORD;
+import static Core.Utilities.DataConstants.USERNAME;
 
-import control.Main;
-import control.PromptsService;
-
-import databaseAccess.*;
-
-public class LogInView extends Panel {
+public class LogInView extends Screen {
 	
-	Input Name;
-	passwordInput Password;
-
-	public LogInView() {
-
-		TitleLabel title = new TitleLabel("Log-in", TITLELABELX, TITLELABELY, TITLELABELWIDTH, TITLELABELHEIGHT,
-				TITLELABELFONTSIZE, TextColor);
-		TitleLabel nameExp = new TitleLabel("Username", LOGINSIGNUPX, LOGINSIGNUPTOPLABELY, LOGINSIGNUPWIDTH,
-				LOGINSIGNUPLABELHEIGHT, LOGINSIGNUPLABELFONTSIZE, TextColor);
-		Name = new Input(LOGINSIGNUPX, LOGINSIGNUPTOPINPUTY, LOGINSIGNUPWIDTH, LOGINSIGNUPINPUTHEIGHT,
-				LOGINSIGNUPINPUTFONTSIZE, TextColor, LOGINSIGNUPINPUTARCRAD);
-		TitleLabel PasswordExp = new TitleLabel("Password", LOGINSIGNUPX, LOGINSIGNUPBOTTOMLABELY, LOGINSIGNUPWIDTH,
-				LOGINSIGNUPLABELHEIGHT, LOGINSIGNUPLABELFONTSIZE, TextColor);
-		Password = new passwordInput(LOGINSIGNUPX, LOGINSIGNUPBOTTOMINPUTY, LOGINSIGNUPWIDTH, LOGINSIGNUPINPUTHEIGHT,
-				LOGINSIGNUPINPUTFONTSIZE, TextColor, LOGINSIGNUPINPUTARCRAD);
-		Button OpenAdmin = new Button("Log in", null, ConfirmButtonD, ConfirmButtonX, ConfirmButtonY,
-				ConfirmButtonColor, ConfirmButtonArcRad, ConfirmButtonFontSize);
+	private Form form;
+	
+	public LogInView () {
 		
-		OpenAdmin.addActionListener(e -> {
+		super(null, "Log-in");
+		
+		setLeftButton("Menu", ButtonStyle.NAVIGATION, () -> {
 			
-			if (LogInModule.checkForAdmin(Globals.AdminUsersAndPassword,
-					Name.getText(), DatabaseCore.hash(Password.getText()))) {
-				Main.Router.showView(ViewConstants.ADMIN_VIEW);
-				Password.setText("");
-				Name.setText("");
-			} else {
-				PromptsService.FailurePrompt("Wrong Log-In");
-				Password.setText("");
-			}
+			clearFields();
+			
+			Main.Router.showView(ViewConstants.MAIN_MENU);
 			
 		});
 		
-		Button MainMenu = new Button("Menu", (e -> Main.Router.showView(ViewConstants.MAIN_MENU)), BACKBUTTOND, BACKBUTTONX, BACKBUTTONY,
-				TextColor, BACKBUTTONARCRAD, BACKBUTTONFONTSIZE);
-		MainMenu.addActionListener(e -> {
-			Password.setText("");
-			Name.setText("");
-		});
+		try {
+			
+			form = new Form(this, "", 2, 1);
+			
+			form.setRequireFields(false);
+			form.addField(USERNAME, "Username", null);
+			form.addField(PASSWORD, "Password", null);
+			
+			form.changeSaveButtonText("Log in");
+			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
+			form.onSubmit(values -> logIn(values.get(USERNAME), values.get(PASSWORD)));
+			
+			((PasswordBox) form.getInput(PASSWORD)).onEnter(form::submit);
+			
+			setBody(form);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
 		
-		this.setLayout(null);
-		this.add(title);
-		this.add(Name);
-		this.add(Password);
-		this.add(OpenAdmin);
-		this.add(MainMenu);
-		this.add(nameExp);
-		this.add(PasswordExp);
-
-		this.revalidate();
-		this.repaint();
-
 	}
 	
-	public void Update() {
+	private void logIn ( String name, String password ) {
 		
-		Name.setText("");
-		Password.setText("");
-		this.revalidate();
-		this.repaint();
+		if ( LogInModule.checkForAdmin(Globals.AdminUsersAndPassword, name, DatabaseCore.hash(password)) ) {
+			
+			Main.Router.showView(ViewConstants.ADMIN_VIEW);
+			
+			clearFields();
+			
+		} else {
+			
+			Prompt.error(this, "Wrong Log-In");
+			
+			form.getInput(PASSWORD).setValue("");
+			
+		}
+		
+	}
+	
+	private void clearFields () {
+		
+		form.getInput(USERNAME).setValue("");
+		form.getInput(PASSWORD).setValue("");
+		
+	}
+	
+	public void Update () {
+		
+		clearFields();
 		
 	}
 	

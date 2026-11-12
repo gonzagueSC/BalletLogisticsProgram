@@ -1,209 +1,139 @@
 package SwingCards;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-
-import javax.swing.JPanel;
-
+import Core.ComposedObjects.Form;
+import Core.ComposedObjects.Prompt;
+import Core.ComposedObjects.Screen;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
+import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import control.PromptsService;
+import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.Input;
-import systemSwing.TitleLabel;
 import util.Globals;
 
-import databaseAccess.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
 
-import static util.SwingConstants.*;
-
-public class StudentProfileView extends JPanel {
-
-	private TitleLabel title;
-	private TitleLabel firstNameLab;
-	private Input firstName;
-	private TitleLabel lastNameLab;
-	private Input lastName;
-	private TitleLabel emailLab;
-	private Input email;
-	private TitleLabel DOBLab;
-	private Input dateOfBirth;
-	private TitleLabel GenderLab;
-	private Input Gender;
-	private TitleLabel AddressLab;
-	private Input Address;
-	private Button Save;
-
-	public StudentProfileView() {
-
-		this.setBackground(MainGray);
-		title = new TitleLabel("Student Profile", TITLELABELX, TITLELABELY, TITLELABELWIDTH, TITLELABELHEIGHT,
-				TITLELABELFONTSIZE, TextColor);
-
-		firstNameLab = new TitleLabel(Globals.StudentInfo[0], INPUTPANELLEFTX, INPUTFORM3STARTY - INPUTFORM3LABELOFFSET,
-				INPUTPANELINPUTWIDTH, INPUTPANELLABELHEIGHT, INPUTFORM2INPUTFONTSIZE, TextColor);
-		firstName = new Input(INPUTPANELLEFTX, INPUTFORM3STARTY, INPUTPANELINPUTWIDTH, INPUTFORM3INPUTHEIGHT,
-				INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-		lastNameLab = new TitleLabel(Globals.StudentInfo[1], INPUTPANELRIGHTX, INPUTFORM3STARTY - INPUTFORM3LABELOFFSET,
-				INPUTPANELINPUTWIDTH, INPUTPANELLABELHEIGHT, INPUTFORM2INPUTFONTSIZE, TextColor);
-		lastName = new Input(INPUTPANELRIGHTX, INPUTFORM3STARTY, INPUTPANELINPUTWIDTH, INPUTFORM3INPUTHEIGHT,
-				INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-		emailLab = new TitleLabel(Globals.StudentInfo[3], INPUTPANELLEFTX,
-				INPUTFORM3STARTY + INPUTFORM3GAP * 1 - INPUTFORM3LABELOFFSET, INPUTPANELINPUTWIDTH,
-				INPUTPANELLABELHEIGHT, INPUTFORM2INPUTFONTSIZE, TextColor);
-		email = new Input(INPUTPANELLEFTX, INPUTFORM3STARTY + INPUTFORM3GAP * 1, INPUTPANELINPUTWIDTH,
-				INPUTFORM3INPUTHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-		DOBLab = new TitleLabel(Globals.StudentInfo[6], INPUTPANELRIGHTX,
-				INPUTFORM3STARTY + INPUTFORM3GAP * 1 - INPUTFORM3LABELOFFSET, INPUTPANELINPUTWIDTH,
-				INPUTPANELLABELHEIGHT, INPUTFORM2INPUTFONTSIZE, TextColor);
-		dateOfBirth = new Input(INPUTPANELRIGHTX, INPUTFORM3STARTY + INPUTFORM3GAP * 1, INPUTPANELINPUTWIDTH,
-				INPUTFORM3INPUTHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-		GenderLab = new TitleLabel(Globals.StudentInfo[7], INPUTPANELLEFTX,
-				INPUTFORM3STARTY + INPUTFORM3GAP * 2 - INPUTFORM3LABELOFFSET, INPUTPANELINPUTWIDTH,
-				INPUTPANELLABELHEIGHT, INPUTFORM2INPUTFONTSIZE, TextColor);
-		Gender = new Input(INPUTPANELLEFTX, INPUTFORM3STARTY + INPUTFORM3GAP * 2, INPUTPANELINPUTWIDTH,
-				INPUTFORM3INPUTHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-		AddressLab = new TitleLabel(Globals.StudentInfo[9], INPUTPANELRIGHTX,
-				INPUTFORM3STARTY + INPUTFORM3GAP * 2 - INPUTFORM3LABELOFFSET, INPUTPANELINPUTWIDTH,
-				INPUTPANELLABELHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor);
-		Address = new Input(INPUTPANELRIGHTX, INPUTFORM3STARTY + INPUTFORM3GAP * 2, INPUTPANELINPUTWIDTH,
-				INPUTFORM3INPUTHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-		Save = new Button("Save", null, ConfirmButtonD, ConfirmButtonX, ConfirmButtonY, ConfirmButtonColor,
-				ConfirmButtonArcRad, ConfirmButtonFontSize);
-
-		this.setLayout(null);
+public class StudentProfileView extends Screen {
+	
+	private static final EntityField FIRST_NAME = FieldRules.text(Globals.StudentInfo[0]);
+	private static final EntityField LAST_NAME = FieldRules.text(Globals.StudentInfo[1]);
+	private static final EntityField EMAIL = FieldRules.text(Globals.StudentInfo[3]);
+	private static final EntityField DATE_OF_BIRTH = FieldRules.text(Globals.StudentInfo[6]);
+	private static final EntityField GENDER = FieldRules.text(Globals.StudentInfo[7]);
+	private static final EntityField ADDRESS = FieldRules.text(Globals.StudentInfo[9]);
+	
+	private Form form;
+	
+	private String name;
+	private String studentFullName;
+	private String studentBirthDate;
+	private String[] studentData;
+	
+	public StudentProfileView () {
 		
-		this.add(title);
-		this.add(firstNameLab);
-		this.add(firstName);
-		this.add(lastNameLab);
-		this.add(lastName);
-		this.add(emailLab);
-		this.add(email);
-		this.add(DOBLab);
-		this.add(dateOfBirth);
-		this.add(GenderLab);
-		this.add(Gender);
-		this.add(AddressLab);
-		this.add(Address);
-		this.add(Save);
+		super(null, "Student Profile");
 		
-	}
-
-	public void Update(String name) {
-
-		String[] nameSplit = name.split(" ");
-
-		String studentFullName = nameSplit[0] + " " + nameSplit[1];
-
-		String studentBirthDate = nameSplit[2];
-
-		String[] studentData = StudentsModule.getStudentInfo(studentFullName, studentBirthDate);
-
-		firstName.setText(studentData[0]);
-		lastName.setText(studentData[1]);
-		email.setText(studentData[3]);
-		dateOfBirth.setText(studentData[6]);
-		Gender.setText(studentData[7]);
-		if (!studentData[9].equals("-1"))
-			Address.setText(studentData[9]);
+		setLeftButton("Back", ButtonStyle.NAVIGATION,
+			   () -> Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
 		
-		this.remove(Save);
-		
-		Save = new Button("Save", null, ConfirmButtonD, ConfirmButtonX, ConfirmButtonY, ConfirmButtonColor,
-				ConfirmButtonArcRad, ConfirmButtonFontSize);
-
-		Save.addActionListener((e -> {
-			if (firstName.getText().split(" ").length > 0 && firstName.getText().split(" ")[0] != null
-					&& !firstName.getText().split(" ")[0].isBlank() && firstName.getText().split(" ").length < 2) {
-
-				studentData[0] = firstName.getText();
-
-			} else {
-
-				PromptsService.FailurePrompt("Required Fields are missing");
-				return;
-
-			}
-			if (lastName.getText().split(" ").length > 0 && lastName.getText().split(" ")[0] != null
-					&& !lastName.getText().split(" ")[0].isBlank() && lastName.getText().split(" ").length < 2) {
-
-				studentData[1] = lastName.getText();
-
-			} else {
-
-				PromptsService.FailurePrompt("Required Fields are missing");
-				return;
-
-			}
-			if (email.getText().split(" ").length > 0 && email.getText().split(" ")[0] != null
-					&& !email.getText().split(" ")[0].isBlank() && email.getText().split(" ").length < 2) {
-
-				studentData[3] = email.getText();
-
-			} else {
-
-				PromptsService.FailurePrompt("Required Fields are missing");
-				return;
-
-			}
-			if (dateOfBirth.getText().split(" ").length > 0 && dateOfBirth.getText().split(" ")[0] != null
-					&& !dateOfBirth.getText().split(" ")[0].isBlank() && dateOfBirth.getText().split(" ").length < 2) {
-
-				try {
-
-					DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MM/dd/yyyy");
-					String date = dateOfBirth.getText();
-					LocalDate check = LocalDate.parse(date, formatter);
-					studentData[6] = dateOfBirth.getText();
-
-				} catch (Exception ex) {
-
-					PromptsService.FailurePrompt("Please format date as: MM/dd/yyyy");
-					return;
-
-				}
-
-			} else {
-
-				PromptsService.FailurePrompt("Required Fields are missing");
-				return;
-
-			}
-			if (Gender.getText().split(" ").length > 0 && Gender.getText().split(" ")[0] != null
-					&& !Gender.getText().split(" ")[0].isBlank() && Gender.getText().split(" ").length < 2) {
-
-				studentData[7] = Gender.getText().strip();
-
-			} else {
-
-				PromptsService.FailurePrompt("Required Fields are missing");
-				return;
-
-			}
-			if (Address.getText().split(" ").length > 0 && Address.getText().split(" ")[0] != null
-					&& !Address.getText().split(" ")[0].isBlank()) {
-
-				studentData[9] = Address.getText().strip();
-
-			} else {
-
-				studentData[9] = "-1";
-
-			}
-
-			String newName = studentData[0] + " " + studentData[1] + " " + name.split(" ")[2] + " " + name.split(" ")[3];
+		try {
 			
-			StudentsModule.writeToFile(studentFullName, studentBirthDate, studentData);
-			Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW, newName);
-
-		}));
+			form = new Form(this, "", new EntityField[]{ FIRST_NAME, LAST_NAME, EMAIL, DATE_OF_BIRTH, GENDER,
+				   ADDRESS });
+			
+			form.changeSaveButtonText("Save");
+			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
+			form.onSubmit(this::save);
+			
+			setBody(form);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
 		
-		this.add(Save);
-
-		this.revalidate();
-		this.repaint();
-
 	}
-
+	
+	public void Update ( String name ) {
+		
+		this.name = name;
+		
+		studentFullName = FieldRules.fullName(name);
+		studentBirthDate = FieldRules.birthDate(name);
+		
+		studentData = StudentsModule.getStudentInfo(studentFullName, studentBirthDate);
+		
+		form.getInput(FIRST_NAME).setValue(studentData[0]);
+		form.getInput(LAST_NAME).setValue(studentData[1]);
+		form.getInput(EMAIL).setValue(studentData[3]);
+		form.getInput(DATE_OF_BIRTH).setValue(studentData[6]);
+		form.getInput(GENDER).setValue(studentData[7]);
+		form.getInput(ADDRESS).setValue(studentData[9].equals("-1") ? "" : studentData[9]);
+		
+	}
+	
+	private void save ( Map<EntityField, String> values ) {
+		
+		String firstName = values.get(FIRST_NAME);
+		String lastName = values.get(LAST_NAME);
+		String email = values.get(EMAIL);
+		String dateOfBirth = values.get(DATE_OF_BIRTH);
+		String gender = values.get(GENDER);
+		String address = values.get(ADDRESS);
+		
+		if ( !FieldRules.isSingleWord(firstName) || !FieldRules.isSingleWord(lastName)
+			   || !FieldRules.isSingleWord(email) ) {
+			
+			Prompt.error(this, "Required Fields are missing");
+			
+			return;
+			
+		}
+		
+		if ( !FieldRules.isSingleWord(dateOfBirth) ) {
+			
+			Prompt.error(this, "Required Fields are missing");
+			
+			return;
+			
+		}
+		
+		try {
+			
+			LocalDate.parse(dateOfBirth, DateTimeFormatter.ofPattern("MM/dd/yyyy"));
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(this, "Please format date as: MM/dd/yyyy");
+			
+			return;
+			
+		}
+		
+		if ( !FieldRules.isSingleWord(gender) ) {
+			
+			Prompt.error(this, "Required Fields are missing");
+			
+			return;
+			
+		}
+		
+		studentData[0] = firstName;
+		studentData[1] = lastName;
+		studentData[3] = email;
+		studentData[6] = dateOfBirth;
+		studentData[7] = gender.strip();
+		studentData[9] = FieldRules.isFilled(address) ? address.strip() : "-1";
+		
+		String newName = studentData[0] + " " + studentData[1] + " " + name.split(" ")[2] + " " + name.split(" ")[3];
+		
+		StudentsModule.writeToFile(studentFullName, studentBirthDate, studentData);
+		
+		Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW, newName);
+		
+	}
+	
 }

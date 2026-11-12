@@ -1,207 +1,160 @@
 package SwingCards;
 
-import java.awt.Font;
+import Core.ComposedObjects.Form;
+import Core.ComposedObjects.Prompt;
+import Core.ComposedObjects.Screen;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
+import Core.Utilities.Theme.ButtonStyle;
+import control.Main;
+import databaseAccess.StudentsModule;
+import databaseAccess.SystemSettingsModule;
+import swingConstants.ViewConstants;
+
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.Map;
 
-import javax.swing.JPanel;
-
-import control.Main;
-import control.PromptsService;
-import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.DropDownMenu;
-import systemSwing.Input;
-import systemSwing.TitleLabel;
-import static util.SwingConstants.*;
-
-import databaseAccess.*;
-
-public class EnrollmentDetailsView extends JPanel {
-
-	private TitleLabel title;
-	private TitleLabel dateJoinedLab;
-	private Input dateJoined;
-	private TitleLabel activityStatusLab;
-	private Input activityStatus;
-	private TitleLabel tuitionPlanLab;
-	private Input tuitionPlan;
-	private TitleLabel accountBalanceLab;
-	private Input accountBalance;
-	private TitleLabel levelLab;
-	private DropDownMenu level;
-	private Button Save;
-
-	public EnrollmentDetailsView() {
-
-		this.setBackground(MainGray);
-		title = new TitleLabel("Enrollment Details", TITLELABELX, TITLELABELY, TITLELABELWIDTH, TITLELABELHEIGHT,
-				TITLELABELFONTSIZE, TextColor);
-
-		dateJoinedLab = new TitleLabel("Date Joined", INPUTPANELLEFTX, INPUTFORM3STARTY - INPUTFORM3LABELOFFSET,
-				INPUTPANELINPUTWIDTH, INPUTPANELLABELHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor);
-		dateJoined = new Input(INPUTPANELLEFTX, INPUTFORM3STARTY, INPUTPANELINPUTWIDTH, INPUTFORM3INPUTHEIGHT,
-				INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-
-		activityStatusLab = new TitleLabel("Activity Status", INPUTPANELRIGHTX,
-				INPUTFORM3STARTY - INPUTFORM3LABELOFFSET, INPUTPANELINPUTWIDTH, INPUTPANELLABELHEIGHT,
-				INPUTFORM3INPUTFONTSIZE, TextColor);
-		activityStatus = new Input(INPUTPANELRIGHTX, INPUTFORM3STARTY, INPUTPANELINPUTWIDTH, INPUTFORM3INPUTHEIGHT,
-				INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-
-		tuitionPlanLab = new TitleLabel("Tuition Plan", INPUTPANELLEFTX,
-				INPUTFORM3STARTY + INPUTFORM3GAP * 1 - INPUTFORM3LABELOFFSET, INPUTPANELINPUTWIDTH,
-				INPUTPANELLABELHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor);
-		tuitionPlan = new Input(INPUTPANELLEFTX, INPUTFORM3STARTY + INPUTFORM3GAP * 1, INPUTPANELINPUTWIDTH,
-				INPUTFORM3INPUTHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-
-		accountBalanceLab = new TitleLabel("Account Balance", INPUTPANELRIGHTX,
-				INPUTFORM3STARTY + INPUTFORM3GAP * 1 - INPUTFORM3LABELOFFSET, INPUTPANELINPUTWIDTH,
-				INPUTPANELLABELHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor);
-		accountBalance = new Input(INPUTPANELRIGHTX, INPUTFORM3STARTY + INPUTFORM3GAP * 1, INPUTPANELINPUTWIDTH,
-				INPUTFORM3INPUTHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor, INPUTFORM3ARCRAD);
-
-		levelLab = new TitleLabel("Level", INPUTPANELCENTERX,
-				INPUTFORM3STARTY + INPUTFORM3GAP * 2 - INPUTFORM3LABELOFFSET, INPUTPANELINPUTWIDTH,
-				INPUTPANELLABELHEIGHT, INPUTFORM3INPUTFONTSIZE, TextColor);
-		String[] Levels = Arrays.stream(SystemSettingsModule.getAllOfSystemDetail("Levels")).map(s -> s.split(", ")[0]).toArray(String[]::new);
-		level = new DropDownMenu(Levels);
-		level.SetPos(INPUTPANELCENTERX, INPUTFORM5STARTY + INPUTFORM2GAP * 2 + 10);
-		level.SetDim(INPUTPANELINPUTWIDTH, INPUTFORM3INPUTHEIGHT);
-		level.setFont(new Font(Font.DIALOG, 0, INPUTFORM3INPUTFONTSIZE));
-
-		Save = new Button("Save", null, ConfirmButtonD, ConfirmButtonX, ConfirmButtonY, ConfirmButtonColor,
-				ConfirmButtonArcRad, ConfirmButtonFontSize);
-
-		this.setLayout(null);
-		this.add(title);
-		this.add(dateJoinedLab);
-		this.add(dateJoined);
-		this.add(activityStatusLab);
-		this.add(activityStatus);
-		this.add(tuitionPlanLab);
-		this.add(tuitionPlan);
-		this.add(accountBalanceLab);
-		this.add(accountBalance);
-		this.add(levelLab);
-		this.add(level);
-		this.add(Save);
-
+public class EnrollmentDetailsView extends Screen {
+	
+	private static final EntityField DATE_JOINED = FieldRules.text("Date Joined");
+	private static final EntityField ACTIVITY_STATUS = FieldRules.text("Activity Status");
+	private static final EntityField TUITION_PLAN = FieldRules.text("Tuition Plan");
+	private static final EntityField ACCOUNT_BALANCE = FieldRules.text("Account Balance");
+	private static final EntityField LEVEL = FieldRules.text("Level");
+	
+	private Form form;
+	
+	private String studentFullName;
+	private String studentBirthDate;
+	private String[] studentData;
+	
+	public EnrollmentDetailsView () {
+		
+		super(null, "Enrollment Details");
+		
+		setLeftButton("Back", ButtonStyle.NAVIGATION,
+			   () -> Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		
+		try {
+			
+			form = new Form(this, "", new EntityField[]{ DATE_JOINED, ACTIVITY_STATUS, TUITION_PLAN, ACCOUNT_BALANCE,
+				   LEVEL });
+			
+			form.setOptions(LEVEL, levelNames());
+			form.changeSaveButtonText("Save");
+			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
+			form.onSubmit(this::save);
+			
+			setBody(form);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
 	}
-
-	public void Update(String name) {
-
-		String[] nameSplit = name.split(" ");
-
-		String studentFullName = nameSplit[0] + " " + nameSplit[1];
-
-		String studentBirthDate = nameSplit[2];
-
-		String[] studentData = StudentsModule.getStudentInfo(studentFullName, studentBirthDate);
-
-		dateJoined.setText(studentData[8]);
-		activityStatus.setText(studentData[10]);
-		if (!studentData[11].equals("-1"))
-			tuitionPlan.setText(studentData[11]);
-		accountBalance.setText(studentData[12]);
-		level.setSelectedItem(studentData[2]);
-
-		this.remove(Save);
-
-		Save = new Button("Save", null, ConfirmButtonD, ConfirmButtonX, ConfirmButtonY, ConfirmButtonColor,
-				ConfirmButtonArcRad, ConfirmButtonFontSize);
-
-		Save.addActionListener((e -> {
-			if (!level.getSelectedItem().toString().isBlank()) {
-
-				studentData[2] = level.getSelectedItem().toString();
-
-			} else {
-
-				PromptsService.FailurePrompt("No Levels Exist");
-				return;
-
-			}
-			if (activityStatus.getText().split(" ").length > 0 && activityStatus.getText().split(" ")[0] != null
-					&& !activityStatus.getText().split(" ")[0].isBlank()
-					&& activityStatus.getText().split(" ").length < 2) {
-
-				studentData[10] = activityStatus.getText();
-
-			} else {
-
-				PromptsService.FailurePrompt("Required Fields are missing");
-				return;
-
-			}
-			if (tuitionPlan.getText().split(" ").length > 0 && tuitionPlan.getText().split(" ")[0] != null
-					&& !tuitionPlan.getText().split(" ")[0].isBlank()) {
-
-				studentData[11] = tuitionPlan.getText();
-
-			} else {
-
-				studentData[11] = "-1";
-
-			}
-			if (dateJoined.getText().split(" ").length > 0 && dateJoined.getText().split(" ")[0] != null
-					&& !dateJoined.getText().split(" ")[0].isBlank() && dateJoined.getText().split(" ").length < 2) {
-
-				try {
-
-					DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-					String date = dateJoined.getText();
-					LocalDate check = LocalDate.parse(date, formatter);
-					studentData[8] = dateJoined.getText();
-
-				} catch (Exception ex) {
-
-					PromptsService.FailurePrompt("Please format date as: yyyy-MM-dd");
-					return;
-
-				}
-
-			} else {
-
-				PromptsService.FailurePrompt("Required Fields are missing");
-				return;
-
-			}
-			if (accountBalance.getText().split(" ").length > 0 && accountBalance.getText().split(" ")[0] != null
-					&& !accountBalance.getText().split(" ")[0].isBlank()
-					&& accountBalance.getText().split(" ").length < 2) {
-
-				try {
-
-					String accBal = accountBalance.getText();
-					Double accBalance = Double.parseDouble(accBal);
-					studentData[12] = accountBalance.getText();
-
-				} catch (Exception ex) {
-
-					PromptsService.FailurePrompt("Please use Numbers for Balance");
-					return;
-
-				}
-
-			} else {
-
-				PromptsService.FailurePrompt("Required Fields are missing");
-				return;
-
-			}
-
-			StudentsModule.writeToFile(studentFullName, studentBirthDate, studentData);
-			Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW);
-
-		}));
-
-		this.add(Save);
-
-		this.revalidate();
-		this.repaint();
-
+	
+	static String[] levelNames () {
+		
+		return Arrays.stream(SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.LEVELS))
+			   .map(s -> s.split(", ")[0]).toArray(String[]::new);
+		
 	}
-
+	
+	public void Update ( String name ) {
+		
+		studentFullName = FieldRules.fullName(name);
+		studentBirthDate = FieldRules.birthDate(name);
+		
+		studentData = StudentsModule.getStudentInfo(studentFullName, studentBirthDate);
+		
+		try {
+			
+			form.setOptions(LEVEL, levelNames());
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		form.getInput(DATE_JOINED).setValue(studentData[8]);
+		form.getInput(ACTIVITY_STATUS).setValue(studentData[10]);
+		form.getInput(TUITION_PLAN).setValue(studentData[11].equals("-1") ? "" : studentData[11]);
+		form.getInput(ACCOUNT_BALANCE).setValue(studentData[12]);
+		form.getInput(LEVEL).setValue(studentData[2]);
+		
+	}
+	
+	private void save ( Map<EntityField, String> values ) {
+		
+		String level = values.get(LEVEL);
+		String activityStatus = values.get(ACTIVITY_STATUS);
+		String tuitionPlan = values.get(TUITION_PLAN);
+		String dateJoined = values.get(DATE_JOINED);
+		String accountBalance = values.get(ACCOUNT_BALANCE);
+		
+		if ( level.isBlank() ) {
+			
+			Prompt.error(this, "No Levels Exist");
+			
+			return;
+			
+		}
+		
+		if ( !FieldRules.isSingleWord(activityStatus) || !FieldRules.isSingleWord(dateJoined) ) {
+			
+			Prompt.error(this, "Required Fields are missing");
+			
+			return;
+			
+		}
+		
+		try {
+			
+			LocalDate.parse(dateJoined, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(this, "Please format date as: yyyy-MM-dd");
+			
+			return;
+			
+		}
+		
+		if ( !FieldRules.isSingleWord(accountBalance) ) {
+			
+			Prompt.error(this, "Required Fields are missing");
+			
+			return;
+			
+		}
+		
+		try {
+			
+			Double.parseDouble(accountBalance);
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(this, "Please use Numbers for Balance");
+			
+			return;
+			
+		}
+		
+		studentData[2] = level;
+		studentData[10] = activityStatus;
+		studentData[11] = FieldRules.isFilled(tuitionPlan) ? tuitionPlan : "-1";
+		studentData[8] = dateJoined;
+		studentData[12] = accountBalance;
+		
+		StudentsModule.writeToFile(studentFullName, studentBirthDate, studentData);
+		
+		Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW);
+		
+	}
+	
 }

@@ -1,101 +1,112 @@
 package SwingCards;
 
-import java.awt.Dimension;
+import Core.ComposedObjects.Prompt;
+import Core.Swing.Button;
+import Core.Swing.Dialog;
+import Core.Swing.Label;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
+import databaseAccess.ProductionsModule;
+import databaseAccess.StudentsModule;
 
 import javax.swing.*;
+import java.util.Arrays;
 
-import control.PromptsService;
-
-import systemSwing.*;
-
-import databaseAccess.*;
-
-import static util.SwingConstants.*;
-
-public class AddRemoveCastedDialog extends JDialog {
-
-	private String[] casts = new String[0];
-	private String StudentID;
-
-	public AddRemoveCastedDialog(JFrame parent, ShowRolesAndCastingRight panel, String productionName, String role,
-			String studentID, String[] castList) {
-
-		casts = castList;
-		StudentID = studentID;
-		this.setUndecorated(true);
-		this.setBackground(TransparentBackground);
-		this.setResizable(false);
-		this.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-
-		Button Cancel = new Button("Cancel", (e -> {
+public class AddRemoveCastedDialog extends Dialog {
+	
+	private String[] casts;
+	
+	private final String studentID;
+	
+	private final Label castsLabel;
+	
+	public AddRemoveCastedDialog ( JFrame parent, ShowRolesAndCastingRight panel, String productionName, String role,
+	                               String studentID, String[] castList ) {
+		
+		View content = new View(null, new int[]{ 1, 2, 1 }, new int[]{ 2, 1, 2, 1, 2 });
+		
+		super(parent, "Edit Casting", content, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+		
+		this.casts = castList;
+		this.studentID = studentID;
+		
+		castsLabel = new Label(content, Arrays.toString(castList), TextRole.BODY);
+		
+		Button remove = new Button(content, "Remove", ButtonStyle.DANGER);
+		
+		remove.onClick(() -> {
 			
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(150, 50), 50, 10, TextColor, 25, ChangeButtonFontSize);
-
-		Button Remove = new Button("Remove", (e -> {
-
 			StudentsModule.removeStudentFromRole(studentID, productionName, role,
-					ProductionsModule.getAllCastsByProduction(productionName));
+				   ProductionsModule.getAllCastsByProduction(productionName));
+			
 			panel.Update(productionName, role);
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(150, 50), 600, 10, RedColor, 25, ChangeButtonFontSize);
-
-		FilterPanel AddRemoveCastedSelection = new FilterPanel();
-		TitleLabel title = new TitleLabel("Edit Casting", 50, 20, 700, 30, 30, TextColor);
-		Button selectCasts = new Button("Select Casts",
-
-				(e -> new CastSelectionDialog(this, productionName, role, casts)), new Dimension(400, 50), 200, 250,
-				SecondaryPurple, 50, 20);
-
-		Button Save = new Button("Save", (e -> {
-
-			if (!StudentID.isBlank() && casts.length != 0) {
+			
+			close();
+			
+		});
+		
+		Button selectCasts = new Button(content, "Select Casts", ButtonStyle.FEATURED);
+		selectCasts.onClick(() -> new CastSelectionDialog(dialog, productionName, casts, this::setCasts));
+		
+		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.onClick(this::close);
+		
+		Button save = new Button(content, "Save", ButtonStyle.NAVIGATION);
+		
+		save.onClick(() -> {
+			
+			if ( !this.studentID.isBlank() && casts.length != 0 ) {
 				
-				StudentsModule.removeStudentFromRole(studentID, productionName, role,
-						ProductionsModule.getAllCastsByProduction(productionName));
-				StudentsModule.addStudentToRole(studentID, productionName, role, casts);
+				StudentsModule.removeStudentFromRole(this.studentID, productionName, role,
+					   ProductionsModule.getAllCastsByProduction(productionName));
+				StudentsModule.addStudentToRole(this.studentID, productionName, role, casts);
+				
 				panel.Update(productionName, role);
 				
-				this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-				this.dispose();
-
+				close();
+				
 			} else {
-
-				PromptsService.FailurePrompt("Please select one of each", this);
-
+				
+				Prompt.error(content, "Please select one of each");
+				
 			}
-
-		}), new Dimension(300, 50), 250, 435, TextColor, 50, 24);
-
-		AddRemoveCastedSelection.setLayout(null);
-		AddRemoveCastedSelection.add(title);
-		AddRemoveCastedSelection.add(Save);
-
-		this.add(selectCasts);
-		this.add(Cancel);
-		this.add(Remove);
-		this.add(AddRemoveCastedSelection);
-		this.setSize(800, 533);
-
-		this.setLocationRelativeTo(parent);
-		this.setVisible(true);
-
+			
+		});
+		
+		try {
+			
+			content.add(new Label(content, "Edit Casting", TextRole.HEADING), 1, 1, 2, 1);
+			content.add(remove, 3, 1);
+			content.add(studentLabel(content, studentID), 1, 2, 3, 1);
+			content.add(selectCasts, 2, 3);
+			content.add(castsLabel, 1, 4, 3, 1);
+			content.add(cancel, 1, 5);
+			content.add(save, 3, 5);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		show();
+		
 	}
-
-	public void setCasts(String[] arr) {
-
+	
+	private static Label studentLabel ( View content, String studentID ) {
+		
+		return new Label(content, StudentsModule.getStudentDisplayByID(studentID), TextRole.BODY);
+		
+	}
+	
+	public void setCasts ( String[] arr ) {
+		
 		casts = arr;
-
+		
+		castsLabel.setText(Arrays.toString(arr));
+		
 	}
-
-	public void setStudent(String ID) {
-
-		StudentID = ID;
-
-	}
-
+	
 }

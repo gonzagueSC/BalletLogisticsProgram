@@ -1,131 +1,101 @@
 package SwingCards;
 
-import static util.SwingConstants.*;
+import Core.ComposedObjects.ItemList;
+import Core.Swing.Button;
+import Core.Swing.Label;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
+import control.DialogGenerator;
+import databaseAccess.StudentsModule;
 
-import java.awt.Dimension;
+import javax.swing.*;
 import java.util.Arrays;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JLabel;
-import javax.swing.JScrollPane;
-import javax.swing.SwingUtilities;
-
-import control.DialogGenerator;
-import systemSwing.Button;
-import systemSwing.Panel;
-import systemSwing.TitleLabel;
-
-import databaseAccess.*;
-
-public class ShowRolesAndCastingRight extends Panel {
-
-	private JScrollPane RoleScroller;
-	private Panel ScrollPanel;
-	private String showName;
-	private ShowRolesAndCasting parent;
-	private String selected;
-	private int Loc = 0;
-	private Button assignStudent;
-	private Button newCast;
-
-	// LOCAL VARIABLES
-
-	private int BUTTONWIDTH = 570;
-	private int BUTTONX = 5;
-	private int BUTTONHEIGHT = 70;
-	private int BUTTONGAP = 30;
-	private int BUTTONARCRAD = 70;
-	private int BUTTONFONTSIZE = 20;
-
-	public ShowRolesAndCastingRight(ShowRolesAndCasting Panel) {
-
-		super(false, false, true, true);
-
-		parent = Panel;
-
-		this.setBackground(MainGray.brighter());
-		this.setBorder(BorderFactory.createMatteBorder(0, 2, 0, 0, SecondaryPurple.darker().darker().darker()));
-		this.setLayout(null);
-		this.setBounds(600, 0, 600, 600);
-
-	}
-
-	public void Update(String name, String selectedRole) {
-
-		if (RoleScroller != null)
-			Loc = RoleScroller.getVerticalScrollBar().getValue();
-		if (assignStudent != null)
-			this.remove(assignStudent);
-		if (newCast != null)
-			this.remove(newCast);
-		newCast = new Button("+ Add Cast", (e -> DialogGenerator.createNewCastDialog(name)), BOTTOMADDDim, BOTTOMADDLEFTX,
-				BOTTOMADDY, TextColor, BOTTOMADDARCRAD, BOTTOMADDFONTSIZE);
-		if (!selectedRole.equals("N/A"))
-			assignStudent = new Button("Assign Student", (e -> DialogGenerator.assignStudentDialog(name, selected, this)),
-					BOTTOMADDDim, BOTTOMADDRIGHTX, BOTTOMADDY, TextColor, BOTTOMADDARCRAD, BOTTOMADDFONTSIZE);
-		selected = selectedRole;
-		ScrollPanel = new Panel();
-
-		if (RoleScroller != null)
-			this.remove(RoleScroller);
-
-		showName = name;
-
-		String[] allRoles = StudentsModule.getAllStudentsByRole(name, selectedRole);
-
-		int panelHeight = 530;
-		for (int i = 0; i < allRoles.length; i++) {
-
-			int finalI = i;
-			final String RoleName = allRoles[finalI];
-
-			Button Production = new Button(StudentsModule.getStudentDisplayByID(RoleName),
-					(e -> DialogGenerator.addRemoveDialog(name, selectedRole, this, RoleName,
-							StudentsModule.getCastsByStudentRole(name, RoleName, selected))),
-					new Dimension(BUTTONWIDTH, BUTTONHEIGHT), BUTTONX, i * (BUTTONHEIGHT + BUTTONGAP) + BUTTONGAP,
-					(RoleName.equals(selected)) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter(),
-					BUTTONARCRAD, BUTTONFONTSIZE+15);
-			Production.setHorizontalAlignment(JButton.LEFT);
-			Production.setVerticalAlignment(JButton.TOP);
-			TitleLabel Casts = new TitleLabel(Arrays.toString(StudentsModule.getCastsByStudentRole(name, RoleName, selected)),
-					BUTTONX + 20, i * (BUTTONHEIGHT + BUTTONGAP) + BUTTONGAP + BUTTONHEIGHT - 50, BUTTONWIDTH - 40, BUTTONHEIGHT, BUTTONFONTSIZE - 5,
-					Production.getForeground());
-			Casts.setHorizontalAlignment(JLabel.RIGHT);
-			if (panelHeight < Production.getY() + BUTTONGAP + BUTTONHEIGHT) {
-				panelHeight = Production.getY() + BUTTONGAP + BUTTONHEIGHT;
-			}
-
-			ScrollPanel.add(Casts);
-			ScrollPanel.add(Production);
-
+public class ShowRolesAndCastingRight extends View {
+	
+	private static final int ROW_HEIGHT = 90;
+	private static final int ROW_GAP = 20;
+	
+	private final ItemList students;
+	
+	private final Button newCast;
+	
+	private final Button assignStudent;
+	
+	public ShowRolesAndCastingRight ( ShowRolesAndCasting parent ) {
+		
+		super(parent, new int[]{ 1, 1 }, new int[]{ 6, 1 });
+		
+		this.setPadding(1, 2);
+		
+		students = new ItemList(this);
+		students.setRowHeight(ROW_HEIGHT, ROW_GAP);
+		
+		newCast = new Button(this, "+ Add Cast", ButtonStyle.NAVIGATION);
+		assignStudent = new Button(this, "Assign Student", ButtonStyle.NAVIGATION);
+		
+		try {
+			
+			this.add(students, 1, 1, 2, 1);
+			this.add(newCast, 1, 2);
+			this.add(assignStudent, 2, 2);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
 		}
-		ScrollPanel.setPreferredSize(new Dimension(580, panelHeight));
-		ScrollPanel.setBackground(MainPurple.brighter());
-
-		RoleScroller = new JScrollPane(ScrollPanel);
-		RoleScroller.getViewport().setBackground(MainPurple.brighter());
-
-		RoleScroller.setBounds(10, 10, 580, 490);
-		RoleScroller.setBorder(null);
-		RoleScroller.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
-		RoleScroller.getVerticalScrollBar().setUnitIncrement(5);
-		RoleScroller.setBackground(SecondaryPurple);
-
-		if (!selectedRole.equals("N/A"))
-			this.add(assignStudent);
-		this.add(newCast);
-
-		this.add(RoleScroller);
-		this.setComponentZOrder(RoleScroller, 0);
-
-		this.revalidate();
-		this.repaint();
-
-		SwingUtilities.invokeLater(() -> {
-			RoleScroller.getVerticalScrollBar().setValue(Loc);
-		});
-
+		
 	}
-
+	
+	public void Update ( String name, String selectedRole ) {
+		
+		newCast.onClick(() -> DialogGenerator.createNewCastDialog(name));
+		
+		boolean roleSelected = !selectedRole.equals("N/A");
+		
+		assignStudent.setVisible(roleSelected);
+		assignStudent.onClick(() -> DialogGenerator.assignStudentDialog(name, selectedRole, this));
+		
+		String[] studentIDs = StudentsModule.getAllStudentsByRole(name, selectedRole);
+		
+		students.setRows(studentIDs.length, ( list, index ) -> {
+			
+			String studentID = studentIDs[index];
+			String[] casts = StudentsModule.getCastsByStudentRole(name, studentID, selectedRole);
+			
+			View row = new View(list, new int[]{ 1 }, new int[]{ 3, 2 });
+			row.setFill(ButtonStyle.ADD.background);
+			row.setCornerRadius(40);
+			row.setPadding(2, 0);
+			
+			Button student = new Button(row, StudentsModule.getStudentDisplayByID(studentID), ButtonStyle.ADD);
+			student.setAlignment(SwingConstants.LEFT);
+			student.setTextRole(TextRole.HEADING);
+			student.onClick(() -> DialogGenerator.addRemoveDialog(name, selectedRole, this, studentID,
+				   StudentsModule.getCastsByStudentRole(name, studentID, selectedRole)));
+			
+			Label castList = new Label(row, Arrays.toString(casts), TextRole.BODY);
+			castList.setAlignment(SwingConstants.RIGHT);
+			castList.setColor(ButtonStyle.ADD.foreground);
+			
+			try {
+				
+				row.add(student, 1, 1);
+				row.add(castList, 1, 2);
+				
+			} catch ( AppWarning e ) {
+				
+				e.printStackTrace();
+				
+			}
+			
+			return row;
+			
+		});
+		
+	}
+	
 }

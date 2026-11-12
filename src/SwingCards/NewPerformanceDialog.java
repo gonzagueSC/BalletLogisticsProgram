@@ -1,138 +1,124 @@
 package SwingCards;
 
-import java.awt.Dimension;
+import Core.ComposedObjects.FormDialog;
+import Core.ComposedObjects.Prompt;
+import Core.Swing.TextField;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
+import control.Main;
+import databaseAccess.DatabaseCore;
+import databaseAccess.ProductionsModule;
+import swingConstants.ViewConstants;
+import util.Globals;
+
+import javax.swing.*;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-
-import control.Main;
-import control.PromptsService;
-import databaseAccess.DatabaseCore;
-import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.FilterPanel;
-import systemSwing.Input;
-import systemSwing.TitleLabel;
-import util.Globals;
-import static util.SwingConstants.*;
-
-import databaseAccess.*;
-
-public class NewPerformanceDialog extends JDialog {
+public class NewPerformanceDialog extends FormDialog {
 	
-	private String productionName;
-
-	public NewPerformanceDialog(JFrame parent, ShowPerformancesLeft panel, String name) {
+	private static final EntityField PERFORMANCE_NAME = FieldRules.text("Performance Name");
+	private static final EntityField PERFORMANCE_DATE = FieldRules.text("Performance Date");
+	
+	private final String productionName;
+	
+	private final ShowPerformancesLeft panel;
+	
+	public NewPerformanceDialog ( JFrame parent, ShowPerformancesLeft panel, String name ) {
 		
-		super(parent, "", true);
+		super(parent, "New Performance", 2, 1, DEFAULT_WIDTH, SMALL_HEIGHT);
 		
-		productionName = name;
-
-		this.setUndecorated(true);
-		this.setBackground(TransparentBackground);
-		this.getContentPane().setBackground(MainPurple);
-		this.setUndecorated(true);
-		this.setResizable(false);
-		this.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-
-		FilterPanel NewPerformanceDial = new FilterPanel();
-
-		TitleLabel title = new TitleLabel("New Performance", 50, 20, 700, 30, 30, TextColor);
-
-		TitleLabel PerformanceNameLabel = new TitleLabel("Performance Name", 75, 100, 650, 30, 20, TextColor);
-		Input PerformanceName = new Input(75, 130, 650, 30, 20, TextColor, 15);
-		TitleLabel DateTimeLabel = new TitleLabel("Performance Date", 75, 200, 650, 30, 20, TextColor);
-		Input DateTime = new Input(75, 230, 650, 30, 20, TextColor, 15);
-		DateTime.setPlaceholderText("MM/dd/yyyy hh:mm a");
+		this.productionName = name;
+		this.panel = panel;
 		
-		Button Cancel = new Button("Cancel", (e -> {
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(150, 50), 50, 10, TextColor, 25, ChangeButtonFontSize);
-
-		Button Save = new Button("Save", (e -> {
-
-			String consoleData = PerformanceName.getText();
-			String dateData = DateTime.getText();
-
-			if (consoleData.isBlank()) {
-				PromptsService.FailurePrompt("Please do not leave Performance Name Empty", this);
-				return;
-			}
+		try {
 			
-			if (dateData.isBlank()) {
-				
-				PromptsService.FailurePrompt("Please do not leave Date Empty", this);
-				return;
-				
-			}
-			File ShowFolder = new File(Globals.ProductionsFolder, productionName);
-			File Performance = new File(ShowFolder, "Performances");
-
-			LocalDateTime PerformanceDate;
-			DateTimeFormatter parser = DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a");
+			form.addField(PERFORMANCE_NAME);
+			form.addField(PERFORMANCE_DATE);
 			
-			try {
-				
-				PerformanceDate = LocalDateTime.parse(dateData, parser);
-				
-			} catch (Exception ex) {
-				
-				PromptsService.FailurePrompt("Please format date as MM/dd/yyyy hh:mm AM/PM", this);
-				return;
-				
-			}
+			((TextField) form.getInput(PERFORMANCE_DATE)).setPlaceholder("MM/dd/yyyy hh:mm a");
 			
-			try {
-
-				DatabaseCore.checkForSameLine(Performance, consoleData + ", " + dateData);
-
-			} catch (Exception ex) {
-
-				PromptsService.FailurePrompt("Performance already Exists", this);
-				return;
-
-			}
+		} catch ( AppWarning e ) {
 			
-			try {
-				DatabaseCore.writeToDatabase(Performance, consoleData + ", " + dateData);
-				ProductionsModule.UpdateProductions();
-				ProductionsModule.createPerformance(productionName, consoleData);
-				panel.Update(name);
-
-			} catch (Exception ex) {
-
-				PromptsService.FailurePrompt("Some other error occured", this);
-				return;
-
-			}
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-			Main.Router.showDynamicView(ViewConstants.SHOW_VIEW, productionName);
-		}), new Dimension(300, 50), 250, 305, TextColor, 50, 24);
-
-		NewPerformanceDial.setLayout(null);
-		NewPerformanceDial.add(title);
-
-		NewPerformanceDial.add(PerformanceNameLabel);
-		NewPerformanceDial.add(PerformanceName);
-		NewPerformanceDial.add(DateTime);
-		NewPerformanceDial.add(DateTimeLabel);
-		NewPerformanceDial.add(Save);
-		NewPerformanceDial.add(Cancel);
-
-		this.add(NewPerformanceDial);
-		this.setSize(800, 400);
-		this.setLocationRelativeTo(parent);
-		this.setVisible(true);
-
+			e.printStackTrace();
+			
+		}
+		
+		onSave(this::save);
+		
+		show();
+		
 	}
-
+	
+	private boolean save ( Map<EntityField, String> values ) {
+		
+		String performanceName = values.get(PERFORMANCE_NAME);
+		String date = values.get(PERFORMANCE_DATE);
+		
+		if ( performanceName.isBlank() ) {
+			
+			Prompt.error(form, "Please do not leave Performance Name Empty");
+			
+			return false;
+			
+		}
+		
+		if ( date.isBlank() ) {
+			
+			Prompt.error(form, "Please do not leave Date Empty");
+			
+			return false;
+			
+		}
+		
+		try {
+			
+			LocalDateTime.parse(date, DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a"));
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(form, "Please format date as MM/dd/yyyy hh:mm AM/PM");
+			
+			return false;
+			
+		}
+		
+		File performances = new File(new File(Globals.ProductionsFolder, productionName), "Performances");
+		
+		try {
+			
+			DatabaseCore.checkForSameLine(performances, performanceName + ", " + date);
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(form, "Performance already Exists");
+			
+			return false;
+			
+		}
+		
+		try {
+			
+			DatabaseCore.writeToDatabase(performances, performanceName + ", " + date);
+			ProductionsModule.UpdateProductions();
+			ProductionsModule.createPerformance(productionName, performanceName);
+			
+			panel.Update(productionName);
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(form, "Some other error occured");
+			
+			return false;
+			
+		}
+		
+		Main.Router.showDynamicView(ViewConstants.SHOW_VIEW, productionName);
+		
+		return true;
+		
+	}
+	
 }

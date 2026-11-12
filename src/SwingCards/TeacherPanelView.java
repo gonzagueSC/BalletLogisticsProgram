@@ -1,65 +1,52 @@
 package SwingCards;
 
+import Core.ComposedObjects.Screen;
+import Core.Swing.LegacyComponent;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
-import systemSwing.*;
+import systemSwing.AuditLog;
 
-import static util.SwingConstants.*;
-import static util.SwingConstants.BACKBUTTONARCRAD;
-import static util.SwingConstants.BACKBUTTONFONTSIZE;
-import static util.SwingConstants.BACKBUTTONY;
-import static util.SwingConstants.TextColor;
-
-public class TeacherPanelView extends Panel {
-
-	private AuditLog auditLog;
-	private TitleLabel Student;
-
-	public TeacherPanelView() {
-
-		super(false, false, true, true);
-
-		this.setBackground(MainGray.brighter());
-		this.setLayout(null);
-		this.setBounds(0, 200, 1200, 800);
-
+public class TeacherPanelView extends Screen {
+	
+	private final AuditLog auditLog;
+	
+	public TeacherPanelView () {
+		
+		super(null, "");
+		
+		setLeftButton("Back", ButtonStyle.NAVIGATION,
+			   () -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		
 		auditLog = new AuditLog(this);
-		auditLog.setPosition(30, 200);
 		auditLog.setSize(1140, 550);
-		this.add(auditLog);
-
-		Button MainMenu = new Button("Back", (e -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW)), BACKBUTTOND, BACKBUTTONX, BACKBUTTONY,
-				TextColor, BACKBUTTONARCRAD, BACKBUTTONFONTSIZE);
-
-		this.add(MainMenu);
-
-		Student = new TitleLabel("", TITLELABELX, BACKBUTTONY, TITLELABELWIDTH, (int) BACKBUTTOND.getHeight(), BUTTONPANELFONTSIZE * 3, TextColor);
-
-		this.add(Student);
-
-	}
-
-	public void Update(String name) {
-
-		Student.setText(name.split(" ")[0] + " " + name.split(" ")[1]);
-
-		String[] nameSplit = name.split(" ");
-
-		String studentFullName = nameSplit[0] + " " + nameSplit[1];
-
-		String studentBirthDate = nameSplit[2];
-
-		String studentID = StudentsModule.getStudentID(studentFullName, studentBirthDate);
-
-		if (auditLog != null) {
-			auditLog.setStudent(studentID);
-			auditLog.repaint();
+		
+		View body = createBody(new int[]{ 1 }, new int[]{ 1 });
+		
+		try {
+			
+			body.add(new LegacyComponent<>(body, auditLog), 1, 1);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
 		}
-
-		this.revalidate();
-		this.repaint();
-
+		
 	}
-
+	
+	public void Update ( String name ) {
+		
+		String studentFullName = FieldRules.fullName(name);
+		
+		setTitle(studentFullName);
+		
+		auditLog.setStudent(StudentsModule.getStudentID(studentFullName, FieldRules.birthDate(name)));
+		auditLog.repaint();
+		
+	}
+	
 }

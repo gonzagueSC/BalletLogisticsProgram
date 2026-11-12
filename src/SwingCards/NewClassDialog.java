@@ -1,248 +1,158 @@
 package SwingCards;
 
-import java.awt.Dimension;
-import java.awt.Font;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-
-import control.DialogGenerator;
-import control.PromptsService;
-import systemSwing.Button;
-import systemSwing.DropDownMenu;
-import systemSwing.FilterPanel;
-import systemSwing.GeneralLabel;
-import systemSwing.Input;
+import Core.ComposedObjects.Prompt;
+import Core.Swing.Button;
+import Core.Swing.Dialog;
+import Core.Swing.DropdownMenu;
+import Core.Swing.Label;
+import Core.Swing.LegacyComponent;
+import Core.Swing.TextField;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
+import databaseAccess.SchedulesModule;
+import databaseAccess.SystemSettingsModule;
 import systemSwing.MultipleSelectStaticCalendar;
-import systemSwing.TitleLabel;
 
-import static util.SwingConstants.*;
+import javax.swing.*;
+import java.util.Arrays;
 
-import databaseAccess.*;
-
-public class NewClassDialog extends JDialog {
-
-	private String productionName = "";
-	private Button selectRoles;
-	DropDownMenu ProductionName;
-
-	String[] levels = new String[0];
-
-	public NewClassDialog(JFrame parent, SchedulesClasses panel) {
-
-		this.setUndecorated(true);
-		this.setBackground(TransparentBackground);
-		this.setResizable(false);
-		this.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-
-		Button Cancel = new Button("Cancel", (e -> {
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(150, 50), 50, 10, TextColor, 25, ChangeButtonFontSize);
-
-		FilterPanel AssignStudentSelection = new FilterPanel();
-
-		TitleLabel title = new TitleLabel("New Class", 50, 20, 900, 30, 30, TextColor);
-
-		MultipleSelectStaticCalendar calendarSelection = new MultipleSelectStaticCalendar(970, 240);
-		calendarSelection.setLocation(15, 70);
-
-		GeneralLabel ClassNameLabel = new GeneralLabel("Class Name", 50, 320, 425, 30, 25, TextColor);
-		Input ClassName = new Input(50, ClassNameLabel.getY() + 35, 425, 40, 25, TextColor, 50);
-
-		GeneralLabel ClassTimeLabel = new GeneralLabel("Class Start Time - End Time", 525, 320, 425, 30, 25, TextColor);
-		Input ClassTime = new Input(525, ClassTimeLabel.getY() + 35, 425, 40, 25, TextColor, 50);
-		ClassTime.setPlaceholderText("hh:mm AM/PM - hh:mm AM/PM");
-
-		GeneralLabel ClassStudioLabel = new GeneralLabel("Studio:", 50, 440, 425, 30, 25, TextColor);
-		ClassStudioLabel.setHorizontalAlignment(JLabel.LEFT);
-		DropDownMenu ClassStudio = new DropDownMenu(
-				SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.STUDIOS));
-		ClassStudio.SetPos(200, ClassStudioLabel.getY() + 3);
-		ClassStudio.SetDim(275, ClassStudioLabel.getHeight());
-		ClassStudio.setFont(new Font(Font.DIALOG, 0, ClassStudioLabel.getFont().getSize() - 5));
-
-		GeneralLabel ClassTeacherLabel = new GeneralLabel("Teacher:", 525, 440, 425, 30, 25, TextColor);
-		ClassTeacherLabel.setHorizontalAlignment(JLabel.LEFT);
-		DropDownMenu ClassTeacher = new DropDownMenu(
-				SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.TEACHERS));
-		ClassTeacher.SetPos(675, ClassTeacherLabel.getY() + 3);
-		ClassTeacher.SetDim(275, ClassTeacherLabel.getHeight());
-		ClassTeacher.setFont(new Font(Font.DIALOG, 0, ClassTeacherLabel.getFont().getSize() - 5));
-
-		GeneralLabel productionNameLabel = new GeneralLabel("Level:", 50, 510, 425, 30, 25, TextColor);
-		productionNameLabel.setHorizontalAlignment(JLabel.LEFT);
-		Button selectLevels = new Button("Select Levels",
-				(e -> DialogGenerator.createLevelSelectionDialog(this, levels)),
-				new Dimension(275, productionNameLabel.getHeight()), productionNameLabel.getX() + 150,
-				productionNameLabel.getY() + 3, SecondaryPurple, 50, 20);
-
-		Button Save = new Button("Save", (e -> {
-
-			Button btn = (Button) e.getSource();
-			btn.setEnabled(false);
-
-			if (calendarSelection.getSelectedDays().length < 1 || calendarSelection.getSelectedDays()[0].isBlank()) {
-
-				PromptsService.FailurePrompt("Please select Day(s)", this);
-				btn.setEnabled(true);
-				return;
-
+public class NewClassDialog extends Dialog {
+	
+	private static final String TIME_PATTERN = "h:mm a";
+	
+	private String[] levels = new String[0];
+	
+	private final View content;
+	
+	private final Button selectLevels;
+	
+	public NewClassDialog ( JFrame parent, SchedulesClasses panel ) {
+		
+		View newContent = ScheduleLayout.create();
+		
+		super(parent, "New Class", newContent, ScheduleLayout.WIDTH, ScheduleLayout.HEIGHT);
+		
+		content = newContent;
+		
+		MultipleSelectStaticCalendar calendar = new MultipleSelectStaticCalendar(970, 240);
+		
+		TextField className = new TextField(content);
+		
+		TextField classTime = new TextField(content);
+		classTime.setPlaceholder("hh:mm AM/PM - hh:mm AM/PM");
+		
+		DropdownMenu studio = new DropdownMenu(content,
+			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.STUDIOS));
+		
+		DropdownMenu teacher = new DropdownMenu(content,
+			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.TEACHERS));
+		
+		selectLevels = new Button(content, "Select Levels", ButtonStyle.FEATURED);
+		selectLevels.onClick(() -> new LevelSelectionDialog(dialog, levels, this::setLevels));
+		
+		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.onClick(this::close);
+		
+		Button save = new Button(content, "Save", ButtonStyle.NAVIGATION);
+		
+		save.onClick(() -> {
+			
+			save.setEnabled(false);
+			
+			if ( save(calendar, className.getText(), classTime.getText(), studio.getSelected(),
+				   teacher.getSelected()) ) {
+				
+				panel.Update();
+				
+				close();
+				
+				Prompt.success(panel, "Successfully added Classes");
+				
 			}
-
-			if (ClassName.getText().isBlank()) {
-
-				PromptsService.FailurePrompt("Please Add a Name", this);
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			if (!isTimeValid(ClassTime.getText().strip().split("-")[0].strip())) {
-
-				PromptsService.FailurePrompt("Please Format Times as hh:mm AM/PM - hh:mm AM/PM", this);
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			if (!isTimeValid(ClassTime.getText().strip().split("-")[1].strip())) {
-
-				PromptsService.FailurePrompt("Please Format Times as hh:mm AM/PM - hh:mm AM/PM", this);
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			if (ClassStudio.getSelectedItem().toString().isBlank()) {
-
-				PromptsService.FailurePrompt("Please Select a Studio", this);
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			if (ClassTeacher.getSelectedItem().toString().isBlank()) {
-
-				PromptsService.FailurePrompt("Please Select a Teacher", this);
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			if (levels.length == 0) {
-
-				PromptsService.FailurePrompt("Please Select at least one Level", this);
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			boolean esc = false;
-
-			try {
-
-				String levelsString = levels[0];
-
-				for (int i = 1; i < levels.length; i++) {
-
-					levelsString += "|" + levels[i];
-
-				}
-
-				SchedulesModule.addClass(ClassName.getText(), calendarSelection.getSelectedDays(),
-						ClassStudio.getSelectedItem().toString(), ClassTeacher.getSelectedItem().toString(),
-						levelsString, ClassTime.getText().trim().split(" - ")[0],
-						ClassTime.getText().trim().split(" - ")[1]);
-
-			} catch (Exception ex) {
-
-				PromptsService.FailurePrompt(ex.getMessage(), this);
-				esc = true;
-				btn.setEnabled(true);
-				return;
-
-			}
-
-			if (esc) {
-
-				return;
-
-			}
-
-			panel.Update();
-			PromptsService.SuccessPrompt("Successfully added Classes");
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(300, 50), 350, 602, TextColor, 50, 24);
-
-		AssignStudentSelection.setLayout(null);
-		AssignStudentSelection.add(title);
-
-		AssignStudentSelection.add(Save);
-
-		this.add(ClassNameLabel);
-		this.add(ClassName);
-		this.add(ClassTimeLabel);
-		this.add(ClassTime);
-		this.add(ClassStudioLabel);
-		this.add(ClassStudio);
-		this.add(ClassTeacherLabel);
-		this.add(ClassTeacher);
-		this.add(productionNameLabel);
-		this.add(selectLevels);
-		this.add(calendarSelection);
-		this.add(Cancel);
-
-		this.add(AssignStudentSelection);
-		this.setSize(1000, 700);
-		this.setLocationRelativeTo(parent);
-		this.setVisible(true);
-
-	}
-
-	public void setProductionName(String name) {
-
-		this.productionName = name;
-
-	}
-
-	public boolean isTimeValid(String time) {
-
-		DateTimeFormatter format = DateTimeFormatter.ofPattern("h:mm a");
-
-		if (time == null) {
-
-			return false;
-
-		}
-
+			
+			save.setEnabled(true);
+			
+		});
+		
 		try {
-
-			// Attempt to parse the string into a LocalTime object
-			LocalTime.parse(time.trim(), format);
-			return true;
-
-		} catch (Exception e) {
-
-			// If parsing fails, the format is incorrect
-			return false;
-
+			
+			content.add(new Label(content, "New Class", TextRole.HEADING), 2, ScheduleLayout.TITLE_ROW, 2, 1);
+			content.add(new LegacyComponent<>(content, calendar), 1, ScheduleLayout.CALENDAR_ROW, 4, 1);
+			
+			ScheduleLayout.place(content, "Class Name", className, 1, 1);
+			ScheduleLayout.place(content, "Class Start Time - End Time", classTime, 2, 1);
+			ScheduleLayout.place(content, "Studio", studio, 1, 2);
+			ScheduleLayout.place(content, "Teacher", teacher, 2, 2);
+			ScheduleLayout.place(content, "Level", selectLevels, 1, 3);
+			
+			content.add(cancel, 2, ScheduleLayout.BUTTON_ROW);
+			content.add(save, 3, ScheduleLayout.BUTTON_ROW);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
 		}
-
+		
+		show();
+		
 	}
-
-	public void setLevels(String[] arr) {
-
+	
+	private boolean save ( MultipleSelectStaticCalendar calendar, String name, String time, String studio,
+	                       String teacher ) {
+		
+		String[] days = calendar.getSelectedDays();
+		
+		if ( days.length < 1 || days[0].isBlank() ) return fail("Please select Day(s)");
+		
+		if ( name.isBlank() ) return fail("Please Add a Name");
+		
+		String[] times = ScheduleLayout.splitTimes(time);
+		
+		if ( times == null || !FieldRules.isTimeValid(times[0], TIME_PATTERN)
+			   || !FieldRules.isTimeValid(times[1], TIME_PATTERN) ) {
+			
+			return fail("Please Format Times as hh:mm AM/PM - hh:mm AM/PM");
+			
+		}
+		
+		if ( studio.isBlank() ) return fail("Please Select a Studio");
+		
+		if ( teacher.isBlank() ) return fail("Please Select a Teacher");
+		
+		if ( levels.length == 0 ) return fail("Please Select at least one Level");
+		
+		try {
+			
+			SchedulesModule.addClass(name, days, studio, teacher, String.join("|", levels),
+				   time.trim().split(" - ")[0], time.trim().split(" - ")[1]);
+			
+		} catch ( Exception ex ) {
+			
+			return fail(ex.getMessage());
+			
+		}
+		
+		return true;
+		
+	}
+	
+	private boolean fail ( String message ) {
+		
+		Prompt.error(content, message);
+		
+		return false;
+		
+	}
+	
+	public void setLevels ( String[] arr ) {
+		
 		levels = arr;
-
+		
+		selectLevels.setText(arr.length == 0 ? "Select Levels" : String.join(", ", arr));
+		
 	}
-
+	
 }

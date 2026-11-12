@@ -1,183 +1,173 @@
 package SwingCards;
 
-import java.awt.Dimension;
-
-import javax.swing.JPanel;
-
+import Core.ComposedObjects.Screen;
+import Core.Swing.Button;
+import Core.Swing.Label;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
 import control.DialogGenerator;
 import control.Main;
-import swingConstants.*;
-import systemSwing.Button;
-import systemSwing.TitleLabel;
+import databaseAccess.StudentsModule;
+import swingConstants.ViewConstants;
 
-import databaseAccess.*;
+public class StudentRepertoryView extends Screen {
+	
+	private static final int COLUMNS = 3;
+	private static final int ROWS = 5;
+	private static final int PAGE_TOTAL = COLUMNS * ROWS;
 
-import static util.SwingConstants.*;
-
-public class StudentRepertoryView extends JPanel {
-
-	TitleLabel title;
-	TitleLabel SortBy;
-	Button MainMenu;
-	Button Next;
-	Button Back;
-	Button Filters;
-	Button SortByFirstName;
-	Button SortByLastName;
-	Button SortByAge;
-	Button SortByDateJoined;
-
-	public StudentRepertoryView() {
-
-		this.setBackground(MainGray);
-		title = new TitleLabel("Student Directory", 100, 25, 1000, 100, 70, TextColor);
-
-		SortBy = new TitleLabel("Sort By:", 400, 150, 100, 40, 20, TextColor);
-
-		MainMenu = new Button("Back", (e -> Main.Router.showView(ViewConstants.ADMIN_VIEW)), ChangeButtonD, 30, 30, TextColor,
-				ChangeButtonArcRad, ChangeButtonFontSize);
-
-		Filters = new Button("Filter", null, new Dimension(100, 40), 50, 150, ConfirmButtonColor, 30, 20);
-
-		SortByFirstName = new Button("First Name", null, new Dimension(155, 40), 500, 150, ConfirmButtonColor, 30, 20);
-		SortByLastName = new Button("Last Name", null, new Dimension(155, 40), 665, 150, ConfirmButtonColor, 30, 20);
-		SortByAge = new Button("Age", null, new Dimension(155, 40), 830, 150, ConfirmButtonColor, 30, 20);
-		SortByDateJoined = new Button("Date Joined", null, new Dimension(155, 40), 995, 150, ConfirmButtonColor, 30,
-				20);
-
-		this.setLayout(null);
-
-		this.add(Filters);
-
-		this.add(MainMenu);
-		this.add(title);
-		this.add(SortBy);
-		this.add(SortByFirstName);
-		this.add(SortByDateJoined);
-		this.add(SortByAge);
-		this.add(SortByLastName);
-
-		this.revalidate();
-		this.repaint();
-
+	private static final int SORT_FIRST_NAME = 2;
+	private static final int SORT_LAST_NAME = 3;
+	private static final int SORT_DATE_JOINED = 5;
+	private static final int SORT_AGE = 7;
+	
+	private static final int[] SORT_INDEXES = { SORT_FIRST_NAME, SORT_LAST_NAME, SORT_AGE, SORT_DATE_JOINED };
+	private static final String[] SORT_NAMES = { "First Name", "Last Name", "Age", "Date Joined" };
+	
+	private final View grid;
+	
+	private final Button filterButton;
+	
+	private final Button[] sortButtons = new Button[SORT_INDEXES.length];
+	
+	private final Button previous;
+	
+	private final Button next;
+	
+	public StudentRepertoryView () {
+		
+		super(null, "Student Directory");
+		
+		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
+		
+		View body = createBody(new int[]{ 1 }, new int[]{ 1, 8, 1 });
+		body.setPadding(0, 2);
+		
+		View toolbar = new View(body, new int[]{ 2, 3, 2, 3, 3, 3, 3 }, new int[]{ 1 });
+		toolbar.setPadding(0, 1);
+		
+		filterButton = new Button(toolbar, "Filter", ButtonStyle.CONFIRM);
+		
+		grid = new View(body, ones(COLUMNS), ones(ROWS));
+		grid.setPadding(0, 2);
+		
+		View navigation = new View(body, new int[]{ 1, 6, 1 }, new int[]{ 1 });
+		navigation.setPadding(0, 0);
+		
+		previous = new Button(navigation, "←", ButtonStyle.CONFIRM);
+		previous.setTextRole(TextRole.HEADING);
+		
+		next = new Button(navigation, "→", ButtonStyle.CONFIRM);
+		next.setTextRole(TextRole.HEADING);
+		
+		try {
+			
+			toolbar.add(filterButton, 1, 1);
+			toolbar.add(new Label(toolbar, "Sort By:", TextRole.BODY), 3, 1);
+			
+			for ( int i = 0; i < SORT_INDEXES.length; i++ ) {
+				
+				sortButtons[i] = new Button(toolbar, SORT_NAMES[i], ButtonStyle.CONFIRM);
+				
+				toolbar.add(sortButtons[i], 4 + i, 1);
+				
+			}
+			
+			navigation.add(previous, 1, 1);
+			navigation.add(next, 3, 1);
+			
+			body.add(toolbar, 1, 1);
+			body.add(grid, 1, 2);
+			body.add(navigation, 1, 3);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
 	}
-
-	public void Update(int page, String[] filters) {
-
+	
+	public void Update ( int page, String[] filters ) {
+		
 		String[] allStudents = StudentsModule.getAllStudentNames(filters);
-
-		this.removeAll();
-
-		SortByFirstName = new Button("First Name", null, new Dimension(155, 40), 500, 150,
-				(filters[2] == null) ? ConfirmButtonColor : ConfirmButtonColor.darker(), 30, 20);
-		SortByLastName = new Button("Last Name", null, new Dimension(155, 40), 665, 150,
-				(filters[3] == null) ? ConfirmButtonColor : ConfirmButtonColor.darker(), 30, 20);
-		SortByAge = new Button("Age", null, new Dimension(155, 40), 830, 150,
-				(filters[7] == null) ? ConfirmButtonColor : ConfirmButtonColor.darker(), 30, 20);
-		SortByDateJoined = new Button("Date Joined", null, new Dimension(155, 40), 995, 150,
-				(filters[5] == null) ? ConfirmButtonColor : ConfirmButtonColor.darker(), 30, 20);
-
-		Filters = new Button("Filter", null, new Dimension(100, 40), 50, 150, ConfirmButtonColor, 30, 20);
-		Filters.addActionListener(e -> DialogGenerator.createFilterFrame(page, filters));
-
-		if (page * PageTotal > allStudents.length)
-			Main.Router.showStudentDirectoryView(page - 1, filters);
-
-		if (allStudents.length > PageTotal * (page + 1)) {
-
-			Next = new Button("→", (e -> Main.Router.showStudentDirectoryView(page + 1, filters)), ChangeButtonD,
-					CoreVariables.SCREENWIDTH - MarginX - ChangeButtonD.width, 670, ConfirmButtonColor, ChangeButtonArcRad,
-					ChangeButtonFontSize);
-			this.add(Next);
-
+		
+		filterButton.onClick(() -> DialogGenerator.createFilterFrame(page, filters));
+		
+		for ( int i = 0; i < SORT_INDEXES.length; i++ ) {
+			
+			int sortIndex = SORT_INDEXES[i];
+			
+			Button sort = sortButtons[i];
+			
+			if ( filters[sortIndex] == null ) {
+				sort.setStyle(ButtonStyle.CONFIRM);
+			} else {
+				sort.setColor(ButtonStyle.CONFIRM.background.darker());
+			}
+			
+			sort.onClick(() -> toggleSort(page, filters, sortIndex));
+			
 		}
-
-		if (page != 0) {
-
-			Back = new Button("←", (e -> Main.Router.showStudentDirectoryView(page - 1, filters)), ChangeButtonD, MarginX, 670,
-					ConfirmButtonColor, ChangeButtonArcRad, ChangeButtonFontSize);
-			this.add(Back);
-
+		
+		if ( page * PAGE_TOTAL > allStudents.length ) Main.Router.showStudentDirectoryView(page - 1, filters);
+		
+		next.setVisible(allStudents.length > PAGE_TOTAL * (page + 1));
+		next.onClick(() -> Main.Router.showStudentDirectoryView(page + 1, filters));
+		
+		previous.setVisible(page != 0);
+		previous.onClick(() -> Main.Router.showStudentDirectoryView(page - 1, filters));
+		
+		grid.clear();
+		
+		try {
+			
+			for ( int i = PAGE_TOTAL * page; i < PAGE_TOTAL * (page + 1) && i < allStudents.length; i++ ) {
+				
+				String student = allStudents[i];
+				
+				Button studentButton = new Button(grid, FieldRules.fullName(student), ButtonStyle.MENU);
+				studentButton.onClick(() -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW,
+					   student));
+				
+				int slot = i - PAGE_TOTAL * page;
+				
+				grid.add(studentButton, slot % COLUMNS + 1, slot / COLUMNS + 1);
+				
+			}
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
 		}
-
-		for (int i = PageTotal * (page); i < PageTotal * (page + 1) && i < allStudents.length; i++) {
-
-			int finalI = i;
-
-			int ButtonWidth = (((CoreVariables.SCREENWIDTH - 2 * MarginX) + PaddingX) / Columns) - PaddingX;
-			int ButtonHeight = (((CoreVariables.SCREENHEIGHT - MarginY - StartY) + PaddingY) / Rows) - PaddingY;
-
-			Button Student = new Button(allStudents[finalI].split(" ")[0] + " " + allStudents[finalI].split(" ")[1],
-					(e -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW, allStudents[finalI])),
-					new Dimension(ButtonWidth, ButtonHeight), MarginX + ((i) % Columns) * (ButtonWidth + PaddingX),
-					StartY + ((ButtonHeight + PaddingY) * ((i / Columns) - page * Rows)), TerciaryColor, StudentArcRad,
-					ChangeButtonFontSize);
-			this.add(Student);
-
-		}
-
-		SortByFirstName.addActionListener(e -> {
-			String filter[] = filters.clone();
-			filters[3] = null;
-			filters[5] = null;
-			filters[7] = null;
-			if ((filters[2] == null) || !filters[2].equals("Yes")) {
-				filters[2] = "Yes";
-
-			} else {
-				filters[2] = null;
-			}
-			Main.Router.showStudentDirectoryView(page, filters);
-		});
-		SortByLastName.addActionListener(e -> {
-			String filter[] = filters.clone();
-			filters[2] = null;
-			filters[5] = null;
-			filters[7] = null;
-			if ((filters[3] == null) || !filters[3].equals("Yes")) {
-				filters[3] = "Yes";
-			} else {
-				filters[3] = null;
-			}
-			Main.Router.showStudentDirectoryView(page, filters);
-		});
-		SortByAge.addActionListener(e -> {
-			String filter[] = filters.clone();
-			filters[2] = null;
-			filters[5] = null;
-			filters[3] = null;
-			if ((filters[7] == null) || !filters[7].equals("Yes")) {
-				filters[7] = "Yes";
-			} else {
-				filters[7] = null;
-			}
-			Main.Router.showStudentDirectoryView(page, filters);
-		});
-		SortByDateJoined.addActionListener(e -> {
-			String filter[] = filters.clone();
-			filters[3] = null;
-			filters[2] = null;
-			filters[7] = null;
-			if ((filters[5] == null) || !filters[5].equals("Yes")) {
-				filters[5] = "Yes";
-			} else {
-				filters[5] = null;
-			}
-			Main.Router.showStudentDirectoryView(page, filters);
-		});
-
-		this.add(Filters);
-
-		this.add(MainMenu);
-		this.add(title);
-		this.add(SortBy);
-		this.add(SortByFirstName);
-		this.add(SortByDateJoined);
-		this.add(SortByAge);
-		this.add(SortByLastName);
-
-		this.repaint();
-
+		
 	}
-
+	
+	private static int[] ones ( int length ) {
+		
+		int[] weights = new int[length];
+		
+		java.util.Arrays.fill(weights, 1);
+		
+		return weights;
+		
+	}
+	
+	private static void toggleSort ( int page, String[] filters, int sortIndex ) {
+		
+		for ( int other : SORT_INDEXES ) {
+			
+			if ( other != sortIndex ) filters[other] = null;
+			
+		}
+		
+		filters[sortIndex] = ((filters[sortIndex] == null) || !filters[sortIndex].equals("Yes")) ? "Yes" : null;
+		
+		Main.Router.showStudentDirectoryView(page, filters);
+		
+	}
+	
 }

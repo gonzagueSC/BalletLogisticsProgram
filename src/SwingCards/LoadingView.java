@@ -1,22 +1,29 @@
 package SwingCards;
 
-import static util.SwingConstants.*;
+import Core.Swing.Label;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme;
+import Core.Utilities.Theme.TextRole;
 
-import swingConstants.*;
-import systemSwing.*;
-
-public class LoadingView extends Panel {
-
-	public LoadingView() {
-
-		TitleLabel title = new TitleLabel("Loading...", 0, 0, CoreVariables.SCREENWIDTH, CoreVariables.SCREENHEIGHT,
-				TITLELABELFONTSIZE, TextColor);
+public class LoadingView extends View {
+	
+	public LoadingView () {
 		
-		this.add(title);
+		super(null, new int[]{ 1 }, new int[]{ 1, 1, 1 });
 		
-		this.revalidate();
-		this.repaint();
-
+		this.setFill(Theme.BACKGROUND);
+		
+		try {
+			
+			this.add(new Label(this, "Loading...", TextRole.TITLE), 1, 2);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
 	}
-
+	
 }

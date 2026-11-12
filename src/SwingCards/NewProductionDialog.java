@@ -1,103 +1,85 @@
 package SwingCards;
 
-import java.awt.Dimension;
-
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-
+import Core.ComposedObjects.FormDialog;
+import Core.ComposedObjects.Prompt;
+import Core.Swing.TextField;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
 import control.Main;
-import control.PromptsService;
+import databaseAccess.ProductionsModule;
 import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.FilterPanel;
-import systemSwing.Input;
-import systemSwing.TitleLabel;
-import static util.SwingConstants.*;
 
-import databaseAccess.*;
+import javax.swing.*;
+import java.util.Map;
 
-public class NewProductionDialog extends JDialog {
-
-	public NewProductionDialog(JFrame parent) {
-
-		super(parent, "", true);
-
-		this.setUndecorated(true);
-		this.setBackground(TransparentBackground);
-		this.getContentPane().setBackground(MainPurple);
-		this.setUndecorated(true);
-		this.setResizable(false);
-		this.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-
-		FilterPanel newProductionDial = new FilterPanel();
-
-		TitleLabel title = new TitleLabel("New Production", 50, 20, 700, 30, 30, TextColor);
-
-		TitleLabel ProductionNameLabel = new TitleLabel("Production Name", 75, 100, 650, 30, 20, TextColor);
-		Input ProductionName = new Input(75, 130, 650, 30, 20, TextColor, 15);
-
-		TitleLabel EndDateLabel = new TitleLabel("Production End", 75, 170, 650, 30, 20, TextColor);
-		Input EndDate = new Input(75, 200, 650, 30, 20, TextColor, 15);
-		EndDate.setPlaceholderText("MM/dd/yyyy");
-
-		Button Cancel = new Button("Cancel", (e -> {
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-		}), new Dimension(150, 50), 50, 10, TextColor, 25, ChangeButtonFontSize);
-
-		Button Save = new Button("Save", (e -> {
-
-			String consoleData = ProductionName.getText();
-
-			if (consoleData.isBlank()) {
-				PromptsService.FailurePrompt("Please do not leave Production Name Empty", this);
-				return;
-			}
-			try {
-
-				ProductionsModule.checkForShow(consoleData);
-
-			} catch (Exception ex) {
-
-				PromptsService.FailurePrompt("Production already Exists", this);
-				return;
-
-			}
-
-			try {
-
-				ProductionsModule.createProduction(ProductionName.getText(), EndDate.getText());
-
-			} catch (Exception ex) {
-
-				PromptsService.FailurePrompt("Please format date as: MM/dd/yyyy", this);
-				return;
-
-			}
-
-			this.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			this.dispose();
-
-			Main.Router.showDynamicView(ViewConstants.SHOW_DIRECTORY_VIEW);
-		}), new Dimension(300, 50), 250, 305, TextColor, 50, 24);
-
-		newProductionDial.setLayout(null);
-		newProductionDial.add(title);
-
-		newProductionDial.add(ProductionNameLabel);
-		newProductionDial.add(ProductionName);
-		newProductionDial.add(EndDateLabel);
-		newProductionDial.add(EndDate);
-		newProductionDial.add(Save);
-		newProductionDial.add(Cancel);
-
-		this.add(newProductionDial);
-		this.setSize(800, 400);
-		this.setLocationRelativeTo(parent);
-		this.setVisible(true);
-
+public class NewProductionDialog extends FormDialog {
+	
+	private static final EntityField PRODUCTION_NAME = FieldRules.text("Production Name");
+	private static final EntityField END_DATE = FieldRules.text("Production End");
+	
+	public NewProductionDialog ( JFrame parent ) {
+		
+		super(parent, "New Production", 2, 1, DEFAULT_WIDTH, SMALL_HEIGHT);
+		
+		try {
+			
+			form.addField(PRODUCTION_NAME);
+			form.addField(END_DATE);
+			
+			((TextField) form.getInput(END_DATE)).setPlaceholder("MM/dd/yyyy");
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		onSave(this::save);
+		
+		show();
+		
 	}
-
+	
+	private boolean save ( Map<EntityField, String> values ) {
+		
+		String productionName = values.get(PRODUCTION_NAME);
+		
+		if ( productionName.isBlank() ) {
+			
+			Prompt.error(form, "Please do not leave Production Name Empty");
+			
+			return false;
+			
+		}
+		
+		try {
+			
+			ProductionsModule.checkForShow(productionName);
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(form, "Production already Exists");
+			
+			return false;
+			
+		}
+		
+		try {
+			
+			ProductionsModule.createProduction(productionName, values.get(END_DATE));
+			
+		} catch ( Exception ex ) {
+			
+			Prompt.error(form, "Please format date as: MM/dd/yyyy");
+			
+			return false;
+			
+		}
+		
+		Main.Router.showDynamicView(ViewConstants.SHOW_DIRECTORY_VIEW);
+		
+		return true;
+		
+	}
+	
 }

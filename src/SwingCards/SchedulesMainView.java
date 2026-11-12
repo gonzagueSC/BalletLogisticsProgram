@@ -1,143 +1,106 @@
 package SwingCards;
 
-import static util.SwingConstants.*;
-
-import java.awt.Dimension;
-
-import javax.swing.JPanel;
-
+import Core.ComposedObjects.Screen;
+import Core.ComposedObjects.TabBar;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.TitleLabel;
 
-public class SchedulesMainView extends JPanel {
-
-	private TitleLabel title;
-	private Button MainMenu;
-	private Button sortByUpcoming;
-	private Button sortByPast;
-	private Button ClassesTab;
-	private Button RehearsalsTab;
-	private Button GeneralTab;
-	private SchedulesClasses ClassesPanel;
-	private SchedulesRehearsals SchedulesRehearsalsPanel;
-	private SchedulesGeneral SchedulesGeneralPanel;
-	private boolean Classes = true;
-	private boolean Rehearsals = false;
-	private boolean General = false;
-
-	public SchedulesMainView() {
-
-		this.setLayout(null);
-		this.setBackground(MainGray);
-		title = new TitleLabel("Schedule Center", TITLELABELX, TITLELABELY, TITLELABELWIDTH, TITLELABELHEIGHT,
-				TITLELABELFONTSIZE, TextColor);
-		MainMenu = new Button("Back", (e -> Main.Router.showView(ViewConstants.ADMIN_VIEW)), ChangeButtonD, LeftChangeButtonX, ChangeButtonY,
-				TextColor, ChangeButtonArcRad, ChangeButtonFontSize);
-		ClassesTab = new Button("Classes", (e -> Update(1)), new Dimension(TABWIDTH, TABHEIGHT),
-				TABSTARTX, TABY, (Classes) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter(),
-				TABARCRAD, TABFONTSIZE);
-		RehearsalsTab = new Button("Rehearsals", (e -> Update(2)), new Dimension(TABWIDTH, TABHEIGHT),
-				TABSTARTX + (TABWIDTH + TABGAP) * 1, TABY,
-				(Rehearsals) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter(), TABARCRAD,
-				TABFONTSIZE);
-		GeneralTab = new Button("General", (e -> Update(3)), new Dimension(TABWIDTH, TABHEIGHT),
-				TABSTARTX + (TABWIDTH + TABGAP) * 2, TABY,
-				(General) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter(), TABARCRAD, TABFONTSIZE);
-
-		this.add(title);
-		this.add(MainMenu);
-		this.add(RehearsalsTab);
-		this.add(GeneralTab);
-		this.add(ClassesTab);
-
-		this.repaint();
-
-	}
-
-	public void Update(int tab) {
-
-		Classes = false;
-		Rehearsals = false;
-		General = false;
-
-		switch (tab) {
-
-		case 1:
-			Classes = true;
-			break;
-
-		case 2:
-			Rehearsals = true;
-			break;
-
-		case 3:
-			General = true;
-			break;
-
+public class SchedulesMainView extends Screen {
+	
+	private static final int CLASSES = 1;
+	private static final int REHEARSALS = 2;
+	private static final int GENERAL = 3;
+	
+	private final View body;
+	
+	private final TabBar tabs;
+	
+	private SchedulesClasses classesPanel;
+	private SchedulesRehearsals rehearsalsPanel;
+	private SchedulesGeneral generalPanel;
+	
+	private int currentTab = CLASSES;
+	
+	public SchedulesMainView () {
+		
+		super(null, "Schedule Center");
+		
+		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
+		
+		body = createBody(new int[]{ 3, 2 }, new int[]{ 1, 6 });
+		body.setPadding(0, 2);
+		
+		tabs = new TabBar(body, new String[]{ "Classes", "Rehearsals", "General" }, index -> Update(index + 1));
+		
+		try {
+			
+			body.add(tabs, 1, 1);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
 		}
 		
-		this.Update();
-
 	}
-
-	public void Update() {
-
-		if (Classes) {
-
-			if (ClassesPanel == null)
-				ClassesPanel = new SchedulesClasses(this);
-			ClassesPanel.Update();
-			ClassesPanel.setVisible(true);
-			this.add(ClassesPanel);
-			this.setComponentZOrder(ClassesPanel, 0);
-
-		} else if (ClassesPanel != null && ClassesPanel.isVisible()) {
-
-			this.remove(ClassesPanel);
-			ClassesPanel.setVisible(false);
-
-		}
-
-		if (Rehearsals) {
-
-			if (SchedulesRehearsalsPanel == null)
-				SchedulesRehearsalsPanel = new SchedulesRehearsals(this);
-			SchedulesRehearsalsPanel.Update();
-			SchedulesRehearsalsPanel.setVisible(true);
-			this.add(SchedulesRehearsalsPanel);
-			this.setComponentZOrder(SchedulesRehearsalsPanel, 0);
-
-		} else if (SchedulesRehearsalsPanel != null && SchedulesRehearsalsPanel.isVisible()) {
-
-			this.remove(SchedulesRehearsalsPanel);
-			SchedulesRehearsalsPanel.setVisible(false);
-
-		}
-
-		if (General) {
-
-			if (SchedulesGeneralPanel == null)
-				SchedulesGeneralPanel = new SchedulesGeneral();
-			SchedulesGeneralPanel.setVisible(true);
-			this.add(SchedulesGeneralPanel);
-			this.setComponentZOrder(SchedulesGeneralPanel, 0);
-
-		} else if (SchedulesGeneralPanel != null && SchedulesGeneralPanel.isVisible()) {
-
-			this.remove(SchedulesGeneralPanel);
-			SchedulesGeneralPanel.setVisible(false);
-
-		}
-
-		ClassesTab.setBackground((Classes) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter());
-		RehearsalsTab.setBackground((Rehearsals) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter());
-		GeneralTab.setBackground((General) ? SecondaryPurple.brighter().darker() : SecondaryPurple.brighter());
-
-		this.revalidate();
-		this.repaint();
-
+	
+	public void Update ( int tab ) {
+		
+		currentTab = tab;
+		
+		Update();
+		
 	}
-
+	
+	public void Update () {
+		
+		tabs.setSelected(currentTab - 1);
+		
+		View panel = switch ( currentTab ) {
+			
+			case REHEARSALS -> {
+				
+				if ( rehearsalsPanel == null ) rehearsalsPanel = new SchedulesRehearsals(body);
+				
+				rehearsalsPanel.Update();
+				
+				yield rehearsalsPanel;
+				
+			}
+			
+			case GENERAL -> {
+				
+				if ( generalPanel == null ) generalPanel = new SchedulesGeneral(body);
+				
+				yield generalPanel;
+				
+			}
+			
+			default -> {
+				
+				if ( classesPanel == null ) classesPanel = new SchedulesClasses(body);
+				
+				classesPanel.Update();
+				
+				yield classesPanel;
+				
+			}
+			
+		};
+		
+		try {
+			
+			body.add(panel, 1, 2, 2, 1);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+	}
+	
 }

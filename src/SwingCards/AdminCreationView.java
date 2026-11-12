@@ -1,51 +1,45 @@
 package SwingCards;
 
-import javax.swing.JPanel;
-
+import Core.ComposedObjects.Form;
+import Core.ComposedObjects.Screen;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import databaseAccess.*;
-import swingConstants.*;
-import systemSwing.*;
+import databaseAccess.LogInModule;
+import swingConstants.ViewConstants;
 
-import static util.SwingConstants.*;
+import static Core.Utilities.DataConstants.PASSWORD;
+import static Core.Utilities.DataConstants.USERNAME;
 
-public class AdminCreationView extends JPanel {
-
-	public AdminCreationView() {
-
-		this.setBackground(MainGray);
-
-		TitleLabel title = new TitleLabel("New Admin", TITLELABELX, TITLELABELY, TITLELABELWIDTH, TITLELABELHEIGHT,
-				TITLELABELFONTSIZE, TextColor);
-
-		TitleLabel nameExp = new TitleLabel("Username", LOGINSIGNUPX, LOGINSIGNUPTOPLABELY, LOGINSIGNUPWIDTH,
-				LOGINSIGNUPLABELHEIGHT, LOGINSIGNUPLABELFONTSIZE, TextColor);
-
-		Input Name = new Input(LOGINSIGNUPX, LOGINSIGNUPTOPINPUTY, LOGINSIGNUPWIDTH, LOGINSIGNUPINPUTHEIGHT,
-				LOGINSIGNUPINPUTFONTSIZE, TextColor, LOGINSIGNUPINPUTARCRAD);
-
-		TitleLabel PasswordExp = new TitleLabel("Password", LOGINSIGNUPX, LOGINSIGNUPBOTTOMLABELY, LOGINSIGNUPWIDTH,
-				LOGINSIGNUPLABELHEIGHT, LOGINSIGNUPLABELFONTSIZE, TextColor);
-
-		Input Password = new Input(LOGINSIGNUPX, LOGINSIGNUPBOTTOMINPUTY, LOGINSIGNUPWIDTH, LOGINSIGNUPINPUTHEIGHT,
-				LOGINSIGNUPINPUTFONTSIZE, TextColor, LOGINSIGNUPINPUTARCRAD);
-		Button OpenAdmin = new Button("Create Account", (e -> LogInModule.createAdmin(Name.getText(), Password.getText())), ConfirmButtonD, ConfirmButtonX, ConfirmButtonY,
-				ConfirmButtonColor, ConfirmButtonArcRad, ConfirmButtonFontSize);
-
-		Button MainMenu = new Button("Back", (e -> Main.Router.showDynamicView(ViewConstants.ADMIN_MANAGER_VIEW)), BACKBUTTOND, BACKBUTTONX, BACKBUTTONY,
-				TextColor, BACKBUTTONARCRAD, BACKBUTTONFONTSIZE);
-
-		this.setLayout(null);
-		this.add(title);
-		this.add(Name);
-		this.add(Password);
-		this.add(OpenAdmin);
-		this.add(MainMenu);
-		this.add(nameExp);
-		this.add(PasswordExp);
-		this.revalidate();
-		this.repaint();
-
+public class AdminCreationView extends Screen {
+	
+	public AdminCreationView () {
+		
+		super(null, "New Admin");
+		
+		setLeftButton("Back", ButtonStyle.NAVIGATION,
+			   () -> Main.Router.showDynamicView(ViewConstants.ADMIN_MANAGER_VIEW));
+		
+		try {
+			
+			Form form = new Form(this, "", 2, 1);
+			
+			form.setRequireFields(false);
+			form.addField(USERNAME, "Username", null);
+			form.addField(PASSWORD, "Password", null);
+			
+			form.changeSaveButtonText("Create Account");
+			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
+			form.onSubmit(values -> LogInModule.createAdmin(values.get(USERNAME), values.get(PASSWORD)));
+			
+			setBody(form);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
 	}
-
+	
 }

@@ -1,53 +1,44 @@
 package SwingCards;
 
-import javax.swing.JPanel;
-
+import Core.ComposedObjects.MenuGrid;
+import Core.ComposedObjects.Screen;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import swingConstants.ViewConstants;
-import systemSwing.Button;
-import systemSwing.TitleLabel;
-import static util.SwingConstants.*;
 
-public class SystemSettingsView extends JPanel {
-
-	public SystemSettingsView() {
-
-		this.setBackground(MainGray);
-		this.setSize(1200, 800);
-		this.setLayout(null);
-		this.setVisible(true);
-
-		TitleLabel title = new TitleLabel("System Settings", TITLELABELX, TITLELABELY, TITLELABELWIDTH,
-				TITLELABELHEIGHT, TITLELABELFONTSIZE, TextColor);
-		Button Levels = new Button("Manage Levels",
-				(e -> Main.Router.showDynamicView(ViewConstants.LEVEL_MANAGER_VIEW)), BUTTONPANELBUTTONDIM,
-				BUTTONPANELLEFTX, BUTTONFORM1STARTY, TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Button Studios = new Button("Manage Studios",
-				(e -> Main.Router.showDynamicView(ViewConstants.STUDIO_MANAGER_VIEW)), BUTTONPANELBUTTONDIM,
-				BUTTONPANELRIGHTX, BUTTONFORM1STARTY, TerciaryColor, BUTTONPANELARCRAD, BUTTONPANELFONTSIZE);
-		Button Admins = new Button("Admin Directory",
-				(e -> Main.Router.showDynamicView(ViewConstants.ADMIN_MANAGER_VIEW)), BUTTONPANELBUTTONDIM,
-				BUTTONPANELLEFTX, BUTTONFORM1STARTY + BUTTONFORM1GAP * 1, TerciaryColor, BUTTONPANELARCRAD,
-				BUTTONPANELFONTSIZE);
-		Button Teachers = new Button("Manage Teachers",
-				(e -> Main.Router.showDynamicView(ViewConstants.TEACHER_MANAGER_VIEW)), BUTTONPANELBUTTONDIM,
-				BUTTONPANELRIGHTX, BUTTONFORM1STARTY + BUTTONFORM1GAP * 1, TerciaryColor, BUTTONPANELARCRAD,
-				BUTTONPANELFONTSIZE);
-		Button MainMenu = new Button("Back", (e -> Main.Router.showView(ViewConstants.ADMIN_VIEW)), ChangeButtonD,
-				LeftChangeButtonX, ChangeButtonY, TextColor, ChangeButtonArcRad, ChangeButtonFontSize);
-
-		this.setLayout(null);
-		this.add(title);
-		this.add(Levels);
-		this.add(Studios);
-		this.add(Admins);
-		this.add(Teachers);
-		// this.add(AddNewAdmin);
-		this.add(MainMenu);
-
-		this.revalidate();
-		this.repaint();
-
+public class SystemSettingsView extends Screen {
+	
+	public SystemSettingsView () {
+		
+		super(null, "System Settings");
+		
+		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
+		
+		MenuGrid menu = new MenuGrid(this, 2, 3);
+		
+		try {
+			
+			menu.addButton("Manage Levels", ButtonStyle.MENU,
+				   () -> Main.Router.showDynamicView(ViewConstants.LEVEL_MANAGER_VIEW));
+			
+			menu.addButton("Manage Studios", ButtonStyle.MENU,
+				   () -> Main.Router.showDynamicView(ViewConstants.STUDIO_MANAGER_VIEW));
+			
+			menu.addButton("Admin Directory", ButtonStyle.MENU,
+				   () -> Main.Router.showDynamicView(ViewConstants.ADMIN_MANAGER_VIEW));
+			
+			menu.addButton("Manage Teachers", ButtonStyle.MENU,
+				   () -> Main.Router.showDynamicView(ViewConstants.TEACHER_MANAGER_VIEW));
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+		setBody(menu);
+		
 	}
-
+	
 }

@@ -1,111 +1,94 @@
 package SwingCards;
 
-import systemSwing.*;
-
-import java.time.LocalDateTime;
-import java.time.temporal.*;
-
+import Core.ComposedObjects.Screen;
+import Core.Swing.LegacyComponent;
+import Core.Swing.View;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
+import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
+import systemSwing.AttendanceGraph;
+import systemSwing.DataWindow;
 
-import static util.SwingConstants.*;
-import static util.SwingConstants.LOGINSIGNUPLABELFONTSIZE;
-import static util.SwingConstants.TITLELABELWIDTH;
-
-public class AdminAttendanceDataView extends Panel {
-
-	private String currentDay;
+public class AdminAttendanceDataView extends Screen {
+	
+	private final View body;
+	
 	private AttendanceGraph attendanceGraph;
+	
 	private DataWindow statsWindow;
-	private TitleLabel Student;
-
-	public AdminAttendanceDataView() {
-
-		super(false, false, true, true);
-
-		this.setBackground(MainGray.brighter());
-		this.setLayout(null);
-		this.setBounds(0, 200, 1200, 800);
+	
+	public AdminAttendanceDataView () {
 		
-		Button MainMenu = new Button("Back", (e -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW)), BACKBUTTOND, BACKBUTTONX, BACKBUTTONY,
-				TextColor, BACKBUTTONARCRAD, BACKBUTTONFONTSIZE);
+		super(null, "");
 		
-		this.add(MainMenu);
-
-		Student = new TitleLabel("", TITLELABELX, BACKBUTTONY, TITLELABELWIDTH, (int) BACKBUTTOND.getHeight(), BUTTONPANELFONTSIZE * 3, TextColor);
-
-		this.add(Student);
-
+		setLeftButton("Back", ButtonStyle.NAVIGATION,
+			   () -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		
+		body = createBody(new int[]{ 770, 300 }, new int[]{ 1 });
+		
 	}
-
-	public void Update(String ID) {
-
-		Student.setText(databaseAccess.StudentsModule.getStudentDisplayByID(ID));
-
-		if (attendanceGraph != null) {
-
+	
+	public void Update ( String ID ) {
+		
+		setTitle(StudentsModule.getStudentDisplayByID(ID));
+		
+		if ( attendanceGraph == null ) {
+			
+			attendanceGraph = new AttendanceGraph(this);
+			attendanceGraph.setSize(770, 550);
+			
+			attendanceGraph.swapData(ID);
+			
+			place(attendanceGraph, 1);
+			
+		} else {
+			
 			attendanceGraph.swapData(ID);
 			attendanceGraph.repaint();
-
-		} else {
-
-			attendanceGraph = new AttendanceGraph(this);
-			attendanceGraph.swapData(ID);
-			this.UpdateData();
-			attendanceGraph.setPosition(30, 200);
-			attendanceGraph.setSize(770, 550);
-			this.add(attendanceGraph);
-
+			
 		}
-
-		double Hours = attendanceGraph.getTotalHoursOverRange();
-		double ComplianceScore = attendanceGraph.getComplianceScoreOverRange();
-
-		if (statsWindow != null) {
-
-			statsWindow.swapData("Hours", Integer.toString((int)Math.round(Hours)), "Compliance Score",
-					Double.toString(ComplianceScore));
-			statsWindow.repaint();
-
-		} else {
-
-			statsWindow = new DataWindow("Hours", Integer.toString((int)Math.round(Hours)), "Compliance Score",
-					Double.toString(ComplianceScore));
-			statsWindow.setPosition(860, 200);
-			statsWindow.setSize(300, 550);
-			this.add(statsWindow);
-
-		}
-
-		this.revalidate();
-		this.repaint();
-
+		
+		UpdateData();
+		
 	}
-
-	public void UpdateData() {
-
-		double Hours = attendanceGraph.getTotalHoursOverRange();
-		double ComplianceScore = attendanceGraph.getComplianceScoreOverRange();
-
-		if (statsWindow != null) {
-
-			statsWindow.swapData("Hours", Integer.toString((int)Math.round(Hours)), "Compliance Score",
-					Double.toString(ComplianceScore));
-			statsWindow.repaint();
-
-		} else {
-
-			statsWindow = new DataWindow("Hours", Integer.toString((int)Math.round(Hours)), "Compliance Score",
-					Double.toString(ComplianceScore));
-			statsWindow.setPosition(860, 200);
+	
+	public void UpdateData () {
+		
+		if ( attendanceGraph == null ) return;
+		
+		String hours = Integer.toString((int) Math.round(attendanceGraph.getTotalHoursOverRange()));
+		String compliance = Double.toString(attendanceGraph.getComplianceScoreOverRange());
+		
+		if ( statsWindow == null ) {
+			
+			statsWindow = new DataWindow("Hours", hours, "Compliance Score", compliance);
 			statsWindow.setSize(300, 550);
-			this.add(statsWindow);
-
+			
+			place(statsWindow, 2);
+			
+		} else {
+			
+			statsWindow.swapData("Hours", hours, "Compliance Score", compliance);
+			statsWindow.repaint();
+			
 		}
-
-		this.revalidate();
-		this.repaint();
-
+		
 	}
-
+	
+	private void place ( javax.swing.JComponent legacy, int column ) {
+		
+		try {
+			
+			body.add(new LegacyComponent<>(body, legacy), column, 1);
+			
+		} catch ( AppWarning e ) {
+			
+			e.printStackTrace();
+			
+		}
+		
+	}
+	
 }
