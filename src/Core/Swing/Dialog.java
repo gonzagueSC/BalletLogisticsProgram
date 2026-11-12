@@ -1,62 +1,123 @@
 package Core.Swing;
 
+import Core.Utilities.Theme;
+
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-
-import static Core.Utilities.Theme.TRANSPARENT;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
 public class Dialog {
-	
+
+	public static final int DEFAULT_WIDTH = 800;
+	public static final int DEFAULT_HEIGHT = 533;
+
 	protected final JDialog dialog;
-	
-	Timer timer;
-	
-	public Dialog(UIComponent<?> parent, String title, UIComponent<?> content) {
-		
-		Window parentWindow = SwingUtilities.getWindowAncestor(parent.getComponent());
-		
-		this.dialog = new JDialog(parentWindow, title, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
-		
-		this.dialog.setContentPane((Container) content.getComponent());
-		this.dialog.pack();
-		this.dialog.setLocationRelativeTo(parentWindow);
-		
+
+	private Timer timer;
+
+	public Dialog ( UIComponent<?> parent, String title, UIComponent<?> content ) {
+
+		this(findWindow(parent), title, content, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+
+	}
+
+	public Dialog ( UIComponent<?> parent, String title, UIComponent<?> content, int width, int height ) {
+
+		this(findWindow(parent), title, content, width, height);
+
+	}
+
+	public Dialog ( Window owner, String title, UIComponent<?> content, int width, int height ) {
+
+		this.dialog = new JDialog(owner, title, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+
 		stylize();
-	
+
+		content.getComponent().setPreferredSize(new Dimension(width, height));
+
+		this.dialog.setContentPane(content.getComponent());
+		this.dialog.pack();
+		this.dialog.setLocationRelativeTo(owner);
+
+		this.dialog.getRootPane().registerKeyboardAction(e -> close(),
+			   KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+
+	}
+
+	private static Window findWindow ( UIComponent<?> parent ) {
+
+		if ( parent != null ) {
+
+			Window window = SwingUtilities.getWindowAncestor(parent.getComponent());
+
+			if ( window != null ) return window;
+
+		}
+
+		return KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+
 	}
 
 	public void stylize () {
-		
+
 		dialog.setUndecorated(true);
-		dialog.setBackground(TRANSPARENT);
-		dialog.getRootPane().setBackground(TRANSPARENT);
-	
+		dialog.setResizable(false);
+		dialog.setBackground(Theme.TRANSPARENT);
+		dialog.getRootPane().setOpaque(false);
+		dialog.getRootPane().setBackground(Theme.TRANSPARENT);
+
 	}
-	
-	public void show() {
-		
+
+	public JDialog getDialog () {
+
+		return dialog;
+
+	}
+
+	public void show () {
+
 		dialog.setVisible(true);
-		
+
 	}
-	
-	public void setDispose () {
-		
-		ActionListener removePrompt = new ActionListener() {
-			@Override
-			public void actionPerformed( ActionEvent e) {
-				
-				dialog.dispose();
-				
-			}
-		};
-		
-		timer = new Timer(1500, removePrompt);
-		
+
+	public void close () {
+
+		if ( timer != null ) timer.stop();
+
+		dialog.dispose();
+
+	}
+
+	public void closeAfter ( int milliseconds ) {
+
+		timer = new Timer(milliseconds, e -> close());
+
 		timer.setRepeats(false);
 		timer.start();
-	
+
+	}
+
+	public void setDispose () {
+
+		closeAfter(1500);
+
+	}
+
+	public void closeOnClick () {
+
+		MouseAdapter clickOut = new MouseAdapter() {
+			@Override
+			public void mousePressed ( MouseEvent e ) {
+
+				close();
+
+			}
+		};
+
+		dialog.getContentPane().addMouseListener(clickOut);
+
 	}
 
 }

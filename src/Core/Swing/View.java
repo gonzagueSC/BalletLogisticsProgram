@@ -30,6 +30,9 @@ public class View extends UIComponent<JPanel> {
 
 	private double outerPaddingPercent = PADDING_PERCENTAGE;
 	private double gapPercent = BORDER_PADDING;
+	
+	private int fixedOuterPadding = -1;
+	private int fixedGap = -1;
 
 	private Color fill = null;
 	private int cornerRadius = 0;

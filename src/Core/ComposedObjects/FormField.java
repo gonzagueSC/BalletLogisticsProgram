@@ -13,7 +13,7 @@ public class FormField extends View {
 	
 	Label label;
 	TextField textField;
-	StandaloneCheckbox checkbox;
+	Toggle checkbox;
 	
 	public FormField ( UIComponent<?> parent, EntityField field, String value ) throws AppWarning {
 		
@@ -37,7 +37,7 @@ public class FormField extends View {
 			
 		} else {
 		
-			checkbox = new StandaloneCheckbox(this);
+			checkbox = new Toggle(this);
 			
 			this.add(checkbox, 2, 3);
 		
@@ -48,7 +48,7 @@ public class FormField extends View {
 	
 	public boolean dataIsValid () {
 		
-		if (textField == null) return TypeController.getValue(String.valueOf(this.checkbox.getValue()), field.getFieldType()) != null;
+		if (textField == null) return TypeController.getValue(this.checkbox.getValue(), field.getFieldType()) != null;
 		
 		return TypeController.getValue(this.textField.getText(), field.getFieldType()) != null;
 		
@@ -56,7 +56,7 @@ public class FormField extends View {
 	
 	public String getValue () {
 		
-		if (textField == null) return String.valueOf(checkbox.getValue());
+		if (textField == null) return checkbox.getValue();
 		
 		return textField.getText();
 		

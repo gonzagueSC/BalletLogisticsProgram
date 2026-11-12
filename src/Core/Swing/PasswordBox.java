@@ -1,101 +1,160 @@
 package Core.Swing;
 
+import Core.Utilities.Theme;
+import Core.Utilities.Theme.TextRole;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
-import java.util.Arrays;
 
-public class PasswordBox extends RatioComponent<JPasswordField> {
-	
-	String placeholder = "";
-	
+public class PasswordBox extends RatioComponent<JPasswordField> implements FieldInput {
+
+	private String placeholder = "";
+
+	private boolean error = false;
+
 	public PasswordBox ( UIComponent<?> parent ) {
-		
+
 		super(parent);
-		
+
 		this.getComponent().addFocusListener(new FocusListener() {
-			
 			@Override
 			public void focusGained ( FocusEvent e ) {
-				
-				// When the user clicks into the box
-				onFocusGain();
-				
+
+				component.repaint();
+
 			}
-			
+
 			@Override
 			public void focusLost ( FocusEvent e ) {
-				
-				// When the user clicks out of the box
-				onFocusLost();
-				
+
+				component.repaint();
+
 			}
-			
 		});
-		
+
 	}
-	
-	public void onFocusGain () {
-		
-		if ( Arrays.equals(this.getComponent().getPassword(), (placeholder.toCharArray())) ) {
-			
-			this.getComponent().setText(""); // Clear the placeholder text
-			this.getComponent().setForeground(Color.black); // Switch to default text color
-			
-		}
-		
-	}
-	
-	public void onFocusLost () {
-		
-		if ( this.getComponent().getPassword().length == 0) {
-			
-			this.getComponent().setText(placeholder); // Restore the placeholder text
-			this.getComponent().setForeground(Color.gray); // Switch back to gray color
-			
-		}
-		
-	}
-	
+
 	public char[] getPassword () {
-		
+
 		return this.getComponent().getPassword();
-		
+
 	}
-	
+
+	public void clear () {
+
+		this.getComponent().setText("");
+
+	}
+
+	public void setPlaceholder ( String placeholder ) {
+
+		this.placeholder = (placeholder == null) ? "" : placeholder;
+
+		component.repaint();
+
+	}
+
+	public void onEnter ( Runnable action ) {
+
+		component.addActionListener(e -> action.run());
+
+	}
+
 	@Override
 	public void stylize () {
-	
+
+		component.setOpaque(false);
+		component.setBackground(Theme.TEXT);
+		component.setForeground(Theme.TEXT_DARK);
+		component.setCaretColor(Theme.TEXT_DARK);
+		component.setHorizontalAlignment(JTextField.CENTER);
+		component.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+
 	}
-	
+
+	@Override
+	protected void onResize () {
+
+		super.onResize();
+
+		component.setFont(Theme.font(TextRole.INPUT, (int) Math.min(TextRole.INPUT.maxSize,
+			   getInteriorBounds().height * TextRole.INPUT.heightRatio)));
+
+	}
+
 	@Override
 	protected JPasswordField createCustomObject () {
-		
+
 		return new JPasswordField() {
-			
 			@Override
 			public void paintComponent ( Graphics g ) {
-				
+
+				InputPainter.paintBackground(this, g, getInteriorBounds());
+
 				super.paintComponent(g);
+
 				buildComponent(g);
-				
+
 			}
-			
+
 			@Override
 			public boolean contains ( int x, int y ) {
-				
+
 				return isWithinBounds(x, y);
-				
+
 			}
-			
 		};
+
 	}
-	
+
 	@Override
 	public void buildComponent ( Graphics g ) {
-	
+
+		InputPainter.paintPlaceholder(component, placeholder, g, component.getPassword().length == 0);
+
+		if ( error ) InputPainter.paintErrorOutline(g, getInteriorBounds());
+
 	}
-	
-	
+
+	@Override
+	public String getValue () {
+
+		return new String(getPassword());
+
+	}
+
+	@Override
+	public void setValue ( String value ) {
+
+		component.setText((value == null) ? "" : value);
+
+	}
+
+	@Override
+	public void setError ( boolean error ) {
+
+		this.error = error;
+
+		component.repaint();
+
+	}
+
+	@Override
+	public void setEditable ( boolean editable ) {
+
+		component.setEditable(editable);
+
+		component.repaint();
+
+	}
+
+	@Override
+	public UIComponent<?> asComponent () {
+
+		return this;
+
+	}
+
 }
