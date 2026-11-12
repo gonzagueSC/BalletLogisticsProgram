@@ -112,7 +112,7 @@ public class FormField extends View {
 
 		input.setError(error);
 
-		label.setColor(error ? Theme.DANGER : Theme.TEXT);
+		label.setColor(error ? Theme.danger() : null);
 
 	}
 

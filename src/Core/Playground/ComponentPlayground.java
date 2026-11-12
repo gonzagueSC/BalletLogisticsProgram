@@ -34,12 +34,15 @@ public class ComponentPlayground {
 		PAGES.put("Scrolling", ComponentPlayground::scrollPage);
 		PAGES.put("Menu Screen", ComponentPlayground::menuScreenPage);
 		PAGES.put("Manager", ComponentPlayground::managerPage);
+		PAGES.put("Settings", ThemeSettings::new);
 
 	}
 
 	public static void main ( String[] args ) {
 
 		SwingUtilities.invokeLater(() -> {
+
+			Theme.load();
 
 			try {
 
@@ -75,12 +78,11 @@ public class ComponentPlayground {
 
 		View root = new View(null, new int[]{ 1 }, new int[]{ 1, 8 });
 
-		root.setGradient(Theme.BACKGROUND_TOP, Theme.BACKGROUND_BOTTOM);
+		root.setGradient(Theme::backgroundTop, Theme::backgroundBottom);
 		root.setPadding(1, 1);
 
-		int[] tabWeights = new int[PAGES.size() + 1];
+		int[] tabWeights = new int[PAGES.size()];
 		java.util.Arrays.fill(tabWeights, 1);
-		tabWeights[PAGES.size()] = 2;
 
 		View tabs = new View(root, tabWeights, new int[]{ 1 });
 		tabs.setPadding(1, 1);
@@ -96,24 +98,6 @@ public class ComponentPlayground {
 			tabs.add(tab, index++, 1);
 
 		}
-
-		Theme.Look[] looks = Theme.Look.values();
-
-		DropdownMenu lookPicker = new DropdownMenu(tabs, java.util.Arrays.stream(looks)
-			   .map(look -> look.displayName).toArray(String[]::new));
-
-		lookPicker.setSelected(Theme.getLook().displayName);
-		lookPicker.onChange(() -> {
-
-			for ( Theme.Look look : looks ) {
-
-				if ( look.displayName.equals(lookPicker.getSelected()) ) Theme.setLook(look);
-
-			}
-
-		});
-
-		tabs.add(lookPicker, index, 1);
 
 		root.add(tabs, 1, 1);
 

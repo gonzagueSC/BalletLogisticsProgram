@@ -20,7 +20,7 @@ public final class Surface {
 	
 	public static Color textColor ( Color normal ) {
 		
-		return Theme.getLook() == Look.OUTLINE_PILL ? Theme.TEXT : normal;
+		return Theme.getLook() == Look.OUTLINE_PILL ? Theme.onBackground() : normal;
 		
 	}
 	
@@ -109,7 +109,7 @@ public final class Surface {
 		
 		boolean outline = Theme.getLook() == Look.OUTLINE_PILL;
 		
-		g2.setColor(focused ? Theme.FOCUS : outline ? Theme.PRIMARY : Theme.INPUT_OUTLINE);
+		g2.setColor(focused ? Theme.primary() : outline ? Theme.primary() : Theme.INPUT_OUTLINE);
 		g2.setStroke(new BasicStroke(focused || outline ? 2.5f : 1.5f));
 		g2.drawRoundRect(area.x + 1, area.y + 1, area.width - 3, area.height - 3, arc, arc);
 		

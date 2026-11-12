@@ -62,7 +62,7 @@ public class Button extends RatioComponent<JButton> {
 		component.setRolloverEnabled(true);
 		component.setHorizontalAlignment(SwingConstants.CENTER);
 		component.setVerticalAlignment(SwingConstants.CENTER);
-		component.setForeground(current.foreground);
+		component.setForeground(current.foreground());
 		component.setBorder(BorderFactory.createEmptyBorder(0, 0, Theme.SHADOW_OFFSET, 0));
 
 	}
@@ -72,7 +72,7 @@ public class Button extends RatioComponent<JButton> {
 		this.style = style;
 		this.color = null;
 
-		component.setForeground(style.foreground);
+		component.setForeground(style.foreground());
 		component.repaint();
 
 	}
@@ -89,7 +89,7 @@ public class Button extends RatioComponent<JButton> {
 
 		if ( color != null ) return color;
 
-		return (style == null) ? ButtonStyle.CONFIRM.background : style.background;
+		return (style == null) ? ButtonStyle.CONFIRM.background() : style.background();
 
 	}
 
@@ -281,7 +281,7 @@ public class Button extends RatioComponent<JButton> {
 
 	private Color currentForeground () {
 
-		return (style == null) ? ButtonStyle.CONFIRM.foreground : style.foreground;
+		return (style == null) ? ButtonStyle.CONFIRM.foreground() : style.foreground();
 
 	}
 

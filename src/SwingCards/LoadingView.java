@@ -12,7 +12,7 @@ public class LoadingView extends View {
 		
 		super(null, new int[]{ 1 }, new int[]{ 1, 1, 1 });
 		
-		this.setFill(Theme.BACKGROUND);
+		this.setFill(Theme::background);
 		
 		try {
 			

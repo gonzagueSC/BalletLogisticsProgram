@@ -76,7 +76,7 @@ public class ScrollPanel extends UIComponent<JScrollPane> {
 	public void setBordered ( boolean bordered ) {
 
 		component.setBorder(bordered ? BorderFactory.createMatteBorder(Theme.BORDER_THICKNESS,
-			   Theme.BORDER_THICKNESS, Theme.BORDER_THICKNESS, Theme.BORDER_THICKNESS, Theme.BORDER) :
+			   Theme.BORDER_THICKNESS, Theme.BORDER_THICKNESS, Theme.BORDER_THICKNESS, Theme.border()) :
 			   BorderFactory.createEmptyBorder());
 
 	}
@@ -117,7 +117,7 @@ public class ScrollPanel extends UIComponent<JScrollPane> {
 		Graphics2D g2 = (Graphics2D) g.create();
 
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2.setColor(Theme.CARD);
+		g2.setColor(Theme.card());
 		g2.fillRoundRect(0, 0, component.getWidth(), component.getHeight(), Theme.CARD_ARC, Theme.CARD_ARC);
 
 		g2.dispose();

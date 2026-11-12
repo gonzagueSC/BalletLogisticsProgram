@@ -26,7 +26,7 @@ public final class InputPainter {
 		Graphics2D g2 = (Graphics2D) g.create();
 
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2.setColor(Theme.ERROR_OUTLINE);
+		g2.setColor(Theme.danger());
 		g2.setStroke(new BasicStroke(3f));
 
 		int arc = Surface.pillArc(area);
@@ -44,7 +44,7 @@ public final class InputPainter {
 		Graphics2D g2 = (Graphics2D) g.create();
 
 		g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g2.setColor(Theme.PLACEHOLDER);
+		g2.setColor(Theme.placeholder());
 		g2.setFont(field.getFont());
 
 		Insets insets = field.getInsets();

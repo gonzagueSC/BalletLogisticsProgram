@@ -50,16 +50,16 @@ public class Prompt extends Dialog {
 	public static View generatePromptView ( String text, String type ) {
 
 		Color textColor = switch ( type ) {
-			case WARNING -> Theme.WARNING;
-			case ERROR -> Theme.DANGER;
-			case INFO -> Theme.TEXT;
-			case SUCCESS -> Theme.SUCCESS;
-			default -> Theme.TEXT_DARK;
+			case WARNING -> Theme.warning();
+			case ERROR -> Theme.danger();
+			case INFO -> Theme.onBackground();
+			case SUCCESS -> Theme.success();
+			default -> Theme.onSurface();
 		};
 
 		View prompt = new View(null, new int[]{ 1 }, new int[]{ 1 });
 
-		prompt.setFill(Theme.PROMPT_BACKGROUND);
+		prompt.setFill(Theme::promptBackground);
 		prompt.setCornerRadius(Theme.PANEL_ARC);
 		prompt.setPadding(4, 0);
 

@@ -8,6 +8,8 @@ import java.awt.*;
 
 public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 
+	private boolean error = false;
+
 	public Checkbox ( UIComponent<?> parent ) {
 
 		super(parent);
@@ -41,12 +43,19 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 		component.setContentAreaFilled(false);
 		component.setFocusPainted(false);
 		component.setBorderPainted(false);
-		component.setForeground(Theme.TEXT);
+		applyTheme();
 		component.setHorizontalAlignment(SwingConstants.CENTER);
 		component.setVerticalAlignment(SwingConstants.CENTER);
 		component.setIcon(new CheckIcon(component, false));
 		component.setSelectedIcon(new CheckIcon(component, true));
 		component.setIconTextGap(14);
+
+	}
+
+	@Override
+	protected void applyTheme () {
+
+		component.setForeground(error ? Theme.danger() : Theme.onBackground());
 
 	}
 
@@ -138,7 +147,9 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 	@Override
 	public void setError ( boolean error ) {
 
-		component.setForeground(error ? Theme.DANGER : Theme.TEXT);
+		this.error = error;
+
+		applyTheme();
 
 	}
 
@@ -182,7 +193,7 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 			int size = getIconWidth();
 			int arc = (int) (size * 0.8);
 
-			g2.setColor(checked ? Theme.PRIMARY : Theme.TEXT);
+			g2.setColor(checked ? Theme.primary() : Theme.surface());
 			g2.fillRoundRect(x, y, size, size, arc, arc);
 
 			g2.setColor(Theme.INPUT_OUTLINE);
@@ -191,7 +202,7 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 
 			if ( checked ) {
 
-				g2.setColor(Theme.TEXT);
+				g2.setColor(Theme.surface());
 				g2.setStroke(new BasicStroke(Math.max(2f, size / 8f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 				g2.drawPolyline(new int[]{ x + size / 4, x + size * 5 / 12, x + size * 3 / 4 },
 					   new int[]{ y + size / 2, y + size * 2 / 3, y + size / 3 }, 3);

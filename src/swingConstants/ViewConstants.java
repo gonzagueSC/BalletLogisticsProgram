@@ -21,6 +21,7 @@ public class ViewConstants {
 	public final static String SHOW_DIRECTORY_VIEW = "SHOW_DIRECTORY_VIEW";
 	public final static String SHOW_VIEW = "SHOW_VIEW";
 	public final static String SYSTEM_SETTINGS_VIEW = "SYSTEM_SETTINGS_VIEW";
+	public final static String APPEARANCE_VIEW = "APPEARANCE_VIEW";
 	public final static String LEVEL_MANAGER_VIEW = "LEVEL_MANAGER_VIEW";
 	public final static String STUDIO_MANAGER_VIEW = "STUDIO_MANAGER_VIEW";
 	public final static String TEACHER_MANAGER_VIEW = "TEACHER_MANAGER_VIEW";

@@ -98,7 +98,7 @@ public class Toggle extends RatioComponent<JToggleButton> implements FieldInput 
 
 		Rectangle track = getTrackBounds();
 
-		Color trackColor = isOn() ? Theme.SUCCESS : Theme.SECONDARY.darker();
+		Color trackColor = isOn() ? Theme.success() : Theme.secondary().darker();
 
 		if ( !component.isEnabled() ) trackColor = trackColor.darker();
 
@@ -107,7 +107,7 @@ public class Toggle extends RatioComponent<JToggleButton> implements FieldInput 
 
 		if ( error ) {
 
-			g2.setColor(Theme.ERROR_OUTLINE);
+			g2.setColor(Theme.danger());
 			g2.setStroke(new BasicStroke(3f));
 			g2.drawRoundRect(track.x + 1, track.y + 1, track.width - 3, track.height - 3, track.height, track.height);
 
@@ -117,7 +117,7 @@ public class Toggle extends RatioComponent<JToggleButton> implements FieldInput 
 		int knobSize = track.height - 2 * knobPadding;
 		int knobX = isOn() ? track.x + track.width - knobPadding - knobSize : track.x + knobPadding;
 
-		g2.setColor(Theme.TEXT);
+		g2.setColor(Theme.surface());
 		g2.fillOval(knobX, track.y + knobPadding, knobSize, knobSize);
 
 		g2.dispose();

@@ -6,16 +6,15 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import Core.Databases.EntityMapper;
+import Core.Swing.Frame;
+import Core.Utilities.Theme;
 import databaseAccess.*;
-import systemSwing.*;
 import swingConstants.*;
 
 public class Main {
 
 	// CONTROL VARIABLES
-	public static Panel panel;
 	public static Frame frame;
-	public static Input input;
 	public static CardLayout cardLayout;
 	public static JPanel deckPanel;
 	public static ViewFactory viewFactory;
@@ -29,13 +28,14 @@ public class Main {
 
 	private static void start() {
 
+		Theme.load();
+
 		cardLayout = new CardLayout();
-		deckPanel = new NFDeckPanel(cardLayout);
+		deckPanel = new JPanel(cardLayout);
+		deckPanel.setBackground(Theme.background());
 
 		viewFactory = new ViewFactory();
 		Router = new Router(cardLayout, deckPanel, viewFactory);
-
-		deckPanel.setBounds(0, 0, CoreVariables.SCREENWIDTH, CoreVariables.SCREENHEIGHT);
 
 		DatabaseCore.Update();
 		
@@ -54,12 +54,10 @@ public class Main {
 		}
 
 		frame = new Frame();
-		panel = frame.getPanel();
-
-		panel.add(deckPanel);
+		frame.setTitle("EPBT Data Center");
+		frame.setContent(deckPanel);
 
 		frame.setVisible(true);
-		
 
 	}
 

@@ -14,9 +14,14 @@ public class Frame extends JFrame {
 		this.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
 		this.getContentPane().setPreferredSize(new Dimension(Theme.SCREEN_WIDTH, Theme.SCREEN_HEIGHT));
-		this.getContentPane().setBackground(Theme.BACKGROUND);
+		this.getContentPane().setBackground(Theme.background());
 
 		this.pack();
+
+		Insets insets = this.getInsets();
+
+		this.setMinimumSize(new Dimension(Theme.MIN_SCREEN_WIDTH + insets.left + insets.right,
+			   Theme.MIN_SCREEN_HEIGHT + insets.top + insets.bottom));
 
 		this.setLocationRelativeTo(null);
 
@@ -33,6 +38,17 @@ public class Frame extends JFrame {
 		this.getContentPane().setPreferredSize(new Dimension(width, height));
 
 		this.pack();
+
+	}
+
+	public void setContent ( JComponent content ) {
+
+		this.currentView = null;
+
+		this.setContentPane(content);
+
+		this.revalidate();
+		this.repaint();
 
 	}
 

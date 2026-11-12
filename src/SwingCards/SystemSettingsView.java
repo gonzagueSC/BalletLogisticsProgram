@@ -31,6 +31,9 @@ public class SystemSettingsView extends Screen {
 			menu.addButton("Manage Teachers", ButtonStyle.MENU,
 				   () -> Main.Router.showDynamicView(ViewConstants.TEACHER_MANAGER_VIEW));
 			
+			menu.addButton("Appearance", ButtonStyle.MENU,
+				   () -> Main.Router.showView(ViewConstants.APPEARANCE_VIEW));
+			
 		} catch ( AppWarning e ) {
 			
 			e.printStackTrace();

@@ -10,6 +10,8 @@ public class Label extends RatioComponent<JLabel> {
 
 	private TextRole textRole = TextRole.LABEL;
 
+	private Color customColor;
+
 	public Label ( UIComponent<?> parent ) {
 
 		super(parent);
@@ -62,7 +64,16 @@ public class Label extends RatioComponent<JLabel> {
 
 	public void setColor ( Color color ) {
 
-		component.setForeground(color);
+		customColor = color;
+
+		applyTheme();
+
+	}
+
+	@Override
+	protected void applyTheme () {
+
+		component.setForeground(customColor != null ? customColor : Theme.onBackground());
 
 	}
 
@@ -76,7 +87,7 @@ public class Label extends RatioComponent<JLabel> {
 	public void stylize () {
 
 		component.setOpaque(false);
-		component.setForeground(Theme.TEXT);
+		applyTheme();
 		component.setHorizontalAlignment(SwingConstants.CENTER);
 		component.setVerticalAlignment(SwingConstants.CENTER);
 

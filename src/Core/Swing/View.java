@@ -6,6 +6,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static Core.Utilities.SwingConstants.*;
 
@@ -34,8 +35,8 @@ public class View extends UIComponent<JPanel> {
 	private int fixedOuterPadding = -1;
 	private int fixedGap = -1;
 
-	private Color fill = null;
-	private Color gradientEnd = null;
+	private Supplier<Color> fill = null;
+	private Supplier<Color> gradientEnd = null;
 	private int cornerRadius = 0;
 
 	public View ( UIComponent<?> parent, int[] X, int[] Y ) {
@@ -98,13 +99,26 @@ public class View extends UIComponent<JPanel> {
 
 	public void setFill ( Color fill ) {
 
+		setFill(() -> fill);
+
+	}
+
+	public void setFill ( Supplier<Color> fill ) {
+
 		this.fill = fill;
+		this.gradientEnd = null;
 
 		component.repaint();
 
 	}
 
 	public void setGradient ( Color top, Color bottom ) {
+
+		setGradient(() -> top, () -> bottom);
+
+	}
+
+	public void setGradient ( Supplier<Color> top, Supplier<Color> bottom ) {
 
 		this.fill = top;
 		this.gradientEnd = bottom;
@@ -114,11 +128,11 @@ public class View extends UIComponent<JPanel> {
 	}
 
 	public Color getFill () {
-		
-		return fill;
-		
+
+		return (fill == null) ? null : fill.get();
+
 	}
-	
+
 	public void setCornerRadius ( int cornerRadius ) {
 
 		this.cornerRadius = cornerRadius;
@@ -381,9 +395,9 @@ public class View extends UIComponent<JPanel> {
 
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		if ( gradientEnd == null ) {
-			g2.setColor(fill);
+			g2.setColor(fill.get());
 		} else {
-			g2.setPaint(new GradientPaint(0, 0, fill, 0, component.getHeight(), gradientEnd));
+			g2.setPaint(new GradientPaint(0, 0, fill.get(), 0, component.getHeight(), gradientEnd.get()));
 		}
 
 		g2.fillRoundRect(0, 0, component.getWidth(), component.getHeight(), cornerRadius, cornerRadius);

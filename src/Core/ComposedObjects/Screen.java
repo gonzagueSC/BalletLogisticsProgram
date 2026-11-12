@@ -32,7 +32,7 @@ public class Screen extends View {
 
 		super(parent, new int[]{ 1 }, new int[]{ SCREEN_HEADER_HEIGHT, SCREEN_BODY_HEIGHT });
 
-		this.setGradient(Theme.BACKGROUND_TOP, Theme.BACKGROUND_BOTTOM);
+		this.setGradient(Theme::backgroundTop, Theme::backgroundBottom);
 		this.setPadding(2, 2);
 
 		header = new View(this, new int[]{ SCREEN_SIDE_WIDTH, SCREEN_TITLE_WIDTH, SCREEN_SIDE_WIDTH },
@@ -40,7 +40,7 @@ public class Screen extends View {
 		header.setPadding(0, 2);
 
 		bodyCard = new View(this, new int[]{ 1 }, new int[]{ 1 });
-		bodyCard.setFill(Theme.CARD);
+		bodyCard.setFill(Theme::card);
 		bodyCard.setCornerRadius(Theme.CARD_ARC);
 		bodyCard.setFixedPadding(CARD_PADDING, 0);
 

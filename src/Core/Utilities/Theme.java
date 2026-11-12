@@ -2,6 +2,9 @@ package Core.Utilities;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.prefs.Preferences;
 
 public final class Theme {
 
@@ -9,44 +12,59 @@ public final class Theme {
 
 	public static final int SCREEN_WIDTH = 1200;
 	public static final int SCREEN_HEIGHT = 800;
+	public static final int MIN_SCREEN_WIDTH = 900;
+	public static final int MIN_SCREEN_HEIGHT = 600;
 
-	public static final Color BACKGROUND = Color.decode("#7A4F69");
-	public static final Color BACKGROUND_LIGHT = BACKGROUND.brighter();
-	public static final Color PRIMARY = Color.decode("#8884FF");
-	public static final Color SECONDARY = Color.decode("#D7BCE8");
-	public static final Color CONFIRM = Color.decode("#E8CEE4");
-	public static final Color DANGER = Color.decode("#FF331F");
-	public static final Color SUCCESS = Color.decode("#0CCA4A");
-	public static final Color WARNING = Color.decode("#FFD60A");
-	public static final Color TEXT = Color.decode("#DBFCFF");
-	public static final Color TEXT_DARK = Color.BLACK;
-	public static final Color PLACEHOLDER = Color.GRAY;
-	public static final Color BORDER = PRIMARY.darker();
-	public static final Color ERROR_OUTLINE = DANGER;
-	public static final Color PROMPT_BACKGROUND = new Color(136, 132, 255, 220).darker();
 	public static final Color TRANSPARENT = new Color(0, 0, 0, 0);
-
-	public static final Color CELL_BACKGROUND = TEXT;
-	public static final Color CELL_FOREGROUND = TEXT_DARK;
-	public static final Color CELL_SELECTED_BACKGROUND = PRIMARY;
-	public static final Color CELL_SELECTED_FOREGROUND = TEXT;
-
-	public static final Color BACKGROUND_TOP = blend(BACKGROUND, Color.WHITE, 0.08);
-	public static final Color BACKGROUND_BOTTOM = blend(BACKGROUND, Color.BLACK, 0.18);
-	public static final Color CARD = new Color(255, 255, 255, 26);
 	public static final Color SHADOW = new Color(0, 0, 0, 60);
 	public static final Color INPUT_OUTLINE = new Color(0, 0, 0, 45);
-	public static final Color FOCUS = PRIMARY;
+	public static final Color NEUTRAL = Color.LIGHT_GRAY;
+	public static final Color DANGER_COLOR = Color.decode("#FF331F");
+	public static final Color SUCCESS_COLOR = Color.decode("#0CCA4A");
+	public static final Color WARNING_COLOR = Color.decode("#FFD60A");
 
 	public static final int SHADOW_OFFSET = 3;
 	public static final int CARD_ARC = 40;
+	public static final int PANEL_ARC = 70;
+	public static final int BORDER_THICKNESS = 4;
 
 	public static final String FONT_FAMILY = pickFont("Avenir Next", "Helvetica Neue", "Segoe UI", "Inter",
 		   Font.SANS_SERIF);
 	public static final int MIN_FONT_SIZE = 8;
 
-	public static final int PANEL_ARC = 70;
-	public static final int BORDER_THICKNESS = 4;
+	public enum Palette {
+
+		MAUVE("Mauve", "#7A4F69", "#DBFCFF", "#8884FF", "#D7BCE8", "#E8CEE4", "#DBFCFF", "#000000"),
+		MIDNIGHT("Midnight", "#1E2A44", "#EEF3FF", "#5B8CFF", "#A9C1F5", "#D6E2FF", "#EAF2FF", "#0B1220"),
+		ROSE("Rose", "#8C3B5A", "#FFF4F8", "#FF8FAB", "#F7C6D9", "#FBE3EC", "#FFF0F5", "#2B0A17"),
+		OCEAN("Ocean", "#0F4C5C", "#ECFBFD", "#3BC4D1", "#A7E1E6", "#D8F3F5", "#E8FBFF", "#062A33"),
+		FOREST("Forest", "#2F4F3A", "#F4FAEE", "#8BC34A", "#C5E1A5", "#E8F5E9", "#F1F8E9", "#13261A"),
+		PORCELAIN("Porcelain (light)", "#EFE8EE", "#FFFFFF", "#7C6CF2", "#D9CCE6", "#EADCF0", "#2E1F2A", "#1A1A1A");
+
+		public final String displayName;
+		final Color background;
+		final Color surface;
+		final Color primary;
+		final Color secondary;
+		final Color confirm;
+		final Color onBackground;
+		final Color onSurface;
+
+		Palette ( String displayName, String background, String surface, String primary, String secondary,
+		          String confirm, String onBackground, String onSurface ) {
+
+			this.displayName = displayName;
+			this.background = Color.decode(background);
+			this.surface = Color.decode(surface);
+			this.primary = Color.decode(primary);
+			this.secondary = Color.decode(secondary);
+			this.confirm = Color.decode(confirm);
+			this.onBackground = Color.decode(onBackground);
+			this.onSurface = Color.decode(onSurface);
+
+		}
+
+	}
 
 	public enum Look {
 
@@ -64,7 +82,41 @@ public final class Theme {
 
 	}
 
-	private static Look look = Look.GLOSSY_PILL;
+	public enum TextSize {
+
+		SMALL("Small", 0.88),
+		NORMAL("Normal", 1.0),
+		LARGE("Large", 1.15);
+
+		public final String displayName;
+		public final double scale;
+
+		TextSize ( String displayName, double scale ) {
+
+			this.displayName = displayName;
+			this.scale = scale;
+
+		}
+
+	}
+
+	private static final Palette DEFAULT_PALETTE = Palette.MAUVE;
+	private static final Look DEFAULT_LOOK = Look.GLOSSY_PILL;
+	private static final TextSize DEFAULT_TEXT_SIZE = TextSize.NORMAL;
+
+	private static final Preferences PREFERENCES = Preferences.userNodeForPackage(Theme.class);
+
+	private static final List<Runnable> LISTENERS = new ArrayList<>();
+
+	private static Palette palette = DEFAULT_PALETTE;
+	private static Look look = DEFAULT_LOOK;
+	private static TextSize textSize = DEFAULT_TEXT_SIZE;
+
+	public static Palette getPalette () {
+
+		return palette;
+
+	}
 
 	public static Look getLook () {
 
@@ -72,36 +124,223 @@ public final class Theme {
 
 	}
 
+	public static TextSize getTextSize () {
+
+		return textSize;
+
+	}
+
+	public static void setPalette ( Palette newPalette ) {
+
+		palette = newPalette;
+
+		changed();
+
+	}
+
 	public static void setLook ( Look newLook ) {
 
 		look = newLook;
 
+		changed();
+
+	}
+
+	public static void setTextSize ( TextSize newTextSize ) {
+
+		textSize = newTextSize;
+
+		changed();
+
+	}
+
+	public static void resetToDefaults () {
+
+		palette = DEFAULT_PALETTE;
+		look = DEFAULT_LOOK;
+		textSize = DEFAULT_TEXT_SIZE;
+
+		changed();
+
+	}
+
+	public static void addListener ( Runnable listener ) {
+
+		LISTENERS.add(listener);
+
+	}
+
+	public static void load () {
+
+		palette = read("palette", Palette.class, DEFAULT_PALETTE);
+		look = read("look", Look.class, DEFAULT_LOOK);
+		textSize = read("textSize", TextSize.class, DEFAULT_TEXT_SIZE);
+
+	}
+
+	private static <E extends Enum<E>> E read ( String key, Class<E> type, E fallback ) {
+
+		try {
+
+			return Enum.valueOf(type, PREFERENCES.get(key, fallback.name()));
+
+		} catch ( Exception e ) {
+
+			return fallback;
+
+		}
+
+	}
+
+	private static void save () {
+
+		PREFERENCES.put("palette", palette.name());
+		PREFERENCES.put("look", look.name());
+		PREFERENCES.put("textSize", textSize.name());
+
+	}
+
+	private static void changed () {
+
+		save();
+
+		for ( Runnable listener : LISTENERS ) {
+
+			listener.run();
+
+		}
+
 		for ( Window window : Window.getWindows() ) {
 
+			window.revalidate();
 			window.repaint();
 
 		}
 
 	}
 
-		public enum ButtonStyle {
+	public static Color background () {
 
-		CONFIRM(Theme.CONFIRM, TEXT_DARK),
-		NAVIGATION(TEXT, TEXT_DARK),
-		MENU(SECONDARY, TEXT_DARK),
-		FEATURED(PRIMARY, TEXT_DARK),
-		ADD(PRIMARY.brighter(), TEXT_DARK),
-		SUCCESS(Theme.SUCCESS, TEXT_DARK),
-		DANGER(Theme.DANGER, TEXT_DARK),
-		NEUTRAL(Color.LIGHT_GRAY, TEXT_DARK);
+		return palette.background;
 
-		public final Color background;
-		public final Color foreground;
+	}
 
-		ButtonStyle ( Color background, Color foreground ) {
+	public static Color backgroundTop () {
 
-			this.background = background;
-			this.foreground = foreground;
+		return blend(palette.background, Color.WHITE, 0.08);
+
+	}
+
+	public static Color backgroundBottom () {
+
+		return blend(palette.background, Color.BLACK, 0.18);
+
+	}
+
+	public static Color surface () {
+
+		return palette.surface;
+
+	}
+
+	public static Color primary () {
+
+		return palette.primary;
+
+	}
+
+	public static Color secondary () {
+
+		return palette.secondary;
+
+	}
+
+	public static Color confirm () {
+
+		return palette.confirm;
+
+	}
+
+	public static Color onBackground () {
+
+		return palette.onBackground;
+
+	}
+
+	public static Color onSurface () {
+
+		return palette.onSurface;
+
+	}
+
+	public static Color danger () {
+
+		return DANGER_COLOR;
+
+	}
+
+	public static Color success () {
+
+		return SUCCESS_COLOR;
+
+	}
+
+	public static Color warning () {
+
+		return WARNING_COLOR;
+
+	}
+
+	public static Color placeholder () {
+
+		return blend(palette.onSurface, palette.surface, 0.5);
+
+	}
+
+	public static Color border () {
+
+		return palette.primary.darker();
+
+	}
+
+	public static Color card () {
+
+		Color on = palette.onBackground;
+
+		return new Color(on.getRed(), on.getGreen(), on.getBlue(), 26);
+
+	}
+
+	public static Color promptBackground () {
+
+		Color prompt = palette.primary.darker();
+
+		return new Color(prompt.getRed(), prompt.getGreen(), prompt.getBlue(), 220);
+
+	}
+
+	public enum ButtonStyle {
+
+		CONFIRM, NAVIGATION, MENU, FEATURED, ADD, SUCCESS, DANGER, NEUTRAL;
+
+		public Color background () {
+
+			return switch ( this ) {
+				case CONFIRM -> confirm();
+				case NAVIGATION -> surface();
+				case MENU -> secondary();
+				case FEATURED -> primary();
+				case ADD -> blend(primary(), Color.WHITE, 0.3);
+				case SUCCESS -> success();
+				case DANGER -> danger();
+				case NEUTRAL -> Theme.NEUTRAL;
+			};
+
+		}
+
+		public Color foreground () {
+
+			return onSurface();
 
 		}
 
@@ -133,7 +372,7 @@ public final class Theme {
 
 	public static Font font ( TextRole role, int size ) {
 
-		return new Font(FONT_FAMILY, role.style, Math.max(MIN_FONT_SIZE, size));
+		return new Font(FONT_FAMILY, role.style, Math.max(MIN_FONT_SIZE, (int) Math.round(size * textSize.scale)));
 
 	}
 

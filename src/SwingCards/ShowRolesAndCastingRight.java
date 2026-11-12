@@ -69,7 +69,7 @@ public class ShowRolesAndCastingRight extends View {
 			String[] casts = StudentsModule.getCastsByStudentRole(name, studentID, selectedRole);
 			
 			View row = new View(list, new int[]{ 1 }, new int[]{ 3, 2 });
-			row.setFill(ButtonStyle.ADD.background);
+			row.setFill(ButtonStyle.ADD::background);
 			row.setCornerRadius(40);
 			row.setPadding(2, 0);
 			
@@ -82,7 +82,7 @@ public class ShowRolesAndCastingRight extends View {
 			
 			Label castList = new Label(row, Arrays.toString(casts), TextRole.BODY);
 			castList.setAlignment(SwingConstants.RIGHT);
-			castList.setColor(ButtonStyle.ADD.foreground);
+			castList.setColor(ButtonStyle.ADD.foreground());
 			
 			try {
 				

@@ -40,11 +40,18 @@ public class TextField extends RatioComponent<JTextField> implements FieldInput 
 	public void stylize () {
 
 		component.setOpaque(false);
-		component.setBackground(Theme.TEXT);
-		component.setForeground(Theme.TEXT_DARK);
-		component.setCaretColor(Theme.TEXT_DARK);
+		applyTheme();
 		component.setHorizontalAlignment(JTextField.CENTER);
 		component.setBorder(BorderFactory.createEmptyBorder(0, 20, 0, 20));
+
+	}
+
+	@Override
+	protected void applyTheme () {
+
+		component.setBackground(Theme.surface());
+		component.setForeground(Theme.onSurface());
+		component.setCaretColor(Theme.onSurface());
 
 	}
 

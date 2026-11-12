@@ -51,7 +51,7 @@ public class ShowPerformancesRight extends View {
 			String role = allRoles[index];
 			
 			View row = new View(list, new int[]{ 1, 1 }, new int[]{ 1 });
-			row.setFill(ButtonStyle.ADD.background);
+			row.setFill(ButtonStyle.ADD::background);
 			row.setCornerRadius(40);
 			row.setPadding(1, 2);
 			
