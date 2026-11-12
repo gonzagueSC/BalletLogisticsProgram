@@ -63,9 +63,7 @@ public class ItemList extends ScrollPanel {
 
 	public static Button selectableButton ( View parent, String text, boolean selected, Runnable action ) {
 
-		Button button = new Button(parent, text, ButtonStyle.ADD);
-
-		if ( selected ) button.setColor(ButtonStyle.ADD.background.darker());
+		Button button = new Button(parent, text, selected ? ButtonStyle.FEATURED : ButtonStyle.ADD);
 
 		button.onClick(action);
 

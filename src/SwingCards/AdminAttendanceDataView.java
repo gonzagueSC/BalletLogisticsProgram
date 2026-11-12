@@ -27,6 +27,7 @@ public class AdminAttendanceDataView extends Screen {
 			   () -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
 		
 		body = createBody(new int[]{ 770, 300 }, new int[]{ 1 });
+		body.setPadding(0, 1);
 		
 	}
 	
@@ -37,7 +38,7 @@ public class AdminAttendanceDataView extends Screen {
 		if ( attendanceGraph == null ) {
 			
 			attendanceGraph = new AttendanceGraph(this);
-			attendanceGraph.setSize(770, 550);
+			attendanceGraph.setSize(740, 520);
 			
 			attendanceGraph.swapData(ID);
 			
@@ -64,7 +65,7 @@ public class AdminAttendanceDataView extends Screen {
 		if ( statsWindow == null ) {
 			
 			statsWindow = new DataWindow("Hours", hours, "Compliance Score", compliance);
-			statsWindow.setSize(300, 550);
+			statsWindow.setSize(300, 520);
 			
 			place(statsWindow, 2);
 			

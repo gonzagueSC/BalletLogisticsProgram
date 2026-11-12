@@ -22,7 +22,7 @@ public class TeacherPanelView extends Screen {
 			   () -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
 		
 		auditLog = new AuditLog(this);
-		auditLog.setSize(1140, 550);
+		auditLog.setSize(1070, 510);
 		
 		View body = createBody(new int[]{ 1 }, new int[]{ 1 });
 		

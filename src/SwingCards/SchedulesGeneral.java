@@ -14,7 +14,7 @@ public class SchedulesGeneral extends View {
 		
 		try {
 			
-			this.add(new LegacyComponent<>(this, new MovableCalendarPanel(1190, 520)), 1, 1);
+			this.add(new LegacyComponent<>(this, new MovableCalendarPanel(1060, 450)), 1, 1);
 			
 		} catch ( AppWarning e ) {
 			

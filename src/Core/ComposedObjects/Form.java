@@ -80,7 +80,7 @@ public class Form extends View {
 	public Form ( UIComponent<?> parent, String title, int totalFields, int columns ) throws AppWarning {
 
 		int[] X = { FORM_PADDING, FORM_WIDTH, FORM_PADDING };
-		int[] Y = { FORM_TITLE_HEIGHT, FORM_CONTENT_HEIGHT, FORM_BUTTON_HEIGHT };
+		int[] Y = { (title == null || title.isBlank()) ? 1 : FORM_TITLE_HEIGHT, FORM_CONTENT_HEIGHT, FORM_BUTTON_HEIGHT };
 
 		super(parent, X, Y);
 

@@ -22,6 +22,8 @@ public class Button extends RatioComponent<JButton> {
 
 	private boolean interactive = true;
 
+	private boolean raised = true;
+
 	public Button ( UIComponent<?> parent ) {
 
 		super(parent);
@@ -63,6 +65,7 @@ public class Button extends RatioComponent<JButton> {
 		component.setHorizontalAlignment(SwingConstants.CENTER);
 		component.setVerticalAlignment(SwingConstants.CENTER);
 		component.setForeground(current.foreground);
+		component.setBorder(BorderFactory.createEmptyBorder(0, 0, Theme.SHADOW_OFFSET, 0));
 
 	}
 
@@ -114,7 +117,7 @@ public class Button extends RatioComponent<JButton> {
 
 		int inset = (alignment == SwingConstants.CENTER) ? 0 : 30;
 
-		component.setBorder(BorderFactory.createEmptyBorder(0, inset, 0, inset));
+		component.setBorder(BorderFactory.createEmptyBorder(0, inset, Theme.SHADOW_OFFSET, inset));
 
 	}
 
@@ -135,6 +138,14 @@ public class Button extends RatioComponent<JButton> {
 	public void setEnabled ( boolean enabled ) {
 
 		getComponent().setEnabled(enabled);
+
+	}
+
+	public void setRaised ( boolean raised ) {
+
+		this.raised = raised;
+
+		component.repaint();
 
 	}
 
@@ -223,26 +234,41 @@ public class Button extends RatioComponent<JButton> {
 
 		Graphics2D g2 = (Graphics2D) g.create();
 
-		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
 		Color base = getColor();
 		ButtonModel model = component.getModel();
 
-		if ( !component.isEnabled() || !interactive ) {
-			g2.setColor(base);
-		} else if ( model.isPressed() ) {
-			g2.setColor(base.darker());
-		} else if ( model.isRollover() ) {
-			g2.setColor(base.brighter());
-		} else {
-			g2.setColor(base);
+		Color fill = base;
+
+		if ( !component.isEnabled() ) {
+			fill = Theme.blend(base, Color.GRAY, 0.35);
+		} else if ( interactive && model.isPressed() ) {
+			fill = Theme.pressed(base);
+		} else if ( interactive && model.isRollover() ) {
+			fill = Theme.hover(base);
 		}
 
 		Rectangle interior = getInteriorBounds();
 
 		int arc = Theme.arc(Math.min(interior.height, 140), arcRatio);
 
-		g2.fillRoundRect(interior.x, interior.y, interior.width, interior.height, arc, arc);
+		boolean pressedDown = interactive && model.isPressed();
+
+		if ( !raised ) {
+
+			Theme.paintCard(g2, interior, arc, fill, false);
+
+		} else if ( component.isEnabled() && !pressedDown ) {
+
+			Theme.paintCard(g2, interior, arc, fill, true);
+
+		} else {
+
+			Rectangle sunk = new Rectangle(interior.x, interior.y + Theme.SHADOW_OFFSET, interior.width,
+				   interior.height - Theme.SHADOW_OFFSET);
+
+			Theme.paintCard(g2, sunk, arc, fill, false);
+
+		}
 
 		g2.dispose();
 

@@ -75,7 +75,7 @@ public class ComponentPlayground {
 
 		View root = new View(null, new int[]{ 1 }, new int[]{ 1, 8 });
 
-		root.setFill(Theme.BACKGROUND);
+		root.setGradient(Theme.BACKGROUND_TOP, Theme.BACKGROUND_BOTTOM);
 		root.setPadding(1, 1);
 
 		int[] tabWeights = new int[PAGES.size()];
@@ -245,7 +245,7 @@ public class ComponentPlayground {
 		try {
 
 			ScrollPanel scroll = new ScrollPanel(page);
-			scroll.setBordered(true);
+			scroll.setCard(true);
 
 			int rows = 20;
 			int rowHeight = 70;

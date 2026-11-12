@@ -23,7 +23,18 @@ public final class InputPainter {
 
 		g2.fillRoundRect(area.x, area.y, area.width, area.height, arc, arc);
 
+		paintOutline(g2, area, arc, field.hasFocus());
+
 		g2.dispose();
+
+	}
+
+	public static void paintOutline ( Graphics2D g2, Rectangle area, int arc, boolean focused ) {
+
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g2.setColor(focused ? Theme.FOCUS : Theme.INPUT_OUTLINE);
+		g2.setStroke(new BasicStroke(focused ? 2.5f : 1.5f));
+		g2.drawRoundRect(area.x + 1, area.y + 1, area.width - 3, area.height - 3, arc, arc);
 
 	}
 

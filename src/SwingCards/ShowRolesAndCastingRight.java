@@ -74,6 +74,7 @@ public class ShowRolesAndCastingRight extends View {
 			Button student = new Button(row, StudentsModule.getStudentDisplayByID(studentID), ButtonStyle.ADD);
 			student.setAlignment(SwingConstants.LEFT);
 			student.setTextRole(TextRole.HEADING);
+			student.setRaised(false);
 			student.onClick(() -> DialogGenerator.addRemoveDialog(name, selectedRole, this, studentID,
 				   StudentsModule.getCastsByStudentRole(name, studentID, selectedRole)));
 			

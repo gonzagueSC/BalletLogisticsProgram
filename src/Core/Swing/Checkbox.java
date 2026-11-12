@@ -44,6 +44,9 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 		component.setForeground(Theme.TEXT);
 		component.setHorizontalAlignment(SwingConstants.CENTER);
 		component.setVerticalAlignment(SwingConstants.CENTER);
+		component.setIcon(new CheckIcon(component, false));
+		component.setSelectedIcon(new CheckIcon(component, true));
+		component.setIconTextGap(14);
 
 	}
 
@@ -135,6 +138,54 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 	public UIComponent<?> asComponent () {
 
 		return this;
+
+	}
+
+	private record CheckIcon( JCheckBox box, boolean checked ) implements Icon {
+
+		@Override
+		public int getIconWidth () {
+
+			return (int) (box.getFont().getSize() * 1.2);
+
+		}
+
+		@Override
+		public int getIconHeight () {
+
+			return getIconWidth();
+
+		}
+
+		@Override
+		public void paintIcon ( Component c, Graphics g, int x, int y ) {
+
+			Graphics2D g2 = (Graphics2D) g.create();
+
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+			int size = getIconWidth();
+			int arc = size / 3;
+
+			g2.setColor(checked ? Theme.PRIMARY : Theme.TEXT);
+			g2.fillRoundRect(x, y, size, size, arc, arc);
+
+			g2.setColor(Theme.INPUT_OUTLINE);
+			g2.setStroke(new BasicStroke(1.5f));
+			g2.drawRoundRect(x, y, size - 1, size - 1, arc, arc);
+
+			if ( checked ) {
+
+				g2.setColor(Theme.TEXT);
+				g2.setStroke(new BasicStroke(Math.max(2f, size / 8f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				g2.drawPolyline(new int[]{ x + size / 4, x + size * 5 / 12, x + size * 3 / 4 },
+					   new int[]{ y + size / 2, y + size * 2 / 3, y + size / 3 }, 3);
+
+			}
+
+			g2.dispose();
+
+		}
 
 	}
 

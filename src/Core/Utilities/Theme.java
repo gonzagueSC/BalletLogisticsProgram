@@ -31,7 +31,18 @@ public final class Theme {
 	public static final Color CELL_SELECTED_BACKGROUND = PRIMARY;
 	public static final Color CELL_SELECTED_FOREGROUND = TEXT;
 
-	public static final String FONT_FAMILY = Font.DIALOG;
+	public static final Color BACKGROUND_TOP = blend(BACKGROUND, Color.WHITE, 0.08);
+	public static final Color BACKGROUND_BOTTOM = blend(BACKGROUND, Color.BLACK, 0.18);
+	public static final Color CARD = new Color(255, 255, 255, 26);
+	public static final Color SHADOW = new Color(0, 0, 0, 60);
+	public static final Color INPUT_OUTLINE = new Color(0, 0, 0, 45);
+	public static final Color FOCUS = PRIMARY;
+
+	public static final int SHADOW_OFFSET = 3;
+	public static final int CARD_ARC = 40;
+
+	public static final String FONT_FAMILY = pickFont("Avenir Next", "Helvetica Neue", "Segoe UI", "Inter",
+		   Font.SANS_SERIF);
 	public static final int MIN_FONT_SIZE = 8;
 
 	public static final int PANEL_ARC = 70;
@@ -66,7 +77,7 @@ public final class Theme {
 		HEADING(Font.BOLD, 0.6, 40),
 		LABEL(Font.BOLD, 0.6, 30),
 		BODY(Font.PLAIN, 0.5, 24),
-		BUTTON(Font.PLAIN, 0.3, 30),
+		BUTTON(Font.PLAIN, 0.38, 28),
 		INPUT(Font.PLAIN, 0.4, 35),
 		PROMPT(Font.ITALIC, 0.35, 40);
 
@@ -107,6 +118,65 @@ public final class Theme {
 		}
 
 		return font(role, size);
+
+	}
+
+	public static Color blend ( Color from, Color to, double amount ) {
+
+		double keep = 1 - amount;
+
+		return new Color((int) (from.getRed() * keep + to.getRed() * amount),
+			   (int) (from.getGreen() * keep + to.getGreen() * amount),
+			   (int) (from.getBlue() * keep + to.getBlue() * amount), from.getAlpha());
+
+	}
+
+	public static Color hover ( Color base ) {
+
+		return blend(base, Color.WHITE, 0.2);
+
+	}
+
+	public static Color pressed ( Color base ) {
+
+		return blend(base, Color.BLACK, 0.15);
+
+	}
+
+	public static void paintCard ( Graphics2D g2, Rectangle area, int arc, Color fill, boolean shadow ) {
+
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+		int bodyHeight = shadow ? area.height - SHADOW_OFFSET : area.height;
+
+		if ( shadow ) {
+
+			g2.setColor(SHADOW);
+			g2.fillRoundRect(area.x, area.y + SHADOW_OFFSET, area.width, bodyHeight, arc, arc);
+
+		}
+
+		g2.setColor(fill);
+		g2.fillRoundRect(area.x, area.y, area.width, bodyHeight, arc, arc);
+
+	}
+
+	private static String pickFont ( String... families ) {
+
+		try {
+
+			java.util.Set<String> installed = new java.util.HashSet<>(java.util.Arrays.asList(
+				   GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
+
+			for ( String family : families ) {
+
+				if ( installed.contains(family) ) return family;
+
+			}
+
+		} catch ( Exception ignored ) { }
+
+		return Font.DIALOG;
 
 	}
 

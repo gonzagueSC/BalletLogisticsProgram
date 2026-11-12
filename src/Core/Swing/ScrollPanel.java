@@ -15,6 +15,8 @@ public class ScrollPanel extends UIComponent<JScrollPane> {
 
 	private int contentHeight;
 
+	private boolean card = false;
+
 	public ScrollPanel ( UIComponent<?> parent ) {
 
 		super(parent);
@@ -62,6 +64,15 @@ public class ScrollPanel extends UIComponent<JScrollPane> {
 
 	}
 
+	public void setCard ( boolean card ) {
+
+		this.card = card;
+
+		component.setBorder(card ? BorderFactory.createEmptyBorder(8, 8, 8, 8) : BorderFactory.createEmptyBorder());
+		component.repaint();
+
+	}
+
 	public void setBordered ( boolean bordered ) {
 
 		component.setBorder(bordered ? BorderFactory.createMatteBorder(Theme.BORDER_THICKNESS,
@@ -99,7 +110,19 @@ public class ScrollPanel extends UIComponent<JScrollPane> {
 	}
 
 	@Override
-	public void buildComponent ( Graphics g ) { }
+	public void buildComponent ( Graphics g ) {
+
+		if ( !card ) return;
+
+		Graphics2D g2 = (Graphics2D) g.create();
+
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g2.setColor(Theme.CARD);
+		g2.fillRoundRect(0, 0, component.getWidth(), component.getHeight(), Theme.CARD_ARC, Theme.CARD_ARC);
+
+		g2.dispose();
+
+	}
 
 	private class ContentHolder extends JPanel implements Scrollable {
 

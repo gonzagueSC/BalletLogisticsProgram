@@ -13,6 +13,8 @@ import static Core.Utilities.SwingConstants.*;
 
 public class Screen extends View {
 
+	private static final int CARD_PADDING = 16;
+
 	private final View header;
 
 	private final Label titleLabel;
@@ -23,16 +25,23 @@ public class Screen extends View {
 
 	private View body;
 
+	private final View bodyCard;
+
 	public Screen ( UIComponent<?> parent, String title ) {
 
 		super(parent, new int[]{ 1 }, new int[]{ SCREEN_HEADER_HEIGHT, SCREEN_BODY_HEIGHT });
 
-		this.setFill(Theme.BACKGROUND);
+		this.setGradient(Theme.BACKGROUND_TOP, Theme.BACKGROUND_BOTTOM);
 		this.setPadding(2, 2);
 
 		header = new View(this, new int[]{ SCREEN_SIDE_WIDTH, SCREEN_TITLE_WIDTH, SCREEN_SIDE_WIDTH },
 			   new int[]{ 1 });
 		header.setPadding(0, 2);
+
+		bodyCard = new View(this, new int[]{ 1 }, new int[]{ 1 });
+		bodyCard.setFill(Theme.CARD);
+		bodyCard.setCornerRadius(Theme.CARD_ARC);
+		bodyCard.setFixedPadding(CARD_PADDING, 0);
 
 		titleLabel = new Label(header, title, TextRole.TITLE);
 
@@ -40,6 +49,7 @@ public class Screen extends View {
 
 			header.add(titleLabel, 2, 1);
 			this.add(header, 1, 1);
+			this.add(bodyCard, 1, 2);
 
 		} catch ( AppWarning e ) {
 
@@ -133,7 +143,7 @@ public class Screen extends View {
 
 		try {
 
-			this.add(body, 1, 2);
+			bodyCard.add(body, 1, 1);
 
 		} catch ( AppWarning e ) {
 

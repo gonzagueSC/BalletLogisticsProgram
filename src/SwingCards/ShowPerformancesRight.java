@@ -59,6 +59,7 @@ public class ShowPerformancesRight extends View {
 			roleName.setAlignment(SwingConstants.LEFT);
 			roleName.setTextRole(TextRole.HEADING);
 			roleName.setInteractive(false);
+			roleName.setRaised(false);
 			
 			DropdownMenu casts = new DropdownMenu(row, allCasts);
 			casts.setSelected(ProductionsModule.getCastByRoleAndPerformance(showName, role, performanceName));

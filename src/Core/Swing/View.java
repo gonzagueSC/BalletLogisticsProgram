@@ -35,6 +35,7 @@ public class View extends UIComponent<JPanel> {
 	private int fixedGap = -1;
 
 	private Color fill = null;
+	private Color gradientEnd = null;
 	private int cornerRadius = 0;
 
 	public View ( UIComponent<?> parent, int[] X, int[] Y ) {
@@ -98,6 +99,15 @@ public class View extends UIComponent<JPanel> {
 	public void setFill ( Color fill ) {
 
 		this.fill = fill;
+
+		component.repaint();
+
+	}
+
+	public void setGradient ( Color top, Color bottom ) {
+
+		this.fill = top;
+		this.gradientEnd = bottom;
 
 		component.repaint();
 
@@ -370,7 +380,12 @@ public class View extends UIComponent<JPanel> {
 		Graphics2D g2 = (Graphics2D) g.create();
 
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2.setColor(fill);
+		if ( gradientEnd == null ) {
+			g2.setColor(fill);
+		} else {
+			g2.setPaint(new GradientPaint(0, 0, fill, 0, component.getHeight(), gradientEnd));
+		}
+
 		g2.fillRoundRect(0, 0, component.getWidth(), component.getHeight(), cornerRadius, cornerRadius);
 
 		g2.dispose();

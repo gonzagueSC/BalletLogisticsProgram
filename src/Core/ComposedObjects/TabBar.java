@@ -63,7 +63,7 @@ public class TabBar extends View {
 		for ( int i = 0; i < tabs.length; i++ ) {
 
 			if ( i == index ) {
-				tabs[i].setColor(ButtonStyle.ADD.background.darker());
+				tabs[i].setStyle(ButtonStyle.FEATURED);
 			} else {
 				tabs[i].setStyle(ButtonStyle.ADD);
 			}

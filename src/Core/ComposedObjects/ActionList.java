@@ -122,7 +122,7 @@ public class ActionList extends ItemList {
 		if ( moveActions != null ) {
 
 			View stack = new View(row, new int[]{ 1 }, new int[]{ 1, 1 });
-			stack.setPadding(8, 8);
+			stack.setPadding(4, 6);
 
 			Button up = new Button(stack, "↑", ButtonStyle.SUCCESS);
 			up.setTextRole(TextRole.HEADING);

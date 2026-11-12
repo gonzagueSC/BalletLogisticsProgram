@@ -37,7 +37,7 @@ public class Dialog {
 
 		if ( content instanceof View view && view.getFill() == null ) {
 
-			view.setFill(Theme.BACKGROUND);
+			view.setGradient(Theme.BACKGROUND_TOP, Theme.BACKGROUND_BOTTOM);
 			view.setCornerRadius(Theme.PANEL_ARC);
 
 		}

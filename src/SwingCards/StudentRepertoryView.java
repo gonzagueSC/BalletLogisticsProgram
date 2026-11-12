@@ -105,7 +105,7 @@ public class StudentRepertoryView extends Screen {
 			if ( filters[sortIndex] == null ) {
 				sort.setStyle(ButtonStyle.CONFIRM);
 			} else {
-				sort.setColor(ButtonStyle.CONFIRM.background.darker());
+				sort.setStyle(ButtonStyle.FEATURED);
 			}
 			
 			sort.onClick(() -> toggleSort(page, filters, sortIndex));

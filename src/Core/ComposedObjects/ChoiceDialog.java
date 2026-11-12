@@ -58,7 +58,7 @@ public class ChoiceDialog extends Dialog {
 		if ( initiallySelected != null ) selected.addAll(initiallySelected);
 
 		list = new ItemList(content);
-		list.setBordered(true);
+		list.setCard(true);
 		list.setRowHeight(ROW_HEIGHT, ROW_GAP);
 
 		View buttons = new View(content, new int[]{ 1, 1, 1 }, new int[]{ 1 });

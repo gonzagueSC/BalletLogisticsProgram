@@ -135,6 +135,8 @@ public class DropdownMenu extends RatioComponent<JComboBox<String>> implements F
 
 		g2.fillRoundRect(interior.x, interior.y, interior.width, interior.height, arc, arc);
 
+		InputPainter.paintOutline(g2, interior, arc, component.isPopupVisible());
+
 		g2.dispose();
 
 		if ( error ) InputPainter.paintErrorOutline(g, interior);
