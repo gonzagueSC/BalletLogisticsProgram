@@ -70,7 +70,7 @@ public class PasswordBox extends RatioComponent<JPasswordField> implements Field
 		component.setForeground(Theme.TEXT_DARK);
 		component.setCaretColor(Theme.TEXT_DARK);
 		component.setHorizontalAlignment(JTextField.CENTER);
-		component.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+		component.setBorder(BorderFactory.createEmptyBorder(0, 20, 0, 20));
 
 	}
 

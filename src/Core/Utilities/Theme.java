@@ -48,7 +48,43 @@ public final class Theme {
 	public static final int PANEL_ARC = 70;
 	public static final int BORDER_THICKNESS = 4;
 
-	public enum ButtonStyle {
+	public enum Look {
+
+		SOFT_PILL("Soft Pill"),
+		GLOSSY_PILL("Glossy Pill"),
+		OUTLINE_PILL("Outline Pill");
+
+		public final String displayName;
+
+		Look ( String displayName ) {
+
+			this.displayName = displayName;
+
+		}
+
+	}
+
+	private static Look look = Look.SOFT_PILL;
+
+	public static Look getLook () {
+
+		return look;
+
+	}
+
+	public static void setLook ( Look newLook ) {
+
+		look = newLook;
+
+		for ( Window window : Window.getWindows() ) {
+
+			window.repaint();
+
+		}
+
+	}
+
+		public enum ButtonStyle {
 
 		CONFIRM(Theme.CONFIRM, TEXT_DARK),
 		NAVIGATION(TEXT, TEXT_DARK),
@@ -140,24 +176,6 @@ public final class Theme {
 	public static Color pressed ( Color base ) {
 
 		return blend(base, Color.BLACK, 0.15);
-
-	}
-
-	public static void paintCard ( Graphics2D g2, Rectangle area, int arc, Color fill, boolean shadow ) {
-
-		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-		int bodyHeight = shadow ? area.height - SHADOW_OFFSET : area.height;
-
-		if ( shadow ) {
-
-			g2.setColor(SHADOW);
-			g2.fillRoundRect(area.x, area.y + SHADOW_OFFSET, area.width, bodyHeight, arc, arc);
-
-		}
-
-		g2.setColor(fill);
-		g2.fillRoundRect(area.x, area.y, area.width, bodyHeight, arc, arc);
 
 	}
 

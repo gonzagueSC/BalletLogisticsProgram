@@ -1,6 +1,7 @@
 package Core.ComposedObjects;
 
 import Core.Swing.Button;
+import Core.Swing.Icons;
 import Core.Swing.Label;
 import Core.Swing.UIComponent;
 import Core.Swing.View;
@@ -92,6 +93,12 @@ public class RegistryManagerView extends Screen {
 	public void addRowAction ( String text, ButtonStyle style, Consumer<String> action ) {
 
 		actionList.addRowAction(text, style, action);
+
+	}
+
+	public void addRowAction ( String text, ButtonStyle style, Icons icon, Consumer<String> action ) {
+
+		actionList.addRowAction(text, style, icon, action);
 
 	}
 

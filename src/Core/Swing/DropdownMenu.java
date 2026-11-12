@@ -74,7 +74,7 @@ public class DropdownMenu extends RatioComponent<JComboBox<String>> implements F
 		component.setEditable(false);
 		component.setBackground(Theme.TEXT);
 		component.setForeground(Theme.TEXT_DARK);
-		component.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
+		component.setBorder(BorderFactory.createEmptyBorder(0, 18, 0, 8));
 		component.setMaximumRowCount(30);
 
 	}
@@ -126,16 +126,10 @@ public class DropdownMenu extends RatioComponent<JComboBox<String>> implements F
 
 		Graphics2D g2 = (Graphics2D) g.create();
 
-		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2.setColor(component.isEnabled() ? component.getBackground() : component.getBackground().darker());
-
 		Rectangle interior = getInteriorBounds();
 
-		int arc = Theme.arc(Math.min(interior.height, 120), InputPainter.INPUT_ARC_RATIO);
-
-		g2.fillRoundRect(interior.x, interior.y, interior.width, interior.height, arc, arc);
-
-		InputPainter.paintOutline(g2, interior, arc, component.isPopupVisible());
+		Surface.paintInput(g2, interior, component.isEnabled() ? component.getBackground() :
+			   component.getBackground().darker(), component.isPopupVisible());
 
 		g2.dispose();
 

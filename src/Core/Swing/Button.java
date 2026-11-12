@@ -10,13 +10,11 @@ import java.awt.event.ActionListener;
 
 public class Button extends RatioComponent<JButton> {
 
-	public static final double DEFAULT_ARC_RATIO = 0.7;
 
 	private ButtonStyle style;
 
 	private Color color;
 
-	private double arcRatio = DEFAULT_ARC_RATIO;
 
 	private TextRole textRole = TextRole.BUTTON;
 
@@ -95,14 +93,6 @@ public class Button extends RatioComponent<JButton> {
 
 	}
 
-	public void setArcRatio ( double arcRatio ) {
-
-		this.arcRatio = arcRatio;
-
-		component.repaint();
-
-	}
-
 	public void setTextRole ( TextRole textRole ) {
 
 		this.textRole = textRole;
@@ -138,6 +128,22 @@ public class Button extends RatioComponent<JButton> {
 	public void setEnabled ( boolean enabled ) {
 
 		getComponent().setEnabled(enabled);
+
+	}
+
+	public void setIcon ( Icons icon ) {
+
+		component.setIcon(icon == null ? null : icon.sizedTo(component));
+		component.setIconTextGap(10);
+
+		fitText();
+
+	}
+
+	public void setIconOnly ( Icons icon ) {
+
+		setText("");
+		setIcon(icon);
 
 	}
 
@@ -199,7 +205,9 @@ public class Button extends RatioComponent<JButton> {
 
 		Insets insets = component.getInsets();
 
-		int textWidth = interior.width - insets.left - insets.right - interior.height / 4;
+		int textWidth = interior.width - insets.left - insets.right - (int) (interior.height * 0.6);
+
+		if ( component.getIcon() != null ) textWidth -= (int) (interior.height * 0.45) + component.getIconTextGap();
 
 		component.setFont(Theme.fitFont(component, (textRole == null) ? TextRole.BUTTON : textRole,
 			   component.getText(), textWidth, interior.height));
@@ -241,36 +249,23 @@ public class Button extends RatioComponent<JButton> {
 
 		if ( !component.isEnabled() ) {
 			fill = Theme.blend(base, Color.GRAY, 0.35);
-		} else if ( interactive && model.isPressed() ) {
-			fill = Theme.pressed(base);
-		} else if ( interactive && model.isRollover() ) {
+		} else if ( interactive && model.isRollover() && !model.isPressed() ) {
 			fill = Theme.hover(base);
 		}
 
-		Rectangle interior = getInteriorBounds();
+		Color text = Surface.textColor(currentForeground());
 
-		int arc = Theme.arc(Math.min(interior.height, 140), arcRatio);
+		if ( !text.equals(component.getForeground()) ) component.setForeground(text);
 
-		boolean pressedDown = interactive && model.isPressed();
-
-		if ( !raised ) {
-
-			Theme.paintCard(g2, interior, arc, fill, false);
-
-		} else if ( component.isEnabled() && !pressedDown ) {
-
-			Theme.paintCard(g2, interior, arc, fill, true);
-
-		} else {
-
-			Rectangle sunk = new Rectangle(interior.x, interior.y + Theme.SHADOW_OFFSET, interior.width,
-				   interior.height - Theme.SHADOW_OFFSET);
-
-			Theme.paintCard(g2, sunk, arc, fill, false);
-
-		}
+		Surface.paint(g2, getInteriorBounds(), fill, raised, interactive && model.isPressed());
 
 		g2.dispose();
+
+	}
+
+	private Color currentForeground () {
+
+		return (style == null) ? ButtonStyle.CONFIRM.foreground : style.foreground;
 
 	}
 

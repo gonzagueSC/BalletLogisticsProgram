@@ -8,33 +8,16 @@ import java.awt.*;
 
 public final class InputPainter {
 
-	public static final double INPUT_ARC_RATIO = 0.6;
-
 	private InputPainter () { }
 
 	public static void paintBackground ( JTextComponent field, Graphics g, Rectangle area ) {
 
 		Graphics2D g2 = (Graphics2D) g.create();
 
-		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2.setColor(field.isEditable() ? field.getBackground() : field.getBackground().darker());
-
-		int arc = Theme.arc(Math.min(area.height, 120), INPUT_ARC_RATIO);
-
-		g2.fillRoundRect(area.x, area.y, area.width, area.height, arc, arc);
-
-		paintOutline(g2, area, arc, field.hasFocus());
+		Surface.paintInput(g2, area, field.isEditable() ? field.getBackground() : field.getBackground().darker(),
+			   field.hasFocus());
 
 		g2.dispose();
-
-	}
-
-	public static void paintOutline ( Graphics2D g2, Rectangle area, int arc, boolean focused ) {
-
-		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2.setColor(focused ? Theme.FOCUS : Theme.INPUT_OUTLINE);
-		g2.setStroke(new BasicStroke(focused ? 2.5f : 1.5f));
-		g2.drawRoundRect(area.x + 1, area.y + 1, area.width - 3, area.height - 3, arc, arc);
 
 	}
 
@@ -46,7 +29,7 @@ public final class InputPainter {
 		g2.setColor(Theme.ERROR_OUTLINE);
 		g2.setStroke(new BasicStroke(3f));
 
-		int arc = Theme.arc(Math.min(area.height, 120), INPUT_ARC_RATIO);
+		int arc = Surface.pillArc(area);
 
 		g2.drawRoundRect(area.x + 1, area.y + 1, area.width - 3, area.height - 3, arc, arc);
 

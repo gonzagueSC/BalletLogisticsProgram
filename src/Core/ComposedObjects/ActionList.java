@@ -1,6 +1,7 @@
 package Core.ComposedObjects;
 
 import Core.Swing.Button;
+import Core.Swing.Icons;
 import Core.Swing.UIComponent;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
@@ -18,9 +19,9 @@ import java.util.function.Supplier;
 public class ActionList extends ItemList {
 
 	private static final int NAME_WEIGHT = 7;
-	private static final int ACTION_WEIGHT = 2;
+	private static final int ACTION_WEIGHT = 3;
 
-	private record RowAction( String text, ButtonStyle style, Consumer<String> action ) { }
+	private record RowAction( String text, ButtonStyle style, Icons icon, Consumer<String> action ) { }
 
 	private record MoveActions( Consumer<String> up, Consumer<String> down ) { }
 
@@ -64,7 +65,13 @@ public class ActionList extends ItemList {
 
 	public void addRowAction ( String text, ButtonStyle style, Consumer<String> action ) {
 
-		rowActions.add(new RowAction(text, style, action));
+		addRowAction(text, style, null, action);
+
+	}
+
+	public void addRowAction ( String text, ButtonStyle style, Icons icon, Consumer<String> action ) {
+
+		rowActions.add(new RowAction(text, style, icon, action));
 
 	}
 
@@ -82,7 +89,7 @@ public class ActionList extends ItemList {
 
 			try {
 
-				return buildRow(list, items[index]);
+				return buildRow(list, items[index], index == 0, index == items.length - 1);
 
 			} catch ( AppWarning e ) {
 
@@ -94,7 +101,7 @@ public class ActionList extends ItemList {
 
 	}
 
-	private View buildRow ( View list, String item ) throws AppWarning {
+	private View buildRow ( View list, String item, boolean first, boolean last ) throws AppWarning {
 
 		int actionColumns = rowActions.size() + ((moveActions == null) ? 0 : 1);
 
@@ -121,19 +128,22 @@ public class ActionList extends ItemList {
 
 		if ( moveActions != null ) {
 
-			View stack = new View(row, new int[]{ 1 }, new int[]{ 1, 1 });
-			stack.setPadding(4, 6);
+			View stack = new View(row, new int[]{ 1, 1 }, new int[]{ 1 });
+			stack.setPadding(8, 4);
 
-			Button up = new Button(stack, "↑", ButtonStyle.SUCCESS);
-			up.setTextRole(TextRole.HEADING);
+			Button up = new Button(stack, "", ButtonStyle.SUCCESS);
+			up.setIconOnly(Icons.UP);
 			up.onClick(() -> runAndRefresh(moveActions.up(), item));
 
-			Button down = new Button(stack, "↓", ButtonStyle.DANGER);
-			down.setTextRole(TextRole.HEADING);
+			Button down = new Button(stack, "", ButtonStyle.DANGER);
+			down.setIconOnly(Icons.DOWN);
 			down.onClick(() -> runAndRefresh(moveActions.down(), item));
 
+			up.setVisible(!first);
+			down.setVisible(!last);
+
 			stack.add(up, 1, 1);
-			stack.add(down, 1, 2);
+			stack.add(down, 2, 1);
 
 			row.add(stack, column++, 1);
 
@@ -145,6 +155,8 @@ public class ActionList extends ItemList {
 			holder.setPadding(8, 0);
 
 			Button actionButton = new Button(holder, rowAction.text(), rowAction.style());
+
+			if ( rowAction.icon() != null ) actionButton.setIcon(rowAction.icon());
 			actionButton.onClick(() -> runAndRefresh(rowAction.action(), item));
 
 			holder.add(actionButton, 1, 1);

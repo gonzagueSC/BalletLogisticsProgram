@@ -30,9 +30,9 @@ public class SwingConstants {
 	
 	public static final int SCREEN_BODY_HEIGHT = 13;
 	
-	public static final int SCREEN_SIDE_WIDTH = 1;
+	public static final int SCREEN_SIDE_WIDTH = 2;
 	
-	public static final int SCREEN_TITLE_WIDTH = 8;
+	public static final int SCREEN_TITLE_WIDTH = 9;
 	
 	public static final int LIST_ROW_HEIGHT = 100;
 	

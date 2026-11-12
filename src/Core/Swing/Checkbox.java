@@ -57,8 +57,23 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 
 		Rectangle interior = getInteriorBounds();
 
-		if ( interior.height > 0 ) component.setFont(Theme.fitFont(component, TextRole.BODY,
-			   component.getText() + "    ", interior.width, interior.height));
+		if ( interior.height <= 0 ) return;
+
+		int size = Math.min(TextRole.INPUT.maxSize, (int) (interior.height * TextRole.INPUT.heightRatio));
+
+		while ( size > Theme.MIN_FONT_SIZE ) {
+
+			FontMetrics metrics = component.getFontMetrics(Theme.font(TextRole.INPUT, size));
+
+			int iconWidth = (int) (size * 1.2);
+
+			if ( iconWidth + component.getIconTextGap() + metrics.stringWidth(component.getText()) <= interior.width ) break;
+
+			size--;
+
+		}
+
+		component.setFont(Theme.font(TextRole.INPUT, size));
 
 	}
 

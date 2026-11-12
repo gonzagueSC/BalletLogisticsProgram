@@ -78,8 +78,9 @@ public class ComponentPlayground {
 		root.setGradient(Theme.BACKGROUND_TOP, Theme.BACKGROUND_BOTTOM);
 		root.setPadding(1, 1);
 
-		int[] tabWeights = new int[PAGES.size()];
+		int[] tabWeights = new int[PAGES.size() + 1];
 		java.util.Arrays.fill(tabWeights, 1);
+		tabWeights[PAGES.size()] = 2;
 
 		View tabs = new View(root, tabWeights, new int[]{ 1 });
 		tabs.setPadding(1, 1);
@@ -95,6 +96,24 @@ public class ComponentPlayground {
 			tabs.add(tab, index++, 1);
 
 		}
+
+		Theme.Look[] looks = Theme.Look.values();
+
+		DropdownMenu lookPicker = new DropdownMenu(tabs, java.util.Arrays.stream(looks)
+			   .map(look -> look.displayName).toArray(String[]::new));
+
+		lookPicker.setSelected(Theme.getLook().displayName);
+		lookPicker.onChange(() -> {
+
+			for ( Theme.Look look : looks ) {
+
+				if ( look.displayName.equals(lookPicker.getSelected()) ) Theme.setLook(look);
+
+			}
+
+		});
+
+		tabs.add(lookPicker, index, 1);
 
 		root.add(tabs, 1, 1);
 
@@ -120,14 +139,19 @@ public class ComponentPlayground {
 
 	public static View componentsPage ( View parent ) {
 
-		View page = new View(parent, new int[]{ 1, 1, 1 }, new int[]{ 1, 1, 1, 1 });
+		View page = new View(parent, new int[]{ 1, 1, 1 }, new int[]{ 1, 1, 1, 1, 1 });
 
 		try {
 
 			page.add(new Label(page, "Every base component", TextRole.TITLE), 1, 1, 3, 1);
 
-			page.add(new Button(page, "Confirm", ButtonStyle.CONFIRM), 1, 2);
-			page.add(new Button(page, "Danger", ButtonStyle.DANGER), 2, 2);
+			Button confirm = new Button(page, "Confirm", ButtonStyle.CONFIRM);
+			confirm.setIcon(Icons.CHECK);
+			page.add(confirm, 1, 2);
+
+			Button danger = new Button(page, "Delete", ButtonStyle.DANGER);
+			danger.setIcon(Icons.TRASH);
+			page.add(danger, 2, 2);
 
 			Button disabled = new Button(page, "Disabled", ButtonStyle.ADD);
 			disabled.setEnabled(false);
@@ -153,6 +177,22 @@ public class ComponentPlayground {
 			page.add(toggle, 2, 4);
 
 			page.add(new Checkbox(page, "Money Owed"), 3, 4);
+
+			View icons = new View(page, new int[]{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, new int[]{ 1 });
+			icons.setPadding(0, 1);
+
+			int column = 1;
+
+			for ( Icons icon : Icons.values() ) {
+
+				Button iconButton = new Button(icons, "", ButtonStyle.ADD);
+				iconButton.setIconOnly(icon);
+
+				icons.add(iconButton, column++, 1);
+
+			}
+
+			page.add(icons, 1, 5, 3, 1);
 
 		} catch ( AppWarning e ) {
 
@@ -282,17 +322,18 @@ public class ComponentPlayground {
 		
 		Screen screen = new Screen(parent, "Admin");
 		
-		screen.setLeftButton("Menu", ButtonStyle.NAVIGATION, () -> Prompt.info(screen, "Menu pressed"));
+		screen.setLeftButton("Menu", ButtonStyle.NAVIGATION, () -> Prompt.info(screen, "Menu pressed"))
+			   .setIcon(Icons.MENU);
 		
 		MenuGrid grid = new MenuGrid(screen, 2, 3);
 		
 		try {
 			
-			grid.addButton("Schedules", ButtonStyle.MENU, () -> { });
-			grid.addButton("Add Students", ButtonStyle.MENU, () -> { });
-			grid.addButton("Student Directory", ButtonStyle.MENU, () -> { });
-			grid.addButton("Show Center", ButtonStyle.MENU, () -> { });
-			grid.addButton("System Settings", ButtonStyle.FEATURED, () -> { });
+			grid.addButton("Schedules", ButtonStyle.MENU, () -> { }).setIcon(Icons.CALENDAR);
+			grid.addButton("Add Students", ButtonStyle.MENU, () -> { }).setIcon(Icons.PLUS);
+			grid.addButton("Student Directory", ButtonStyle.MENU, () -> { }).setIcon(Icons.SEARCH);
+			grid.addButton("Show Center", ButtonStyle.MENU, () -> { }).setIcon(Icons.USER);
+			grid.addButton("System Settings", ButtonStyle.FEATURED, () -> { }).setIcon(Icons.FILTER);
 			
 		} catch ( AppWarning e ) {
 			
@@ -313,18 +354,18 @@ public class ComponentPlayground {
 		RegistryManagerView manager = new RegistryManagerView(parent, "All Levels",
 			   () -> levels.toArray(String[]::new));
 		
-		manager.setLeftButton("Back", ButtonStyle.NAVIGATION, () -> { });
+		manager.setLeftButton("Back", ButtonStyle.NAVIGATION, () -> { }).setIcon(Icons.BACK);
 		manager.setHint("Up means higher level");
-		manager.setAddButton("+ ADD NEW LEVEL", () -> {
+		manager.setAddButton("ADD NEW LEVEL", () -> {
 			
 			levels.add("Level " + (levels.size() + 1));
 			
 			manager.refresh();
 			
-		});
+		}).setIcon(Icons.PLUS);
 		
 		manager.setMoveActions(item -> move(levels, item, -1), item -> move(levels, item, 1));
-		manager.addRowAction("Remove", ButtonStyle.DANGER, levels::remove);
+		manager.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, levels::remove);
 		
 		manager.refresh();
 		
