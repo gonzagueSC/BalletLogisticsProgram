@@ -27,6 +27,13 @@ public class FormField extends View {
 
 	public FormField ( UIComponent<?> parent, EntityField field, String displayName, String value,
 	                   String[] options ) throws AppWarning {
+		
+		this(parent, field, displayName, value, options, true);
+		
+	}
+	
+	public FormField ( UIComponent<?> parent, EntityField field, String displayName, String value,
+	                   String[] options, boolean showRequired ) throws AppWarning {
 
 		int[] X = { FIELD_PADDING, FIELD_WIDTH, FIELD_PADDING };
 		int[] Y = { FIELD_TITLE_HEIGHT, FIELD_HEIGHT };
@@ -38,7 +45,7 @@ public class FormField extends View {
 		this.field = field;
 		this.displayName = displayName;
 
-		boolean required = field.isNotNull() && field.getFieldType() != Boolean.class;
+		boolean required = field.isNotNull() && field.getFieldType() != Boolean.class && showRequired;
 		
 		label = new Label(this, required ? displayName + " *" : displayName, TextRole.LABEL);
 
@@ -53,13 +60,19 @@ public class FormField extends View {
 
 	public String validate () {
 
+		return validate(true);
+
+	}
+
+	public String validate ( boolean checkRequired ) {
+
 		String value = getValue();
 
 		boolean blank = value == null || value.isBlank();
 
 		String problem = null;
 
-		if ( blank && field.isNotNull() ) {
+		if ( blank && checkRequired && field.isNotNull() ) {
 
 			problem = displayName + " is required";
 

@@ -33,13 +33,15 @@ public class Form extends View {
 
 	private Consumer<Map<EntityField, String>> onSubmit = values -> { };
 
-	private Consumer<List<String>> onInvalid = problems -> { };
+	private Consumer<List<String>> onInvalid = problems -> Prompt.error(this, problems.getFirst());
 
 	private final int columns;
 
 	private final int totalFields;
 
 	private boolean editMode = false;
+	
+	private boolean requireFields = true;
 
 	public Form ( int fields, UIComponent<?> parent ) throws AppWarning {
 
@@ -168,7 +170,7 @@ public class Form extends View {
 			if ( existing.getField() != field ) continue;
 
 			FormField replacement = new FormField(formContentView, field, existing.getDisplayName(),
-				   existing.getValue(), fieldOptions);
+				   existing.getValue(), fieldOptions, requireFields);
 
 			if ( editMode && field.isImmutable() ) replacement.setEditable(false);
 
@@ -180,6 +182,12 @@ public class Form extends View {
 
 	}
 
+	public void setRequireFields ( boolean requireFields ) {
+		
+		this.requireFields = requireFields;
+		
+	}
+	
 	public void onSubmit ( Consumer<Map<EntityField, String>> onSubmit ) {
 
 		this.onSubmit = onSubmit;
@@ -245,7 +253,7 @@ public class Form extends View {
 
 		for ( FormField formField : fields ) {
 
-			String problem = formField.validate();
+			String problem = formField.validate(requireFields);
 
 			if ( problem != null ) problems.add(problem);
 
@@ -302,7 +310,8 @@ public class Form extends View {
 		int nextX = index % columns + 1;
 		int nextY = index / columns + 1;
 
-		FormField formField = new FormField(formContentView, field, displayName, value, options.get(field));
+		FormField formField = new FormField(formContentView, field, displayName, value, options.get(field),
+			   requireFields);
 
 		if ( editMode && field.isImmutable() ) formField.setEditable(false);
 

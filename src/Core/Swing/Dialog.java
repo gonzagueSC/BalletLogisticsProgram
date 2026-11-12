@@ -35,6 +35,13 @@ public class Dialog {
 
 		stylize();
 
+		if ( content instanceof View view && view.getFill() == null ) {
+
+			view.setFill(Theme.BACKGROUND);
+			view.setCornerRadius(Theme.PANEL_ARC);
+
+		}
+
 		content.getComponent().setPreferredSize(new Dimension(width, height));
 
 		this.dialog.setContentPane(content.getComponent());

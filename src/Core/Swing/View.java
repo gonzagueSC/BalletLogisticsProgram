@@ -79,6 +79,18 @@ public class View extends UIComponent<JPanel> {
 		this.outerPaddingPercent = outerPercent;
 		this.gapPercent = gapPercent;
 
+		this.fixedOuterPadding = -1;
+		this.fixedGap = -1;
+
+		component.revalidate();
+
+	}
+
+	public void setFixedPadding ( int outerPixels, int gapPixels ) {
+
+		this.fixedOuterPadding = outerPixels;
+		this.fixedGap = gapPixels;
+
 		component.revalidate();
 
 	}
@@ -91,6 +103,12 @@ public class View extends UIComponent<JPanel> {
 
 	}
 
+	public Color getFill () {
+		
+		return fill;
+		
+	}
+	
 	public void setCornerRadius ( int cornerRadius ) {
 
 		this.cornerRadius = cornerRadius;
@@ -224,11 +242,23 @@ public class View extends UIComponent<JPanel> {
 		SCREEN_WIDTH = this.getComponent().getWidth();
 		SCREEN_HEIGHT = this.getComponent().getHeight();
 
-		PADDING_X = (outerPaddingPercent * SCREEN_WIDTH) / 100.0;
-		PADDING_Y = (outerPaddingPercent * SCREEN_HEIGHT) / 100.0;
+		if ( fixedOuterPadding >= 0 ) {
 
-		VIEW_PADDING_X = (gapPercent * SCREEN_WIDTH) / 100.0;
-		VIEW_PADDING_Y = (gapPercent * SCREEN_HEIGHT) / 100.0;
+			PADDING_X = fixedOuterPadding;
+			PADDING_Y = fixedOuterPadding;
+
+			VIEW_PADDING_X = fixedGap;
+			VIEW_PADDING_Y = fixedGap;
+
+		} else {
+
+			PADDING_X = (outerPaddingPercent * SCREEN_WIDTH) / 100.0;
+			PADDING_Y = (outerPaddingPercent * SCREEN_HEIGHT) / 100.0;
+
+			VIEW_PADDING_X = (gapPercent * SCREEN_WIDTH) / 100.0;
+			VIEW_PADDING_Y = (gapPercent * SCREEN_HEIGHT) / 100.0;
+
+		}
 
 		TOTAL_AREA_X = SCREEN_WIDTH - 2 * PADDING_X - VIEW_PADDING_X * (RATIOS_X.length - 1);
 		TOTAL_AREA_Y = SCREEN_HEIGHT - 2 * PADDING_Y - VIEW_PADDING_Y * (RATIOS_Y.length - 1);
