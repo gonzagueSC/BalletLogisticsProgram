@@ -1,4 +1,3 @@
 package Core.ComposedObjects;
 
-public class Graph {
-}
+public class Graph { }

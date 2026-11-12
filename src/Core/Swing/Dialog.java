@@ -2,12 +2,16 @@ package Core.Swing;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 
 import static util.SwingConstants.TransparentBackground;
 
 public class Dialog {
 	
 	protected final JDialog dialog;
+	
+	Timer timer;
 	
 	public Dialog(UIComponent<?> parent, String title, UIComponent<?> content) {
 		
@@ -35,6 +39,24 @@ public class Dialog {
 		
 		dialog.setVisible(true);
 		
+	}
+	
+	public void setDispose () {
+		
+		ActionListener removePrompt = new ActionListener() {
+			@Override
+			public void actionPerformed( ActionEvent e) {
+				
+				dialog.dispose();
+				
+			}
+		};
+		
+		timer = new Timer(1500, removePrompt);
+		
+		timer.setRepeats(false);
+		timer.start();
+	
 	}
 
 }

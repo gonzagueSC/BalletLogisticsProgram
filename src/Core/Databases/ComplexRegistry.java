@@ -12,7 +12,7 @@ import java.util.Map;
 
 import static Core.Utilities.DataConstants.JSON_TYPE;
 
-public class ComplexRegistry extends SimpleRegistry {
+public abstract class ComplexRegistry extends SimpleRegistry {
 	
 	Map<String, DBEntity> loadedEntitiesList = new HashMap<>();
 	

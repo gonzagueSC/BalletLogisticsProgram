@@ -39,5 +39,12 @@ public class SwingConstants {
 	public static final Color selectedCellBackgroundColor = new Color(0, 0, 0);
 	
 	public static final Color selectedCellForegroundColor = new Color(255, 0, 0);
+	
+	public static final String WARNING = "WARNING";
+	public static final String ERROR = "ERROR";
+	public static final String INFO = "INFO";
+	public static final String SUCCESS = "SUCCESS";
+
+	public static final int DATA_POINT_DIAMETER = 8;
 
 }

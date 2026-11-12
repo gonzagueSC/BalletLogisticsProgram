@@ -38,6 +38,12 @@ public class Button extends RatioComponent<JButton> {
 		
 	}
 	
+	public void setEnabled ( boolean enabled ) {
+		
+		getComponent().setEnabled(enabled);
+		
+	}
+	
 	public void setAction ( Object payload, Action action ) {
 		
 		this.payload = payload;
@@ -55,7 +61,7 @@ public class Button extends RatioComponent<JButton> {
 			public void actionPerformed ( ActionEvent e ) {
 				
 				ButtonRouter.directButton(payload, action);
-			
+				
 			}
 		});
 		

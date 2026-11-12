@@ -24,6 +24,18 @@ public abstract class RatioComponent<T extends JComponent> extends UIComponent<T
 		
 	}
 	
+	public RatioComponent (UIComponent<?> parent, int RefX, int RefY) {
+		
+		this(parent);
+		
+		REF_X = RefX;
+		REF_Y = RefY;
+		
+		REF_WIDTH = RefX;
+		REF_HEIGHT = RefY;
+		
+	}
+	
 	public RatioComponent (UIComponent<?> parent, int RefX, int RefY, int RefWidth, int RefHeight ) {
 		
 		this(parent);

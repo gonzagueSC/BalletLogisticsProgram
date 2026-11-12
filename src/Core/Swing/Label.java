@@ -11,6 +11,12 @@ public class Label extends RatioComponent<JLabel> {
 		
 	}
 	
+	public Label ( UIComponent<?> parent, int width, int height ) {
+		
+		super(parent, width, height);
+		
+	}
+	
 	public Label ( UIComponent<?> parent, int RefX, int RefY, int RefWidth, int RefHeight ) {
 		
 		super(parent, RefX, RefY, RefWidth, RefHeight);

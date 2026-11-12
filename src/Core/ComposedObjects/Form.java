@@ -3,10 +3,9 @@ package Core.ComposedObjects;
 import Core.Swing.Button;
 import Core.Swing.UIComponent;
 import Core.Swing.View;
+import Core.Utilities.Action;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-
-import java.util.ArrayList;
 
 import static Core.Utilities.DataConstants.*;
 import static Core.Utilities.SwingConstants.*;
@@ -83,6 +82,18 @@ public class Form extends View {
 	
 		saveButton.setText(text);
 	
+	}
+	
+	public void changeSaveButtonEnabled(boolean enabled) {
+		
+		saveButton.setEnabled(enabled);
+		
+	}
+	
+	public void changeSaveButtonAction( Action action) {
+		
+		saveButton.setAction(this, action);
+		
 	}
 	
 	public void addField ( EntityField field, String value ) throws AppWarning {
