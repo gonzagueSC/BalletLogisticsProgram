@@ -4,6 +4,7 @@ import java.awt.*;
 
 import javax.swing.JPanel;
 
+import Core.Swing.UIComponent;
 import swingConstants.ViewConstants;
 
 public class Router {
@@ -64,7 +65,9 @@ public class Router {
 
 	public void setViewToPanel(String viewName, Object View) {
 
-		deckPanel.add(viewName, (Component) View);
+		Component card = (View instanceof UIComponent<?> newView) ? newView.getComponent() : (Component) View;
+
+		deckPanel.add(viewName, card);
 
 	}
 	

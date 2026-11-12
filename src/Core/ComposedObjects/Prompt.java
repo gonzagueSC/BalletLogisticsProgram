@@ -31,6 +31,22 @@ public class Prompt extends Dialog {
 
 	}
 
+	public Prompt ( Window owner, String text, String type ) {
+
+		View prompt = generatePromptView(text, type);
+
+		super(owner, "", prompt, promptWidth(text), PROMPT_HEIGHT);
+
+		this.type = type;
+
+	}
+
+	public static void show ( Window owner, String text, String type ) {
+
+		new Prompt(owner, text, type).show();
+
+	}
+
 	public static View generatePromptView ( String text, String type ) {
 
 		Color textColor = switch ( type ) {

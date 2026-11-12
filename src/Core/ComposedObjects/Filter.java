@@ -1,16 +1,14 @@
 package Core.ComposedObjects;
 
-import Core.Swing.Dialog;
 import Core.Swing.UIComponent;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 
+import java.awt.*;
 import java.util.Map;
 import java.util.function.Consumer;
 
-public class Filter extends Dialog {
-
-	private final Form filterForm;
+public class Filter extends FormDialog {
 
 	public Filter ( UIComponent<?> parent, String title, EntityField[] filters,
 	                Consumer<Map<EntityField, String>> onApply ) throws AppWarning {
@@ -22,42 +20,47 @@ public class Filter extends Dialog {
 	public Filter ( UIComponent<?> parent, String title, EntityField[] filters, Map<EntityField, String> current,
 	                Consumer<Map<EntityField, String>> onApply ) throws AppWarning {
 
-		Form form = new Form(parent, title, filters.length, Math.min(2, filters.length));
+		super(parent, title, filters.length, Math.min(2, filters.length), DEFAULT_WIDTH, DEFAULT_HEIGHT);
 
-		super(parent, title, form);
+		setUp(filters, current, onApply);
 
-		this.filterForm = form;
+	}
 
-		filterForm.setRequireFields(false);
+	public Filter ( Window owner, String title, EntityField[] filters, Map<EntityField, String> current,
+	                Consumer<Map<EntityField, String>> onApply ) throws AppWarning {
+
+		super(owner, title, filters.length, Math.min(2, filters.length), DEFAULT_WIDTH, DEFAULT_HEIGHT);
+
+		setUp(filters, current, onApply);
+
+	}
+
+	private void setUp ( EntityField[] filters, Map<EntityField, String> current,
+	                     Consumer<Map<EntityField, String>> onApply ) throws AppWarning {
+
+		form.setRequireFields(false);
 
 		for ( EntityField filter : filters ) {
 
-			filterForm.addField(filter, current.get(filter));
+			form.addField(filter, current.get(filter));
 
 		}
 
-		filterForm.changeSaveButtonText("Apply");
-		filterForm.addCancelButton("Cancel", this::close);
+		form.changeSaveButtonText("Apply");
 
-		filterForm.onSubmit(values -> {
-
-			close();
+		onSave(values -> {
 
 			onApply.accept(values);
+
+			return true;
 
 		});
 
 	}
 
-	public Form getForm () {
-
-		return filterForm;
-
-	}
-
 	public void setOptions ( EntityField field, String[] options ) throws AppWarning {
 
-		filterForm.setOptions(field, options);
+		form.setOptions(field, options);
 
 	}
 

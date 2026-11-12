@@ -156,7 +156,7 @@ public class ScrollPanel extends UIComponent<JScrollPane> {
 		@Override
 		public boolean getScrollableTracksViewportHeight () {
 
-			return getParent() != null && getParent().getHeight() > contentHeight;
+			return false;
 
 		}
 

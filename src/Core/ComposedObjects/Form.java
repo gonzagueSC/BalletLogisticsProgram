@@ -136,6 +136,12 @@ public class Form extends View {
 
 	}
 
+	public void changeSaveButtonStyle ( ButtonStyle style ) {
+
+		saveButton.setStyle(style);
+
+	}
+
 	public void changeSaveButtonEnabled ( boolean enabled ) {
 
 		saveButton.setEnabled(enabled);

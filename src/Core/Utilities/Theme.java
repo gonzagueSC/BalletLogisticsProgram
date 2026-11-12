@@ -45,7 +45,8 @@ public final class Theme {
 		FEATURED(PRIMARY, TEXT_DARK),
 		ADD(PRIMARY.brighter(), TEXT_DARK),
 		SUCCESS(Theme.SUCCESS, TEXT_DARK),
-		DANGER(Theme.DANGER, TEXT_DARK);
+		DANGER(Theme.DANGER, TEXT_DARK),
+		NEUTRAL(Color.LIGHT_GRAY, TEXT_DARK);
 
 		public final Color background;
 		public final Color foreground;
