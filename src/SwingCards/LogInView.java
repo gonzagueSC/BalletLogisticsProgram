@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.Form;
 import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
@@ -25,7 +26,7 @@ public class LogInView extends Screen {
 		
 		super(null, "Log-in");
 		
-		setLeftButton("Menu", ButtonStyle.NAVIGATION, () -> {
+		setMenuButton(() -> {
 			
 			clearFields();
 			
@@ -42,6 +43,7 @@ public class LogInView extends Screen {
 			form.addField(PASSWORD, "Password", null);
 			
 			form.changeSaveButtonText("Log in");
+			form.changeSaveButtonIcon(Icons.NEXT);
 			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(values -> logIn(values.get(USERNAME), values.get(PASSWORD)));
 			

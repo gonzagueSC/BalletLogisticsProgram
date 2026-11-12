@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.MenuGrid;
 import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
@@ -24,13 +25,14 @@ public class StudentView extends Screen {
 		super(null, "Welcome!");
 		
 		setLeftButton("Log out", ButtonStyle.NAVIGATION,
-			   () -> Main.Router.showDynamicView(ViewConstants.ATTENDANCE_VIEW));
+			   () -> Main.Router.showDynamicView(ViewConstants.ATTENDANCE_VIEW)).setIcon(Icons.LOG_OUT);
 		
 		MenuGrid menu = new MenuGrid(this, 1, 3);
 		
 		try {
 			
 			checkInOut = menu.addButton("Check In/Out", ButtonStyle.SUCCESS, () -> { });
+			checkInOut.setIcon(Icons.CHECK);
 			
 			menu.addButton("Reservations", ButtonStyle.DANGER, () -> { });
 			

@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.MenuGrid;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
@@ -14,20 +15,20 @@ public class AdminView extends Screen {
 		
 		super(null, "Admin");
 		
-		setLeftButton("Menu", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.MAIN_MENU));
+		setMenuButton(() -> Main.Router.showView(ViewConstants.MAIN_MENU));
 		
 		MenuGrid menu = new MenuGrid(this, 2, 3);
 		
 		try {
 			
 			menu.addButton("Schedules", ButtonStyle.MENU,
-				   () -> Main.Router.showDynamicView(ViewConstants.SCHEDULES_VIEW));
+				   () -> Main.Router.showDynamicView(ViewConstants.SCHEDULES_VIEW)).setIcon(Icons.CALENDAR);
 			
 			menu.addButton("Add Students", ButtonStyle.MENU,
-				   () -> Main.Router.showDynamicView(ViewConstants.STUDENT_CREATION_VIEW));
+				   () -> Main.Router.showDynamicView(ViewConstants.STUDENT_CREATION_VIEW)).setIcon(Icons.PLUS);
 			
 			menu.addButton("Student Directory", ButtonStyle.MENU,
-				   () -> Main.Router.showStudentDirectoryView(0, new String[Globals.filters.length]));
+				   () -> Main.Router.showStudentDirectoryView(0, new String[Globals.filters.length])).setIcon(Icons.SEARCH);
 			
 			menu.addButton("Show Center", ButtonStyle.MENU,
 				   () -> Main.Router.showDynamicView(ViewConstants.SHOW_DIRECTORY_VIEW, "false", "false"));

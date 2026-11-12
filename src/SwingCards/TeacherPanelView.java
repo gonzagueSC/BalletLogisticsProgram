@@ -18,8 +18,7 @@ public class TeacherPanelView extends Screen {
 		
 		super(null, "");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION,
-			   () -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		setBackButton(() -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
 		
 		auditLog = new AuditLog(this);
 		auditLog.setSize(1070, 510);

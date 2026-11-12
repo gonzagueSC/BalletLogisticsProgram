@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.MenuGrid;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
@@ -18,7 +19,7 @@ public class MainMenuView extends Screen {
 		try {
 			
 			menu.addButton("Student", ButtonStyle.SUCCESS,
-				   () -> Main.Router.showDynamicView(ViewConstants.ATTENDANCE_VIEW));
+				   () -> Main.Router.showDynamicView(ViewConstants.ATTENDANCE_VIEW)).setIcon(Icons.USER);
 			
 			menu.addButton("Admin", ButtonStyle.DANGER,
 				   () -> Main.Router.showDynamicView(ViewConstants.LOGIN_VIEW));

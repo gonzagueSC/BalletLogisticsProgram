@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.ItemList;
 import Core.Swing.Button;
 import Core.Swing.View;
@@ -29,7 +30,8 @@ public class ShowPerformancesLeft extends View {
 		performances = new ItemList(this);
 		performances.setRowHeight(ROW_HEIGHT, ROW_GAP);
 		
-		newPerformance = new Button(this, "+ Performance", ButtonStyle.NAVIGATION);
+		newPerformance = new Button(this, "Performance", ButtonStyle.NAVIGATION);
+		newPerformance.setIcon(Icons.PLUS);
 		
 		try {
 			

@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.Form;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
@@ -20,7 +21,7 @@ public class AttendanceView extends Screen {
 		
 		super(null, "Student Log-In");
 		
-		setLeftButton("Menu", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.MAIN_MENU));
+		setMenuButton(() -> Main.Router.showView(ViewConstants.MAIN_MENU));
 		setRightButton("Admin", ButtonStyle.DANGER, () -> Main.Router.showView(ViewConstants.LOGIN_VIEW));
 		
 		try {
@@ -28,6 +29,7 @@ public class AttendanceView extends Screen {
 			form = new Form(this, "", new EntityField[]{ FULL_NAME, BIRTH_DATE });
 			
 			form.changeSaveButtonText("Log in");
+			form.changeSaveButtonIcon(Icons.NEXT);
 			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(values -> LogInModule.LogStudentIn(values.get(FULL_NAME), values.get(BIRTH_DATE)));
 			

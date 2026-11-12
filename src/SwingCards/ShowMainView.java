@@ -34,7 +34,7 @@ public class ShowMainView extends Screen {
 		
 		super(null, "");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.SHOW_DIRECTORY_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.SHOW_DIRECTORY_VIEW));
 		
 		body = createBody(new int[]{ 3, 2 }, new int[]{ 1, 6 });
 		body.setPadding(0, 2);

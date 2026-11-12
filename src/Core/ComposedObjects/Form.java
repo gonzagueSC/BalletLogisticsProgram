@@ -1,6 +1,7 @@
 package Core.ComposedObjects;
 
 import Core.Swing.Button;
+import Core.Swing.Icons;
 import Core.Swing.FieldInput;
 import Core.Swing.Label;
 import Core.Swing.UIComponent;
@@ -136,6 +137,12 @@ public class Form extends View {
 
 	}
 
+	public void changeSaveButtonIcon ( Icons icon ) {
+
+		saveButton.setIcon(icon);
+
+	}
+
 	public void changeSaveButtonStyle ( ButtonStyle style ) {
 
 		saveButton.setStyle(style);
@@ -161,6 +168,7 @@ public class Form extends View {
 		}
 
 		cancelButton.setText(text);
+		cancelButton.setIcon(Icons.CLOSE);
 		cancelButton.onClick(onCancel);
 
 	}

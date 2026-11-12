@@ -23,8 +23,7 @@ public class AdminAttendanceDataView extends Screen {
 		
 		super(null, "");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION,
-			   () -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		setBackButton(() -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
 		
 		body = createBody(new int[]{ 770, 300 }, new int[]{ 1 });
 		body.setPadding(0, 1);

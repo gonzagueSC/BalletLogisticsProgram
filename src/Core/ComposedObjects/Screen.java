@@ -1,6 +1,7 @@
 package Core.ComposedObjects;
 
 import Core.Swing.Button;
+import Core.Swing.Icons;
 import Core.Swing.Label;
 import Core.Swing.UIComponent;
 import Core.Swing.View;
@@ -86,6 +87,24 @@ public class Screen extends View {
 		leftButton.onClick(action);
 
 		return leftButton;
+
+	}
+
+	public Button setBackButton ( Runnable action ) {
+
+		Button back = setLeftButton("Back", ButtonStyle.NAVIGATION, action);
+		back.setIcon(Icons.BACK);
+
+		return back;
+
+	}
+
+	public Button setMenuButton ( Runnable action ) {
+
+		Button menu = setLeftButton("Menu", ButtonStyle.NAVIGATION, action);
+		menu.setIcon(Icons.MENU);
+
+		return menu;
 
 	}
 

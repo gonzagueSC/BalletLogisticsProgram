@@ -65,9 +65,11 @@ public class ChoiceDialog extends Dialog {
 		buttons.setPadding(0, 2);
 
 		Button cancel = new Button(buttons, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.setIcon(Icons.CLOSE);
 		cancel.onClick(this::close);
 
 		saveButton = new Button(buttons, "Save", ButtonStyle.NAVIGATION);
+		saveButton.setIcon(Icons.CHECK);
 
 		try {
 

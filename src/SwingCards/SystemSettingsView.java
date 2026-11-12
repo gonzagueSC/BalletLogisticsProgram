@@ -13,7 +13,7 @@ public class SystemSettingsView extends Screen {
 		
 		super(null, "System Settings");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
 		
 		MenuGrid menu = new MenuGrid(this, 2, 3);
 		

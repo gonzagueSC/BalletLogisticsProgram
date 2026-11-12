@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.Form;
 import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
@@ -40,14 +41,14 @@ public class CostumeMeasurementsView extends Screen {
 		
 		super(null, "Costume Measurements");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION,
-			   () -> Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
 		
 		try {
 			
 			form = new Form(this, "", MEASUREMENTS);
 			
 			form.changeSaveButtonText("Save");
+			form.changeSaveButtonIcon(Icons.CHECK);
 			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(this::save);
 			

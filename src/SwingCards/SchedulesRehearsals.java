@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.ActionList;
 import Core.Swing.Button;
 import Core.Swing.UIComponent;
@@ -26,9 +27,10 @@ public class SchedulesRehearsals extends View {
 		rehearsals.setDisplayName(entry -> entry.split(", ")[1] + ": " + entry.split(", ")[2]);
 		rehearsals.onItemClick(DialogGenerator::newRehearsalDataDialog);
 		
-		rehearsals.addRowAction("Remove", ButtonStyle.DANGER, ProductionsModule::removeRehearsal);
+		rehearsals.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ProductionsModule::removeRehearsal);
 		
-		Button addRehearsal = new Button(this, "+ Add Rehearsal", ButtonStyle.NAVIGATION);
+		Button addRehearsal = new Button(this, "Add Rehearsal", ButtonStyle.NAVIGATION);
+		addRehearsal.setIcon(Icons.PLUS);
 		addRehearsal.onClick(() -> DialogGenerator.newRehearsalDialog(this));
 		
 		try {

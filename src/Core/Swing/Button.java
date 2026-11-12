@@ -203,14 +203,30 @@ public class Button extends RatioComponent<JButton> {
 
 		if ( interior.width <= 0 || interior.height <= 0 ) return;
 
+		TextRole role = (textRole == null) ? TextRole.BUTTON : textRole;
+
 		Insets insets = component.getInsets();
 
-		int textWidth = interior.width - insets.left - insets.right - (int) (interior.height * 0.6);
+		int available = interior.width - insets.left - insets.right - (int) (interior.height * 0.3);
+		int availableHeight = interior.height - insets.top - insets.bottom;
 
-		if ( component.getIcon() != null ) textWidth -= (int) (interior.height * 0.45) + component.getIconTextGap();
+		int size = Math.min(role.maxSize, (int) (availableHeight * role.heightRatio));
 
-		component.setFont(Theme.fitFont(component, (textRole == null) ? TextRole.BUTTON : textRole,
-			   component.getText(), textWidth, interior.height));
+		while ( size > Theme.MIN_FONT_SIZE ) {
+
+			Font font = Theme.font(role, size);
+
+			int needed = component.getFontMetrics(font).stringWidth(component.getText());
+
+			if ( component.getIcon() != null ) needed += Math.max(10, (int) (size * 1.15)) + component.getIconTextGap();
+
+			if ( needed <= available ) break;
+
+			size--;
+
+		}
+
+		component.setFont(Theme.font(role, size));
 
 	}
 

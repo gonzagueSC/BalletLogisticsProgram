@@ -180,7 +180,7 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
 			int size = getIconWidth();
-			int arc = size / 3;
+			int arc = (int) (size * 0.8);
 
 			g2.setColor(checked ? Theme.PRIMARY : Theme.TEXT);
 			g2.fillRoundRect(x, y, size, size, arc, arc);

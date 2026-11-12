@@ -26,8 +26,7 @@ public class IndividualStudentView extends Screen {
 		
 		super(null, "Student");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION,
-			   () -> Main.Router.showView(ViewConstants.STUDENT_DIRECTORY_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.STUDENT_DIRECTORY_VIEW));
 		
 		View body = createBody(new int[]{ 1 }, new int[]{ 1, 6 });
 		body.setPadding(0, 1);

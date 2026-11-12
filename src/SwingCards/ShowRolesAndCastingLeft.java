@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.ItemList;
 import Core.Swing.Button;
 import Core.Swing.View;
@@ -29,7 +30,8 @@ public class ShowRolesAndCastingLeft extends View {
 		roles = new ItemList(this);
 		roles.setRowHeight(ROW_HEIGHT, ROW_GAP);
 		
-		newRole = new Button(this, "+ Add Role", ButtonStyle.NAVIGATION);
+		newRole = new Button(this, "Add Role", ButtonStyle.NAVIGATION);
+		newRole.setIcon(Icons.PLUS);
 		
 		try {
 			

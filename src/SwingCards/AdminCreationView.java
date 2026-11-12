@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.Form;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
@@ -17,8 +18,7 @@ public class AdminCreationView extends Screen {
 		
 		super(null, "New Admin");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION,
-			   () -> Main.Router.showDynamicView(ViewConstants.ADMIN_MANAGER_VIEW));
+		setBackButton(() -> Main.Router.showDynamicView(ViewConstants.ADMIN_MANAGER_VIEW));
 		
 		try {
 			
@@ -29,6 +29,7 @@ public class AdminCreationView extends Screen {
 			form.addField(PASSWORD, "Password", null);
 			
 			form.changeSaveButtonText("Create Account");
+			form.changeSaveButtonIcon(Icons.USER);
 			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(values -> LogInModule.createAdmin(values.get(USERNAME), values.get(PASSWORD)));
 			

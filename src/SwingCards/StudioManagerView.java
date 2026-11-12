@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.RegistryManagerView;
 import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
@@ -13,10 +14,10 @@ public class StudioManagerView extends RegistryManagerView {
 		
 		super(null, "All Studios", () -> SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.STUDIOS));
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW));
-		setAddButton("+ ADD NEW STUDIO", () -> DialogGenerator.createNewStudioFrame(this));
+		setBackButton(() -> Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW));
+		setAddButton("ADD NEW STUDIO", () -> DialogGenerator.createNewStudioFrame(this));
 		
-		addRowAction("Remove", ButtonStyle.DANGER, studio -> SystemSettingsModule.removeSystemDetail("Studios", studio));
+		addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, studio -> SystemSettingsModule.removeSystemDetail("Studios", studio));
 		
 	}
 	

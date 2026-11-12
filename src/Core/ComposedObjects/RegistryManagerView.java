@@ -84,6 +84,7 @@ public class RegistryManagerView extends Screen {
 		}
 
 		addButton.setText(text);
+		addButton.setIcon(Icons.PLUS);
 		addButton.onClick(action);
 
 		return addButton;

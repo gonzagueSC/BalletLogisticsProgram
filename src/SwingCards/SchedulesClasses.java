@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.ActionList;
 import Core.Swing.Button;
 import Core.Swing.UIComponent;
@@ -26,9 +27,10 @@ public class SchedulesClasses extends View {
 		classes.onItemClick(entry -> DialogGenerator.newClassEditor(this, entry));
 		
 		classes.addRowAction("Pause", ButtonStyle.NEUTRAL, entry -> DialogGenerator.createPauseClassDialog(this, entry));
-		classes.addRowAction("Remove", ButtonStyle.DANGER, SchedulesModule::removeClass);
+		classes.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, SchedulesModule::removeClass);
 		
-		Button addClasses = new Button(this, "+ Add Classes", ButtonStyle.NAVIGATION);
+		Button addClasses = new Button(this, "Add Classes", ButtonStyle.NAVIGATION);
+		addClasses.setIcon(Icons.PLUS);
 		addClasses.onClick(() -> DialogGenerator.newClassDialog(this));
 		
 		try {

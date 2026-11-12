@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.RegistryManagerView;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
@@ -12,12 +13,12 @@ public class AdminManagerView extends RegistryManagerView {
 		
 		super(null, "All Admins", () -> SystemSettingsModule.getAllOfSystemDetail("Admins"));
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW));
-		setAddButton("+ ADD NEW ADMIN", () -> Main.Router.showView(ViewConstants.ADMIN_CREATION_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW));
+		setAddButton("ADD NEW ADMIN", () -> Main.Router.showView(ViewConstants.ADMIN_CREATION_VIEW));
 		
 		setDisplayName(admin -> admin.split(" ")[0]);
 		
-		addRowAction("Remove", ButtonStyle.DANGER,
+		addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH,
 			   admin -> SystemSettingsModule.removeSystemDetail(SystemSettingsModule.ADMINS, admin));
 		
 	}

@@ -1,5 +1,6 @@
 package Core.ComposedObjects;
 
+import Core.Swing.Icons;
 import Core.Swing.UIComponent;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
@@ -47,6 +48,7 @@ public class Filter extends FormDialog {
 		}
 
 		form.changeSaveButtonText("Apply");
+		form.changeSaveButtonIcon(Icons.FILTER);
 
 		onSave(values -> {
 

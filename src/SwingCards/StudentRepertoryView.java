@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.Screen;
 import Core.Swing.Button;
 import Core.Swing.Label;
@@ -40,15 +41,16 @@ public class StudentRepertoryView extends Screen {
 		
 		super(null, "Student Directory");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
 		
-		View body = createBody(new int[]{ 1 }, new int[]{ 1, 8, 1 });
+		View body = createBody(new int[]{ 1 }, new int[]{ 3, 16, 2 });
 		body.setPadding(0, 2);
 		
 		View toolbar = new View(body, new int[]{ 2, 3, 2, 3, 3, 3, 3 }, new int[]{ 1 });
 		toolbar.setPadding(0, 1);
 		
 		filterButton = new Button(toolbar, "Filter", ButtonStyle.CONFIRM);
+		filterButton.setIcon(Icons.FILTER);
 		
 		grid = new View(body, ones(COLUMNS), ones(ROWS));
 		grid.setPadding(0, 2);
@@ -56,11 +58,11 @@ public class StudentRepertoryView extends Screen {
 		View navigation = new View(body, new int[]{ 1, 6, 1 }, new int[]{ 1 });
 		navigation.setPadding(0, 0);
 		
-		previous = new Button(navigation, "←", ButtonStyle.CONFIRM);
-		previous.setTextRole(TextRole.HEADING);
+		previous = new Button(navigation, "", ButtonStyle.CONFIRM);
+		previous.setIconOnly(Icons.BACK);
 		
-		next = new Button(navigation, "→", ButtonStyle.CONFIRM);
-		next.setTextRole(TextRole.HEADING);
+		next = new Button(navigation, "", ButtonStyle.CONFIRM);
+		next.setIconOnly(Icons.NEXT);
 		
 		try {
 			

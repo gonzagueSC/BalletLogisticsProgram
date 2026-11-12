@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.Form;
 import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
@@ -24,14 +25,14 @@ public class MedicalConditionsView extends Screen {
 		
 		super(null, "Medical Conditions");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION,
-			   () -> Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
 		
 		try {
 			
 			form = new Form(this, "", new EntityField[]{ MEDICAL_CONDITIONS });
 			
 			form.changeSaveButtonText("Save");
+			form.changeSaveButtonIcon(Icons.CHECK);
 			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(values -> save(values.get(MEDICAL_CONDITIONS)));
 			

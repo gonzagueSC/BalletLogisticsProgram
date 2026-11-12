@@ -64,7 +64,7 @@ public final class Theme {
 
 	}
 
-	private static Look look = Look.SOFT_PILL;
+	private static Look look = Look.GLOSSY_PILL;
 
 	public static Look getLook () {
 

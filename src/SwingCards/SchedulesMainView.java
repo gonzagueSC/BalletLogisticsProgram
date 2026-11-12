@@ -28,7 +28,7 @@ public class SchedulesMainView extends Screen {
 		
 		super(null, "Schedule Center");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
 		
 		body = createBody(new int[]{ 3, 2 }, new int[]{ 1, 6 });
 		body.setPadding(0, 2);

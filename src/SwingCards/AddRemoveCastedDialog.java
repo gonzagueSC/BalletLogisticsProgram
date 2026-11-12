@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.Prompt;
 import Core.Swing.Button;
 import Core.Swing.Dialog;
@@ -35,6 +36,7 @@ public class AddRemoveCastedDialog extends Dialog {
 		castsLabel = new Label(content, Arrays.toString(castList), TextRole.BODY);
 		
 		Button remove = new Button(content, "Remove", ButtonStyle.DANGER);
+		remove.setIcon(Icons.TRASH);
 		
 		remove.onClick(() -> {
 			

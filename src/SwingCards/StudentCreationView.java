@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.Form;
 import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
@@ -32,7 +33,7 @@ public class StudentCreationView extends Screen {
 		
 		super(null, "New Student");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
 		
 		try {
 			
@@ -42,6 +43,7 @@ public class StudentCreationView extends Screen {
 			form.setOptions(LEVEL, EnrollmentDetailsView.levelNames());
 			form.setOptions(GENDER, GENDERS);
 			form.changeSaveButtonText("Save");
+			form.changeSaveButtonIcon(Icons.CHECK);
 			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(this::save);
 			

@@ -2,6 +2,7 @@ package Core.ComposedObjects;
 
 import Core.Swing.Button;
 import Core.Swing.Dialog;
+import Core.Swing.Icons;
 import Core.Swing.Label;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
@@ -22,6 +23,7 @@ public class DetailsDialog extends Dialog {
 		super(owner, title, content, DEFAULT_WIDTH, DEFAULT_HEIGHT);
 
 		Button close = new Button(content, "Close", ButtonStyle.NAVIGATION);
+		close.setIcon(Icons.CLOSE);
 		close.onClick(this::close);
 
 		try {

@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Swing.Icons;
 import Core.ComposedObjects.ActionList;
 import Core.ComposedObjects.Screen;
 import Core.ComposedObjects.TabBar;
@@ -27,14 +28,15 @@ public class ShowDirectoryView extends Screen {
 		
 		super(null, "All Productions");
 		
-		setLeftButton("Back", ButtonStyle.NAVIGATION, () -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
+		setBackButton(() -> Main.Router.showView(ViewConstants.ADMIN_VIEW));
 		
 		View body = createBody(new int[]{ 3, 1, 2 }, new int[]{ 1, 5 });
 		body.setPadding(0, 2);
 		
 		tabs = new TabBar(body, new String[]{ "All", "Upcoming", "Past" }, index -> Update(index == 1, index == 2));
 		
-		Button addProduction = new Button(body, "+ ADD NEW PRODUCTION", ButtonStyle.ADD);
+		Button addProduction = new Button(body, "ADD NEW PRODUCTION", ButtonStyle.ADD);
+		addProduction.setIcon(Icons.PLUS);
 		addProduction.onClick(DialogGenerator::createNewProductionFrame);
 		
 		productions = new ActionList(body, () -> ProductionsModule.getAllProductions(onlyShowUpcoming, onlyShowPast));
