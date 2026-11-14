@@ -14,6 +14,8 @@ public class MainMenuView extends Screen {
 		
 		super(null, "EPBT Data Center");
 		
+		setRightButton("Settings\u2026", ButtonStyle.NAVIGATION, Main::openSettings).setIcon(Icons.SETTINGS);
+		
 		MenuGrid menu = new MenuGrid(this, 1, 3);
 		
 		try {
