@@ -19,7 +19,7 @@ public class AttendanceView extends Screen {
 	
 	public AttendanceView () {
 		
-		super(null, "Student Log-In");
+		super(null, "Student Log In");
 		
 		setMenuButton(() -> Main.Router.showView(ViewConstants.MAIN_MENU));
 		setRightButton("Admin", ButtonStyle.DANGER, () -> Main.Router.showView(ViewConstants.LOGIN_VIEW));
@@ -30,7 +30,6 @@ public class AttendanceView extends Screen {
 			
 			form.changeSaveButtonText("Log in");
 			form.changeSaveButtonIcon(Icons.NEXT);
-			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(values -> LogInModule.LogStudentIn(values.get(FULL_NAME), values.get(BIRTH_DATE)));
 			
 			setBody(form);

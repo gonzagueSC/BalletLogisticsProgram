@@ -41,7 +41,7 @@ public class NewTeacherDialog extends FormDialog {
 		
 		if ( name.isBlank() ) {
 			
-			Prompt.error(form, "Please do not leave Teacher Name Empty");
+			form.showError(NAME, "Enter a teacher name.");
 			
 			return false;
 			
@@ -51,7 +51,7 @@ public class NewTeacherDialog extends FormDialog {
 			
 			if ( SystemSettingsModule.checkForSystemDetail(SystemSettingsModule.TEACHERS, name) ) {
 				
-				Prompt.error(form, "Teacher already Exists");
+				form.showError(NAME, "A teacher with that name already exists.");
 				
 				return false;
 				
@@ -61,7 +61,7 @@ public class NewTeacherDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Some other error occured");
+			Prompt.error(form, "Something went wrong while saving. Try again.");
 			
 			return false;
 			

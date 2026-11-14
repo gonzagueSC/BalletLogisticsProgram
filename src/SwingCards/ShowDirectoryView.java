@@ -35,7 +35,7 @@ public class ShowDirectoryView extends Screen {
 		
 		tabs = new TabBar(body, new String[]{ "All", "Upcoming", "Past" }, index -> Update(index == 1, index == 2));
 		
-		Button addProduction = new Button(body, "ADD NEW PRODUCTION", ButtonStyle.ADD);
+		Button addProduction = new Button(body, "Add New Production\u2026", ButtonStyle.ADD);
 		addProduction.setIcon(Icons.PLUS);
 		addProduction.onClick(DialogGenerator::createNewProductionFrame);
 		

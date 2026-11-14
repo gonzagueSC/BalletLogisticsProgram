@@ -40,7 +40,7 @@ public class MovableCalendarPanel extends WeekCalendarPanel {
 
 			if (DateJump.getText().isBlank()) {
 
-				PromptsService.FailurePrompt("Please don't leave date empty", (JDialog) this.getParent());
+				PromptsService.FailurePrompt("Enter a date.", (JDialog) this.getParent());
 				return;
 
 			}
@@ -53,7 +53,7 @@ public class MovableCalendarPanel extends WeekCalendarPanel {
 
 			} catch (Exception ex) {
 
-				PromptsService.FailurePrompt("Please format date as MM/dd/yyyy");
+				PromptsService.FailurePrompt("Enter the date as MM/DD/YYYY.");
 				return;
 
 			}

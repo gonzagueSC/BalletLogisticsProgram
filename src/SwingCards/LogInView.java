@@ -8,7 +8,6 @@ import Core.Swing.PasswordBox;
 import Core.Swing.TextField;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import databaseAccess.DatabaseCore;
 import databaseAccess.LogInModule;
@@ -24,7 +23,7 @@ public class LogInView extends Screen {
 	
 	public LogInView () {
 		
-		super(null, "Log-in");
+		super(null, "Log In");
 		
 		setMenuButton(() -> {
 			
@@ -42,9 +41,8 @@ public class LogInView extends Screen {
 			form.addField(USERNAME, "Username", null);
 			form.addField(PASSWORD, "Password", null);
 			
-			form.changeSaveButtonText("Log in");
+			form.changeSaveButtonText("Log In");
 			form.changeSaveButtonIcon(Icons.NEXT);
-			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(values -> logIn(values.get(USERNAME), values.get(PASSWORD)));
 			
 			((PasswordBox) form.getInput(PASSWORD)).onEnter(form::submit);
@@ -69,7 +67,7 @@ public class LogInView extends Screen {
 			
 		} else {
 			
-			Prompt.error(this, "Wrong Log-In");
+			Prompt.error(this, "The username or password is incorrect.");
 			
 			form.getInput(PASSWORD).setValue("");
 			

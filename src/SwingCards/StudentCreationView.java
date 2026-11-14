@@ -6,7 +6,6 @@ import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import databaseAccess.DatabaseCore;
 import databaseAccess.StudentsModule;
@@ -44,7 +43,6 @@ public class StudentCreationView extends Screen {
 			form.setOptions(GENDER, GENDERS);
 			form.changeSaveButtonText("Save");
 			form.changeSaveButtonIcon(Icons.CHECK);
-			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(this::save);
 			
 			setBody(form);
@@ -87,7 +85,7 @@ public class StudentCreationView extends Screen {
 		
 		if ( firstName.split(" ").length != 1 || lastName.split(" ").length != 1 ) {
 			
-			Prompt.error(this, "Do not include whitespace");
+			Prompt.error(this, "First and last names can’t contain spaces.");
 			
 			return;
 			
@@ -95,7 +93,7 @@ public class StudentCreationView extends Screen {
 		
 		if ( level.isBlank() ) {
 			
-			Prompt.error(this, "No Levels Exist");
+			Prompt.error(this, "Add a level in System Settings before adding students.");
 			
 			return;
 			
@@ -107,7 +105,7 @@ public class StudentCreationView extends Screen {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(this, "Please Format Email Correctly");
+			Prompt.error(this, "Enter an email address like name@example.com.");
 			
 			return;
 			
@@ -119,7 +117,7 @@ public class StudentCreationView extends Screen {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(this, "Please Format Phone No. Correctly");
+			Prompt.error(this, "Enter a US or Mexican phone number, like 801-555-1234, or N/A.");
 			
 			return;
 			
@@ -131,7 +129,7 @@ public class StudentCreationView extends Screen {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(this, "Please format Date Correctly");
+			Prompt.error(this, "Enter the birth date as MM/DD/YYYY.");
 			
 			return;
 			
@@ -147,7 +145,7 @@ public class StudentCreationView extends Screen {
 			
 			ex.printStackTrace();
 			
-			Prompt.error(this, "Some other error occured");
+			Prompt.error(this, "Something went wrong while saving. Try again.");
 			
 		}
 		

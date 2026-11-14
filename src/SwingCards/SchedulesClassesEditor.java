@@ -58,9 +58,11 @@ public class SchedulesClassesEditor extends Dialog {
 		level.setSelected(parts[6]);
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.setRole(Button.Role.CANCEL);
 		cancel.onClick(this::close);
 		
 		Button save = new Button(content, "Save", ButtonStyle.NAVIGATION);
+		save.setRole(Button.Role.PRIMARY);
 		
 		save.onClick(() -> {
 			

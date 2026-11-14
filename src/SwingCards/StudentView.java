@@ -24,7 +24,7 @@ public class StudentView extends Screen {
 		
 		super(null, "Welcome!");
 		
-		setLeftButton("Log out", ButtonStyle.NAVIGATION,
+		setLeftButton("Log Out", ButtonStyle.NAVIGATION,
 			   () -> Main.Router.showDynamicView(ViewConstants.ATTENDANCE_VIEW)).setIcon(Icons.LOG_OUT);
 		
 		MenuGrid menu = new MenuGrid(this, 1, 3);
@@ -34,7 +34,7 @@ public class StudentView extends Screen {
 			checkInOut = menu.addButton("Check In/Out", ButtonStyle.SUCCESS, () -> { });
 			checkInOut.setIcon(Icons.CHECK);
 			
-			menu.addButton("Reservations", ButtonStyle.DANGER, () -> { });
+			menu.addButton("Reservations", ButtonStyle.MENU, () -> { });
 			
 		} catch ( AppWarning e ) {
 			
@@ -64,7 +64,7 @@ public class StudentView extends Screen {
 				
 				Update(this.studentID);
 				
-				Prompt.success(this, "Successfully checked out");
+				Prompt.success(this, "Checked out.");
 				
 			});
 			

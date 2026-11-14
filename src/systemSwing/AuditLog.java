@@ -94,7 +94,7 @@ public class AuditLog extends Panel {
 			
 			TeachersNote.setText("");
 			
-			PromptsService.SuccessPrompt("Note added!");
+			PromptsService.SuccessPrompt("Note added.");
 			Update();
 			
 		}), new Dimension(0, 0), 0, 0, Color.lightGray, 40, 15);

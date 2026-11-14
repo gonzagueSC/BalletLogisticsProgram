@@ -30,7 +30,7 @@ public class ShowRolesAndCastingLeft extends View {
 		roles = new ItemList(this);
 		roles.setRowHeight(ROW_HEIGHT, ROW_GAP);
 		
-		newRole = new Button(this, "Add Role", ButtonStyle.NAVIGATION);
+		newRole = new Button(this, "Add Role\u2026", ButtonStyle.NAVIGATION);
 		newRole.setIcon(Icons.PLUS);
 		
 		try {

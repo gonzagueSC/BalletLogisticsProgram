@@ -6,6 +6,8 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import Core.Databases.EntityMapper;
+import Core.ComposedObjects.SettingsWindow;
+import Core.ComposedObjects.ThemeSettings;
 import Core.Swing.Frame;
 import Core.Utilities.Theme;
 import databaseAccess.*;
@@ -20,7 +22,15 @@ public class Main {
 	public static ViewFactory viewFactory;
 	public static Router Router;
 
+	public static final String APP_NAME = "EPBT Data Center";
+
+	private static SettingsWindow settingsWindow;
+
 	public static void main(String[] args) {
+
+		System.setProperty("apple.laf.useScreenMenuBar", "true");
+		System.setProperty("apple.awt.application.name", APP_NAME);
+		System.setProperty("apple.awt.application.appearance", "system");
 
 		SwingUtilities.invokeLater(Main::start);
 
@@ -54,10 +64,19 @@ public class Main {
 		}
 
 		frame = new Frame();
-		frame.setTitle("EPBT Data Center");
+		frame.setTitle(APP_NAME);
 		frame.setContent(deckPanel);
+		frame.setJMenuBar(AppMenuBar.build(Main::openSettings));
 
 		frame.setVisible(true);
+
+	}
+
+	public static void openSettings() {
+
+		if (settingsWindow == null) settingsWindow = new SettingsWindow(frame, APP_NAME, new ThemeSettings(null));
+
+		settingsWindow.show();
 
 	}
 

@@ -10,7 +10,7 @@ public class Label extends RatioComponent<JLabel> {
 
 	private TextRole textRole = TextRole.LABEL;
 
-	private Color customColor;
+	private java.util.function.Supplier<Color> customColor;
 
 	public Label ( UIComponent<?> parent ) {
 
@@ -64,16 +64,37 @@ public class Label extends RatioComponent<JLabel> {
 
 	public void setColor ( Color color ) {
 
+		setColor((color == null) ? null : () -> color);
+
+	}
+
+	public void setColor ( java.util.function.Supplier<Color> color ) {
+
 		customColor = color;
 
 		applyTheme();
 
 	}
 
+	public void setIcon ( Icons icon ) {
+
+		setIcon(icon, null);
+
+	}
+
+	public void setIcon ( Icons icon, java.util.function.Supplier<Color> color ) {
+
+		component.setIcon((icon == null) ? null : icon.sizedTo(component, color));
+		component.setIconTextGap(8);
+
+		fitText();
+
+	}
+
 	@Override
 	protected void applyTheme () {
 
-		component.setForeground(customColor != null ? customColor : Theme.onBackground());
+		component.setForeground(customColor != null ? customColor.get() : Theme.onBackground());
 
 	}
 
@@ -108,8 +129,10 @@ public class Label extends RatioComponent<JLabel> {
 
 		if ( interior.width <= 0 || interior.height <= 0 ) return;
 
+		int iconSpace = (component.getIcon() == null) ? 0 : (int) (interior.height * 0.6) + component.getIconTextGap();
+
 		component.setFont(Theme.fitFont(component, (textRole == null) ? TextRole.LABEL : textRole,
-			   component.getText(), interior.width, interior.height));
+			   component.getText(), interior.width - iconSpace, interior.height));
 
 	}
 

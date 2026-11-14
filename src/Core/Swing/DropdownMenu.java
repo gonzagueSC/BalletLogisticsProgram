@@ -136,7 +136,7 @@ public class DropdownMenu extends RatioComponent<JComboBox<String>> implements F
 		Rectangle interior = getInteriorBounds();
 
 		Surface.paintInput(g2, interior, component.isEnabled() ? component.getBackground() :
-			   component.getBackground().darker(), component.isPopupVisible());
+			   component.getBackground().darker(), component.isPopupVisible() || component.isFocusOwner());
 
 		g2.dispose();
 

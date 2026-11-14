@@ -1,113 +1,45 @@
 package Core.ComposedObjects;
 
+import Core.ComposedObjects.Alert.Kind;
 import Core.Swing.Dialog;
-import Core.Swing.Label;
 import Core.Swing.UIComponent;
-import Core.Swing.View;
-import Core.Utilities.AppWarning;
-import Core.Utilities.Theme;
-import Core.Utilities.Theme.TextRole;
 
-import javax.swing.*;
 import java.awt.*;
 
 import static Core.Utilities.SwingConstants.*;
 
-public class Prompt extends Dialog {
+public final class Prompt {
 
-	public static final int PROMPT_HEIGHT = 150;
-	public static final int PROMPT_PADDING = 80;
-	public static final int AUTO_CLOSE_MS = 1500;
+	private Prompt () { }
 
-	private final String type;
+	private static Kind kindOf ( String type ) {
 
-	public Prompt ( UIComponent<?> parent, String title, String text, String type ) {
-
-		View prompt = generatePromptView(text, type);
-
-		super(parent, title, prompt, promptWidth(text), PROMPT_HEIGHT);
-
-		this.type = type;
-
-	}
-
-	public Prompt ( Window owner, String text, String type ) {
-
-		View prompt = generatePromptView(text, type);
-
-		super(owner, "", prompt, promptWidth(text), PROMPT_HEIGHT);
-
-		this.type = type;
+		return switch ( type ) {
+			case ERROR -> Kind.ERROR;
+			case WARNING -> Kind.WARNING;
+			case SUCCESS -> Kind.SUCCESS;
+			default -> Kind.INFO;
+		};
 
 	}
 
 	public static void show ( Window owner, String text, String type ) {
 
-		new Prompt(owner, text, type).show();
+		if ( SUCCESS.equals(type) ) {
 
-	}
+			Toast.show(owner, Kind.SUCCESS, text);
 
-	public static View generatePromptView ( String text, String type ) {
-
-		Color textColor = switch ( type ) {
-			case WARNING -> Theme.warning();
-			case ERROR -> Theme.danger();
-			case INFO -> Theme.onBackground();
-			case SUCCESS -> Theme.success();
-			default -> Theme.onSurface();
-		};
-
-		View prompt = new View(null, new int[]{ 1 }, new int[]{ 1 });
-
-		prompt.setFill(Theme::promptBackground);
-		prompt.setCornerRadius(Theme.PANEL_ARC);
-		prompt.setPadding(4, 0);
-
-		Label promptText = new Label(prompt, text, TextRole.PROMPT);
-		promptText.setColor(textColor);
-
-		try {
-
-			prompt.add(promptText, 1, 1);
-
-		} catch ( AppWarning e ) {
-
-			e.printStackTrace();
+			return;
 
 		}
 
-		return prompt;
-
-	}
-
-	private static int promptWidth ( String text ) {
-
-		FontMetrics metrics = new JLabel().getFontMetrics(Theme.font(TextRole.PROMPT, TextRole.PROMPT.maxSize));
-
-		return Math.min(Theme.SCREEN_WIDTH, metrics.stringWidth(text) + 2 * PROMPT_PADDING);
-
-	}
-
-	@Override
-	public void show () {
-
-		if ( INFO.equals(type) ) {
-
-			closeOnClick();
-
-		} else {
-
-			closeAfter(AUTO_CLOSE_MS);
-
-		}
-
-		super.show();
+		Alert.message(owner, kindOf(type), text, null).show();
 
 	}
 
 	public static void show ( UIComponent<?> parent, String text, String type ) {
 
-		new Prompt(parent, "", text, type).show();
+		show(Dialog.findWindow(parent), text, type);
 
 	}
 

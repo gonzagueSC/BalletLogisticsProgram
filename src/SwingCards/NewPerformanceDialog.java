@@ -59,7 +59,7 @@ public class NewPerformanceDialog extends FormDialog {
 		
 		if ( performanceName.isBlank() ) {
 			
-			Prompt.error(form, "Please do not leave Performance Name Empty");
+			form.showError(PERFORMANCE_NAME, "Enter a performance name.");
 			
 			return false;
 			
@@ -67,7 +67,7 @@ public class NewPerformanceDialog extends FormDialog {
 		
 		if ( date.isBlank() ) {
 			
-			Prompt.error(form, "Please do not leave Date Empty");
+			form.showError(PERFORMANCE_DATE, "Enter a date.");
 			
 			return false;
 			
@@ -79,7 +79,7 @@ public class NewPerformanceDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Please format date as MM/dd/yyyy hh:mm AM/PM");
+			form.showError(PERFORMANCE_DATE, "Enter the date and time as MM/DD/YYYY hh:mm AM/PM.");
 			
 			return false;
 			
@@ -93,7 +93,7 @@ public class NewPerformanceDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Performance already Exists");
+			form.showError(PERFORMANCE_NAME, "A performance with that name already exists.");
 			
 			return false;
 			
@@ -109,7 +109,7 @@ public class NewPerformanceDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Some other error occured");
+			Prompt.error(form, "Something went wrong while saving. Try again.");
 			
 			return false;
 			

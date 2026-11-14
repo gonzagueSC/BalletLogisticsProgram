@@ -49,13 +49,15 @@ public class NewClassDialog extends Dialog {
 		DropdownMenu teacher = new DropdownMenu(content,
 			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.TEACHERS));
 		
-		selectLevels = new Button(content, "Select Levels", ButtonStyle.FEATURED);
+		selectLevels = new Button(content, "Select Levels\u2026", ButtonStyle.MENU);
 		selectLevels.onClick(() -> new LevelSelectionDialog(dialog, levels, this::setLevels));
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.setRole(Button.Role.CANCEL);
 		cancel.onClick(this::close);
 		
 		Button save = new Button(content, "Save", ButtonStyle.NAVIGATION);
+		save.setRole(Button.Role.PRIMARY);
 		
 		save.onClick(() -> {
 			
@@ -68,7 +70,7 @@ public class NewClassDialog extends Dialog {
 				
 				close();
 				
-				Prompt.success(panel, "Successfully added Classes");
+				Prompt.success(panel, "Classes added.");
 				
 			}
 			
@@ -151,7 +153,7 @@ public class NewClassDialog extends Dialog {
 		
 		levels = arr;
 		
-		selectLevels.setText(arr.length == 0 ? "Select Levels" : String.join(", ", arr));
+		selectLevels.setText(arr.length == 0 ? "Select Levels\u2026" : String.join(", ", arr));
 		
 	}
 	

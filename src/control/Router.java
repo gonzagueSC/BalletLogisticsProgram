@@ -71,6 +71,23 @@ public class Router {
 
 	}
 	
+	public Runnable currentBackAction() {
+
+		for (Component card : deckPanel.getComponents()) {
+
+			if (card.isVisible() && card instanceof javax.swing.JComponent screen
+					&& screen.getClientProperty(Core.ComposedObjects.Screen.BACK_ACTION) instanceof Runnable back) {
+
+				return back;
+
+			}
+
+		}
+
+		return null;
+
+	}
+
 	public void showLoadingScreen() {
 		
 		cardLayout.show(deckPanel, ViewConstants.LOADING_SCREEN);

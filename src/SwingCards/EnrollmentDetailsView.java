@@ -6,7 +6,6 @@ import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import databaseAccess.StudentsModule;
 import databaseAccess.SystemSettingsModule;
@@ -45,7 +44,6 @@ public class EnrollmentDetailsView extends Screen {
 			form.setOptions(LEVEL, levelNames());
 			form.changeSaveButtonText("Save");
 			form.changeSaveButtonIcon(Icons.CHECK);
-			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(this::save);
 			
 			setBody(form);
@@ -100,7 +98,7 @@ public class EnrollmentDetailsView extends Screen {
 		
 		if ( level.isBlank() ) {
 			
-			Prompt.error(this, "No Levels Exist");
+			Prompt.error(this, "Add a level in System Settings before adding students.");
 			
 			return;
 			
@@ -108,7 +106,7 @@ public class EnrollmentDetailsView extends Screen {
 		
 		if ( !FieldRules.isSingleWord(activityStatus) || !FieldRules.isSingleWord(dateJoined) ) {
 			
-			Prompt.error(this, "Required Fields are missing");
+			Prompt.error(this, "Fill in the required fields marked with *.");
 			
 			return;
 			
@@ -120,7 +118,7 @@ public class EnrollmentDetailsView extends Screen {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(this, "Please format date as: yyyy-MM-dd");
+			Prompt.error(this, "Enter the date as YYYY-MM-DD.");
 			
 			return;
 			
@@ -128,7 +126,7 @@ public class EnrollmentDetailsView extends Screen {
 		
 		if ( !FieldRules.isSingleWord(accountBalance) ) {
 			
-			Prompt.error(this, "Required Fields are missing");
+			Prompt.error(this, "Fill in the required fields marked with *.");
 			
 			return;
 			
@@ -140,7 +138,7 @@ public class EnrollmentDetailsView extends Screen {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(this, "Please use Numbers for Balance");
+			Prompt.error(this, "Enter the balance as a number, like 120.50.");
 			
 			return;
 			

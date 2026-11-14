@@ -170,7 +170,7 @@ public class ComponentPlayground {
 			for ( Icons icon : Icons.values() ) {
 
 				Button iconButton = new Button(icons, "", ButtonStyle.ADD);
-				iconButton.setIconOnly(icon);
+				iconButton.setIconOnly(icon, icon.name());
 
 				icons.add(iconButton, column++, 1);
 
@@ -340,7 +340,7 @@ public class ComponentPlayground {
 		
 		manager.setLeftButton("Back", ButtonStyle.NAVIGATION, () -> { }).setIcon(Icons.BACK);
 		manager.setHint("Up means higher level");
-		manager.setAddButton("ADD NEW LEVEL", () -> {
+		manager.setAddButton("Add New Level\u2026", () -> {
 			
 			levels.add("Level " + (levels.size() + 1));
 			

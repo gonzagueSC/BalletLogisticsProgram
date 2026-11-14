@@ -32,16 +32,18 @@ public class AssignStudentDialog extends Dialog {
 		studentLabel = new Label(content, "No student selected", TextRole.BODY);
 		castsLabel = new Label(content, "No casts selected", TextRole.BODY);
 		
-		Button selectStudents = new Button(content, "Select Students", ButtonStyle.FEATURED);
+		Button selectStudents = new Button(content, "Select Students\u2026", ButtonStyle.MENU);
 		selectStudents.onClick(() -> new StudentSelectionDialog(dialog, this::setStudent));
 		
-		Button selectCasts = new Button(content, "Select Casts", ButtonStyle.FEATURED);
+		Button selectCasts = new Button(content, "Select Casts\u2026", ButtonStyle.MENU);
 		selectCasts.onClick(() -> new CastSelectionDialog(dialog, productionName, casts, this::setCasts));
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.setRole(Button.Role.CANCEL);
 		cancel.onClick(this::close);
 		
 		Button assign = new Button(content, "Assign", ButtonStyle.NAVIGATION);
+		assign.setRole(Button.Role.PRIMARY);
 		
 		assign.onClick(() -> {
 			
@@ -55,7 +57,7 @@ public class AssignStudentDialog extends Dialog {
 				
 			} else {
 				
-				Prompt.error(content, "Please select one of each");
+				Prompt.error(content, "Choose at least one student and one cast.");
 				
 			}
 			

@@ -1,7 +1,6 @@
 package SwingCards;
 
 import Core.ComposedObjects.FormDialog;
-import Core.ComposedObjects.Prompt;
 import Core.Swing.TextField;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
@@ -46,7 +45,7 @@ public class NewProductionDialog extends FormDialog {
 		
 		if ( productionName.isBlank() ) {
 			
-			Prompt.error(form, "Please do not leave Production Name Empty");
+			form.showError(PRODUCTION_NAME, "Enter a production name.");
 			
 			return false;
 			
@@ -58,7 +57,7 @@ public class NewProductionDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Production already Exists");
+			form.showError(PRODUCTION_NAME, "A production with that name already exists.");
 			
 			return false;
 			
@@ -70,7 +69,7 @@ public class NewProductionDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Please format date as: MM/dd/yyyy");
+			form.showError(END_DATE, "Enter the date as MM/DD/YYYY.");
 			
 			return false;
 			

@@ -6,7 +6,6 @@ import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
@@ -45,7 +44,6 @@ public class StudentProfileView extends Screen {
 			
 			form.changeSaveButtonText("Save");
 			form.changeSaveButtonIcon(Icons.CHECK);
-			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(this::save);
 			
 			setBody(form);
@@ -88,7 +86,7 @@ public class StudentProfileView extends Screen {
 		if ( !FieldRules.isSingleWord(firstName) || !FieldRules.isSingleWord(lastName)
 			   || !FieldRules.isSingleWord(email) ) {
 			
-			Prompt.error(this, "Required Fields are missing");
+			Prompt.error(this, "Fill in the required fields marked with *.");
 			
 			return;
 			
@@ -96,7 +94,7 @@ public class StudentProfileView extends Screen {
 		
 		if ( !FieldRules.isSingleWord(dateOfBirth) ) {
 			
-			Prompt.error(this, "Required Fields are missing");
+			Prompt.error(this, "Fill in the required fields marked with *.");
 			
 			return;
 			
@@ -108,7 +106,7 @@ public class StudentProfileView extends Screen {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(this, "Please format date as: MM/dd/yyyy");
+			Prompt.error(this, "Enter the date as MM/DD/YYYY.");
 			
 			return;
 			
@@ -116,7 +114,7 @@ public class StudentProfileView extends Screen {
 		
 		if ( !FieldRules.isSingleWord(gender) ) {
 			
-			Prompt.error(this, "Required Fields are missing");
+			Prompt.error(this, "Fill in the required fields marked with *.");
 			
 			return;
 			

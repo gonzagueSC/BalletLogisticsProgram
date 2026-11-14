@@ -24,6 +24,7 @@ public class DetailsDialog extends Dialog {
 
 		Button close = new Button(content, "Close", ButtonStyle.NAVIGATION);
 		close.setIcon(Icons.CLOSE);
+		close.setRole(Button.Role.PRIMARY);
 		close.onClick(this::close);
 
 		try {

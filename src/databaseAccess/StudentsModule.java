@@ -59,7 +59,7 @@ public class StudentsModule {
         if (StudentsModule.checkForDuplicateStudent(databaseConstants.Databases.RegisteredStudents, studentName,
                 birthDate)) {
 
-            PromptsService.FailurePrompt("Student is already in the database");
+            PromptsService.FailurePrompt("This student is already registered.");
 
         } else {
 
@@ -73,7 +73,7 @@ public class StudentsModule {
                 File newFile = DatabaseCore.CreateFile(DatabaseFolders.StudentsFolder, ID);
                 int completion = DatabaseCore.writeToDatabase(newFile, info);
                 Main.Router.showView(ViewConstants.ADMIN_VIEW);
-                PromptsService.SuccessPrompt("Student Added to Repertory");
+                PromptsService.SuccessPrompt("Student added to the directory.");
 
                 // WRITING HERE WRITING HERE WRITING HERE WRITING HERE WRITING HERE WRITING HERE
                 // WRITING HERE

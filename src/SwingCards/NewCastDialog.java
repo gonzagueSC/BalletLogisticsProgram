@@ -48,7 +48,7 @@ public class NewCastDialog extends FormDialog {
 		
 		if ( castName.isBlank() ) {
 			
-			Prompt.error(form, "Please do not leave Cast Name Empty");
+			form.showError(CAST_NAME, "Enter a cast name.");
 			
 			return false;
 			
@@ -62,7 +62,7 @@ public class NewCastDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Cast already Exists");
+			form.showError(CAST_NAME, "A cast with that name already exists.");
 			
 			return false;
 			
@@ -75,7 +75,7 @@ public class NewCastDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Some other error occured");
+			Prompt.error(form, "Something went wrong while saving. Try again.");
 			
 			return false;
 			

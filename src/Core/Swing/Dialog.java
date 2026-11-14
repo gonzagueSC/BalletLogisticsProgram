@@ -51,9 +51,13 @@ public class Dialog {
 		this.dialog.getRootPane().registerKeyboardAction(e -> close(),
 			   KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
 
+		this.dialog.getRootPane().registerKeyboardAction(e -> close(),
+			   KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+			   JComponent.WHEN_IN_FOCUSED_WINDOW);
+
 	}
 
-	private static Window findWindow ( UIComponent<?> parent ) {
+	public static Window findWindow ( UIComponent<?> parent ) {
 
 		if ( parent != null ) {
 

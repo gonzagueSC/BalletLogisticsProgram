@@ -26,10 +26,10 @@ public class SchedulesClasses extends View {
 		classes.setDisplayName(entry -> entry.split(", ")[0] + ": " + entry.split(", ")[1]);
 		classes.onItemClick(entry -> DialogGenerator.newClassEditor(this, entry));
 		
-		classes.addRowAction("Pause", ButtonStyle.NEUTRAL, entry -> DialogGenerator.createPauseClassDialog(this, entry));
+		classes.addRowAction("Pause\u2026", ButtonStyle.NEUTRAL, entry -> DialogGenerator.createPauseClassDialog(this, entry));
 		classes.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, SchedulesModule::removeClass);
 		
-		Button addClasses = new Button(this, "Add Classes", ButtonStyle.NAVIGATION);
+		Button addClasses = new Button(this, "Add Classes\u2026", ButtonStyle.NAVIGATION);
 		addClasses.setIcon(Icons.PLUS);
 		addClasses.onClick(() -> DialogGenerator.newClassDialog(this));
 		

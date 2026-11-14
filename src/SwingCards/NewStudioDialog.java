@@ -41,7 +41,7 @@ public class NewStudioDialog extends FormDialog {
 		
 		if ( name.isBlank() ) {
 			
-			Prompt.error(form, "Please do not leave Studio Name Empty");
+			form.showError(NAME, "Enter a studio name.");
 			
 			return false;
 			
@@ -51,7 +51,7 @@ public class NewStudioDialog extends FormDialog {
 			
 			if ( SystemSettingsModule.checkForSystemDetail(SystemSettingsModule.STUDIOS, name) ) {
 				
-				Prompt.error(form, "Studio already Exists");
+				form.showError(NAME, "A studio with that name already exists.");
 				
 				return false;
 				
@@ -61,7 +61,7 @@ public class NewStudioDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Some other error occured");
+			Prompt.error(form, "Something went wrong while saving. Try again.");
 			
 			return false;
 			

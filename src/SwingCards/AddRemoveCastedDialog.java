@@ -2,6 +2,7 @@ package SwingCards;
 
 import Core.Swing.Icons;
 import Core.ComposedObjects.Prompt;
+import Core.ComposedObjects.Alert;
 import Core.Swing.Button;
 import Core.Swing.Dialog;
 import Core.Swing.Label;
@@ -38,7 +39,8 @@ public class AddRemoveCastedDialog extends Dialog {
 		Button remove = new Button(content, "Remove", ButtonStyle.DANGER);
 		remove.setIcon(Icons.TRASH);
 		
-		remove.onClick(() -> {
+		remove.onClick(() -> Alert.confirm(content, "Remove from \u201C" + role + "\u201D?",
+			   "The student will be taken off every cast of this role.", "Remove", true, () -> {
 			
 			StudentsModule.removeStudentFromRole(studentID, productionName, role,
 				   ProductionsModule.getAllCastsByProduction(productionName));
@@ -47,15 +49,17 @@ public class AddRemoveCastedDialog extends Dialog {
 			
 			close();
 			
-		});
+		}).show());
 		
-		Button selectCasts = new Button(content, "Select Casts", ButtonStyle.FEATURED);
+		Button selectCasts = new Button(content, "Select Casts\u2026", ButtonStyle.MENU);
 		selectCasts.onClick(() -> new CastSelectionDialog(dialog, productionName, casts, this::setCasts));
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.setRole(Button.Role.CANCEL);
 		cancel.onClick(this::close);
 		
 		Button save = new Button(content, "Save", ButtonStyle.NAVIGATION);
+		save.setRole(Button.Role.PRIMARY);
 		
 		save.onClick(() -> {
 			
@@ -71,7 +75,7 @@ public class AddRemoveCastedDialog extends Dialog {
 				
 			} else {
 				
-				Prompt.error(content, "Please select one of each");
+				Prompt.error(content, "Choose at least one cast.");
 				
 			}
 			

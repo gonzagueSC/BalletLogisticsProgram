@@ -16,7 +16,7 @@ public class ProductionsModule {
 	 *
 	 * @param Casts The Casts file for a specific production.
 	 * @param name  The name of the cast to check.
-	 * @throws Exception Throws "Cast already Exists" if found.
+	 * @throws Exception Throws "A cast with that name already exists." if found.
 	 */
 	public static void checkForCast(File Casts, String name) throws Exception {
 
@@ -34,7 +34,7 @@ public class ProductionsModule {
 
 					// IMPORTANT LINE: AVOIDS A RESOURCE LEAK
 					reader.close();
-					throw new Exception("Cast already Exists");
+					throw new Exception("A cast with that name already exists.");
 
 				}
 
@@ -58,7 +58,7 @@ public class ProductionsModule {
 	 *
 	 * @param Roles The Roles file for a specific production.
 	 * @param name  The name of the role to check.
-	 * @throws Exception Throws "Role already Exists" if found.
+	 * @throws Exception Throws "A role with that name already exists." if found.
 	 */
 	public static void checkForRole(File Roles, String name) throws Exception {
 
@@ -76,7 +76,7 @@ public class ProductionsModule {
 
 					// IMPORTANT LINE: AVOIDS A RESOURCE LEAK
 					reader.close();
-					throw new Exception("Role already Exists");
+					throw new Exception("A role with that name already exists.");
 
 				}
 

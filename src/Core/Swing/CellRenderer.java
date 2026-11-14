@@ -25,7 +25,7 @@ public class CellRenderer extends JLabel implements ListCellRenderer<String> {
 
 		if ( isSelected && index != -1 ) {
 			setBackground(Theme.primary());
-			setForeground(Theme.surface());
+			setForeground(Theme.readableOn(Theme.primary()));
 		} else {
 			setForeground(Theme.onSurface());
 			setBackground(Theme.surface());

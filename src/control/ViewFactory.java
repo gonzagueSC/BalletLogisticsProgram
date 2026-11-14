@@ -25,7 +25,6 @@ public class ViewFactory {
     static ShowDirectoryView showDirectoryView;
     static ShowMainView showMainView;
     static SystemSettingsView systemSettingsView;
-    static AppearanceView appearanceView;
     static LevelManagerView levelManagerView;
     static StudioManagerView studioManagerView;
     static AdminManagerView adminManagerView;
@@ -60,7 +59,6 @@ public class ViewFactory {
             case ViewConstants.SHOW_DIRECTORY_VIEW -> showDirectoryView;
             case ViewConstants.SHOW_VIEW -> showMainView;
             case ViewConstants.SYSTEM_SETTINGS_VIEW -> systemSettingsView;
-            case ViewConstants.APPEARANCE_VIEW -> appearanceView;
             case ViewConstants.LEVEL_MANAGER_VIEW -> levelManagerView;
             case ViewConstants.STUDIO_MANAGER_VIEW -> studioManagerView;
             case ViewConstants.ADMIN_MANAGER_VIEW -> adminManagerView;
@@ -139,10 +137,6 @@ public class ViewFactory {
 
             case ViewConstants.SYSTEM_SETTINGS_VIEW:
                 systemSettingsView = new SystemSettingsView();
-                break;
-
-            case ViewConstants.APPEARANCE_VIEW:
-                appearanceView = new AppearanceView();
                 break;
 
             case ViewConstants.LEVEL_MANAGER_VIEW:

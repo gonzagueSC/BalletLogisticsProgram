@@ -61,7 +61,7 @@ public class SchedulesClassesPauseDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Please format date as: MM/dd/yyyy");
+			Prompt.error(form, "Enter the date as MM/DD/YYYY.");
 			
 			return false;
 			

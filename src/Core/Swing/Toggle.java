@@ -45,6 +45,7 @@ public class Toggle extends RatioComponent<JToggleButton> implements FieldInput 
 		component.setOpaque(false);
 		component.setContentAreaFilled(false);
 		component.setFocusPainted(false);
+		component.setRequestFocusEnabled(false);
 		component.setBorderPainted(false);
 		component.setText("");
 
@@ -107,7 +108,7 @@ public class Toggle extends RatioComponent<JToggleButton> implements FieldInput 
 
 		if ( error ) {
 
-			g2.setColor(Theme.danger());
+			g2.setColor(Theme.errorOutline());
 			g2.setStroke(new BasicStroke(3f));
 			g2.drawRoundRect(track.x + 1, track.y + 1, track.width - 3, track.height - 3, track.height, track.height);
 
@@ -119,6 +120,8 @@ public class Toggle extends RatioComponent<JToggleButton> implements FieldInput 
 
 		g2.setColor(Theme.surface());
 		g2.fillOval(knobX, track.y + knobPadding, knobSize, knobSize);
+
+		if ( component.isFocusOwner() ) Surface.paintFocusRing(g2, track);
 
 		g2.dispose();
 

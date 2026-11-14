@@ -30,7 +30,7 @@ public class ShowPerformancesLeft extends View {
 		performances = new ItemList(this);
 		performances.setRowHeight(ROW_HEIGHT, ROW_GAP);
 		
-		newPerformance = new Button(this, "Performance", ButtonStyle.NAVIGATION);
+		newPerformance = new Button(this, "Add Performance\u2026", ButtonStyle.NAVIGATION);
 		newPerformance.setIcon(Icons.PLUS);
 		
 		try {

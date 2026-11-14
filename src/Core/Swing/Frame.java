@@ -25,6 +25,17 @@ public class Frame extends JFrame {
 
 		this.setLocationRelativeTo(null);
 
+		this.getRootPane().putClientProperty("apple.awt.fullscreenable", true);
+
+		this.addWindowListener(new java.awt.event.WindowAdapter() {
+			@Override
+			public void windowActivated ( java.awt.event.WindowEvent e ) {
+
+				Theme.refreshSystemAppearance();
+
+			}
+		});
+
 	}
 
 	public View getCurrentView () {

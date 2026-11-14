@@ -16,6 +16,8 @@ public class Screen extends View {
 
 	private static final int CARD_PADDING = 16;
 
+	public static final String BACK_ACTION = "Screen.backAction";
+
 	private final View header;
 
 	private final Label titleLabel;
@@ -94,6 +96,8 @@ public class Screen extends View {
 
 		Button back = setLeftButton("Back", ButtonStyle.NAVIGATION, action);
 		back.setIcon(Icons.BACK);
+
+		component.putClientProperty(BACK_ACTION, action);
 
 		return back;
 

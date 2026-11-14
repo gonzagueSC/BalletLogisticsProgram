@@ -34,12 +34,13 @@ public final class Theme {
 
 	public enum Palette {
 
+		AUTOMATIC("Match System", null, null, null, null, null, null, null),
 		MAUVE("Mauve", "#7A4F69", "#DBFCFF", "#8884FF", "#D7BCE8", "#E8CEE4", "#DBFCFF", "#000000"),
 		MIDNIGHT("Midnight", "#1E2A44", "#EEF3FF", "#5B8CFF", "#A9C1F5", "#D6E2FF", "#EAF2FF", "#0B1220"),
 		ROSE("Rose", "#8C3B5A", "#FFF4F8", "#FF8FAB", "#F7C6D9", "#FBE3EC", "#FFF0F5", "#2B0A17"),
 		OCEAN("Ocean", "#0F4C5C", "#ECFBFD", "#3BC4D1", "#A7E1E6", "#D8F3F5", "#E8FBFF", "#062A33"),
 		FOREST("Forest", "#2F4F3A", "#F4FAEE", "#8BC34A", "#C5E1A5", "#E8F5E9", "#F1F8E9", "#13261A"),
-		PORCELAIN("Porcelain (light)", "#EFE8EE", "#FFFFFF", "#7C6CF2", "#D9CCE6", "#EADCF0", "#2E1F2A", "#1A1A1A");
+		PORCELAIN("Porcelain (light)", "#EFE8EE", "#FFFFFF", "#9A8CF7", "#D9CCE6", "#EADCF0", "#2E1F2A", "#1A1A1A");
 
 		public final String displayName;
 		final Color background;
@@ -54,13 +55,19 @@ public final class Theme {
 		          String confirm, String onBackground, String onSurface ) {
 
 			this.displayName = displayName;
-			this.background = Color.decode(background);
-			this.surface = Color.decode(surface);
-			this.primary = Color.decode(primary);
-			this.secondary = Color.decode(secondary);
-			this.confirm = Color.decode(confirm);
-			this.onBackground = Color.decode(onBackground);
-			this.onSurface = Color.decode(onSurface);
+			this.background = decode(background);
+			this.surface = decode(surface);
+			this.primary = decode(primary);
+			this.secondary = decode(secondary);
+			this.confirm = decode(confirm);
+			this.onBackground = decode(onBackground);
+			this.onSurface = decode(onSurface);
+
+		}
+
+		private static Color decode ( String hex ) {
+
+			return (hex == null) ? null : Color.decode(hex);
 
 		}
 
@@ -86,7 +93,9 @@ public final class Theme {
 
 		SMALL("Small", 0.88),
 		NORMAL("Normal", 1.0),
-		LARGE("Large", 1.15);
+		LARGE("Large", 1.15),
+		EXTRA_LARGE("Extra Large", 1.3),
+		LARGEST("Largest", 1.5);
 
 		public final String displayName;
 		public final double scale;
@@ -100,7 +109,9 @@ public final class Theme {
 
 	}
 
-	private static final Palette DEFAULT_PALETTE = Palette.MAUVE;
+	private static final Palette DEFAULT_PALETTE = Palette.AUTOMATIC;
+	private static final Palette AUTOMATIC_DARK = Palette.MAUVE;
+	private static final Palette AUTOMATIC_LIGHT = Palette.PORCELAIN;
 	private static final Look DEFAULT_LOOK = Look.GLOSSY_PILL;
 	private static final TextSize DEFAULT_TEXT_SIZE = TextSize.NORMAL;
 
@@ -111,6 +122,8 @@ public final class Theme {
 	private static Palette palette = DEFAULT_PALETTE;
 	private static Look look = DEFAULT_LOOK;
 	private static TextSize textSize = DEFAULT_TEXT_SIZE;
+
+	private static boolean systemDark = true;
 
 	public static Palette getPalette () {
 
@@ -164,6 +177,34 @@ public final class Theme {
 
 	}
 
+	public static Palette activePalette () {
+
+		if ( palette != Palette.AUTOMATIC ) return palette;
+
+		return systemDark ? AUTOMATIC_DARK : AUTOMATIC_LIGHT;
+
+	}
+
+	public static void refreshSystemAppearance () {
+
+		Thread.ofVirtual().start(() -> {
+
+			boolean dark = SystemAppearance.isDark();
+
+			SwingUtilities.invokeLater(() -> {
+
+				if ( dark == systemDark ) return;
+
+				systemDark = dark;
+
+				if ( palette == Palette.AUTOMATIC ) notifyListeners();
+
+			});
+
+		});
+
+	}
+
 	public static void addListener ( Runnable listener ) {
 
 		LISTENERS.add(listener);
@@ -175,6 +216,8 @@ public final class Theme {
 		palette = read("palette", Palette.class, DEFAULT_PALETTE);
 		look = read("look", Look.class, DEFAULT_LOOK);
 		textSize = read("textSize", TextSize.class, DEFAULT_TEXT_SIZE);
+
+		systemDark = SystemAppearance.isDark();
 
 	}
 
@@ -204,6 +247,12 @@ public final class Theme {
 
 		save();
 
+		notifyListeners();
+
+	}
+
+	private static void notifyListeners () {
+
 		for ( Runnable listener : LISTENERS ) {
 
 			listener.run();
@@ -221,55 +270,55 @@ public final class Theme {
 
 	public static Color background () {
 
-		return palette.background;
+		return activePalette().background;
 
 	}
 
 	public static Color backgroundTop () {
 
-		return blend(palette.background, Color.WHITE, 0.08);
+		return blend(activePalette().background, Color.WHITE, 0.08);
 
 	}
 
 	public static Color backgroundBottom () {
 
-		return blend(palette.background, Color.BLACK, 0.18);
+		return blend(activePalette().background, Color.BLACK, 0.18);
 
 	}
 
 	public static Color surface () {
 
-		return palette.surface;
+		return activePalette().surface;
 
 	}
 
 	public static Color primary () {
 
-		return palette.primary;
+		return activePalette().primary;
 
 	}
 
 	public static Color secondary () {
 
-		return palette.secondary;
+		return activePalette().secondary;
 
 	}
 
 	public static Color confirm () {
 
-		return palette.confirm;
+		return activePalette().confirm;
 
 	}
 
 	public static Color onBackground () {
 
-		return palette.onBackground;
+		return activePalette().onBackground;
 
 	}
 
 	public static Color onSurface () {
 
-		return palette.onSurface;
+		return activePalette().onSurface;
 
 	}
 
@@ -293,29 +342,49 @@ public final class Theme {
 
 	public static Color placeholder () {
 
-		return blend(palette.onSurface, palette.surface, 0.5);
+		return ensureContrast(blend(onSurface(), surface(), 0.4), surface(), 4.5);
 
 	}
 
 	public static Color border () {
 
-		return palette.primary.darker();
+		return activePalette().primary.darker();
 
 	}
 
 	public static Color card () {
 
-		Color on = palette.onBackground;
+		boolean light = luminance(background()) > 0.4;
 
-		return new Color(on.getRed(), on.getGreen(), on.getBlue(), 26);
+		Color on = light ? surface() : onBackground();
+
+		return new Color(on.getRed(), on.getGreen(), on.getBlue(), light ? 150 : 14);
 
 	}
 
-	public static Color promptBackground () {
+	public static Color cardBackground () {
 
-		Color prompt = palette.primary.darker();
+		Color card = card();
 
-		return new Color(prompt.getRed(), prompt.getGreen(), prompt.getBlue(), 220);
+		return blend(backgroundTop(), new Color(card.getRed(), card.getGreen(), card.getBlue()), card.getAlpha() / 255.0);
+
+	}
+
+	public static Color errorText () {
+
+		return ensureContrast(ensureContrast(DANGER_COLOR, cardBackground(), 4.5), backgroundBottom(), 4.5);
+
+	}
+
+	public static Color errorOutline () {
+
+		return ensureContrast(ensureContrast(DANGER_COLOR, cardBackground(), 3.0), backgroundBottom(), 3.0);
+
+	}
+
+	public static Color focusRing () {
+
+		return ensureContrast(ensureContrast(primary(), cardBackground(), 3.0), backgroundBottom(), 3.0);
 
 	}
 
@@ -340,7 +409,7 @@ public final class Theme {
 
 		public Color foreground () {
 
-			return onSurface();
+			return readableOn(background());
 
 		}
 
@@ -393,6 +462,77 @@ public final class Theme {
 		}
 
 		return font(role, size);
+
+	}
+
+	public static double contrast ( Color first, Color second ) {
+
+		double a = luminance(first);
+		double b = luminance(second);
+
+		return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+	}
+
+	private static double luminance ( Color color ) {
+
+		return 0.2126 * channel(color.getRed()) + 0.7152 * channel(color.getGreen()) + 0.0722 * channel(color.getBlue());
+
+	}
+
+	private static double channel ( int value ) {
+
+		double v = value / 255.0;
+
+		return (v <= 0.03928) ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+
+	}
+
+	public static Color readableOn ( Color background ) {
+
+		return readableOnAll(background, blend(background, Color.WHITE, 0.35), blend(background, Color.BLACK, 0.1));
+
+	}
+
+	public static Color readableOnAll ( Color... faces ) {
+
+		Color best = onSurface();
+		double bestContrast = 0;
+
+		for ( Color candidate : new Color[]{ onSurface(), surface(), onBackground(), Color.BLACK, Color.WHITE } ) {
+
+			double worst = Double.MAX_VALUE;
+
+			for ( Color face : faces ) worst = Math.min(worst, contrast(candidate, face));
+
+			if ( worst >= 4.5 ) return candidate;
+
+			if ( worst > bestContrast ) {
+
+				best = candidate;
+				bestContrast = worst;
+
+			}
+
+		}
+
+		return best;
+
+	}
+
+	public static Color ensureContrast ( Color color, Color background, double ratio ) {
+
+		Color target = (luminance(background) > 0.18) ? Color.BLACK : Color.WHITE;
+
+		Color adjusted = color;
+
+		for ( double amount = 0.05; contrast(adjusted, background) < ratio && amount <= 1.0; amount += 0.05 ) {
+
+			adjusted = blend(color, target, amount);
+
+		}
+
+		return adjusted;
 
 	}
 

@@ -66,14 +66,16 @@ public class NewRehearsalDialog extends Dialog {
 			
 		});
 		
-		selectRoles = new Button(content, "Select Roles", ButtonStyle.FEATURED);
+		selectRoles = new Button(content, "Select Roles\u2026", ButtonStyle.MENU);
 		selectRoles.onClick(() -> new RoleSelectionDialog(dialog, productionOf(production.getSelected()), roles,
 			   this::setRoles));
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+		cancel.setRole(Button.Role.CANCEL);
 		cancel.onClick(this::close);
 		
 		Button save = new Button(content, "Save", ButtonStyle.NAVIGATION);
+		save.setRole(Button.Role.PRIMARY);
 		
 		save.onClick(() -> {
 			
@@ -180,7 +182,7 @@ public class NewRehearsalDialog extends Dialog {
 		
 		this.roles = arr;
 		
-		selectRoles.setText(arr.length == 0 ? "Select Roles" : String.join(", ", arr));
+		selectRoles.setText(arr.length == 0 ? "Select Roles\u2026" : String.join(", ", arr));
 		
 	}
 	

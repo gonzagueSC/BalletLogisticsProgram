@@ -34,7 +34,7 @@ public class Form extends View {
 
 	private Consumer<Map<EntityField, String>> onSubmit = values -> { };
 
-	private Consumer<List<String>> onInvalid = problems -> Prompt.error(this, problems.getFirst());
+	private Consumer<List<String>> onInvalid = problems -> focusFirstError();
 
 	private final int columns;
 
@@ -99,6 +99,7 @@ public class Form extends View {
 		buttonView.setPadding(0, 2);
 
 		saveButton = new Button(buttonView, "Submit", ButtonStyle.NAVIGATION);
+		saveButton.setRole(Button.Role.PRIMARY);
 		saveButton.onClick(this::submit);
 
 		buttonView.add(saveButton, 2, 1);
@@ -160,6 +161,7 @@ public class Form extends View {
 		if ( cancelButton == null ) {
 
 			cancelButton = new Button(buttonView, text, ButtonStyle.NAVIGATION);
+			cancelButton.setRole(Button.Role.CANCEL);
 
 			buttonView.remove(saveButton);
 			buttonView.add(cancelButton, 1, 1);
@@ -243,7 +245,7 @@ public class Form extends View {
 		for ( FormField formField : fields ) {
 
 			formField.setValue(null);
-			formField.setError(false);
+			formField.setError(null);
 
 		}
 
@@ -258,6 +260,39 @@ public class Form extends View {
 		}
 
 		return null;
+
+	}
+
+	public void showError ( EntityField field, String message ) {
+
+		for ( FormField formField : fields ) {
+
+			if ( formField.getField() == field ) {
+
+				formField.setError(message);
+				formField.focus();
+
+				return;
+
+			}
+
+		}
+
+	}
+
+	private void focusFirstError () {
+
+		for ( FormField formField : fields ) {
+
+			if ( formField.hasError() ) {
+
+				formField.focus();
+
+				return;
+
+			}
+
+		}
 
 	}
 

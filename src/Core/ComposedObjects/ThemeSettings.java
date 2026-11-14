@@ -91,7 +91,7 @@ public class ThemeSettings extends View {
 
 	private Label rowLabel ( String text ) {
 
-		Label label = new Label(this, text, TextRole.HEADING);
+		Label label = new Label(this, text, TextRole.LABEL);
 
 		label.setAlignment(SwingConstants.LEFT);
 

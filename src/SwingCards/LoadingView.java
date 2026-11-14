@@ -16,7 +16,7 @@ public class LoadingView extends View {
 		
 		try {
 			
-			this.add(new Label(this, "Loading...", TextRole.TITLE), 1, 2);
+			this.add(new Label(this, "Loading\u2026", TextRole.TITLE), 1, 2);
 			
 		} catch ( AppWarning e ) {
 			

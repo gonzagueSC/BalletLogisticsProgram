@@ -15,7 +15,7 @@ public class StudioManagerView extends RegistryManagerView {
 		super(null, "All Studios", () -> SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.STUDIOS));
 		
 		setBackButton(() -> Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW));
-		setAddButton("ADD NEW STUDIO", () -> DialogGenerator.createNewStudioFrame(this));
+		setAddButton("Add New Studio\u2026", () -> DialogGenerator.createNewStudioFrame(this));
 		
 		addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, studio -> SystemSettingsModule.removeSystemDetail("Studios", studio));
 		

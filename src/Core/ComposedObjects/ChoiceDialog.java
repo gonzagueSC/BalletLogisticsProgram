@@ -66,10 +66,12 @@ public class ChoiceDialog extends Dialog {
 
 		Button cancel = new Button(buttons, "Cancel", ButtonStyle.NAVIGATION);
 		cancel.setIcon(Icons.CLOSE);
+		cancel.setRole(Button.Role.CANCEL);
 		cancel.onClick(this::close);
 
 		saveButton = new Button(buttons, "Save", ButtonStyle.NAVIGATION);
 		saveButton.setIcon(Icons.CHECK);
+		saveButton.setRole(Button.Role.PRIMARY);
 
 		try {
 

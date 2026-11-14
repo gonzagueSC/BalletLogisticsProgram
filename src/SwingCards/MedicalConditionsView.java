@@ -6,7 +6,6 @@ import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
@@ -33,7 +32,6 @@ public class MedicalConditionsView extends Screen {
 			
 			form.changeSaveButtonText("Save");
 			form.changeSaveButtonIcon(Icons.CHECK);
-			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(values -> save(values.get(MEDICAL_CONDITIONS)));
 			
 			setBody(form);
@@ -61,7 +59,7 @@ public class MedicalConditionsView extends Screen {
 		
 		if ( !FieldRules.isFilled(medicalConditions) ) {
 			
-			Prompt.error(this, "Required Fields are missing");
+			Prompt.error(this, "Fill in the required fields marked with *.");
 			
 			return;
 			

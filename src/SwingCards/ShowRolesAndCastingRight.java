@@ -34,9 +34,9 @@ public class ShowRolesAndCastingRight extends View {
 		students = new ItemList(this);
 		students.setRowHeight(ROW_HEIGHT, ROW_GAP);
 		
-		newCast = new Button(this, "Add Cast", ButtonStyle.NAVIGATION);
+		newCast = new Button(this, "Add Cast\u2026", ButtonStyle.NAVIGATION);
 		newCast.setIcon(Icons.PLUS);
-		assignStudent = new Button(this, "Assign Student", ButtonStyle.NAVIGATION);
+		assignStudent = new Button(this, "Assign Student\u2026", ButtonStyle.NAVIGATION);
 		
 		try {
 			

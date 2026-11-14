@@ -28,7 +28,7 @@ public class CheckInDialog {
 				   
 				   if ( className == null || className.isBlank() ) {
 					   
-					   Prompt.error(holder[0].getContent(), "Please select a Class/Activity");
+					   Prompt.error(holder[0].getContent(), "Choose a class or activity.");
 					   
 					   return false;
 					   
@@ -42,7 +42,7 @@ public class CheckInDialog {
 					   
 					   e.printStackTrace();
 					   
-					   Prompt.error(holder[0].getContent(), "Database Error Code 2: Writing");
+					   Prompt.error(holder[0].getContent(), "Couldn’t save the check-in. Try again.");
 					   
 					   return false;
 					   
@@ -52,7 +52,7 @@ public class CheckInDialog {
 				   
 				   panel.Update(ID);
 				   
-				   Prompt.success(panel, "Successfully checked in!");
+				   Prompt.success(panel, "Checked in.");
 				   
 				   Main.Router.showDynamicView(ViewConstants.STUDENT_VIEW);
 				   

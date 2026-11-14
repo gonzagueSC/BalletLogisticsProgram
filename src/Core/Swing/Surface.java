@@ -18,9 +18,16 @@ public final class Surface {
 		
 	}
 	
-	public static Color textColor ( Color normal ) {
+	public static final int OUTLINE_FILL_ALPHA = 12;
+	
+	public static Color textColor ( Color base ) {
 		
-		return Theme.getLook() == Look.OUTLINE_PILL ? Theme.onBackground() : normal;
+		if ( Theme.getLook() != Look.OUTLINE_PILL ) return Theme.readableOn(base);
+		
+		double tint = OUTLINE_FILL_ALPHA / 255.0;
+		
+		return Theme.readableOnAll(Theme.blend(Theme.cardBackground(), base, tint),
+			   Theme.blend(Theme.backgroundBottom(), base, tint));
 		
 	}
 	
@@ -66,7 +73,7 @@ public final class Surface {
 			
 			case OUTLINE_PILL -> {
 				
-				g2.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), pressed ? 120 : 70));
+				g2.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), pressed ? 120 : OUTLINE_FILL_ALPHA));
 				g2.fillRoundRect(body.x, body.y, body.width, body.height, arc, arc);
 				
 				g2.setColor(Theme.blend(base, Color.WHITE, 0.25));
@@ -109,10 +116,22 @@ public final class Surface {
 		
 		boolean outline = Theme.getLook() == Look.OUTLINE_PILL;
 		
-		g2.setColor(focused ? Theme.primary() : outline ? Theme.primary() : Theme.INPUT_OUTLINE);
-		g2.setStroke(new BasicStroke(focused || outline ? 2.5f : 1.5f));
+		g2.setColor(focused ? Theme.focusRing() : outline ? Theme.primary() : Theme.INPUT_OUTLINE);
+		g2.setStroke(new BasicStroke(focused ? 3f : outline ? 2.5f : 1.5f));
 		g2.drawRoundRect(area.x + 1, area.y + 1, area.width - 3, area.height - 3, arc, arc);
 		
 	}
 	
+	public static void paintFocusRing ( Graphics2D g2, Rectangle area ) {
+
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+		int arc = pillArc(area);
+
+		g2.setColor(Theme.focusRing());
+		g2.setStroke(new BasicStroke(3f));
+		g2.drawRoundRect(area.x + 1, area.y + 1, area.width - 3, area.height - 3, arc, arc);
+
+	}
+
 }

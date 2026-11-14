@@ -6,11 +6,18 @@ import java.awt.geom.Path2D;
 
 public enum Icons {
 	
-	PLUS, BACK, NEXT, UP, DOWN, CHECK, CLOSE, TRASH, SEARCH, FILTER, MENU, USER, CALENDAR, LOG_OUT;
+	PLUS, BACK, NEXT, UP, DOWN, CHECK, CLOSE, TRASH, SEARCH, FILTER, MENU, USER, CALENDAR, LOG_OUT,
+	ALERT, INFO, ERROR, SUCCESS, SETTINGS;
 	
 	public Icon sizedTo ( JComponent owner ) {
 		
-		return new VectorIcon(this, owner);
+		return new VectorIcon(this, owner, null);
+		
+	}
+	
+	public Icon sizedTo ( JComponent owner, java.util.function.Supplier<Color> color ) {
+		
+		return new VectorIcon(this, owner, color);
 		
 	}
 	
@@ -88,6 +95,34 @@ public enum Icons {
 				path.moveTo(cx - s * 0.15f, t - s * 0.03f); path.lineTo(cx - s * 0.15f, t + s * 0.1f);
 				path.moveTo(cx + s * 0.15f, t - s * 0.03f); path.lineTo(cx + s * 0.15f, t + s * 0.1f);
 			}
+			case ALERT -> {
+				path.moveTo(cx, t - s * 0.05f); path.lineTo(r + s * 0.08f, b + s * 0.02f);
+				path.lineTo(l - s * 0.08f, b + s * 0.02f); path.closePath();
+				path.moveTo(cx, cy - s * 0.12f); path.lineTo(cx, cy + s * 0.1f);
+				path.moveTo(cx, b - s * 0.1f); path.lineTo(cx, b - s * 0.09f);
+			}
+			case INFO -> {
+				g2.drawOval((int) (l - s * 0.05f), (int) (t - s * 0.05f), (int) (s * 0.7f), (int) (s * 0.7f));
+				path.moveTo(cx, cy - s * 0.02f); path.lineTo(cx, b - s * 0.12f);
+				path.moveTo(cx, t + s * 0.14f); path.lineTo(cx, t + s * 0.15f);
+			}
+			case ERROR -> {
+				g2.drawOval((int) (l - s * 0.05f), (int) (t - s * 0.05f), (int) (s * 0.7f), (int) (s * 0.7f));
+				path.moveTo(cx - s * 0.13f, cy - s * 0.13f); path.lineTo(cx + s * 0.13f, cy + s * 0.13f);
+				path.moveTo(cx + s * 0.13f, cy - s * 0.13f); path.lineTo(cx - s * 0.13f, cy + s * 0.13f);
+			}
+			case SUCCESS -> {
+				g2.drawOval((int) (l - s * 0.05f), (int) (t - s * 0.05f), (int) (s * 0.7f), (int) (s * 0.7f));
+				path.moveTo(cx - s * 0.15f, cy); path.lineTo(cx - s * 0.03f, cy + s * 0.12f); path.lineTo(cx + s * 0.16f, cy - s * 0.12f);
+			}
+			case SETTINGS -> {
+				g2.drawOval((int) (cx - s * 0.12f), (int) (cy - s * 0.12f), (int) (s * 0.24f), (int) (s * 0.24f));
+				for ( int spoke = 0; spoke < 8; spoke++ ) {
+					double angle = spoke * Math.PI / 4;
+					path.moveTo(cx + Math.cos(angle) * s * 0.2f, cy + Math.sin(angle) * s * 0.2f);
+					path.lineTo(cx + Math.cos(angle) * s * 0.32f, cy + Math.sin(angle) * s * 0.32f);
+				}
+			}
 			case LOG_OUT -> {
 				path.moveTo(cx, t); path.lineTo(l, t); path.lineTo(l, b); path.lineTo(cx, b);
 				path.moveTo(cx - s * 0.05f, cy); path.lineTo(r, cy);
@@ -100,7 +135,7 @@ public enum Icons {
 		
 	}
 	
-	private record VectorIcon( Icons icon, JComponent owner ) implements Icon {
+	private record VectorIcon( Icons icon, JComponent owner, java.util.function.Supplier<Color> color ) implements Icon {
 		
 		@Override
 		public int getIconWidth () {
@@ -121,7 +156,7 @@ public enum Icons {
 			
 			Graphics2D g2 = (Graphics2D) g.create();
 			
-			icon.paint(g2, x, y, getIconWidth(), c.getForeground());
+			icon.paint(g2, x, y, getIconWidth(), (color == null) ? c.getForeground() : color.get());
 			
 			g2.dispose();
 			

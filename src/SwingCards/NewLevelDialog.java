@@ -45,7 +45,7 @@ public class NewLevelDialog extends FormDialog {
 		
 		if ( levelName.isBlank() ) {
 			
-			Prompt.error(form, "Please do not leave Level Name Empty");
+			form.showError(LEVEL_NAME, "Enter a level name.");
 			
 			return false;
 			
@@ -61,7 +61,7 @@ public class NewLevelDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Please use only Numbers for measurements");
+			Prompt.error(form, "Enter the hours and classes per week as numbers.");
 			
 			return false;
 			
@@ -71,7 +71,7 @@ public class NewLevelDialog extends FormDialog {
 			
 			if ( SystemSettingsModule.checkForSystemDetail(SystemSettingsModule.LEVELS, levelName) ) {
 				
-				Prompt.error(form, "Level already Exists");
+				form.showError(LEVEL_NAME, "A level with that name already exists.");
 				
 				return false;
 				
@@ -82,7 +82,7 @@ public class NewLevelDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Some other error occured");
+			Prompt.error(form, "Something went wrong while saving. Try again.");
 			
 			return false;
 			

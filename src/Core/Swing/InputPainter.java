@@ -26,7 +26,7 @@ public final class InputPainter {
 		Graphics2D g2 = (Graphics2D) g.create();
 
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2.setColor(Theme.danger());
+		g2.setColor(Theme.errorOutline());
 		g2.setStroke(new BasicStroke(3f));
 
 		int arc = Surface.pillArc(area);

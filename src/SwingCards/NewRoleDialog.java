@@ -47,7 +47,7 @@ public class NewRoleDialog extends FormDialog {
 		
 		if ( roleName.isBlank() ) {
 			
-			Prompt.error(form, "Please do not leave Role Name Empty");
+			form.showError(ROLE_NAME, "Enter a role name.");
 			
 			return false;
 			
@@ -61,7 +61,7 @@ public class NewRoleDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Role already Exists");
+			form.showError(ROLE_NAME, "A role with that name already exists.");
 			
 			return false;
 			
@@ -73,7 +73,7 @@ public class NewRoleDialog extends FormDialog {
 			
 		} catch ( Exception ex ) {
 			
-			Prompt.error(form, "Some other error occured");
+			Prompt.error(form, "Something went wrong while saving. Try again.");
 			
 			return false;
 			

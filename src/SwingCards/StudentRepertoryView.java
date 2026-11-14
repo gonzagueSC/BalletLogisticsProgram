@@ -49,7 +49,7 @@ public class StudentRepertoryView extends Screen {
 		View toolbar = new View(body, new int[]{ 2, 3, 2, 3, 3, 3, 3 }, new int[]{ 1 });
 		toolbar.setPadding(0, 1);
 		
-		filterButton = new Button(toolbar, "Filter", ButtonStyle.CONFIRM);
+		filterButton = new Button(toolbar, "Filter\u2026", ButtonStyle.CONFIRM);
 		filterButton.setIcon(Icons.FILTER);
 		
 		grid = new View(body, ones(COLUMNS), ones(ROWS));
@@ -59,10 +59,10 @@ public class StudentRepertoryView extends Screen {
 		navigation.setPadding(0, 0);
 		
 		previous = new Button(navigation, "", ButtonStyle.CONFIRM);
-		previous.setIconOnly(Icons.BACK);
+		previous.setIconOnly(Icons.BACK, "Previous Page");
 		
 		next = new Button(navigation, "", ButtonStyle.CONFIRM);
-		next.setIconOnly(Icons.NEXT);
+		next.setIconOnly(Icons.NEXT, "Next Page");
 		
 		try {
 			

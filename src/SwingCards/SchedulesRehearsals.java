@@ -29,7 +29,7 @@ public class SchedulesRehearsals extends View {
 		
 		rehearsals.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ProductionsModule::removeRehearsal);
 		
-		Button addRehearsal = new Button(this, "Add Rehearsal", ButtonStyle.NAVIGATION);
+		Button addRehearsal = new Button(this, "Add Rehearsal\u2026", ButtonStyle.NAVIGATION);
 		addRehearsal.setIcon(Icons.PLUS);
 		addRehearsal.onClick(() -> DialogGenerator.newRehearsalDialog(this));
 		

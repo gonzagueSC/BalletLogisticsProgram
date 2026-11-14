@@ -41,11 +41,11 @@ public class LogInModule {
 
 		} else if (Name.split(" ").length > 1) { 
 			
-			PromptsService.FailurePrompt("Username cannot contain spaces");
+			PromptsService.FailurePrompt("Usernames can’t contain spaces.");
 			
 		} else {
 
-			PromptsService.FailurePrompt("Cannot have blank boxes");
+			PromptsService.FailurePrompt("Enter a username and a password.");
 
 		}
 		
@@ -76,10 +76,10 @@ public class LogInModule {
 			}
 		} catch (DateTimeParseException ex) {
 
-			PromptsService.FailurePrompt("Please format as: MM/dd/YYYY");
+			PromptsService.FailurePrompt("Enter the birth date as MM/DD/YYYY.");
 
 		}
-		PromptsService.FailurePrompt("Student not found in Student Database");
+		PromptsService.FailurePrompt("No student matches that name and birth date.");
 		
 	}
 

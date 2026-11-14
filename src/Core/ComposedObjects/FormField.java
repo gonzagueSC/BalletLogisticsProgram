@@ -17,6 +17,10 @@ public class FormField extends View {
 
 	private final Label label;
 
+	private final String labelText;
+
+	private boolean error = false;
+
 	private final FieldInput input;
 
 	public FormField ( UIComponent<?> parent, EntityField field, String value ) throws AppWarning {
@@ -47,7 +51,9 @@ public class FormField extends View {
 
 		boolean required = field.isNotNull() && field.getFieldType() != Boolean.class && showRequired;
 		
-		label = new Label(this, required ? displayName + " *" : displayName, TextRole.LABEL);
+		labelText = required ? displayName + " *" : displayName;
+
+		label = new Label(this, labelText, TextRole.LABEL);
 
 		input = FieldInputs.create(this, field, options);
 
@@ -82,7 +88,7 @@ public class FormField extends View {
 
 		}
 
-		setError(problem != null);
+		setError(problem);
 
 		return problem;
 
@@ -108,11 +114,27 @@ public class FormField extends View {
 
 	}
 
-	public void setError ( boolean error ) {
+	public void setError ( String problem ) {
+
+		error = problem != null;
 
 		input.setError(error);
 
-		label.setColor(error ? Theme.danger() : null);
+		label.setText(error ? problem : labelText);
+		label.setIcon(error ? Icons.ALERT : null);
+		label.setColor(error ? Theme::errorText : null);
+
+	}
+
+	public boolean hasError () {
+
+		return error;
+
+	}
+
+	public void focus () {
+
+		input.asComponent().getComponent().requestFocusInWindow();
 
 	}
 

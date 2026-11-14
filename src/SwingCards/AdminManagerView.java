@@ -14,7 +14,7 @@ public class AdminManagerView extends RegistryManagerView {
 		super(null, "All Admins", () -> SystemSettingsModule.getAllOfSystemDetail("Admins"));
 		
 		setBackButton(() -> Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW));
-		setAddButton("ADD NEW ADMIN", () -> Main.Router.showView(ViewConstants.ADMIN_CREATION_VIEW));
+		setAddButton("Add New Admin\u2026", () -> Main.Router.showView(ViewConstants.ADMIN_CREATION_VIEW));
 		
 		setDisplayName(admin -> admin.split(" ")[0]);
 		

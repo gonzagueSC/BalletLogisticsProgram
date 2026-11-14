@@ -6,7 +6,6 @@ import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
 import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
@@ -49,7 +48,6 @@ public class CostumeMeasurementsView extends Screen {
 			
 			form.changeSaveButtonText("Save");
 			form.changeSaveButtonIcon(Icons.CHECK);
-			form.changeSaveButtonStyle(ButtonStyle.CONFIRM);
 			form.onSubmit(this::save);
 			
 			setBody(form);
@@ -95,7 +93,7 @@ public class CostumeMeasurementsView extends Screen {
 					
 				} catch ( Exception ex ) {
 					
-					Prompt.error(this, "Please use only Numbers for measurements");
+					Prompt.error(this, "Enter measurements as numbers.");
 					
 					return;
 					

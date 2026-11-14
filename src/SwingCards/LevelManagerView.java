@@ -15,8 +15,8 @@ public class LevelManagerView extends RegistryManagerView {
 		super(null, "All Levels", () -> SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.LEVELS));
 		
 		setBackButton(() -> Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW));
-		setHint("Up means higher level");
-		setAddButton("ADD NEW LEVEL", () -> DialogGenerator.createNewLevelFrame(this));
+		setHint("Higher in the list means a more advanced level.");
+		setAddButton("Add New Level\u2026", () -> DialogGenerator.createNewLevelFrame(this));
 		
 		setDisplayName(level -> level.split(", ")[0]);
 		

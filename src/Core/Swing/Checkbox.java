@@ -42,6 +42,7 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 		component.setOpaque(false);
 		component.setContentAreaFilled(false);
 		component.setFocusPainted(false);
+		component.setRequestFocusEnabled(false);
 		component.setBorderPainted(false);
 		applyTheme();
 		component.setHorizontalAlignment(SwingConstants.CENTER);
@@ -55,7 +56,8 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 	@Override
 	protected void applyTheme () {
 
-		component.setForeground(error ? Theme.danger() : Theme.onBackground());
+		component.setForeground(error ? Theme.errorText() : Theme.onBackground());
+		component.putClientProperty("error", error);
 
 	}
 
@@ -196,13 +198,16 @@ public class Checkbox extends RatioComponent<JCheckBox> implements FieldInput {
 			g2.setColor(checked ? Theme.primary() : Theme.surface());
 			g2.fillRoundRect(x, y, size, size, arc, arc);
 
-			g2.setColor(Theme.INPUT_OUTLINE);
-			g2.setStroke(new BasicStroke(1.5f));
+			boolean focused = box.isFocusOwner();
+			boolean error = Boolean.TRUE.equals(box.getClientProperty("error"));
+
+			g2.setColor(error ? Theme.errorOutline() : focused ? Theme.focusRing() : Theme.INPUT_OUTLINE);
+			g2.setStroke(new BasicStroke(error || focused ? 3f : 1.5f));
 			g2.drawRoundRect(x, y, size - 1, size - 1, arc, arc);
 
 			if ( checked ) {
 
-				g2.setColor(Theme.surface());
+				g2.setColor(Theme.readableOn(Theme.primary()));
 				g2.setStroke(new BasicStroke(Math.max(2f, size / 8f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 				g2.drawPolyline(new int[]{ x + size / 4, x + size * 5 / 12, x + size * 3 / 4 },
 					   new int[]{ y + size / 2, y + size * 2 / 3, y + size / 3 }, 3);

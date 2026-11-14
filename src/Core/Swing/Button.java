@@ -7,9 +7,16 @@ import Core.Utilities.Theme.TextRole;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionListener;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
 
 public class Button extends RatioComponent<JButton> {
 
+	public enum Role { NORMAL, PRIMARY, CANCEL, DESTRUCTIVE }
+
+	private static final String CANCEL_ACTION = "cancelButton";
+
+	private Role role = Role.NORMAL;
 
 	private ButtonStyle style;
 
@@ -60,9 +67,10 @@ public class Button extends RatioComponent<JButton> {
 		component.setBorderPainted(false);
 		component.setOpaque(false);
 		component.setRolloverEnabled(true);
+		component.setRequestFocusEnabled(false);
 		component.setHorizontalAlignment(SwingConstants.CENTER);
 		component.setVerticalAlignment(SwingConstants.CENTER);
-		component.setForeground(current.foreground());
+		component.setForeground(Theme.readableOn(current.background()));
 		component.setBorder(BorderFactory.createEmptyBorder(0, 0, Theme.SHADOW_OFFSET, 0));
 
 	}
@@ -72,8 +80,82 @@ public class Button extends RatioComponent<JButton> {
 		this.style = style;
 		this.color = null;
 
-		component.setForeground(style.foreground());
 		component.repaint();
+
+	}
+
+	public void setRole ( Role role ) {
+
+		this.role = role;
+
+		switch ( role ) {
+			case PRIMARY -> setStyle(ButtonStyle.FEATURED);
+			case DESTRUCTIVE -> setStyle(ButtonStyle.DANGER);
+			default -> { }
+		}
+
+		if ( role == Role.CANCEL ) {
+
+			int menuKey = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+
+			InputMap keys = component.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+
+			keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), CANCEL_ACTION);
+			keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, menuKey), CANCEL_ACTION);
+
+			component.getActionMap().put(CANCEL_ACTION, new AbstractAction() {
+				@Override
+				public void actionPerformed ( java.awt.event.ActionEvent e ) {
+
+					if ( component.isShowing() && component.isEnabled() ) component.doClick();
+
+				}
+			});
+
+		}
+
+		if ( role == Role.PRIMARY ) {
+
+			component.addHierarchyListener(e -> {
+
+				if ( (e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 ) claimDefault();
+
+			});
+
+			claimDefault();
+
+		}
+
+	}
+
+	public Role getRole () {
+
+		return role;
+
+	}
+
+	private void claimDefault () {
+
+		JRootPane root = SwingUtilities.getRootPane(component);
+
+		if ( root == null ) return;
+
+		if ( component.isShowing() ) {
+
+			root.setDefaultButton(component);
+
+		} else if ( root.getDefaultButton() == component ) {
+
+			root.setDefaultButton(null);
+
+		}
+
+	}
+
+	public void setAccessibleLabel ( String label ) {
+
+		component.getAccessibleContext().setAccessibleName(label);
+		component.setToolTipText(label);
 
 	}
 
@@ -144,6 +226,13 @@ public class Button extends RatioComponent<JButton> {
 
 		setText("");
 		setIcon(icon);
+
+	}
+
+	public void setIconOnly ( Icons icon, String label ) {
+
+		setIconOnly(icon);
+		setAccessibleLabel(label);
 
 	}
 
@@ -269,19 +358,15 @@ public class Button extends RatioComponent<JButton> {
 			fill = Theme.hover(base);
 		}
 
-		Color text = Surface.textColor(currentForeground());
+		Color text = Surface.textColor(base);
 
 		if ( !text.equals(component.getForeground()) ) component.setForeground(text);
 
 		Surface.paint(g2, getInteriorBounds(), fill, raised, interactive && model.isPressed());
 
+		if ( interactive && component.isFocusOwner() ) Surface.paintFocusRing(g2, getInteriorBounds());
+
 		g2.dispose();
-
-	}
-
-	private Color currentForeground () {
-
-		return (style == null) ? ButtonStyle.CONFIRM.foreground() : style.foreground();
 
 	}
 

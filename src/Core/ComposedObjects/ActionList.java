@@ -131,12 +131,14 @@ public class ActionList extends ItemList {
 			View stack = new View(row, new int[]{ 1, 1 }, new int[]{ 1 });
 			stack.setPadding(8, 4);
 
-			Button up = new Button(stack, "", ButtonStyle.SUCCESS);
-			up.setIconOnly(Icons.UP);
+			String itemName = displayName.apply(item);
+
+			Button up = new Button(stack, "", ButtonStyle.NAVIGATION);
+			up.setIconOnly(Icons.UP, "Move " + itemName + " Up");
 			up.onClick(() -> runAndRefresh(moveActions.up(), item));
 
-			Button down = new Button(stack, "", ButtonStyle.DANGER);
-			down.setIconOnly(Icons.DOWN);
+			Button down = new Button(stack, "", ButtonStyle.NAVIGATION);
+			down.setIconOnly(Icons.DOWN, "Move " + itemName + " Down");
 			down.onClick(() -> runAndRefresh(moveActions.down(), item));
 
 			up.setVisible(!first);
@@ -157,7 +159,18 @@ public class ActionList extends ItemList {
 			Button actionButton = new Button(holder, rowAction.text(), rowAction.style());
 
 			if ( rowAction.icon() != null ) actionButton.setIcon(rowAction.icon());
-			actionButton.onClick(() -> runAndRefresh(rowAction.action(), item));
+
+			if ( rowAction.style() == ButtonStyle.DANGER ) {
+
+				actionButton.onClick(() -> Alert.confirm(this, rowAction.text() + " \u201C" + displayName.apply(item) + "\u201D?",
+					   "This can\u2019t be undone.", rowAction.text(), true,
+					   () -> runAndRefresh(rowAction.action(), item)).show());
+
+			} else {
+
+				actionButton.onClick(() -> runAndRefresh(rowAction.action(), item));
+
+			}
 
 			holder.add(actionButton, 1, 1);
 
