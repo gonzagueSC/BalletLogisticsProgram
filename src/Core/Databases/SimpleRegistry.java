@@ -36,29 +36,14 @@ public abstract class SimpleRegistry extends DBEntity {
 	
 	public String getNextID ( String format ) {
 		
-		if ( this.complexEntityData.isEmpty() ) {
-			
-			return String.format(format, 1);
-			
-		} else {
-			
-			HashMap<Integer, String> IDs = new HashMap<>();
-			
-			int maxID = 0;
-			
-			for ( String cast : this.complexEntityData.keySet() ) {
-				
-				int ID = Integer.parseInt(cast.substring(5));
-				
-				maxID = Math.max(maxID, ID);
-				
-				IDs.put(ID, cast);
-				
-			}
-			
-			return getIDValue(format, IDs, maxID);
-			
+		HashMap<Integer, String> IDs = new HashMap<>();
+		int maxID = 0;
+		for ( String key : this.complexEntityData.keySet() ) {
+			int ID = getNumberFromID(key);
+			maxID = Math.max(maxID, ID);
+			IDs.put(ID, key);
 		}
+		return getIDValue(format, IDs, maxID);
 		
 	}
 	
@@ -124,19 +109,18 @@ public abstract class SimpleRegistry extends DBEntity {
 		
 	}
 	
+	/** IDs sorted by their number, which is the display order. */
+	public List<String> getOrderedIDs () {
+		
+		return this.complexEntityData.keySet().stream().sorted(Comparator.comparingInt(this::getNumberFromID)).toList();
+		
+	}
+	
 	public List<String> getAllOfField ( EntityField field ) {
 		
-		List<String> keys = new ArrayList<>(getDataMap().keySet());
-		
-		List<String> names = new ArrayList<>();
-		
-		for ( String key : keys ) {
-			
-			names.add(this.getFieldValue(key, field));
-			
-		}
-		
-		return names;
+		List<String> values = new ArrayList<>();
+		for ( String key : getOrderedIDs() ) values.add(this.getFieldValue(key, field));
+		return values;
 		
 	}
 	
@@ -226,9 +210,10 @@ public abstract class SimpleRegistry extends DBEntity {
 		
 	}
 	
-	public synchronized void deleteRegister ( String ID ) {
+	public synchronized void deleteRegister ( String ID ) throws IOException, AppWarning {
 		
 		this.complexEntityData.remove(ID);
+		this.save();
 		
 	}
 	
@@ -324,11 +309,8 @@ public abstract class SimpleRegistry extends DBEntity {
 	
 	public int getNumberFromID ( String ID ) {
 		
-		String[] parts = ID.split("\\D+");
-		
-		if ( parts.length == 0 ) return -1;
-		
-		return Integer.parseInt(parts[0]);
+		String digits = ID.replaceAll("\\D", "");
+		return digits.isEmpty() ? -1 : Integer.parseInt(digits);
 		
 	}
 	
@@ -338,26 +320,12 @@ public abstract class SimpleRegistry extends DBEntity {
 		
 	}
 	
-	public void swap(String ID, int change) throws AppWarning, IOException {
+	/** Swaps a record with its neighbour; does nothing at either end of the list. */
+	public void swap ( String ID, int change ) throws AppWarning, IOException {
 		
 		ValidateID(ID);
-		
-		int IDValue = getNumberFromID(ID);
-		
-		if ( IDValue == 0 ) return;
-		
-		String ID2 = String.format(format, IDValue + change);
-		
-		if ( !this.complexEntityData.containsKey(ID2) ) {
-			
-			this.complexEntityData.put(ID2, this.getRawMapForID(ID));
-			
-			this.deleteRegister(ID);
-			
-			return;
-			
-		}
-		
+		String ID2 = String.format(format, getNumberFromID(ID) + change);
+		if ( !this.complexEntityData.containsKey(ID2) ) return;
 		swapRegisters(ID, ID2);
 		
 	}
@@ -383,26 +351,12 @@ public abstract class SimpleRegistry extends DBEntity {
 	
 	}
 	
-	public LinkedHashMap<String, Map<EntityField, String>> getOrderedData() {
+	public LinkedHashMap<String, Map<EntityField, String>> getOrderedData () {
 		
 		LinkedHashMap<String, Map<EntityField, String>> orderedData = new LinkedHashMap<>();
-		
-		int currentItem = 1;
-		
-		for (int i = 0; i < this.complexEntityData.size(); i++) {
-			
-			if (this.complexEntityData.containsKey(String.format(format, currentItem))) {
-				
-				orderedData.put(String.format(format, currentItem), this.getMapForID(String.format(format, currentItem)));
-				
-				currentItem++;
-				
-			}
-			
-		}
-		
+		for ( String ID : getOrderedIDs() ) orderedData.put(ID, new HashMap<>(this.getMapForID(ID)));
 		return orderedData;
-	
+		
 	}
 	
 }

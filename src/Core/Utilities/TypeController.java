@@ -13,7 +13,9 @@ public class TypeController {
 		String value = inputValue.toString();
 		
 		try {
-			if ( target == Integer.class ) {
+			if ( target == String.class ) {
+				return value;
+			} else if ( target == Integer.class ) {
 				Integer.parseInt(value);
 				return value;
 			} else if ( target == Double.class ) {

@@ -1,25 +1,28 @@
 package SwingCards;
 
+import Core.Utilities.DataConstants;
+import Entities.TopLevelEntities.AdminRegistry;
+import Core.Utilities.AppError;
+import Core.Databases.EntityMapper;
 import Core.Swing.Icons;
 import Core.ComposedObjects.RegistryManagerView;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import databaseAccess.SystemSettingsModule;
 import swingConstants.ViewConstants;
 
 public class AdminManagerView extends RegistryManagerView {
 	
 	public AdminManagerView () {
 		
-		super(null, "All Admins", () -> SystemSettingsModule.getAllOfSystemDetail("Admins"));
+		super(null, "All Admins", () -> EntityMapper.get(AdminRegistry.class).getOrderedIDs().toArray(String[]::new));
 		
+		setDisplayName(id -> EntityMapper.get(AdminRegistry.class).<String>getFieldValue(id, DataConstants.USERNAME));
 		setBackButton(() -> Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW));
 		setAddButton("Add New Admin\u2026", () -> Main.Router.showView(ViewConstants.ADMIN_CREATION_VIEW));
 		
-		setDisplayName(admin -> admin.split(" ")[0]);
 		
 		addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH,
-			   admin -> SystemSettingsModule.removeSystemDetail(SystemSettingsModule.ADMINS, admin));
+			   id -> AppError.attempt(() -> EntityMapper.get(AdminRegistry.class).deleteRegister(id)));
 		
 	}
 	

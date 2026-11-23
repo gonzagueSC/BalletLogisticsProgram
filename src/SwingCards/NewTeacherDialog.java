@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.TeachersRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.FormDialog;
@@ -7,7 +9,6 @@ import Core.ComposedObjects.Prompt;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.SystemSettingsModule;
 import swingConstants.ViewConstants;
 
 import javax.swing.*;
@@ -51,7 +52,7 @@ public class NewTeacherDialog extends FormDialog {
 		
 		try {
 			
-			if ( SystemSettingsModule.checkForSystemDetail(SystemSettingsModule.TEACHERS, name) ) {
+			if ( EntityMapper.get(TeachersRegistry.class).checkForTeacher(TeachersRegistry.splitName(name)[0], TeachersRegistry.splitName(name)[1]) ) {
 				
 				form.showError(NAME, "A teacher with that name already exists.");
 				
@@ -59,7 +60,7 @@ public class NewTeacherDialog extends FormDialog {
 				
 			}
 			
-			SystemSettingsModule.addSystemDetail(SystemSettingsModule.TEACHERS, name);
+			EntityMapper.get(TeachersRegistry.class).createTeacher(TeachersRegistry.splitName(name)[0], TeachersRegistry.splitName(name)[1]);
 			
 		} catch ( Exception ex ) {
 			

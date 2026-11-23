@@ -76,7 +76,7 @@ public class PerformanceRegistry extends ListRegistry {
 	
 	}
 	
-	public void removePerformance(String performanceName) throws AppWarning {
+	public void removePerformance(String performanceName) throws AppWarning, IOException {
 		
 		this.deleteRegister(this.getPerformanceID(performanceName));
 		

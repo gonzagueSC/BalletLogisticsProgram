@@ -8,7 +8,6 @@ import Core.Utilities.FilePaths;
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.IllegalClassFormatException;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,18 +56,7 @@ public class TeachersRegistry extends SimpleRegistry {
 	
 	public List<String> getAllTeacherNames () {
 		
-		List<String> firstNames = this.getAllOfField(FIRST_NAME);
-		List<String> lastNames = this.getAllOfField(LAST_NAME);
-		
-		List<String> names = new ArrayList<>();
-		
-		for ( int i = 0; i < firstNames.size(); i++ ) {
-			
-			names.add(firstNames.get(i) + " " + lastNames.get(i));
-			
-		}
-		
-		return names;
+		return getOrderedIDs().stream().map(this::getFullName).toList();
 		
 	}
 	
@@ -84,21 +72,19 @@ public class TeachersRegistry extends SimpleRegistry {
 	
 	public Map<EntityField, String> getTeacherData ( String teacherSearchFirstName, String teacherSearchLastName ) throws AppWarning { return getMapForID(getTeacherID(teacherSearchFirstName, teacherSearchLastName)); }
 	
-	public void deleteTeacher ( String teacherID ) throws AppWarning, IOException {
+	public void deleteTeacher ( String teacherID ) throws AppWarning, IOException { this.deleteRegister(teacherID); }
+	
+	/** Splits a full name at the first space: "Ana María López" -> "Ana" + "María López". */
+	public static String[] splitName ( String fullName ) {
 		
-		int IDValue = this.getNumberFromID(teacherID);
+		String[] parts = fullName.strip().split("\\s+", 2);
+		return new String[]{ parts[0], parts.length > 1 ? parts[1] : "" };
 		
-		if ( !this.complexEntityData.containsKey(String.format(format, IDValue + 1)) ) return;
+	}
+	
+	public String getFullName ( String teacherID ) {
 		
-		while ( this.complexEntityData.containsKey(String.format(format, IDValue + 1)) ) {
-			
-			this.swapDown(String.format(format, IDValue));
-			
-			IDValue++;
-			
-		}
-		
-		this.deleteRegister(teacherID);
+		return (this.getFieldValue(teacherID, FIRST_NAME) + " " + this.getFieldValue(teacherID, LAST_NAME)).strip();
 		
 	}
 	

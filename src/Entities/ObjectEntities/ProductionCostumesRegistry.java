@@ -42,7 +42,7 @@ public class ProductionCostumesRegistry extends ListRegistry {
 		
 	}
 	
-	public void deleteRole(String roleName) {
+	public void deleteRole(String roleName) throws AppWarning, IOException {
 		
 		if (this.checkForRegister(ENTRY_NAME, roleName)) {
 			

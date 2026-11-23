@@ -1,5 +1,6 @@
 package control;
 
+import Entities.TopLevelEntities.AdminRegistry;
 import java.awt.CardLayout;
 
 import javax.swing.JPanel;
@@ -53,7 +54,7 @@ public class Main {
 
 		viewFactory.setUp();
 
-		if (SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.ADMINS).length > 0) {
+		if (!EntityMapper.get(AdminRegistry.class).getAllAdminNames().isEmpty()) {
 
 			Router.showView(ViewConstants.MAIN_MENU);
 

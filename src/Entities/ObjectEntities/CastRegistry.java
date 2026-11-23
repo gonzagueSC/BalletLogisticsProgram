@@ -66,7 +66,7 @@ public class CastRegistry extends ListRegistry {
 	
 	}
 	
-	public void removeCast(String castName) throws AppWarning {
+	public void removeCast(String castName) throws AppWarning, IOException {
 		
 		this.deleteRegister(this.getCastID(castName));
 		

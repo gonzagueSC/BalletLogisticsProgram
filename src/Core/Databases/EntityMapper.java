@@ -90,6 +90,17 @@ public class EntityMapper {
 		
 	}
 	
+	/** Shortcut for getInstance().getEntity(type). */
+	public static <T extends DBEntity> T get ( Class<T> type ) {
+		
+		try {
+			return getInstance().getEntity(type);
+		} catch ( IllegalClassFormatException e ) {
+			throw new IllegalStateException(e);
+		}
+		
+	}
+	
 	public static EntityMapper getInstance() {
 		
 		if (INSTANCE == null) {

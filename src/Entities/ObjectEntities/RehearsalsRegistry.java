@@ -127,13 +127,13 @@ public class RehearsalsRegistry extends SimpleRegistry {
 		
 	}
 	
-	public void removeRehearsal ( String ID ) {
+	public void removeRehearsal ( String ID ) throws AppWarning, IOException {
 		
 		this.deleteRegister(ID);
 		
 	}
 	
-	public void removeRehearsal ( Map<EntityField, String> rehearsal ) {
+	public void removeRehearsal ( Map<EntityField, String> rehearsal ) throws AppWarning, IOException {
 		
 		List<String> keys = new ArrayList<>(getRehearsals().keySet());
 		

@@ -1,5 +1,8 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.TeachersRegistry;
+import Entities.TopLevelEntities.StudiosRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.Prompt;
@@ -14,7 +17,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import databaseAccess.SchedulesModule;
-import databaseAccess.SystemSettingsModule;
 import systemSwing.MultipleSelectStaticCalendar;
 
 import javax.swing.*;
@@ -46,10 +48,10 @@ public class NewClassDialog extends Dialog {
 		classTime.setPlaceholder("hh:mm AM/PM - hh:mm AM/PM");
 		
 		DropdownMenu studio = new DropdownMenu(content,
-			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.STUDIOS));
+			   EntityMapper.get(StudiosRegistry.class).getAllStudioNames().toArray(String[]::new));
 		
 		DropdownMenu teacher = new DropdownMenu(content,
-			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.TEACHERS));
+			   EntityMapper.get(TeachersRegistry.class).getAllTeacherNames().toArray(String[]::new));
 		
 		selectLevels = new Button(content, "Select Levels\u2026", ButtonStyle.MENU);
 		selectLevels.onClick(() -> new LevelSelectionDialog(dialog, levels, this::setLevels));

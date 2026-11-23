@@ -1,5 +1,9 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.LevelsRegistry;
+import Entities.TopLevelEntities.TeachersRegistry;
+import Entities.TopLevelEntities.StudiosRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.Prompt;
@@ -14,7 +18,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import databaseAccess.SchedulesModule;
-import databaseAccess.SystemSettingsModule;
 import systemSwing.MultipleSelectStaticCalendar;
 
 import javax.swing.*;
@@ -48,15 +51,15 @@ public class SchedulesClassesEditor extends Dialog {
 		classTime.setText(parts[2] + " - " + parts[3]);
 		
 		DropdownMenu studio = new DropdownMenu(content,
-			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.STUDIOS));
+			   EntityMapper.get(StudiosRegistry.class).getAllStudioNames().toArray(String[]::new));
 		studio.setSelected(parts[4]);
 		
 		DropdownMenu teacher = new DropdownMenu(content,
-			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.TEACHERS));
+			   EntityMapper.get(TeachersRegistry.class).getAllTeacherNames().toArray(String[]::new));
 		teacher.setSelected(parts[5]);
 		
 		DropdownMenu level = new DropdownMenu(content,
-			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.LEVELS));
+			   EntityMapper.get(LevelsRegistry.class).getAllLevelNames().toArray(String[]::new));
 		level.setSelected(parts[6]);
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);

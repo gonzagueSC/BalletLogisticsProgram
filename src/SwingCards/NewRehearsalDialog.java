@@ -1,5 +1,8 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.TeachersRegistry;
+import Entities.TopLevelEntities.StudiosRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.Prompt;
@@ -14,7 +17,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import databaseAccess.ProductionsModule;
-import databaseAccess.SystemSettingsModule;
 import systemSwing.SingleSelectMovableCalendar;
 
 import javax.swing.*;
@@ -49,10 +51,10 @@ public class NewRehearsalDialog extends Dialog {
 		rehearsalTime.setPlaceholder("hh:mm AM/PM - hh:mm AM/PM");
 		
 		DropdownMenu studio = new DropdownMenu(content,
-			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.STUDIOS));
+			   EntityMapper.get(StudiosRegistry.class).getAllStudioNames().toArray(String[]::new));
 		
 		DropdownMenu teacher = new DropdownMenu(content,
-			   SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.TEACHERS));
+			   EntityMapper.get(TeachersRegistry.class).getAllTeacherNames().toArray(String[]::new));
 		
 		DropdownMenu production = new DropdownMenu(content, ProductionsModule.getAllProductions(false, false));
 		

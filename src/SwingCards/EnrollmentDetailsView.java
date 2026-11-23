@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.LevelsRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -10,7 +12,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
 import databaseAccess.StudentsModule;
-import databaseAccess.SystemSettingsModule;
 import swingConstants.ViewConstants;
 
 import java.time.LocalDate;
@@ -60,8 +61,7 @@ public class EnrollmentDetailsView extends Screen {
 	
 	static String[] levelNames () {
 		
-		return Arrays.stream(SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.LEVELS))
-			   .map(s -> s.split(", ")[0]).toArray(String[]::new);
+		return EntityMapper.get(LevelsRegistry.class).getAllLevelNames().toArray(String[]::new);
 		
 	}
 	

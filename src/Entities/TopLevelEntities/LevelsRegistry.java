@@ -18,7 +18,7 @@ public class LevelsRegistry extends SimpleRegistry {
 	protected static final String format = "NAME-%04d";
 	
 	public static final EntityField[] ENTITY_FIELDS = {
-		   NAME, ATTENDANCE_HOURS, REQUIRED_HOURS, COLOR, PRICE, LOCATION
+		   NAME, ATTENDANCE_HOURS, REQUIRED_CLASSES, COLOR, PRICE, LOCATION
 	};
 	
 	private static final File LEVELS_REGISTRY = FilePaths.Levels;
@@ -29,27 +29,17 @@ public class LevelsRegistry extends SimpleRegistry {
 		
 	}
 	
-	public String createLevel ( String newLevelName, int hoursPerWeek, int requiredHours, String color,
-	                          double classPrice) throws AppWarning, IOException {
+	/** Adds a level at the end of the list (the most advanced). Color, price and studio are optional for now. */
+	public String createLevel ( String newLevelName, double recommendedHours, double requiredClasses ) throws AppWarning, IOException {
 		
 		HashMap<EntityField, String> levelData = new HashMap<EntityField, String>();
-		
 		levelData.put(NAME, newLevelName);
-		levelData.put(ATTENDANCE_HOURS, String.valueOf(hoursPerWeek));
-		levelData.put(REQUIRED_HOURS, String.valueOf(requiredHours));
-		levelData.put(COLOR, color);
-		levelData.put(PRICE, String.valueOf(classPrice));
+		levelData.put(ATTENDANCE_HOURS, String.valueOf(recommendedHours));
+		levelData.put(REQUIRED_CLASSES, String.valueOf(requiredClasses));
 		
-		return this.createNewEntry(levelData);
-		
-	}
-	
-	public void createLevel ( String newLevelName, int hoursPerWeek, int requiredHours, String color,
-	                          double classPrice, String studio) throws AppWarning, IOException {
-		
-		String ID = this.createLevel(newLevelName, hoursPerWeek, requiredHours, color, classPrice);
-		
-		this.changeRegisterValue(ID, LOCATION, studio, false);
+		List<String> IDs = getOrderedIDs();
+		String ID = String.format(format, IDs.isEmpty() ? 1 : getNumberFromID(IDs.getLast()) + 1);
+		return this.createNewEntry(ID, levelData);
 		
 	}
 	
@@ -64,21 +54,29 @@ public class LevelsRegistry extends SimpleRegistry {
 	
 	public Map<EntityField, String> getLevelData ( String levelSearchName ) throws AppWarning { return getMapForID(getLevelID(levelSearchName)); }
 	
+	/** Removes a level and closes the gap, so the order (which level is more advanced) stays intact. */
 	public void deleteLevel ( String levelID ) throws AppWarning, IOException {
 		
-		int IDValue = this.getNumberFromID(levelID);
-		
-		if (!this.complexEntityData.containsKey(String.format(format, IDValue + 1))) return;
-		
-		while (this.complexEntityData.containsKey(String.format(format, IDValue + 1))) {
-			
-			this.swapDown(String.format(format, IDValue));
-			
-			IDValue++;
-			
+		int n = this.getNumberFromID(levelID);
+		while ( this.complexEntityData.containsKey(getIDFromNumber(n + 1)) ) {
+			this.swapRegisters(getIDFromNumber(n), getIDFromNumber(n + 1));
+			n++;
 		}
+		this.deleteRegister(getIDFromNumber(n));
 		
-		this.deleteRegister(levelID);
+	}
+	
+	public double getRequiredClasses ( String levelName ) throws AppWarning {
+		
+		Double classes = this.getFieldValue(getLevelID(levelName), REQUIRED_CLASSES);
+		return classes == null ? 0 : classes;
+		
+	}
+	
+	/** True when level1 comes before level2 in the list. */
+	public boolean isBefore ( String level1, String level2 ) throws AppWarning {
+		
+		return this.hasPriority(getLevelID(level1), getLevelID(level2));
 		
 	}
 	

@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Entities.TopLevelEntities.LevelsRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import java.io.*;
@@ -342,12 +344,7 @@ public class AttendanceModule {
 	public static double getComplianceScoreOverRange(String startDate, String endDate, String studentID)
 			throws Exception {
 
-		double classesPerWeek = Double
-				.parseDouble(
-						SystemSettingsModule
-								.getSystemDetail(SystemSettingsModule.LEVELS,
-										StudentsModule.getStudentDetail(studentID, DatabaseUtilities.LEVEL))
-								.split(", ")[2]);
+		double classesPerWeek = EntityMapper.get(LevelsRegistry.class).getRequiredClasses(StudentsModule.getStudentDetail(studentID, DatabaseUtilities.LEVEL));
 		double daysBetweenDates = DatabaseCore.getUnitsBetweenTimes(
 				databaseAccess.DatabaseCore.isValidDateTime(startDate).toLocalDate().atStartOfDay().toString(),
 				databaseAccess.DatabaseCore.isValidDateTime(endDate).toLocalDate().atTime(LocalTime.MAX).toString(),

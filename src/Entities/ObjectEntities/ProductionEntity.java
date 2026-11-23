@@ -144,7 +144,7 @@ public class ProductionEntity extends JSONObjectEntity {
 	}
 	
 	@SuppressWarnings("unused")
-	public void removeRehearsal ( String rehearsalName, String timeStart, String timeEnd, String date ) throws AppWarning {
+	public void removeRehearsal ( String rehearsalName, String timeStart, String timeEnd, String date ) throws AppWarning, IOException {
 		
 		this.rehearsalsEntity.removeRehearsal(this.rehearsalsEntity.getRehearsal(rehearsalName, timeStart, timeEnd,
 			   date));

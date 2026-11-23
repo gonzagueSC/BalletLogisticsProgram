@@ -49,7 +49,7 @@ public class AdminRolesRegistry extends SimpleRegistry {
 	
 	public void editRoleData ( String ID, EntityField field, String newValue ) throws AppWarning, IOException { this.changeRegisterValue(ID, field, newValue, false); }
 	
-	public void deleteRole ( String roleID ) { this.deleteRegister(roleID); }
+	public void deleteRole ( String roleID ) throws IOException, AppWarning { this.deleteRegister(roleID); }
 	
 	public String createNewRole ( String roleName ) throws AppWarning, IOException {
 		

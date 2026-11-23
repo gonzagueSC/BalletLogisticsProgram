@@ -38,6 +38,19 @@ public class AppError extends Exception {
 		
 	}
 	
+	public interface Action { void run () throws Exception; }
+	
+	/** Runs a user action and reports any failure, for lambdas that can't throw checked exceptions. */
+	public static void attempt ( Action action ) {
+		
+		try {
+			action.run();
+		} catch ( Exception e ) {
+			report(e);
+		}
+		
+	}
+	
 	/** An internal problem the user can't act on: log it only. */
 	public static synchronized void log ( Throwable cause ) {
 		

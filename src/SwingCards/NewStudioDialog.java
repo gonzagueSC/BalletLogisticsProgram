@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.StudiosRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.FormDialog;
@@ -7,7 +9,6 @@ import Core.ComposedObjects.Prompt;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.SystemSettingsModule;
 import swingConstants.ViewConstants;
 
 import javax.swing.*;
@@ -51,7 +52,7 @@ public class NewStudioDialog extends FormDialog {
 		
 		try {
 			
-			if ( SystemSettingsModule.checkForSystemDetail(SystemSettingsModule.STUDIOS, name) ) {
+			if ( EntityMapper.get(StudiosRegistry.class).checkForStudio(name) ) {
 				
 				form.showError(NAME, "A studio with that name already exists.");
 				
@@ -59,7 +60,7 @@ public class NewStudioDialog extends FormDialog {
 				
 			}
 			
-			SystemSettingsModule.addSystemDetail(SystemSettingsModule.STUDIOS, name);
+			EntityMapper.get(StudiosRegistry.class).createStudio(name);
 			
 		} catch ( Exception ex ) {
 			

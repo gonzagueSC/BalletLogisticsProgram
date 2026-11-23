@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.AdminRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -11,9 +13,7 @@ import Core.Swing.TextField;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.LogInModule;
 import swingConstants.ViewConstants;
-import util.Globals;
 
 import static Core.Utilities.DataConstants.PASSWORD;
 import static Core.Utilities.DataConstants.USERNAME;
@@ -60,7 +60,7 @@ public class LogInView extends Screen {
 	
 	private void logIn ( String name, String password ) {
 		
-		if ( LogInModule.logIn(Globals.AdminUsersAndPassword, name, password) ) {
+		if ( isValidAdmin(name, password) ) {
 			
 			Main.Router.showView(ViewConstants.ADMIN_VIEW);
 			
@@ -86,6 +86,17 @@ public class LogInView extends Screen {
 	public void Update () {
 		
 		clearFields();
+		
+	}
+	
+	private boolean isValidAdmin ( String name, String password ) {
+		
+		try {
+			return EntityMapper.get(AdminRegistry.class).isValidAdmin(name.strip(), password);
+		} catch ( Exception e ) {
+			AppError.report(e);
+			return false;
+		}
 		
 	}
 	

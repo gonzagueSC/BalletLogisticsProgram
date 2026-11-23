@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Entities.TopLevelEntities.LevelsRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import java.io.*;
@@ -251,7 +253,7 @@ public class SchedulesModule {
 										&& DatabaseCore.isSameDayOfWeek(requiredDate, DayOfWeek.valueOf(dayOfWeek))
 										&& DatabaseCore.isBetweenDates(date, line[7], line[8])
 										&& LocalTime.now().isBefore(DatabaseCore.isValidTime(line[3]))
-										&& SystemSettingsModule.isAboveInFile(SystemSettingsModule.LEVELS, level, classLevel)) {
+										&& EntityMapper.get(LevelsRegistry.class).isBefore(level, classLevel)) {
 
 							allSchedules.add(nextLine);
 

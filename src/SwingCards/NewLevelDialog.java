@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.LevelsRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.FormDialog;
@@ -7,7 +9,6 @@ import Core.ComposedObjects.Prompt;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.SystemSettingsModule;
 import swingConstants.ViewConstants;
 
 import javax.swing.*;
@@ -71,7 +72,7 @@ public class NewLevelDialog extends FormDialog {
 		
 		try {
 			
-			if ( SystemSettingsModule.checkForSystemDetail(SystemSettingsModule.LEVELS, levelName) ) {
+			if ( EntityMapper.get(LevelsRegistry.class).checkForLevel(levelName) ) {
 				
 				form.showError(LEVEL_NAME, "A level with that name already exists.");
 				
@@ -79,8 +80,7 @@ public class NewLevelDialog extends FormDialog {
 				
 			}
 			
-			SystemSettingsModule.addSystemDetail(SystemSettingsModule.LEVELS,
-				   levelName + ", " + recommendedHours + ", " + requiredClasses);
+			EntityMapper.get(LevelsRegistry.class).createLevel(levelName, recommendedHours, requiredClasses);
 			
 		} catch ( Exception ex ) {
 			

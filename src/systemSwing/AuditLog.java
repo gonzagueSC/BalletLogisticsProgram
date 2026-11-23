@@ -1,5 +1,7 @@
 package systemSwing;
 
+import Entities.TopLevelEntities.TeachersRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import java.awt.*;
@@ -12,7 +14,6 @@ import javax.swing.*;
 
 import SwingCards.TeacherPanelView;
 import control.PromptsService;
-import databaseAccess.SystemSettingsModule;
 import databaseConstants.DatabaseUtilities;
 
 import static util.SwingConstants.MainGray;
@@ -81,7 +82,7 @@ public class AuditLog extends Panel {
 		searchSort.setVisible(true);
 		
 		TeacherSelector =
-			   new DropDownMenu(databaseAccess.SystemSettingsModule.getAllOfSystemDetail(SystemSettingsModule.TEACHERS));
+			   new DropDownMenu(EntityMapper.get(TeachersRegistry.class).getAllTeacherNames().toArray(String[]::new));
 		
 		TeacherSelector.setVisible(true);
 		this.add(TeacherSelector);

@@ -27,9 +27,9 @@ public class DataConstants {
 	public static final EntityField FIRST_NAME = new EntityField("first_name", true, String.class, true);
 	public static final EntityField LAST_NAME = new EntityField("last_name", true, String.class, true);
 	public static final EntityField LAST_STUDENT_ID = new EntityField("last_student_id", true, Integer.class);
-	public static final EntityField ATTENDANCE_HOURS = new EntityField("attendance_hours", true, Integer.class
+	public static final EntityField ATTENDANCE_HOURS = new EntityField("attendance_hours", true, Double.class
 		   , true);
-	public static final EntityField REQUIRED_HOURS = new EntityField("required_hours", true, Integer.class,
+	public static final EntityField REQUIRED_CLASSES = new EntityField("required_classes", true, Double.class,
 		   true);
 	public static final EntityField COLOR = new EntityField("color", true, String.class, true);
 	public static final EntityField PRICE = new EntityField("price", true, Double.class, true);
