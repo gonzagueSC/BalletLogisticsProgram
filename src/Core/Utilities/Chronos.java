@@ -206,4 +206,28 @@ public class Chronos {
 		
 	}
 	
+	/** Monday of the week a date (yyyy-MM-dd) falls in. */
+	public static String mondayOf ( String date ) {
+		
+		return LocalDate.parse(date).with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString();
+		
+	}
+	
+	/** The seven dates Monday..Sunday of a date's week. */
+	public static String[] weekDatesOf ( String date ) {
+		
+		LocalDate monday = LocalDate.parse(mondayOf(date));
+		String[] dates = new String[7];
+		for ( int i = 0; i < 7; i++ ) dates[i] = monday.plusDays(i).toString();
+		return dates;
+		
+	}
+	
+	/** Monday of the week that is `weeks` weeks away from a date's week. */
+	public static String shiftWeek ( String date, int weeks ) {
+		
+		return LocalDate.parse(mondayOf(date)).plusWeeks(weeks).toString();
+		
+	}
+	
 }

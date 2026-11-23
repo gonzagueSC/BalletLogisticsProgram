@@ -1,182 +1,91 @@
 package databaseAccess;
 
-import java.time.DayOfWeek;
+import Core.Databases.EntityMapper;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Chronos;
+import Core.Utilities.EntityField;
+import Entities.TopLevelEntities.SchedulesRegistry;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.TextStyle;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import static Core.Utilities.DataConstants.*;
+
+/**
+ * Studio / teacher / role clashes between classes and rehearsals. Each check throws an AppWarning naming the clash.
+ * shortcut: rehearsals still come from ProductionsModule's text files; move this next to the rehearsal registry
+ * when Productions is migrated.
+ */
 public class ConflictChecker {
 	
-	public static boolean hasConflict(String date, String startTime, String endTime, String studio, String teacher,
-			String[] roles) throws Exception {
-
-		String studioBooked = isStudioBooked(date, startTime, endTime, studio);
-		String teacherBooked = isTeacherBooked(date, startTime, endTime, teacher);
-		String areRolesBooked = areRolesBooked(date, startTime, endTime, roles);
-
-		if (!studioBooked.isBlank())
-			throw new Exception("Studio is already Booked with " + studioBooked);
-
-		if (!teacherBooked.isBlank())
-			throw new Exception("Teacher is already Booked with " + teacherBooked);
-
-		if (!areRolesBooked.isBlank())
-			throw new Exception(
-					areRolesBooked.split(", ")[0] + " is already Booked with " + areRolesBooked.split(", ")[1]);
-
-		return false;
-
-	}
-
-	public static boolean hasConflict(String[] days, String startTime, String endTime, String studio, String teacher)
-			throws Exception {
-
-		String[] allFutureRehearsals = SchedulesModule.getAllUpcomingRehearsals();
-
-		for (String rehearsal : allFutureRehearsals) {
-
-			for (String day : days) {
-
-				String studioBooked = isStudioBooked(rehearsal.split(", ")[1], startTime, endTime, studio);
-				String teacherBooked = isTeacherBooked(rehearsal.split(", ")[1], startTime, endTime, teacher);
-
-				DayOfWeek weekDay = switch (day) {
-
-				case "Mon" -> DayOfWeek.MONDAY;
-				case "Tue" -> DayOfWeek.TUESDAY;
-				case "Wed" -> DayOfWeek.WEDNESDAY;
-				case "Thu" -> DayOfWeek.THURSDAY;
-				case "Fri" -> DayOfWeek.FRIDAY;
-				case "Sat" -> DayOfWeek.SATURDAY;
-				case "Sun" -> DayOfWeek.SUNDAY;
-				default -> throw new IllegalArgumentException("Unexpected value: " + day);
-
-				};
-
-				if (DatabaseCore.isSameDayOfWeek(DatabaseCore.isValidDate(rehearsal.split(", ")[1]), weekDay)) {
-
-					if (SchedulesModule.Overlaps(startTime, endTime, rehearsal.split(", ")[2],
-							rehearsal.split(", ")[3])) {
-
-						if (!studioBooked.isBlank())
-							throw new Exception("Studio is already Booked with " + studioBooked);
-
-						if (!teacherBooked.isBlank())
-							throw new Exception("Teacher is already Booked with " + teacherBooked);
-
-					}
-
-				}
-
+	/** A class on these days (short names, "Mon") against running classes and upcoming rehearsals. ignoreID skips the class being edited. */
+	public static void checkClass ( String[] days, String startTime, String endTime, String studio, String teacher,
+	                                String ignoreID ) throws Exception {
+		
+		LocalTime start = Chronos.getStandardizedTime(startTime), end = Chronos.getStandardizedTime(endTime);
+		List<String> dayList = Arrays.asList(days);
+		
+		SchedulesRegistry classes = EntityMapper.get(SchedulesRegistry.class);
+		for ( String ID : classes.getOrderedIDs() ) {
+			if ( ID.equals(ignoreID) ) continue;
+			Map<EntityField, String> c = classes.getMapForID(ID);
+			if ( !overlaps(start, end, c.get(START_TIME), c.get(END_TIME)) ) continue;
+			for ( String day : c.get(DAYS_OF_THE_WEEK).split(" ") ) {
+				if ( !dayList.contains(day) ) continue;
+				if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning("Studio is already Booked with " + c.get(NAME) + " on " + day);
+				if ( teacher.equals(c.get(TEACHER)) ) throw new AppWarning("Teacher is already Booked with " + c.get(NAME) + " on " + day);
 			}
-
 		}
-
-		String[] allClasses = SchedulesModule.getAllClasses();
-
-		for (String classString : allClasses) {
-
-			if (SchedulesModule.Overlaps(startTime, endTime, classString.split(", ")[2], classString.split(", ")[3])) {
-
-				for (String selectedDay : days) {
-
-					for (String classDay : classString.split(", ")[1].split(" ")) {
-
-						if (selectedDay.equals(classDay)) {
-
-							if (studio.equals(classString.split(",")[4])) {
-
-								throw new Exception("Studio is already Booked with " + classString.split(", ")[0]
-										+ " on " + selectedDay);
-
-							}
-
-							if (teacher.equals(classString.split(",")[5])) {
-
-								throw new Exception("Teacher is already Booked with " + classString.split(", ")[0]
-										+ " on " + selectedDay);
-
-							}
-
-						}
-
-					}
-
-				}
-
-			}
-
+		
+		// upcoming rehearsal: production, name, date, start, end, studio, teacher, roles
+		for ( String rehearsal : ProductionsModule.getAllUpcomingRehearsals() ) {
+			String[] r = rehearsal.split(", ");
+			String day = LocalDate.parse(r[2]).getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
+			if ( !dayList.contains(day) || !overlaps(start, end, r[3], r[4]) ) continue;
+			if ( studio.equals(r[5]) ) throw new AppWarning("Studio is already Booked with " + r[1] + " on " + r[2]);
+			if ( teacher.equals(r[6]) ) throw new AppWarning("Teacher is already Booked with " + r[1] + " on " + r[2]);
 		}
-
-		return false;
-
+		
 	}
 	
-	public static String isStudioBooked(String date, String startTime, String endTime, String studio) {
-
-		String[] rehearsalsOfDay = SchedulesModule.getScheduleByDate(date);
-
-		for (String rehearsal : rehearsalsOfDay) {
-
-			if (rehearsal.split(", ")[1].equals(date) && rehearsal.split(", ")[4].equals(studio)) {
-
-				if (SchedulesModule.Overlaps(rehearsal.split(", ")[2], rehearsal.split(", ")[3], startTime, endTime))
-					return rehearsal.split(", ")[0];
-
+	/** A rehearsal on one date against that day's rehearsals and classes. Returns false when there's no clash. */
+	public static boolean hasConflict ( String date, String startTime, String endTime, String studio, String teacher,
+	                                    String[] roles ) throws Exception {
+		
+		LocalTime start = Chronos.getStandardizedTime(startTime), end = Chronos.getStandardizedTime(endTime);
+		
+		// rehearsal: name, date, start, end, studio, teacher, roles joined with "|"
+		for ( String rehearsal : ProductionsModule.getRehearsalsOn(date) ) {
+			String[] r = rehearsal.split(", ");
+			if ( !overlaps(start, end, r[2], r[3]) ) continue;
+			if ( studio.equals(r[4]) ) throw new AppWarning("Studio is already Booked with " + r[0]);
+			if ( teacher.equals(r[5]) ) throw new AppWarning("Teacher is already Booked with " + r[0]);
+			List<String> booked = r.length > 6 ? Arrays.asList(r[6].split("\\|")) : List.of();
+			for ( String role : roles ) {
+				if ( booked.contains(role) ) throw new AppWarning(role + " is already Booked with " + r[0]);
 			}
-
 		}
-
-		return "";
-
-	}
-
-	public static String isTeacherBooked(String date, String startTime, String endTime, String teacher) {
-
-		String[] rehearsalsOfDay = SchedulesModule.getScheduleByDate(date);
-
-		for (String rehearsal : rehearsalsOfDay) {
-
-			if (rehearsal.split(", ")[1].equals(date) && rehearsal.split(", ")[5].equals(teacher)) {
-
-				if (SchedulesModule.Overlaps(rehearsal.split(", ")[2], rehearsal.split(", ")[3], startTime, endTime))
-					return rehearsal.split(", ")[0];
-
-			}
-
+		
+		for ( Map<EntityField, String> c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(Chronos.getStandardizedDate(date)) ) {
+			if ( !overlaps(start, end, c.get(START_TIME), c.get(END_TIME)) ) continue;
+			if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning("Studio is already Booked with " + c.get(NAME));
+			if ( teacher.equals(c.get(TEACHER)) ) throw new AppWarning("Teacher is already Booked with " + c.get(NAME));
 		}
-
-		return "";
-
+		
+		return false;
+		
 	}
-
-	public static String areRolesBooked(String date, String startTime, String endTime, String[] roles) {
-
-		String[] rehearsalsOfDay = SchedulesModule.getScheduleByDate(date);
-
-		for (String rehearsal : rehearsalsOfDay) {
-
-			if (rehearsal.split(", ")[1].equals(date)) {
-
-				for (String role : roles) {
-
-					for (String assignedRole : rehearsal.split(", ")[6].split("\\|")) {
-
-						if (role.equals(assignedRole)) {
-
-							if (SchedulesModule.Overlaps(rehearsal.split(", ")[2], rehearsal.split(", ")[3], startTime,
-									endTime))
-								return role + ", " + rehearsal.split(", ")[0];
-
-						}
-
-					}
-
-				}
-
-			}
-
-		}
-
-		return "";
-
+	
+	/** Times overlap when each starts before the other ends; back-to-back (5–6 then 6–7) is not a clash. */
+	static boolean overlaps ( LocalTime start, LocalTime end, String otherStart, String otherEnd ) throws AppWarning {
+		
+		return start.isBefore(Chronos.getStandardizedTime(otherEnd)) && Chronos.getStandardizedTime(otherStart).isBefore(end);
+		
 	}
-
+	
 }

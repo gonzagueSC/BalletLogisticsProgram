@@ -1,5 +1,9 @@
 package SwingCards;
 
+import java.time.LocalDate;
+import Core.Utilities.DataConstants;
+import Entities.TopLevelEntities.SchedulesRegistry;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -11,7 +15,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import control.DialogGenerator;
-import databaseAccess.SchedulesModule;
 
 public class SchedulesClasses extends View {
 	
@@ -23,13 +26,14 @@ public class SchedulesClasses extends View {
 		
 		this.setPadding(0, 2);
 		
-		classes = new ActionList(this, SchedulesModule::getAllClasses);
+		SchedulesRegistry schedules = EntityMapper.get(SchedulesRegistry.class);
+		classes = new ActionList(this, () -> schedules.getActiveClassIDs().toArray(String[]::new));
 		classes.setNameRole(TextRole.BODY);
-		classes.setDisplayName(entry -> entry.split(", ")[0] + ": " + entry.split(", ")[1]);
+		classes.setDisplayName(ID -> schedules.getMapForID(ID).get(DataConstants.NAME) + ": " + schedules.getMapForID(ID).get(DataConstants.DAYS_OF_THE_WEEK));
 		classes.onItemClick(entry -> DialogGenerator.newClassEditor(this, entry));
 		
 		classes.addRowAction("Pause\u2026", ButtonStyle.NEUTRAL, entry -> DialogGenerator.createPauseClassDialog(this, entry));
-		classes.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, SchedulesModule::removeClass);
+		classes.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ID -> AppError.attempt(() -> schedules.endClass(ID, LocalDate.now())));
 		
 		Button addClasses = new Button(this, "Add Classes\u2026", ButtonStyle.NAVIGATION);
 		addClasses.setIcon(Icons.PLUS);

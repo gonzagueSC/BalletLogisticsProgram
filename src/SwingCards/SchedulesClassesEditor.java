@@ -1,5 +1,8 @@
 package SwingCards;
 
+import java.util.Map;
+import Core.Utilities.EntityField;
+import Entities.TopLevelEntities.SchedulesRegistry;
 import Entities.TopLevelEntities.LevelsRegistry;
 import Entities.TopLevelEntities.TeachersRegistry;
 import Entities.TopLevelEntities.StudiosRegistry;
@@ -17,10 +20,11 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import databaseAccess.SchedulesModule;
 import systemSwing.MultipleSelectStaticCalendar;
 
 import javax.swing.*;
+
+import static Core.Utilities.DataConstants.*;
 
 public class SchedulesClassesEditor extends Dialog {
 	
@@ -28,7 +32,7 @@ public class SchedulesClassesEditor extends Dialog {
 	
 	private final View content;
 	
-	public SchedulesClassesEditor ( JFrame parent, SchedulesClasses panel, String classString ) {
+	public SchedulesClassesEditor ( JFrame parent, SchedulesClasses panel, String classID ) {
 		
 		View newContent = ScheduleLayout.create();
 		
@@ -36,7 +40,9 @@ public class SchedulesClassesEditor extends Dialog {
 		
 		content = newContent;
 		
-		String[] parts = classString.split(", ");
+		Map<EntityField, String> details = EntityMapper.get(SchedulesRegistry.class).getMapForID(classID);
+		String[] parts = { details.get(NAME), details.get(DAYS_OF_THE_WEEK), SchedulesRegistry.displayTime(details.get(START_TIME)),
+			   SchedulesRegistry.displayTime(details.get(END_TIME)), details.get(LOCATION), details.get(TEACHER), details.get(LEVEL) };
 		
 		MultipleSelectStaticCalendar calendar = new MultipleSelectStaticCalendar(970, 240);
 		
@@ -73,7 +79,7 @@ public class SchedulesClassesEditor extends Dialog {
 			
 			save.setEnabled(false);
 			
-			if ( save(classString, calendar.getSelectedDays(), classTime.getText(), studio.getSelected(),
+			if ( save(classID, calendar.getSelectedDays(), classTime.getText(), studio.getSelected(),
 				   teacher.getSelected(), level.getSelected()) ) {
 				
 				panel.Update();
@@ -109,7 +115,7 @@ public class SchedulesClassesEditor extends Dialog {
 		
 	}
 	
-	private boolean save ( String classString, String[] days, String time, String studio, String teacher,
+	private boolean save ( String classID, String[] days, String time, String studio, String teacher,
 	                       String level ) {
 		
 		if ( days.length < 1 || days[0].isBlank() ) return fail("Please select Day(s)");
@@ -131,7 +137,7 @@ public class SchedulesClassesEditor extends Dialog {
 		
 		try {
 			
-			SchedulesModule.editClass(classString, classString.split(", ")[0], days, studio, teacher, level,
+			EntityMapper.get(SchedulesRegistry.class).editClass(classID, days, studio, teacher, level,
 				   time.trim().split(" - ")[0], time.trim().split(" - ")[1]);
 			
 		} catch ( Exception ex ) {

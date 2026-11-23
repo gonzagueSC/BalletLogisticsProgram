@@ -1,5 +1,7 @@
 package SwingCards;
 
+import java.time.LocalDate;
+import Entities.TopLevelEntities.SchedulesRegistry;
 import Entities.TopLevelEntities.TeachersRegistry;
 import Entities.TopLevelEntities.StudiosRegistry;
 import Core.Databases.EntityMapper;
@@ -16,7 +18,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import databaseAccess.SchedulesModule;
 import systemSwing.MultipleSelectStaticCalendar;
 
 import javax.swing.*;
@@ -132,8 +133,8 @@ public class NewClassDialog extends Dialog {
 		
 		try {
 			
-			SchedulesModule.addClass(name, days, studio, teacher, String.join("|", levels),
-				   time.trim().split(" - ")[0], time.trim().split(" - ")[1]);
+			EntityMapper.get(SchedulesRegistry.class).addClass(name, days, studio, teacher, String.join("|", levels),
+				   time.trim().split(" - ")[0], time.trim().split(" - ")[1], LocalDate.now());
 			
 		} catch ( Exception ex ) {
 			

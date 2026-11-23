@@ -8,6 +8,7 @@ import Core.Utilities.AppError;
 
 import java.io.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -383,6 +384,63 @@ public class ProductionsModule {
 		// SORT THE RESULTS BY DATE
 
 		return Organizer.sortProductionsByDate(result);
+
+	}
+
+	/**
+	 * Rehearsals of upcoming productions that haven't started yet, each prefixed with its production:
+	 * "production, name, date, start, end, studio, teacher, roles". Moved here from SchedulesModule.
+	 */
+	public static String[] getAllUpcomingRehearsals() {
+
+		ArrayList<String> allRehearsals = new ArrayList<String>();
+
+		try {
+
+			for (String production : ProductionsModule.getAllProductions(true, false)) {
+
+				String productionName = production.substring(0, production.length() - 11);
+
+				for (String rehearsal : ProductionsModule.getAllRehearsalsByShow(productionName)) {
+
+					String[] line = rehearsal.split(", ");
+
+					if (ChronoUnit.MINUTES.between(LocalDateTime.now(), DatabaseCore.isValidDateTime(line[1] + " " + line[2])) >= 0) {
+
+						allRehearsals.add(productionName + ", " + rehearsal);
+
+					}
+
+				}
+
+			}
+
+		} catch (Exception e) {
+
+			AppError.report(e);
+
+		}
+
+		return allRehearsals.toArray(new String[0]);
+
+	}
+
+	/** Rehearsals of upcoming productions held on a date (yyyy-MM-dd). Moved here from SchedulesModule. */
+	public static String[] getRehearsalsOn(String date) {
+
+		ArrayList<String> rehearsals = new ArrayList<String>();
+
+		for (String production : ProductionsModule.getAllProductions(true, false)) {
+
+			for (String rehearsal : ProductionsModule.getAllRehearsalsByShow(production.substring(0, production.length() - 11))) {
+
+				if (rehearsal.split(", ")[1].equals(date)) rehearsals.add(rehearsal);
+
+			}
+
+		}
+
+		return rehearsals.toArray(new String[0]);
 
 	}
 

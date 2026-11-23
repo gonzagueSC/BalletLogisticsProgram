@@ -2,23 +2,29 @@ package Entities.TopLevelEntities;
 
 import Core.Databases.EntityMapper;
 import Core.Utilities.*;
-import Entities.ObjectEntities.RehearsalsRegistry;
 import Entities.UtilityEntities.SchedulesAuditRegistry;
 import Entities.UtilityEntities.SchedulesGeneralRegistry;
+import databaseAccess.ConflictChecker;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.IllegalClassFormatException;
-import java.lang.reflect.InvocationTargetException;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
+import java.util.*;
+
 import static Core.Utilities.DataConstants.*;
 
+/**
+ * Class schedules. Running classes live here; a class that has ended (edited, paused or removed) moves to
+ * SchedulesAuditRegistry with its END_DATE so past calendar days still show it.
+ * Days are stored as short names ("Mon Tue"), several levels are joined with "|".
+ */
 public class SchedulesRegistry extends SchedulesGeneralRegistry {
+	
+	public static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
 	
 	private SchedulesAuditRegistry auditRegistry;
 	
@@ -27,214 +33,171 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 	public SchedulesRegistry () throws IllegalClassFormatException, IOException, AppWarning {
 		
 		super(SCHEDULES_REGISTRY);
-		
 		cleanUp();
-		
-	}
-	
-	@Override
-	public String createSchedule( String scheduleName, String scheduleStudio, String scheduleStartTime, String scheduleEndTime, String scheduleDaysOfTheWeek, String scheduleStart) throws AppWarning, IOException, IllegalClassFormatException, InvocationTargetException, NoSuchMethodException, InstantiationException, IllegalAccessException {
-		
-		Map<EntityField, String> schedule = SchedulesGeneralRegistry.setUpSchedule(scheduleName, scheduleStudio, scheduleStartTime, scheduleEndTime, scheduleDaysOfTheWeek, scheduleStart);
-		
-		SchedulingManager.checkForConflicts(schedule, false);
-		
-		return this.createNewEntry(schedule);
 		
 	}
 	
 	private SchedulesAuditRegistry auditRegistry () throws IllegalClassFormatException, IOException, AppWarning {
 		
-		if ( auditRegistry == null ) {
-			auditRegistry = new SchedulesAuditRegistry();
-		}
-		
+		if ( auditRegistry == null ) auditRegistry = new SchedulesAuditRegistry();
 		return auditRegistry;
 		
 	}
 	
-	@SuppressWarnings("unused")
-	public void editDetail ( String ID, EntityField field, String value ) throws AppWarning,
-		   IllegalClassFormatException, IOException {
+	/** Adds a class that runs from startDate on; throws an AppWarning naming the clash if it conflicts. */
+	public String addClass ( String name, String[] days, String studio, String teacher, String levels, String startTime,
+	                         String endTime, LocalDate startDate ) throws Exception {
+		
+		ConflictChecker.checkClass(days, startTime, endTime, studio, teacher, null);
+		return this.createNewEntry(classFields(name, String.join(" ", days), studio, teacher, levels, startTime, endTime, startDate));
+		
+	}
+	
+	/** Ends the class today and starts the edited copy today. Checks conflicts first, so a clash changes nothing. */
+	public void editClass ( String ID, String[] days, String studio, String teacher, String levels, String startTime,
+	                        String endTime ) throws Exception {
 		
 		ValidateID(ID);
+		ConflictChecker.checkClass(days, startTime, endTime, studio, teacher, ID);
+		String name = this.getFieldValue(ID, NAME);
+		endClass(ID, LocalDate.now());
+		this.createNewEntry(classFields(name, String.join(" ", days), studio, teacher, levels, startTime, endTime, LocalDate.now()));
 		
-		Map<EntityField, String> details = this.getMapForID(ID);
+	}
+	
+	/** The class runs until pauseStart (inclusive) and again from resume on. */
+	public void pauseClass ( String ID, LocalDate pauseStart, LocalDate resume ) throws AppWarning, IOException, IllegalClassFormatException {
 		
-		String auditID = auditRegistry().createSchedule(details);
+		ValidateID(ID);
+		Map<EntityField, String> copy = withoutNulls(this.getMapForID(ID));
+		copy.put(START_DATE, resume.toString());
+		copy.remove(END_DATE);
+		endClass(ID, pauseStart);
+		this.createNewEntry(copy);
 		
-		auditRegistry().setScheduleEnd(auditID, LocalDate.now().toString());
+	}
+	
+	/** Last day the class runs. A past or current end moves it to the audit registry; a future one is kept until then. */
+	public void endClass ( String ID, LocalDate lastDay ) throws AppWarning, IOException, IllegalClassFormatException {
 		
-		details.put(START_DATE, LocalDate.now().toString());
-		
-		details.put(field, value);
-		
-		this.createNewEntry(details);
-		
+		ValidateID(ID);
+		if ( lastDay.isAfter(LocalDate.now()) ) {
+			this.changeRegisterValue(ID, END_DATE, lastDay.toString(), false);
+			return;
+		}
+		Map<EntityField, String> details = withoutNulls(this.getMapForID(ID));
+		details.put(END_DATE, lastDay.toString());
+		auditRegistry().createSchedule(details);
 		this.deleteRegister(ID);
 		
 	}
 	
-	public void endSchedule ( String ID ) throws IllegalClassFormatException, IOException, AppWarning {
+	/** Classes with no end date: the ones listed on the Classes screen. */
+	public List<String> getActiveClassIDs () {
 		
-		ValidateID(ID);
-		
-		Map<EntityField, String> details = this.getMapForID(ID);
-		
-		String auditID = auditRegistry().createSchedule(details);
-		
-		auditRegistry().setScheduleEnd(auditID, LocalDate.now().toString());
-		
-		this.deleteRegister(ID);
+		return getOrderedIDs().stream().filter(ID -> this.getFieldValue(ID, END_DATE) == null).toList();
 		
 	}
 	
-	@SuppressWarnings("unused")
-	public Map<String, Map<EntityField, String>> getAllSchedulesForDate ( String date ) throws AppWarning,
-		   IOException, IllegalClassFormatException {
+	/** Every class (running or ended) held on that date, as raw field maps. */
+	public List<Map<EntityField, String>> getClassesOn ( LocalDate date ) throws AppWarning, IOException, IllegalClassFormatException {
 		
-		HashMap<String, Map<EntityField, String>> events = new HashMap<>();
-		
-		DayOfWeek dayOfWeek = Chronos.getDayOfWeek(date);
-		
-		for ( String key : this.getDataMap().keySet() ) {
-			
-			String startDate = this.getFieldValue(key, START_DATE);
-			String endDate = this.getFieldValue(key, END_DATE);
-			List<String> daysOfWeek = new ArrayList<>(this.getFieldValue(key,
-				   DAYS_OF_THE_WEEK));
-			
-			if ( Chronos.isBetween(startDate, endDate, date) && daysOfWeek.contains(dayOfWeek.toString()) ) {
-				
-				events.put(key, this.getMapForID(key));
-				
+		List<Map<EntityField, String>> held = new ArrayList<>();
+		for ( SchedulesGeneralRegistry registry : List.of(this, auditRegistry()) ) {
+			for ( String ID : registry.getOrderedIDs() ) {
+				Map<EntityField, String> details = new HashMap<>(registry.getMapForID(ID));
+				if ( isHeldOn(details, date) ) held.add(details);
 			}
-			
 		}
-		
-		for ( String key : this.auditRegistry().getDataMap().keySet() ) {
-			
-			String startDate = this.auditRegistry().getFieldValue(key, START_DATE);
-			String endDate = this.auditRegistry().getFieldValue(key, END_DATE);
-			List<String> daysOfWeek = new ArrayList<>(this.auditRegistry().getFieldValue(key,
-				   DAYS_OF_THE_WEEK));
-			
-			if ( Chronos.isBetween(startDate, endDate, date) && daysOfWeek.contains(dayOfWeek.toString()) ) {
-				
-				events.put(key, this.auditRegistry().getMapForID(key));
-				
-			}
-			
-		}
-		
-		return events;
+		return held;
 		
 	}
 	
-	public Map<String, Map<EntityField, String>> getAllSchedulesForFutureDays(String daysOfWeek) {
+	/** Calendar entries for a date in the old "name, days, start time" shape the week calendar reads. */
+	public List<String> getCalendarEntriesOn ( LocalDate date ) throws AppWarning, IOException, IllegalClassFormatException {
 		
-		HashMap<String, Map<EntityField, String>> events = new HashMap<>();
-		
-		String[] daysOfWeekList = daysOfWeek.split(", ");
-		
-		for ( String key : this.getDataMap().keySet() ) {
-			
-			List<String> IndexedDaysOfWeek = new ArrayList<>(this.getFieldValue(key,
-				   DAYS_OF_THE_WEEK));
-			
-			for (String day: daysOfWeekList) {
-				
-				if (IndexedDaysOfWeek.contains(day)) {
-					
-					events.put(key, this.getMapForID(key));
-					
-				}
-				
-			}
-			
-		}
-		
-		return events;
-	
-	}
-	
-	@SuppressWarnings("unused")
-	public Map<String, Map<EntityField, String>> getAllRehearsalsForDate ( String date ) throws IllegalClassFormatException, InvocationTargetException, NoSuchMethodException, InstantiationException, IllegalAccessException, AppWarning {
-		
-		HashMap<String, Map<EntityField, String>> events = new HashMap<>();
-		
-		ProductionsRegistryEntity productionsRegistry =
-			   EntityMapper.getInstance().getEntity(ProductionsRegistryEntity.class);
-		
-		for ( String productionName : productionsRegistry.getAllProductions() ) {
-			
-			RehearsalsRegistry rehearsals =
-				   productionsRegistry.getProduction(productionName).getRehearsalsRegistry();
-			
-			for ( String key : rehearsals.getRehearsals().keySet() ) {
-				
-				String rehearsalDate = rehearsals.getMapForID(key).get(DATE);
-				
-				if ( Chronos.isSameDay(rehearsalDate, date) ) {
-					
-					events.put(key, rehearsals.getMapForID(key));
-					
-				}
-				
-			}
-			
-		}
-		
-		return events;
+		return getClassesOn(date).stream()
+			   .map(c -> c.get(NAME) + ", " + c.get(DAYS_OF_THE_WEEK) + ", " + displayTime(c.get(START_TIME))).toList();
 		
 	}
 	
-	public Map<String, Map<EntityField, String>> getAllRehearsalsForFutureDays(String daysOfWeek) throws InvocationTargetException, NoSuchMethodException, InstantiationException, IllegalAccessException, IllegalClassFormatException, AppWarning {
+	/** Names of today's classes that haven't started yet and teach the given level or one below it. */
+	public List<String> getUpcomingClassNamesToday ( String studentLevel ) throws AppWarning, IOException, IllegalClassFormatException {
 		
-		HashMap<String, Map<EntityField, String>> events = new HashMap<>();
-		
-		ProductionsRegistryEntity productionsRegistry =
-			   EntityMapper.getInstance().getEntity(ProductionsRegistryEntity.class);
-		
-		for ( String productionName : productionsRegistry.getAllProductions() ) {
-			
-			RehearsalsRegistry rehearsals =
-				   productionsRegistry.getProduction(productionName).getRehearsalsRegistry();
-			
-			for ( String key : rehearsals.getRehearsals().keySet() ) {
-				
-				String rehearsalDate = rehearsals.getMapForID(key).get(DATE);
-				
-				for (String day: daysOfWeek.split(", ")) {
-					
-					if ( Chronos.isSameDayOfWeek(rehearsalDate, day)) {
-						
-						events.put(key, rehearsals.getMapForID(key));
-						
-					}
-					
-				}
-				
-			}
-			
+		LevelsRegistry levels = EntityMapper.get(LevelsRegistry.class);
+		List<String> names = new ArrayList<>();
+		for ( Map<EntityField, String> c : getClassesOn(LocalDate.now()) ) {
+			if ( !LocalTime.now().isBefore(Chronos.getStandardizedTime(c.get(START_TIME))) ) continue;
+			String classLevels = c.get(LEVEL) == null ? "" : c.get(LEVEL);
+			boolean fits = studentLevel == null || !levels.checkForLevel(studentLevel)
+				   || Arrays.stream(classLevels.split("\\|")).anyMatch(l -> l.equals(studentLevel)
+				   || levels.checkForLevel(l) && isBefore(levels, studentLevel, l));
+			if ( fits && !names.contains(c.get(NAME)) ) names.add(c.get(NAME));
 		}
-		
-		return events;
+		return names;
 		
 	}
 	
-	public void cleanUp() throws AppWarning, IllegalClassFormatException, IOException {
+	private static boolean isBefore ( LevelsRegistry levels, String level1, String level2 ) {
 		
-		for (String key : this.getDataMap().keySet()) {
-			
-			String endDate = this.getFieldValue(key, END_DATE);
-			
-			if (endDate != null && Chronos.isPastDate(endDate)) {
-				
-				this.endSchedule(key);
-				
-			}
-			
+		try {
+			return levels.isBefore(level1, level2);
+		} catch ( AppWarning e ) {
+			return false;
+		}
+		
+	}
+	
+	public static boolean isHeldOn ( Map<EntityField, String> c, LocalDate date ) throws AppWarning {
+		
+		String day = date.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
+		LocalDate start = Chronos.getStandardizedDate(c.get(START_DATE));
+		LocalDate end = c.get(END_DATE) == null ? null : Chronos.getStandardizedDate(c.get(END_DATE));
+		return Arrays.asList(c.get(DAYS_OF_THE_WEEK).split(" ")).contains(day)
+			   && !date.isBefore(start) && (end == null || !date.isAfter(end));
+		
+	}
+	
+	public static String displayTime ( String storedTime ) {
+		
+		try {
+			return Chronos.getStandardizedTime(storedTime).format(DISPLAY_TIME);
+		} catch ( AppWarning e ) {
+			return storedTime;
+		}
+		
+	}
+	
+	private static Map<EntityField, String> classFields ( String name, String days, String studio, String teacher, String levels,
+	                                                      String startTime, String endTime, LocalDate startDate ) {
+		
+		Map<EntityField, String> fields = new HashMap<>();
+		fields.put(NAME, name);
+		fields.put(DAYS_OF_THE_WEEK, days);
+		fields.put(LOCATION, studio);
+		fields.put(TEACHER, teacher);
+		fields.put(LEVEL, levels);
+		fields.put(START_TIME, startTime);
+		fields.put(END_TIME, endTime);
+		fields.put(START_DATE, startDate.toString());
+		return fields;
+		
+	}
+	
+	private static Map<EntityField, String> withoutNulls ( Map<EntityField, String> fields ) {
+		
+		Map<EntityField, String> copy = new HashMap<>(fields);
+		copy.values().removeIf(Objects::isNull);
+		return copy;
+		
+	}
+	
+	/** Moves classes whose end date has passed into the audit registry. */
+	public void cleanUp () throws AppWarning, IllegalClassFormatException, IOException {
+		
+		for ( String ID : new ArrayList<>(this.getDataMap().keySet()) ) {
+			LocalDate end = this.getFieldValue(ID, END_DATE);
+			if ( end != null && Chronos.isPastDate(end) ) endClass(ID, end);
 		}
 		
 	}

@@ -12,7 +12,6 @@ import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import control.DialogGenerator;
 import databaseAccess.ProductionsModule;
-import databaseAccess.SchedulesModule;
 
 public class SchedulesRehearsals extends View {
 	
@@ -24,7 +23,7 @@ public class SchedulesRehearsals extends View {
 		
 		this.setPadding(0, 2);
 		
-		rehearsals = new ActionList(this, SchedulesModule::getAllUpcomingRehearsals);
+		rehearsals = new ActionList(this, ProductionsModule::getAllUpcomingRehearsals);
 		rehearsals.setNameRole(TextRole.BODY);
 		rehearsals.setDisplayName(entry -> entry.split(", ")[1] + ": " + entry.split(", ")[2]);
 		rehearsals.onItemClick(DialogGenerator::newRehearsalDataDialog);

@@ -1,5 +1,6 @@
 package systemSwing;
 
+import Core.Utilities.Chronos;
 import java.awt.event.ActionListener;
 import java.time.LocalDate;
 
@@ -23,7 +24,7 @@ public class SingleSelectMovableCalendar extends MovableCalendarPanel {
 		super.Update(Date);
 		this.selectedDate = Date;
 
-		String[] weekdates = SchedulesModule.getWeekDatesFromDate(Date);
+		String[] weekdates = Chronos.weekDatesOf(Date);
 		WeekDay[] weekButtons = this.getWeek();
 
 		for (int i = 0; i < weekButtons.length; i++) {
@@ -57,7 +58,7 @@ public class SingleSelectMovableCalendar extends MovableCalendarPanel {
 		super.Update(LocalDate.now().toString());
 		this.selectedDate = "";
 
-		String[] weekdates = SchedulesModule.getWeekDatesFromDate(LocalDate.now().toString());
+		String[] weekdates = Chronos.weekDatesOf(LocalDate.now().toString());
 		WeekDay[] weekButtons = this.getWeek();
 
 		for (int i = 0; i < weekButtons.length; i++) {

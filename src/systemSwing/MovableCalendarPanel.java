@@ -1,5 +1,10 @@
 package systemSwing;
 
+import databaseAccess.ProductionsModule;
+import Core.Utilities.AppError;
+import Entities.TopLevelEntities.SchedulesRegistry;
+import Core.Databases.EntityMapper;
+import Core.Utilities.Chronos;
 import util.Globals;
 
 import static util.SwingConstants.*;
@@ -27,10 +32,10 @@ public class MovableCalendarPanel extends WeekCalendarPanel {
 
 		super(width, height, height / 10);
 
-		Button forward = new Button("→", (e -> Update(SchedulesModule.jumpWeek(weekMonday))),
+		Button forward = new Button("→", (e -> Update(Chronos.shiftWeek(weekMonday, 1))),
 				new Dimension(width / 15, height / 10), width - this.MARGINX - width / 15,
 				this.MARGINY + height / 3 - height / 7, TextColor, width / 35, width / 60);
-		Button backward = new Button("←", (e -> Update(SchedulesModule.jumpBackWeek(weekMonday))),
+		Button backward = new Button("←", (e -> Update(Chronos.shiftWeek(weekMonday, -1))),
 				new Dimension(width / 15, height / 10), this.MARGINX, this.MARGINY + height / 3 - height / 7, TextColor,
 				width / 35, width / 60);
 		Input DateJump = new Input(width / 2 - width / 6, this.MARGINY + height / 3 - height / 7, width / 4,
@@ -102,11 +107,11 @@ public class MovableCalendarPanel extends WeekCalendarPanel {
 
 							if (units < 0) {
 
-								Update(SchedulesModule.jumpBackWeek(weekMonday));
+								Update(Chronos.shiftWeek(weekMonday, -1));
 
 							} else {
 
-								Update(SchedulesModule.jumpWeek(weekMonday));
+								Update(Chronos.shiftWeek(weekMonday, 1));
 
 							}
 							
@@ -132,10 +137,10 @@ public class MovableCalendarPanel extends WeekCalendarPanel {
 
 		super(width, height, height / 10, weekBoxColor);
 
-		Button forward = new Button("→", (e -> Update(SchedulesModule.jumpWeek(weekMonday))),
+		Button forward = new Button("→", (e -> Update(Chronos.shiftWeek(weekMonday, 1))),
 				new Dimension(width / 15, height / 10), width - this.MARGINX - width / 15,
 				this.MARGINY + height / 3 - height / 7, TextColor, width / 35, width / 60);
-		Button backward = new Button("←", (e -> Update(SchedulesModule.jumpBackWeek(weekMonday))),
+		Button backward = new Button("←", (e -> Update(Chronos.shiftWeek(weekMonday, -1))),
 				new Dimension(width / 15, height / 10), this.MARGINX, this.MARGINY + height / 3 - height / 7, TextColor,
 				width / 35, width / 60);
 
@@ -148,15 +153,15 @@ public class MovableCalendarPanel extends WeekCalendarPanel {
 
 	public void Update(String date) {
 
-		this.weekMonday = SchedulesModule.getMonday(date);
+		this.weekMonday = Chronos.mondayOf(date);
 
-		String[] weekdates = SchedulesModule.getWeekDatesFromDate(date);
+		String[] weekdates = Chronos.weekDatesOf(date);
 		WeekDay[] weekButtons = this.getWeek();
 
 		for (int i = 0; i < weekdates.length; i++) {
 
 			weekButtons[i].setText(DaysOfTheWeek[i] + ": " + weekdates[i].split("-")[2]);
-			weekButtons[i].setEvents(SchedulesModule.getScheduleByDate(weekdates[i]));
+			weekButtons[i].setEvents(scheduleOn(weekdates[i]));
 			weekButtons[i].setHorizontalAlignment(JLabel.LEFT);
 			weekButtons[i].setVerticalAlignment(JLabel.TOP);
 			weekButtons[i].revalidate();
@@ -169,6 +174,16 @@ public class MovableCalendarPanel extends WeekCalendarPanel {
 
 		this.revalidate();
 		this.repaint();
+
+	}
+
+	/** Classes and rehearsals held on a date, as "name, ..., start time" strings for WeekDay. */
+	private static String[] scheduleOn(String date) {
+
+		java.util.List<String> events = new java.util.ArrayList<>();
+		AppError.attempt(() -> events.addAll(EntityMapper.get(SchedulesRegistry.class).getCalendarEntriesOn(LocalDate.parse(date))));
+		events.addAll(java.util.Arrays.asList(ProductionsModule.getRehearsalsOn(date)));
+		return events.toArray(String[]::new);
 
 	}
 

@@ -16,7 +16,7 @@ public abstract class SchedulesGeneralRegistry extends SimpleRegistry {
 	
 	protected static final String format = "SCHEDULE-%04d";
 	
-	public static final EntityField[] ENTITY_FIELDS = { NAME, LOCATION, START_TIME, END_TIME, DAYS_OF_THE_WEEK, START_DATE, END_DATE };
+	public static final EntityField[] ENTITY_FIELDS = { NAME, LOCATION, TEACHER, LEVEL, START_TIME, END_TIME, DAYS_OF_THE_WEEK, START_DATE, END_DATE };
 	
 	
 	
