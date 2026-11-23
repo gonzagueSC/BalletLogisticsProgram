@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Button;
 import Core.Swing.Icons;
 import Core.Swing.Label;
@@ -56,7 +58,7 @@ public class Screen extends View {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -142,7 +144,7 @@ public class Screen extends View {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -170,7 +172,7 @@ public class Screen extends View {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 

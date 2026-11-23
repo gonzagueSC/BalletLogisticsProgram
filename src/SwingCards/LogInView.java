@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Icons;
 import Core.ComposedObjects.Form;
 import Core.ComposedObjects.Prompt;
@@ -51,7 +53,7 @@ public class LogInView extends Screen {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

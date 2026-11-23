@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Icons;
 import Core.ComposedObjects.Form;
 import Core.ComposedObjects.Prompt;
@@ -49,7 +51,7 @@ public class StudentCreationView extends Screen {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		
@@ -63,7 +65,7 @@ public class StudentCreationView extends Screen {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		
@@ -143,7 +145,7 @@ public class StudentCreationView extends Screen {
 			
 		} catch ( Exception ex ) {
 			
-			ex.printStackTrace();
+			AppError.log(ex);
 			
 			Prompt.error(this, "Something went wrong while saving. Try again.");
 			

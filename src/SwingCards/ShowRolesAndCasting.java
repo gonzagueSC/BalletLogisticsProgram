@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.UIComponent;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
@@ -26,7 +28,7 @@ public class ShowRolesAndCasting extends View {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

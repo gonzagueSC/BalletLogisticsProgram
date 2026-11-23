@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Icons;
 import Core.ComposedObjects.ActionList;
 import Core.Swing.Button;
@@ -40,7 +42,7 @@ public class SchedulesClasses extends View {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

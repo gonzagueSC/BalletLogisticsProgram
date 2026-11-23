@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.ChoiceDialog;
 import Core.ComposedObjects.Prompt;
 import control.Main;
@@ -40,7 +42,7 @@ public class CheckInDialog {
 					   
 				   } catch ( Exception e ) {
 					   
-					   e.printStackTrace();
+					   AppError.log(e);
 					   
 					   Prompt.error(holder[0].getContent(), "Couldn’t save the check-in. Try again.");
 					   

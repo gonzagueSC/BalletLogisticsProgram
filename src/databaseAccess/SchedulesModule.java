@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Core.Utilities.AppError;
+
 import java.io.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
@@ -23,7 +25,7 @@ public class SchedulesModule {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -57,7 +59,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -106,7 +108,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -132,7 +134,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -183,7 +185,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -209,7 +211,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -265,7 +267,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -308,7 +310,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -344,7 +346,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -418,7 +420,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -438,7 +440,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -497,7 +499,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 			return true;
 
 		}
@@ -603,7 +605,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -664,7 +666,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -726,7 +728,7 @@ public class SchedulesModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 

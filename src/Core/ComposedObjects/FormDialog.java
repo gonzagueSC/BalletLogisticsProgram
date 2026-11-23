@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Dialog;
 import Core.Swing.FieldInput;
 import Core.Swing.Icons;
@@ -66,7 +68,7 @@ public class FormDialog extends Dialog {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 

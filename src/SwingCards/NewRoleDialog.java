@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.FormDialog;
 import Core.ComposedObjects.Prompt;
 import Core.Utilities.AppWarning;
@@ -31,7 +33,7 @@ public class NewRoleDialog extends FormDialog {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

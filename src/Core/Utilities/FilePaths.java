@@ -10,9 +10,8 @@ import static Core.Utilities.DataConstants.*;
 public class FilePaths {
 	
 	public static final String userHome = System.getProperty("user.home");
-	public static final File libraryFolder = new File(userHome, "Library");
-	public static final File applicationSupportFolder = new File(libraryFolder, "Application Support");
-	public static final File configFolder = new File(applicationSupportFolder, "Data Management App");
+	// Per-OS app data folder: Application Support on macOS, %APPDATA% on Windows, XDG data dir elsewhere.
+	public static final File configFolder = appDataFolder("Data Management App");
 	public static final File desktopFolder = new File(userHome, "Desktop");
 	public static final File storageFolder = new File(configFolder, "Data");
 	public static final File AttendanceFolder = new File(storageFolder, "Attendance");
@@ -50,5 +49,18 @@ public class FilePaths {
 		   ProductionsFolder };
 	public static final File[] files = { RegisteredStudents, AdminUsersAndPassword, ProductionsFile,
 		   Levels, Studios, Teachers, ClassSchedules};
+	
+	private static File appDataFolder ( String appName ) {
+		
+		String os = System.getProperty("os.name").toLowerCase();
+		if ( os.contains("win") ) {
+			String appData = System.getenv("APPDATA");
+			return new File(appData != null ? appData : userHome, appName);
+		}
+		if ( os.contains("mac") ) return new File(userHome, "Library/Application Support/" + appName);
+		String xdg = System.getenv("XDG_DATA_HOME");
+		return new File(xdg != null ? xdg : userHome + "/.local/share", appName);
+		
+	}
 	
 }

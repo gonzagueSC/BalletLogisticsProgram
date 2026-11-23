@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.Filter;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
@@ -53,7 +55,7 @@ public class FilterDialog {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

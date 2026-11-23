@@ -1,5 +1,7 @@
 package systemSwing;
 
+import Core.Utilities.AppError;
+
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -86,7 +88,7 @@ public class AttendanceGraph extends BasicGraph {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 		
@@ -130,7 +132,7 @@ public class AttendanceGraph extends BasicGraph {
 
 			} catch (Exception e1) {
 
-				e1.printStackTrace();
+				AppError.log(e1);
 
 			}
 
@@ -148,7 +150,7 @@ public class AttendanceGraph extends BasicGraph {
 
 			} catch (Exception e1) {
 
-				e1.printStackTrace();
+				AppError.log(e1);
 
 			}
 
@@ -166,7 +168,7 @@ public class AttendanceGraph extends BasicGraph {
 
 			} catch (Exception e1) {
 
-				e1.printStackTrace();
+				AppError.log(e1);
 
 			}
 
@@ -184,7 +186,7 @@ public class AttendanceGraph extends BasicGraph {
 
 			} catch (Exception e1) {
 
-				e1.printStackTrace();
+				AppError.log(e1);
 
 			}
 
@@ -202,7 +204,7 @@ public class AttendanceGraph extends BasicGraph {
 
 			} catch (Exception e1) {
 
-				e1.printStackTrace();
+				AppError.log(e1);
 
 			}
 
@@ -314,7 +316,7 @@ public class AttendanceGraph extends BasicGraph {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 		

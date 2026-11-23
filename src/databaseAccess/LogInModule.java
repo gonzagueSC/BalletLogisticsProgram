@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Core.Utilities.AppError;
+
 import java.io.File;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -23,7 +25,7 @@ public class LogInModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -69,7 +71,7 @@ public class LogInModule {
 				}
 			} catch (Exception ex) {
 				
-				ex.printStackTrace();
+				AppError.report(ex);
 				
 				
 			}

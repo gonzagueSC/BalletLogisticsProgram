@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.ItemList;
 import Core.Swing.Button;
 import Core.Swing.DropdownMenu;
@@ -33,7 +35,7 @@ public class ShowPerformancesRight extends View {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		
@@ -73,7 +75,7 @@ public class ShowPerformancesRight extends View {
 				
 			} catch ( AppWarning e ) {
 				
-				e.printStackTrace();
+				AppError.log(e);
 				
 			}
 			

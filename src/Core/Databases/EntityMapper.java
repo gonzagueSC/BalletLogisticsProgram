@@ -1,5 +1,7 @@
 package Core.Databases;
 
+import Core.Utilities.AppError;
+
 import Core.Utilities.AppWarning;
 import Entities.TopLevelEntities.*;
 
@@ -38,7 +40,7 @@ public class EntityMapper {
 			
 		} catch (Exception e) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

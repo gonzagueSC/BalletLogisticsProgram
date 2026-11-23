@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Core.Utilities.AppError;
+
 import java.io.*;
 import java.util.Scanner;
 
@@ -62,7 +64,7 @@ public class SystemSettingsModule {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -137,7 +139,7 @@ public class SystemSettingsModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -275,7 +277,7 @@ public class SystemSettingsModule {
 
 		} catch (Exception e) {
 			
-			e.printStackTrace();
+			AppError.report(e);
 			
 		}
 		
@@ -303,7 +305,7 @@ public class SystemSettingsModule {
 
 		} catch (Exception e) {
 			
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 		return "";

@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.MenuGrid;
 import Core.ComposedObjects.Screen;
 import Core.Swing.Button;
@@ -51,7 +53,7 @@ public class IndividualStudentView extends Screen {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

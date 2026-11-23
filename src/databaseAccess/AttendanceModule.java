@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Core.Utilities.AppError;
+
 import java.io.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
@@ -140,7 +142,7 @@ public class AttendanceModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -252,7 +254,7 @@ public class AttendanceModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -281,7 +283,7 @@ public class AttendanceModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 

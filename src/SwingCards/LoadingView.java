@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Label;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
@@ -20,7 +22,7 @@ public class LoadingView extends View {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

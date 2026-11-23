@@ -1,5 +1,7 @@
 package Core.Swing;
 
+import Core.Utilities.AppError;
+
 import Core.Utilities.AppWarning;
 
 import javax.swing.*;
@@ -237,7 +239,7 @@ public class View extends UIComponent<JPanel> {
 
 			} catch ( AppWarning e ) {
 
-				e.printStackTrace();
+				AppError.log(e);
 
 			}
 

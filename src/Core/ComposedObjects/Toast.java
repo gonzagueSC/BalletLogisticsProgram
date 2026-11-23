@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.Alert.Kind;
 import Core.Swing.Label;
 import Core.Swing.View;
@@ -44,7 +46,7 @@ public final class Toast {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 

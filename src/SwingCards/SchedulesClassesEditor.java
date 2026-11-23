@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.Prompt;
 import Core.Swing.Button;
 import Core.Swing.Dialog;
@@ -96,7 +98,7 @@ public class SchedulesClassesEditor extends Dialog {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

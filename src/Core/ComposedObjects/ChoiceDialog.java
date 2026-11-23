@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.*;
 import Core.Swing.Button;
 import Core.Swing.Checkbox;
@@ -122,7 +124,7 @@ public class ChoiceDialog extends Dialog {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -190,7 +192,7 @@ public class ChoiceDialog extends Dialog {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 

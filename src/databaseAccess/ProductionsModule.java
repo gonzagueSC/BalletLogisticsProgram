@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Core.Utilities.AppError;
+
 import java.io.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -46,7 +48,7 @@ public class ProductionsModule {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -88,7 +90,7 @@ public class ProductionsModule {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -174,7 +176,7 @@ public class ProductionsModule {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -197,7 +199,7 @@ public class ProductionsModule {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -245,7 +247,7 @@ public class ProductionsModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -281,7 +283,7 @@ public class ProductionsModule {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -366,7 +368,7 @@ public class ProductionsModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -391,7 +393,7 @@ public class ProductionsModule {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 			return null;
 
 		}
@@ -449,7 +451,7 @@ public class ProductionsModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -536,7 +538,7 @@ public class ProductionsModule {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -737,7 +739,7 @@ public class ProductionsModule {
 	
 		} catch (Exception e) {
 	
-			e.printStackTrace();
+			AppError.report(e);
 	
 		}
 	
@@ -803,7 +805,7 @@ public class ProductionsModule {
 	
 		} catch (Exception e) {
 	
-			e.printStackTrace();
+			AppError.report(e);
 	
 		}
 	

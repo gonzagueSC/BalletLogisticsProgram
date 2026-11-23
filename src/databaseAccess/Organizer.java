@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Core.Utilities.AppError;
+
 import java.io.*;
 import java.time.*;
 import java.time.format.*;
@@ -39,7 +41,7 @@ public class Organizer {
 	
 		} catch (IOException e) {
 	
-			e.printStackTrace();
+			AppError.report(e);
 	
 		}
 	
@@ -82,7 +84,7 @@ public class Organizer {
 	
 		} catch (IOException e) {
 	
-			e.printStackTrace();
+			AppError.report(e);
 	
 		}
 	
@@ -174,7 +176,7 @@ public class Organizer {
 	
 				} catch (Exception e) {
 	
-					e.printStackTrace();
+					AppError.report(e);
 	
 				}
 	
@@ -297,7 +299,7 @@ public class Organizer {
 	
 			} catch (Exception e) {
 	
-				e.printStackTrace();
+				AppError.report(e);
 	
 			}
 	

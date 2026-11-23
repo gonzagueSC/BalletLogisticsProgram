@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Icons;
 import Core.ComposedObjects.Prompt;
 import Core.ComposedObjects.Alert;
@@ -93,7 +95,7 @@ public class AddRemoveCastedDialog extends Dialog {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

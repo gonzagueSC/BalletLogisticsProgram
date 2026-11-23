@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Button;
 import Core.Swing.Icons;
 import Core.Swing.Label;
@@ -47,7 +49,7 @@ public class RegistryManagerView extends Screen {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -77,7 +79,7 @@ public class RegistryManagerView extends Screen {
 
 			} catch ( AppWarning e ) {
 
-				e.printStackTrace();
+				AppError.log(e);
 
 			}
 

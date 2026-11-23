@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Button;
 import Core.Swing.Button.Role;
 import Core.Swing.Dialog;
@@ -99,7 +101,7 @@ public class Alert extends Dialog {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -132,7 +134,7 @@ public class Alert extends Dialog {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 

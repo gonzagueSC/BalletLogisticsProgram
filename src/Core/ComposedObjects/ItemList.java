@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Button;
 import Core.Swing.ScrollPanel;
 import Core.Swing.UIComponent;
@@ -52,7 +54,7 @@ public class ItemList extends ScrollPanel {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 

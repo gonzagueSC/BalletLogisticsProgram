@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Icons;
 import Core.ComposedObjects.ItemList;
 import Core.Swing.Button;
@@ -46,7 +48,7 @@ public class ShowRolesAndCastingRight extends View {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		
@@ -91,7 +93,7 @@ public class ShowRolesAndCastingRight extends View {
 				
 			} catch ( AppWarning e ) {
 				
-				e.printStackTrace();
+				AppError.log(e);
 				
 			}
 			

@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Button;
 import Core.Swing.DropdownMenu;
 import Core.Swing.Icons;
@@ -59,7 +61,7 @@ public class ThemeSettings extends View {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 

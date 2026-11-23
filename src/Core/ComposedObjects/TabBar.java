@@ -1,5 +1,7 @@
 package Core.ComposedObjects;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.Button;
 import Core.Swing.UIComponent;
 import Core.Swing.View;
@@ -46,7 +48,7 @@ public class TabBar extends View {
 
 			} catch ( AppWarning e ) {
 
-				e.printStackTrace();
+				AppError.log(e);
 
 			}
 

@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.Swing.LegacyComponent;
 import Core.Swing.UIComponent;
 import Core.Swing.View;
@@ -18,7 +20,7 @@ public class SchedulesGeneral extends View {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

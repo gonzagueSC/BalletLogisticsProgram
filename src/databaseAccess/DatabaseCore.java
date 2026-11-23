@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Core.Utilities.AppError;
+
 import java.io.*;
 import java.time.*;
 import java.time.format.*;
@@ -37,7 +39,7 @@ public class DatabaseCore {
 
 			} catch (IOException e) {
 
-				e.printStackTrace();
+				AppError.report(e);
 
 			}
 
@@ -310,7 +312,7 @@ public class DatabaseCore {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -360,7 +362,7 @@ public class DatabaseCore {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -384,7 +386,7 @@ public class DatabaseCore {
 
 			} catch (IOException e) {
 
-				e.printStackTrace();
+				AppError.report(e);
 
 			}
 
@@ -414,7 +416,7 @@ public class DatabaseCore {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -452,7 +454,7 @@ public class DatabaseCore {
 
 				} catch (IOException e) {
 
-					e.printStackTrace();
+					AppError.report(e);
 
 				}
 
@@ -533,7 +535,7 @@ public class DatabaseCore {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -565,7 +567,7 @@ public class DatabaseCore {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 			return false;
 
@@ -762,7 +764,7 @@ public class DatabaseCore {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -925,7 +927,7 @@ public class DatabaseCore {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 
@@ -962,7 +964,7 @@ public class DatabaseCore {
 
 		} catch (IOException e) {
 
-			e.printStackTrace();
+			AppError.report(e);
 
 		}
 

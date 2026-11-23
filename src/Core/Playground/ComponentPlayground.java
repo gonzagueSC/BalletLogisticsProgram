@@ -1,5 +1,7 @@
 package Core.Playground;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.*;
 import Core.Swing.*;
 import Core.Swing.Button;
@@ -54,7 +56,7 @@ public class ComponentPlayground {
 
 			} catch ( AppWarning e ) {
 
-				e.printStackTrace();
+				AppError.log(e);
 
 			}
 
@@ -115,7 +117,7 @@ public class ComponentPlayground {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -180,7 +182,7 @@ public class ComponentPlayground {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -203,7 +205,7 @@ public class ComponentPlayground {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 			return new View(parent, new int[]{ 1 }, new int[]{ 1 });
 
@@ -244,7 +246,7 @@ public class ComponentPlayground {
 
 				} catch ( AppWarning e ) {
 
-					e.printStackTrace();
+					AppError.log(e);
 
 				}
 
@@ -254,7 +256,7 @@ public class ComponentPlayground {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -294,7 +296,7 @@ public class ComponentPlayground {
 
 		} catch ( AppWarning e ) {
 
-			e.printStackTrace();
+			AppError.log(e);
 
 		}
 
@@ -321,7 +323,7 @@ public class ComponentPlayground {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

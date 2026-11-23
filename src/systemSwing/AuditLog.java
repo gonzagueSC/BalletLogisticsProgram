@@ -1,5 +1,7 @@
 package systemSwing;
 
+import Core.Utilities.AppError;
+
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -250,7 +252,7 @@ public class AuditLog extends Panel {
 				studentLogs = databaseAccess.StudentsModule.getAllRecords(this.ID);
 			}
 		} catch (Exception e) {
-			e.printStackTrace();
+			AppError.log(e);
 		}
 		
 		this.auditLog.receiveLog(studentLogs, query);

@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.Screen;
 import Core.ComposedObjects.TabBar;
 import Core.Swing.View;
@@ -41,7 +43,7 @@ public class SchedulesMainView extends Screen {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		
@@ -97,7 +99,7 @@ public class SchedulesMainView extends Screen {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

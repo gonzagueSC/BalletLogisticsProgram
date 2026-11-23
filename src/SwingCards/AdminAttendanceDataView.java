@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.Screen;
 import Core.Swing.LegacyComponent;
 import Core.Swing.View;
@@ -85,7 +87,7 @@ public class AdminAttendanceDataView extends Screen {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		

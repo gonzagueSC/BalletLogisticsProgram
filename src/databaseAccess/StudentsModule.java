@@ -1,5 +1,7 @@
 package databaseAccess;
 
+import Core.Utilities.AppError;
+
 import java.io.*;
 import java.time.LocalDate;
 
@@ -82,7 +84,7 @@ public class StudentsModule {
 
             } catch (Exception ex) {
 
-                ex.printStackTrace();
+                AppError.report(ex);
 
             }
 
@@ -114,7 +116,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -231,7 +233,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -283,7 +285,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -328,7 +330,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -387,7 +389,7 @@ public class StudentsModule {
 
                 } catch (Exception e) {
 
-                    e.printStackTrace();
+                    AppError.report(e);
 
                 }
 
@@ -435,7 +437,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -509,7 +511,7 @@ public class StudentsModule {
 
         } catch (IOException e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -571,7 +573,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -687,7 +689,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -725,7 +727,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -762,7 +764,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -799,7 +801,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -835,7 +837,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -872,7 +874,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -910,7 +912,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -946,7 +948,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -982,7 +984,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1039,7 +1041,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1076,7 +1078,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1113,7 +1115,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1150,7 +1152,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1188,7 +1190,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1224,7 +1226,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1253,7 +1255,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1283,7 +1285,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1313,7 +1315,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 
@@ -1410,7 +1412,7 @@ public class StudentsModule {
 
             } catch (Exception e) {
 
-                e.printStackTrace();
+                AppError.report(e);
 
             }
 
@@ -1434,7 +1436,7 @@ public class StudentsModule {
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            AppError.report(e);
 
         }
 

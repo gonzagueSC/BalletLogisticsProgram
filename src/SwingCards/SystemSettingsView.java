@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.AppError;
+
 import Core.ComposedObjects.MenuGrid;
 import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
@@ -35,7 +37,7 @@ public class SystemSettingsView extends Screen {
 			
 		} catch ( AppWarning e ) {
 			
-			e.printStackTrace();
+			AppError.log(e);
 			
 		}
 		
