@@ -1,9 +1,7 @@
 package util;
 
 import java.io.File;
-import java.sql.Date;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 
 public final class Globals {
 
@@ -63,13 +61,26 @@ public final class Globals {
 	public static final File ProductionsFolder = new File(storageFolder, "Productions");
 	public static final File ProductionsFile = new File(ProductionsFolder, "AllProductions");
 	public static final File RegisteredStudents = new File(StudentsFolder, "RegisteredStudents");
-	public static File MonthFolder = new File(AttendanceFolder,
-			Months[Integer.parseInt(LocalDate.now().format(DateTimeFormatter.ofPattern("MM/dd/yyyy")).split("/")[0])
-					- 1] + " " + LocalDate.now().format(DateTimeFormatter.ofPattern("MM/dd/yyyy")).split("/")[2]);
-	public static File AttendanceToday = new File(MonthFolder, "Attendance:" + Date.valueOf(LocalDate.now()));
-	public static final File[] folders = { storageFolder, AttendanceFolder, StudentsFolder, MonthFolder, AdminFolder,
+	// Computed on every call so a session that runs past midnight (or into a new month) writes to the right file.
+	public static File monthFolder() {
+		LocalDate today = LocalDate.now();
+		return new File(AttendanceFolder, Months[today.getMonthValue() - 1] + " " + today.getYear());
+	}
+
+	public static File attendanceToday() {
+		File month = monthFolder();
+		month.mkdirs();
+		File file = new File(month, "Attendance_" + LocalDate.now());
+		try {
+			file.createNewFile();
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		return file;
+	}
+	public static final File[] folders = { storageFolder, AttendanceFolder, StudentsFolder, AdminFolder,
 			ProductionsFolder };
-	public static final File[] files = { AttendanceToday, RegisteredStudents, AdminUsersAndPassword, ProductionsFile,
+	public static final File[] files = { RegisteredStudents, AdminUsersAndPassword, ProductionsFile,
 			Levels, Studios, Teachers, ClassSchedules};
 
 }

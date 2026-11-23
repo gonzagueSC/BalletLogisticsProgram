@@ -53,7 +53,6 @@ public class LogInModule {
 	
 	public static void LogStudentIn(String studentName, String birthDate) {
 		
-		File AttendanceToday = Databases.AttendanceToday;
 		File Students = Databases.RegisteredStudents;
 		
 		if (studentName.equals("")) return;

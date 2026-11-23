@@ -1,7 +1,6 @@
 package databaseAccess;
 
 import java.io.*;
-import java.sql.Date;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
@@ -16,7 +15,7 @@ public class AttendanceModule {
 
 	public static void CheckStudentIn(String studentID, String className) throws Exception {
 
-		File AttendanceFile = Globals.AttendanceToday;
+		File AttendanceFile = Globals.attendanceToday();
 
 		DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss");
 
@@ -39,7 +38,7 @@ public class AttendanceModule {
 
 	public static void CheckStudentOut(String studentID) {
 
-		File AttendanceFile = Globals.AttendanceToday;
+		File AttendanceFile = Globals.attendanceToday();
 
 		DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss");
 
@@ -182,7 +181,7 @@ public class AttendanceModule {
 				nextLine = RoleReader.nextLine();
 
 				if (!nextLine.split(", ")[0].strip().equals(studentID) || nextLine.split(", ").length == 4
-						|| date.getName().equals("Attendance:" + Date.valueOf(LocalDate.now()))) {
+						|| date.getName().equals(Globals.attendanceToday().getName())) {
 
 					studentsFixer.write(nextLine + "\n");
 

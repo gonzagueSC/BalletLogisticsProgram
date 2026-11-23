@@ -740,7 +740,7 @@ public class DatabaseCore {
 
 	public static boolean isStudentIn(String studentID) {
 
-		File attendanceToday = Globals.AttendanceToday;
+		File attendanceToday = Globals.attendanceToday();
 
 		try {
 
