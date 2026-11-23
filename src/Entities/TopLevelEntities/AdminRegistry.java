@@ -4,7 +4,7 @@ import Core.Databases.SimpleRegistry;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import Core.Utilities.FilePaths;
-import Core.Utilities.TypeController;
+import Core.Utilities.Passwords;
 
 import java.io.File;
 import java.io.IOException;
@@ -38,7 +38,7 @@ public class AdminRegistry extends SimpleRegistry {
 		
 		String ID = createAdmin(newAdminName);
 		
-		this.changeRegisterValue(ID, PASSWORD, TypeController.hash(password), false);
+		this.changeRegisterValue(ID, PASSWORD, Passwords.hash(password), false);
 		this.changeRegisterValue(ID, DATE_JOINED, LocalDate.now().toString(), false);
 		
 		return ID;
@@ -61,14 +61,17 @@ public class AdminRegistry extends SimpleRegistry {
 		
 	}
 	
-	public boolean isValidAdmin ( String adminSearchName, String adminSearchPassword ) throws AppWarning {
+	/** Checks a plain-text password, and re-saves an old-format hash as PBKDF2. */
+	public boolean isValidAdmin ( String adminSearchName, String adminSearchPassword ) throws AppWarning, IOException {
 		
-		HashMap<EntityField, String> searchMap = new HashMap<>();
+		if ( !checkForAdmin(adminSearchName) ) return false;
 		
-		searchMap.put(USERNAME, adminSearchName);
-		searchMap.put(PASSWORD, adminSearchPassword);
+		String ID = getAdminID(adminSearchName);
+		String stored = this.getFieldValue(ID, PASSWORD);
+		if ( !Passwords.verify(adminSearchPassword, stored) ) return false;
 		
-		return this.getID(searchMap) != null;
+		if ( Passwords.needsUpgrade(stored) ) this.changeRegisterValue(ID, PASSWORD, Passwords.hash(adminSearchPassword), false);
+		return true;
 		
 	}
 	
@@ -101,7 +104,7 @@ public class AdminRegistry extends SimpleRegistry {
 		
 		if ( field == PASSWORD ) {
 			
-			this.changeRegisterValue(ID, field, TypeController.hash(newValue.toString()), false);
+			this.changeRegisterValue(ID, field, Passwords.hash(newValue.toString()), false);
 			return;
 			
 		}

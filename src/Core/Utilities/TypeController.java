@@ -1,12 +1,8 @@
 package Core.Utilities;
 
 import java.awt.*;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.HexFormat;
 
 public class TypeController {
 	
@@ -83,13 +79,5 @@ public class TypeController {
 		
 	}
 	
-	public static String hash ( String input ) throws NoSuchAlgorithmException {
-		
-		MessageDigest digest = MessageDigest.getInstance("SHA-256");
-		byte[] bytes = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-		
-		return HexFormat.of().formatHex(bytes);
-		
-	}
 	
 }

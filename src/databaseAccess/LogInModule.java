@@ -1,6 +1,7 @@
 package databaseAccess;
 
 import Core.Utilities.AppError;
+import Core.Utilities.Passwords;
 
 import java.io.File;
 import java.time.LocalDate;
@@ -14,14 +15,22 @@ import util.Globals;
 
 public class LogInModule {
 	
-	public static boolean checkForAdmin(File database, String AdminName, String ID) {
-
-		String regex = " ";
+	/** Checks a username and password, and re-saves an old-format password hash as PBKDF2. */
+	public static boolean logIn(File database, String name, String password) {
 
 		try {
 
-			// use DatabaseReader to check for a line matching AdminName and ID
-			return DatabaseCore.checkForLine(database, regex, AdminName, ID);
+			for (String line : DatabaseCore.returnAllFile(database)) {
+
+				String[] parts = line.split(" ");
+				if (parts.length < 2 || !parts[0].equals(name) || !Passwords.verify(password, parts[1])) continue;
+
+				if (Passwords.needsUpgrade(parts[1])) {
+					DatabaseCore.editLine(database, line, name + " " + Passwords.hash(password));
+				}
+				return true;
+
+			}
 
 		} catch (Exception e) {
 
@@ -38,7 +47,7 @@ public class LogInModule {
 		if (!Name.isBlank() && !Password.isBlank() && Name.split(" ").length < 2) {
 
 			DatabaseCore.writeToDatabase(Globals.AdminUsersAndPassword,
-					Name + " " + DatabaseCore.hash(Password));
+					Name + " " + Passwords.hash(Password));
 			Main.Router.showView(ViewConstants.SYSTEM_SETTINGS_VIEW);
 
 		} else if (Name.split(" ").length > 1) { 

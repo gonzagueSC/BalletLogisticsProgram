@@ -11,7 +11,6 @@ import Core.Swing.TextField;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.DatabaseCore;
 import databaseAccess.LogInModule;
 import swingConstants.ViewConstants;
 import util.Globals;
@@ -61,7 +60,7 @@ public class LogInView extends Screen {
 	
 	private void logIn ( String name, String password ) {
 		
-		if ( LogInModule.checkForAdmin(Globals.AdminUsersAndPassword, name, DatabaseCore.hash(password)) ) {
+		if ( LogInModule.logIn(Globals.AdminUsersAndPassword, name, password) ) {
 			
 			Main.Router.showView(ViewConstants.ADMIN_VIEW);
 			
