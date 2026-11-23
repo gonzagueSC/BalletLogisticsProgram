@@ -1,5 +1,9 @@
 package databaseAccess;
 
+import databaseConstants.DatabaseFolders;
+import Entities.ObjectEntities.StudentEntity;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import java.io.*;
@@ -810,5 +814,207 @@ public class ProductionsModule {
 		}
 	
 	}
+
+    // Cast/role files live with the production; moved here from the old StudentsModule.
+
+    public static String[] getAllStudentsByRole(String productionName, String role) {
+
+        // GET OR CREATE THE PRODUCTION FOLDER
+
+        File ProductionFolder = DatabaseCore.CreateFolder(DatabaseFolders.ProductionsFolder, productionName);
+
+        // GET ALL CASTS FOR THE PRODUCTION
+
+        String[] allCasts = ProductionsModule.getAllCastsByProduction(productionName);
+
+        // HASHSET TO STORE UNIQUE STUDENT IDs
+
+        HashSet<String> students = new HashSet<String>();
+
+        // ITERATE THROUGH EACH CAST
+
+        for (int i = 0; i < allCasts.length; i++) {
+
+            // GET THE CAST FOLDER AND THE SPECIFIC ROLE FILE WITHIN IT
+
+            File CastFolder = DatabaseCore.CreateFolder(ProductionFolder, allCasts[i]);
+            File RoleFile = new File(CastFolder, role);
+
+            // CHECK IF THE ROLE FILE EXISTS FOR THIS CAST
+
+            if (RoleFile.exists()) {
+
+                try {
+
+                    // OPEN THE ROLE FILE
+
+                    BufferedReader rolesReader = new BufferedReader(new FileReader(RoleFile));
+
+                    String nextLine;
+
+                    // READ ALL STUDENT IDs FROM THE ROLE FILE
+
+                    while ((nextLine = rolesReader.readLine()) != null) {
+
+                        students.add(nextLine);
+
+                    }
+
+                    // IMPORTANT: CLOSE THE READER TO AVOID RESOURCE LEAK
+
+                    rolesReader.close();
+
+                } catch (Exception e) {
+
+                    AppError.report(e);
+
+                }
+
+            }
+
+        }
+
+        // RETURN THE UNIQUE STUDENT IDs AS AN ARRAY
+
+        return students.toArray(new String[0]);
+
+    }
+
+    public static String[] getCastsByStudentRole(String productionName, String studentID, String role) {
+
+        // GET THE PRODUCTION FOLDER
+
+        File ProductionFolder = DatabaseCore.CreateFolder(DatabaseFolders.ProductionsFolder, productionName);
+
+        // GET ALL CASTS FOR THE PRODUCTION
+
+        String[] allCasts = ProductionsModule.getAllCastsByProduction(productionName);
+
+        // HASHSET TO STORE MATCHING CAST NAMES
+
+        HashSet<String> casts = new HashSet<String>();
+
+        // ITERATE THROUGH EACH CAST
+
+        for (int i = 0; i < allCasts.length; i++) {
+
+            // GET THE CAST FOLDER AND THE SPECIFIC ROLE FILE WITHIN IT
+
+            File CastFolder = new File(ProductionFolder, allCasts[i]);
+            File RoleFile = new File(CastFolder, role);
+
+            // CHECK IF THE STUDENT ID EXISTS IN THE ROLE FILE FOR THIS CAST
+
+            if (DatabaseCore.checkForSameLine(RoleFile, studentID)) {
+
+                // IF FOUND, ADD THE CAST NAME
+
+                casts.add(allCasts[i]);
+
+            }
+
+        }
+
+        // RETURN THE MATCHING CAST NAMES AS AN ARRAY
+
+        return casts.toArray(new String[0]);
+
+    }
+
+    public static void UpdateStudentRoles(String studentID, String productionName, String role, String[] casts) {
+
+        // IT IS EASIER, GIVEN THE DATABASE LOGIC TO DELETE THEM FROM THEIR CASTS
+
+        removeStudentFromRole(studentID, productionName, role, casts);
+
+        // THEN ADD THEM BACK TO WHATEVER CASTS THEY ARE ASSIGNED TO
+
+        addStudentToRole(studentID, productionName, role, casts);
+
+        AppError.attempt(() -> EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID)
+                .addLog(String.format(StudentEntity.CastingFormat, LocalDate.now(), role, Arrays.toString(casts))));
+
+    }
+
+    public static void addStudentToRole(String studentID, String productionName, String role, String[] casts) {
+
+        File ProductionFolder = DatabaseCore.CreateFolder(DatabaseFolders.ProductionsFolder, productionName);
+
+        for (int i = 0; i < casts.length; i++) {
+
+            File CastFolder = DatabaseCore.CreateFolder(ProductionFolder, casts[i]);
+            File RoleFile = DatabaseCore.CreateFile(CastFolder, role);
+
+            File CostumesFile = DatabaseCore.CreateFile(ProductionFolder, "Costumes");
+
+            DatabaseCore.writeToDatabase(RoleFile, studentID);
+
+            DatabaseCore.writeToDatabase(CostumesFile, studentID + ", Not assigned");
+
+        }
+
+    }
+
+    public static void removeStudentFromRole(String studentID, String productionName, String role, String[] casts) {
+
+        File ProductionFolder = DatabaseCore.CreateFolder(DatabaseFolders.ProductionsFolder, productionName);
+
+        for (int i = 0; i < casts.length; i++) {
+
+            File CastFolder = new File(ProductionFolder, casts[i]);
+            File RoleFile = new File(CastFolder, role);
+
+            try {
+
+                // read the entire current file content
+                Scanner RoleReader = new Scanner(RoleFile);
+
+                String fullNamesFile = "";
+
+                while (RoleReader.hasNext()) {
+
+                    fullNamesFile += RoleReader.nextLine() + "\n";
+
+                }
+
+                // IMPORTANT LINE: AVOIDS A RESOURCE LEAK
+
+                RoleReader.close();
+
+                // prepare to re-write the file
+                RoleReader = new Scanner(fullNamesFile);
+                BufferedWriter studentsFixer = new BufferedWriter(new FileWriter(RoleFile));
+
+                String nextLine;
+
+                // re-write all lines except the one matching the student ID
+
+                while (RoleReader.hasNext()) {
+
+                    nextLine = RoleReader.nextLine();
+
+                    if (!nextLine.strip().equals(studentID)) {
+
+                        studentsFixer.write(nextLine + "\n");
+
+                    }
+
+                }
+
+                // IMPORTANT LINE: AVOIDS A RESOURCE LEAK
+
+                studentsFixer.close();
+                // IMPORTANT LINE: AVOIDS A RESOURCE LEAK
+                RoleReader.close();
+
+            } catch (Exception e) {
+
+                AppError.report(e);
+
+            }
+
+        }
+
+    }
 
 }

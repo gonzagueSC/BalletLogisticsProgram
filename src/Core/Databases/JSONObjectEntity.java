@@ -12,9 +12,11 @@ import static Core.Utilities.DataConstants.*;
 
 abstract public class JSONObjectEntity extends DBEntity {
 	
-	protected static EntityField[] ENTITY_FIELDS = {};
 	
 	private static final String FileType = JSON_TYPE;
+	
+	/** This entity's fields. Each subclass returns its own constant, so loading one kind of entity never changes another's. */
+	protected EntityField[] fields () { return new EntityField[0]; }
 	
 	protected Map<EntityField, String> objectValues = new HashMap<>();
 	
@@ -41,7 +43,7 @@ abstract public class JSONObjectEntity extends DBEntity {
 	
 	public Map<EntityField, String> getObjectValues() {
 	
-		for (EntityField field: ENTITY_FIELDS) {
+		for (EntityField field: fields()) {
 			
 			objectValues.put(field, this.entityData.get(field.getName()));
 			
@@ -67,7 +69,7 @@ abstract public class JSONObjectEntity extends DBEntity {
 	
 	public Class<?> getFieldType ( EntityField field ) {
 		
-		for (EntityField entityField : ENTITY_FIELDS) {
+		for (EntityField entityField : fields()) {
 			
 			if (entityField.getName().equals(field.getName())) {
 				
@@ -83,7 +85,7 @@ abstract public class JSONObjectEntity extends DBEntity {
 	
 	protected void setUpFile () throws IOException, AppWarning {
 		
-		for (EntityField field : ENTITY_FIELDS) {
+		for (EntityField field : fields()) {
 			
 			if (!this.entityData.containsKey(field.getName())) {
 				
@@ -107,7 +109,7 @@ abstract public class JSONObjectEntity extends DBEntity {
 	
 	public void saveFields ( Map<EntityField, String> fieldToSaveMap ) throws IllegalClassFormatException, IOException, AppWarning {
 		
-		for (EntityField field : ENTITY_FIELDS) {
+		for (EntityField field : fields()) {
 			
 			if (fieldToSaveMap.containsKey(field)) {
 				

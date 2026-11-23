@@ -7,7 +7,6 @@ import Core.Utilities.AttendanceCalculator;
 import Core.Utilities.EntityField;
 import Core.Utilities.FilePaths;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
-import org.jetbrains.annotations.NotNull;
 
 import static Core.Utilities.DataConstants.*;
 
@@ -18,12 +17,12 @@ import java.util.*;
 
 public class StudentEntity extends JSONObjectEntity {
 	
-	public static final String PROFILEDATA = "PROFILE_DATA";
+	public static final String PROFILEDATA = "PROFILEDATA";
 	public static final String ATTENDANCE = "ATTENDANCE";
-	public static final String LEVELCHANGE = "LEVEL_CHANGE";
+	public static final String LEVELCHANGE = "LEVELCHANGE";
 	public static final String CASTING = "CASTING";
 	public static final String FINANCIAL = "FINANCIAL";
-	public static final String ADMINNOTE = "ADMIN_NOTE";
+	public static final String ADMINNOTE = "ADMINNOTE";
 	
 	public static final String ProfileChangeFormat = PROFILEDATA + " %s" + DELIMITER + " %s Changed to %s";
 	public static final String ChangeTuitionPlanFormat = FINANCIAL + " %s" + DELIMITER + " Tuition Plan Changed to " +
@@ -31,16 +30,48 @@ public class StudentEntity extends JSONObjectEntity {
 	public static final String ChangeAccountBalanceFormat = FINANCIAL + " %s" + DELIMITER + " Account Balance Changed" +
 		   " to %s";
 	public static final String ChangeLevelFormat = LEVELCHANGE + " %s" + DELIMITER + " Moved to %s";
-	public static final String CastingFormat = CASTING + " %s" + DELIMITER + " Casted as %s in cast(s) %s";
+	public static final String CastingFormat = CASTING + " %s: Casted as %s in casts: %s";
 	public static final String AttendanceEnteredFormat = ATTENDANCE + " %s" + DELIMITER + " %s" + DELIMITER + " %s";
 	public static final String AttendanceExitFormat = ATTENDANCE + " %s" + DELIMITER + " %s %s" + DELIMITER + " %s";
-	public static final String TeachersNoteFormat = ADMINNOTE + " %s" + DELIMITER + " %s - %s";
+	public static final String TeachersNoteFormat = ADMINNOTE + " %s: %s - %s";
 	
 	public static final String ACTIVE = "ACTIVE";
 	public static final String INACTIVE = "INACTIVE";
 	public static final String MEDICAL_LEAVE = "MEDICAL LEAVE";
 	
 	public static final File folder = FilePaths.StudentsFolder;
+	
+	private static final EntityField[] FIELDS = {
+		   FIRST_NAME, LAST_NAME, DATE_OF_BIRTH, LEVEL, EMAIL, PHONE_NUMBER, MEDICAL_CONDITIONS, GENDER,
+		   DATE_JOINED, ADDRESS, ACTIVITY_STATUS, TUITION_PLAN, BALANCE, HEIGHT, GIRTH, WAIST, HIPS, BUST_CHEST
+		   , INSEAM, SLEEVE_LENGTH, NECK, BACK_LENGTH, SHOE_SIZE, CLASSES_PER_WEEK, AUDIT_LOG
+	};
+	
+	@Override
+	protected EntityField[] fields () { return FIELDS; }
+	
+	/** Fields in the order the student screens use (the old text-file layout). Unset values read as "-1". */
+	public static final EntityField[] INFO_ORDER = {
+		   FIRST_NAME, LAST_NAME, LEVEL, EMAIL, PHONE_NUMBER, MEDICAL_CONDITIONS, DATE_OF_BIRTH, GENDER, DATE_JOINED,
+		   ADDRESS, ACTIVITY_STATUS, TUITION_PLAN, BALANCE, HEIGHT, GIRTH, WAIST, HIPS, BUST_CHEST, INSEAM,
+		   SLEEVE_LENGTH, NECK, BACK_LENGTH, SHOE_SIZE, CLASSES_PER_WEEK
+	};
+	
+	/** The log line written when each INFO_ORDER field changes (date, new value); null means not logged. */
+	private static final String[] CHANGE_LOGS = {
+		   PROFILEDATA + " %s: First Name Modified to %s", PROFILEDATA + " %s: Last Name Modified to %s",
+		   LEVELCHANGE + " %s: Moved to %s", PROFILEDATA + " %s: Email Changed to %s",
+		   PROFILEDATA + " %s: Phone number changed to %s", PROFILEDATA + " %s: Medical Conditions Changed to %s",
+		   PROFILEDATA + " %s: Date of Birth Modified to %s", PROFILEDATA + " %s: Gender Modified to %s",
+		   PROFILEDATA + " %s: Date Joined Modified to %s", PROFILEDATA + " %s: Address Changed to %s",
+		   PROFILEDATA + " %s: Status Changed to %s", FINANCIAL + " %s: Tuition Plan Changed to %s",
+		   FINANCIAL + " %s: Account Balance Changed to %s", PROFILEDATA + " %s: Height Updated to %s",
+		   PROFILEDATA + " %s: Girth Updated to %s", PROFILEDATA + " %s: Waist Updated to %s",
+		   PROFILEDATA + " %s: Hips Updated to %s", PROFILEDATA + " %s: Bust/Chest Updated to %s",
+		   PROFILEDATA + " %s: Inseam Updated to %s", PROFILEDATA + " %s: Sleeve Length Updated to %s",
+		   PROFILEDATA + " %s: Neck Updated to %s", PROFILEDATA + " %s: Back Length Updated to %s",
+		   PROFILEDATA + " %s: Shoe Size Updated to %s", null
+	};
 	
 	@SuppressWarnings("unused")
 	public static final String[] STATUSES = { ACTIVE, INACTIVE, MEDICAL_LEAVE };
@@ -49,13 +80,6 @@ public class StudentEntity extends JSONObjectEntity {
 		
 		super(studentID, folder);
 		
-		ENTITY_FIELDS = new EntityField[]{
-			   FIRST_NAME, LAST_NAME, DATE_OF_BIRTH, LEVEL, EMAIL, PHONE_NUMBER, MEDICAL_CONDITIONS, GENDER,
-			   DATE_JOINED, ADDRESS, ACTIVITY_STATUS, TUITION_PLAN, BALANCE, HEIGHT, GIRTH, WAIST, HIPS, BUST_CHEST
-			   , INSEAM, SLEEVE_LENGTH, NECK, BACK_LENGTH, SHOE_SIZE, CLASSES_PER_WEEK, AUDIT_LOG
-		};
-		
-		initializeComponents();
 		
 	}
 	
@@ -79,35 +103,52 @@ public class StudentEntity extends JSONObjectEntity {
 	}
 	
 	
-	public void saveFields ( @NotNull Map<EntityField, String> fieldToSaveMap, boolean startUp ) throws IllegalClassFormatException, IOException, AppWarning {
+	public String getID () { return file.getName(); }
+	
+	public String[] getInfo () {
 		
-		if ( (fieldToSaveMap.containsKey(FIRST_NAME) || fieldToSaveMap.containsKey(LAST_NAME) || fieldToSaveMap.containsKey(DATE_OF_BIRTH)) && !startUp ) {
+		String[] info = new String[INFO_ORDER.length];
+		for ( int i = 0; i < INFO_ORDER.length; i++ ) {
+			String raw = this.entityData.get(INFO_ORDER[i].getName());
+			info[i] = raw == null ? "-1" : raw;
+		}
+		return info;
+		
+	}
+	
+	/** Saves the screens' info array: logs each changed field and keeps the registry's copy in sync. */
+	public void saveInfo ( String[] info ) throws IOException, AppWarning, IllegalClassFormatException {
+		
+		String[] current = getInfo();
+		Map<EntityField, String> registryChanges = new HashMap<>();
+		StringBuilder logs = new StringBuilder();
+		
+		for ( int i = 0; i < INFO_ORDER.length && i < info.length; i++ ) {
 			
-			StudentsRegistryEntity registry = EntityMapper.getInstance().getEntity(StudentsRegistryEntity.class);
+			EntityField field = INFO_ORDER[i];
+			String value = info[i] == null ? "" : info[i];
+			if ( current[i].equals(value) || value.isBlank() && current[i].equals("-1") ) continue;
+			if ( value.isBlank() && field.getFieldType() == LocalDate.class ) continue;
+			if ( value.isBlank() && field.getFieldType() != String.class ) value = "-1"; // the old "not set" marker
 			
-			String ID = registry.getStudentID(this.getFieldValue(FIRST_NAME), this.getFieldValue(LAST_NAME),
-				   this.getFieldValue(DATE_OF_BIRTH));
-			
-			
-			
-			registry.changeStudentValue(ID, FIRST_NAME, fieldToSaveMap.get(FIRST_NAME));
-			registry.changeStudentValue(ID, LAST_NAME, fieldToSaveMap.get(LAST_NAME));
-			registry.changeStudentValue(ID, DATE_OF_BIRTH, fieldToSaveMap.get(DATE_OF_BIRTH));
+			saveField(field, value, true);
+			if ( CHANGE_LOGS[i] != null ) logs.append(String.format(CHANGE_LOGS[i], LocalDate.now(), value)).append("\n");
+			if ( Arrays.asList(StudentsRegistryEntity.ENTITY_FIELDS).contains(field) )
+				registryChanges.put(field, this.entityData.get(field.getName()));
 			
 		}
 		
-		super.saveFields(fieldToSaveMap);
+		if ( !logs.isEmpty() ) saveField(AUDIT_LOG, Objects.requireNonNullElse(this.<String>getFieldValue(AUDIT_LOG), "") + logs, true);
+		save();
+		if ( !registryChanges.isEmpty() )
+			EntityMapper.get(StudentsRegistryEntity.class).changeRegister(getID(), registryChanges);
+		
 	}
 	
 	public void addLog ( String logValue ) throws IOException, AppWarning {
 		
-		String logs = getFieldValue(AUDIT_LOG);
-		
-		String newLogValue = logs + logValue + "\n";
-		
-		saveField(AUDIT_LOG, newLogValue, false);
-		
-		save();
+		String logs = Objects.requireNonNullElse(getFieldValue(AUDIT_LOG), "");
+		saveField(AUDIT_LOG, logs + logValue + "\n", false);
 		
 	}
 	
@@ -216,48 +257,13 @@ public class StudentEntity extends JSONObjectEntity {
 	public String[] getAllRecords () {
 		
 		String allLogs = this.getFieldValue(AUDIT_LOG);
-		
-		Scanner logParser = new Scanner(allLogs);
-		
-		String nextLine;
-		
-		ArrayList<String> fullFile = new ArrayList<>();
-		
-		while ( (nextLine = logParser.nextLine()) != null ) {
-			
-			fullFile.add(nextLine);
-			
-		}
-		
-		return fullFile.toArray(new String[0]);
+		return allLogs == null ? new String[0] : allLogs.lines().filter(line -> !line.isBlank()).toArray(String[]::new);
 		
 	}
 	
 	public String[] getAllOfRecords ( String[] allowedTypes ) {
 		
-		String allLogs = this.getFieldValue(AUDIT_LOG);
-		
-		Scanner logParser = new Scanner(allLogs);
-		
-		String nextLine;
-		
-		ArrayList<String> fullFile = new ArrayList<>();
-		
-		while ( (nextLine = logParser.nextLine()) != null ) {
-			
-			for ( String DataType : allowedTypes ) {
-				
-				if ( nextLine.matches(DataType + ".*") ) {
-					
-					fullFile.add(nextLine);
-					
-				}
-				
-			}
-			
-		}
-		
-		return fullFile.toArray(new String[0]);
+		return Arrays.stream(getAllRecords()).filter(line -> Arrays.stream(allowedTypes).anyMatch(line::startsWith)).toArray(String[]::new);
 		
 	}
 	

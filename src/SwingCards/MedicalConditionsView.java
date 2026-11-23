@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -9,7 +11,6 @@ import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
 
 public class MedicalConditionsView extends Screen {
@@ -51,7 +52,7 @@ public class MedicalConditionsView extends Screen {
 		studentFullName = FieldRules.fullName(name);
 		studentBirthDate = FieldRules.birthDate(name);
 		
-		studentData = StudentsModule.getStudentInfo(studentFullName, studentBirthDate);
+		studentData = EntityMapper.get(StudentsRegistryEntity.class).getInfo(studentFullName, studentBirthDate);
 		
 		form.getInput(MEDICAL_CONDITIONS).setValue(studentData[5]);
 		
@@ -69,8 +70,7 @@ public class MedicalConditionsView extends Screen {
 		
 		studentData[5] = medicalConditions;
 		
-		StudentsModule.changeStudentMedical(studentFullName, studentBirthDate, medicalConditions);
-		StudentsModule.writeToFile(studentFullName, studentBirthDate, studentData);
+		EntityMapper.get(StudentsRegistryEntity.class).saveInfo(studentFullName, studentBirthDate, studentData);
 		
 		Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW);
 		

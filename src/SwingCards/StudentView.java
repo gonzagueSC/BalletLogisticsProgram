@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -13,7 +15,6 @@ import control.DialogGenerator;
 import control.Main;
 import databaseAccess.AttendanceModule;
 import databaseAccess.DatabaseCore;
-import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
 
 public class StudentView extends Screen {
@@ -52,7 +53,7 @@ public class StudentView extends Screen {
 		
 		this.studentID = studentID;
 		
-		setTitle("Welcome, " + StudentsModule.getStudentDisplayByID(studentID).split(" ")[0] + "!");
+		setTitle("Welcome, " + EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID).split(" ")[0] + "!");
 		
 		boolean checkedIn = DatabaseCore.isStudentIn(studentID);
 		

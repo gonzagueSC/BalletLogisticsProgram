@@ -1,5 +1,8 @@
 package SwingCards;
 
+import databaseAccess.ProductionsModule;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -11,7 +14,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import control.DialogGenerator;
-import databaseAccess.StudentsModule;
 
 import javax.swing.*;
 import java.util.Arrays;
@@ -63,24 +65,24 @@ public class ShowRolesAndCastingRight extends View {
 		assignStudent.setVisible(roleSelected);
 		assignStudent.onClick(() -> DialogGenerator.assignStudentDialog(name, selectedRole, this));
 		
-		String[] studentIDs = StudentsModule.getAllStudentsByRole(name, selectedRole);
+		String[] studentIDs = ProductionsModule.getAllStudentsByRole(name, selectedRole);
 		
 		students.setRows(studentIDs.length, ( list, index ) -> {
 			
 			String studentID = studentIDs[index];
-			String[] casts = StudentsModule.getCastsByStudentRole(name, studentID, selectedRole);
+			String[] casts = ProductionsModule.getCastsByStudentRole(name, studentID, selectedRole);
 			
 			View row = new View(list, new int[]{ 1 }, new int[]{ 3, 2 });
 			row.setFill(ButtonStyle.ADD::background);
 			row.setCornerRadius(40);
 			row.setPadding(2, 0);
 			
-			Button student = new Button(row, StudentsModule.getStudentDisplayByID(studentID), ButtonStyle.ADD);
+			Button student = new Button(row, EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID), ButtonStyle.ADD);
 			student.setAlignment(SwingConstants.LEFT);
 			student.setTextRole(TextRole.HEADING);
 			student.setRaised(false);
 			student.onClick(() -> DialogGenerator.addRemoveDialog(name, selectedRole, this, studentID,
-				   StudentsModule.getCastsByStudentRole(name, studentID, selectedRole)));
+				   ProductionsModule.getCastsByStudentRole(name, studentID, selectedRole)));
 			
 			Label castList = new Label(row, Arrays.toString(casts), TextRole.BODY);
 			castList.setAlignment(SwingConstants.RIGHT);

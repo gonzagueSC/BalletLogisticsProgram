@@ -250,7 +250,7 @@ public abstract class SimpleRegistry extends DBEntity {
 			
 			for ( EntityField givenKey : givenKeys ) {
 				
-				if ( !registerKeys.containsKey(givenKey) || !this.getFieldValue(key, givenKey).equals(givenValues.get(givenKey)) ) {
+				if ( !registerKeys.containsKey(givenKey) || !Objects.equals(registerKeys.get(givenKey), givenValues.get(givenKey)) ) {
 					
 					allMatch = false;
 					break;

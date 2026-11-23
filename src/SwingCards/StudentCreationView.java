@@ -1,5 +1,10 @@
 package SwingCards;
 
+import java.util.HashMap;
+import control.PromptsService;
+import Core.Utilities.DataConstants;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -10,7 +15,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
 import databaseAccess.DatabaseCore;
-import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
 
 import java.util.Map;
@@ -139,9 +143,27 @@ public class StudentCreationView extends Screen {
 		
 		try {
 			
-			StudentsModule.addStudent(firstName, lastName, level, email, phoneNumber,
-				   medicalConditions.isBlank() ? "none" : medicalConditions,
-				   DatabaseCore.isValidDate(dateOfBirth).toString(), values.get(GENDER));
+			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+			String birthDate = DatabaseCore.isValidDate(dateOfBirth).toString();
+			
+			if ( students.findID(firstName + " " + lastName, birthDate) != null ) {
+				PromptsService.FailurePrompt("This student is already registered.");
+				return;
+			}
+			
+			Map<EntityField, String> student = new HashMap<>();
+			student.put(DataConstants.FIRST_NAME, firstName);
+			student.put(DataConstants.LAST_NAME, lastName);
+			student.put(DataConstants.LEVEL, level);
+			student.put(DataConstants.EMAIL, email);
+			student.put(DataConstants.PHONE_NUMBER, phoneNumber);
+			student.put(DataConstants.MEDICAL_CONDITIONS, medicalConditions.isBlank() ? "none" : medicalConditions);
+			student.put(DataConstants.DATE_OF_BIRTH, birthDate);
+			student.put(DataConstants.GENDER, values.get(GENDER));
+			students.addStudent(student);
+			
+			Main.Router.showView(ViewConstants.ADMIN_VIEW);
+			PromptsService.SuccessPrompt("Student added to the directory.");
 			
 		} catch ( Exception ex ) {
 			

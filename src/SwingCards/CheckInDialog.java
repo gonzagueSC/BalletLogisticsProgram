@@ -1,12 +1,15 @@
 package SwingCards;
 
+import Core.Utilities.DataConstants;
+import databaseAccess.SchedulesModule;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.ChoiceDialog;
 import Core.ComposedObjects.Prompt;
 import control.Main;
 import databaseAccess.AttendanceModule;
-import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
 
 import javax.swing.*;
@@ -20,7 +23,7 @@ public class CheckInDialog {
 	public CheckInDialog ( JFrame parent, String ID, StudentView panel ) {
 		
 		String[] classes = Stream.concat(
-			   Arrays.stream(StudentsModule.getUpcomingClassesToday(ID)).map(entry -> entry.split(", ")[0]),
+			   Arrays.stream(SchedulesModule.getAllUpcomingClassesBelowLevelToday(EntityMapper.get(StudentsRegistryEntity.class).<String>getFieldValue(ID, DataConstants.LEVEL))).map(entry -> entry.split(", ")[0]),
 			   Stream.of(OPEN_PRACTICE)).toArray(String[]::new);
 		
 		ChoiceDialog[] holder = new ChoiceDialog[1];

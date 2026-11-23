@@ -107,7 +107,7 @@ public class DB {
 			
 			if ( fileType.equals(JSON_TYPE) || fileType.equals(COMPLEX_JSON) ) {
 				
-				result = decodeFromFile(fileReader.readAllAsString());
+				result = fileReader.readAllAsString(); // Jackson escapes JSON itself; decodeFromFile would break \n and \" in values
 				
 				fileReader.close();
 				

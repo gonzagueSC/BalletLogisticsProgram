@@ -16,6 +16,11 @@ import static Core.Utilities.DataConstants.*;
 
 public class ProductionEntity extends JSONObjectEntity {
 	
+	private static final EntityField[] FIELDS = { NAME, START_DATE, END_DATE };
+	
+	@Override
+	protected EntityField[] fields () { return FIELDS; }
+	
 	private final CastRegistry castsRegistry;
 	private final PerformanceRegistry performancesRegistry;
 	private final RolesEntity rolesEntity;
@@ -29,7 +34,6 @@ public class ProductionEntity extends JSONObjectEntity {
 		
 		super(Name, folder);
 		
-		ENTITY_FIELDS = new EntityField[]{ NAME, START_DATE, END_DATE };
 		
 		productionsFolder = folder;
 		

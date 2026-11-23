@@ -10,14 +10,12 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
 import java.util.Map;
 
-import static Core.Utilities.DataConstants.JSON_TYPE;
 
 public abstract class ComplexRegistry extends SimpleRegistry {
 	
 	Map<String, DBEntity> loadedEntitiesList = new HashMap<>();
 	
 	private final Class<? extends DBEntity> ObjectType;
-	protected static final String FileType = JSON_TYPE;
 	
 	public <T extends DBEntity> ComplexRegistry ( File file, EntityField[] fields, String format, Class<T> type) throws IllegalClassFormatException, IOException, AppWarning {
 		
@@ -98,10 +96,5 @@ public abstract class ComplexRegistry extends SimpleRegistry {
 		
 	}
 	
-	@Override
-	protected void initializeComponents () throws IllegalClassFormatException, IOException, AppWarning {
-		
-		setDataType(FileType);
-	}
 	
 }

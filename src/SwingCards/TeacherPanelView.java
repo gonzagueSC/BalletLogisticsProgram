@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.Screen;
@@ -8,7 +10,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
 import systemSwing.AuditLog;
 
@@ -45,7 +46,7 @@ public class TeacherPanelView extends Screen {
 		
 		setTitle(studentFullName);
 		
-		auditLog.setStudent(StudentsModule.getStudentID(studentFullName, FieldRules.birthDate(name)));
+		auditLog.setStudent(EntityMapper.get(StudentsRegistryEntity.class).findID(studentFullName, FieldRules.birthDate(name)));
 		auditLog.repaint();
 		
 	}

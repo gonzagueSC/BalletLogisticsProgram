@@ -1,5 +1,8 @@
 package systemSwing;
 
+import databaseAccess.AttendanceModule;
+import Entities.ObjectEntities.StudentEntity;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.TeachersRegistry;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -89,11 +92,8 @@ public class AuditLog extends Panel {
 		
 		submitButton = new Button("Submit", (e -> {
 			
-			databaseAccess.StudentsModule.addTeachersNote((databaseAccess.StudentsModule.getStudentDetail(ID,
-				   DatabaseUtilities.FIRST_NAME) + " " + databaseAccess.StudentsModule.getStudentDetail(ID,
-				   DatabaseUtilities.LAST_NAME)), databaseAccess.StudentsModule.getStudentDetail(ID,
-				   DatabaseUtilities.DATE_OF_BIRTH), TeacherSelector.getSelectedItem().toString(),
-				   TeachersNote.getText());
+			AppError.attempt(() -> EntityMapper.get(StudentsRegistryEntity.class).getStudent(ID)
+				   .addTeachersNote(TeacherSelector.getSelectedItem().toString(), TeachersNote.getText()));
 			
 			TeachersNote.setText("");
 			
@@ -243,14 +243,14 @@ public class AuditLog extends Panel {
 		try {
 			
 			if (profileSort) {
-				studentLogs = databaseAccess.StudentsModule.returnAllProfile(this.ID);
+				studentLogs = student().getAllProfileRecords();
 			} else if (productionSort) {
 				
-				studentLogs = databaseAccess.StudentsModule.returnAllProduction(this.ID);
+				studentLogs = student().getAllProductionRecords();
 			} else if (adminSort) {
-				studentLogs = databaseAccess.StudentsModule.returnAllAdmin(this.ID);
+				studentLogs = student().getAllAdminRecords();
 			} else {
-				studentLogs = databaseAccess.StudentsModule.getAllRecords(this.ID);
+				studentLogs = allRecords();
 			}
 		} catch (Exception e) {
 			AppError.log(e);
@@ -291,5 +291,16 @@ public class AuditLog extends Panel {
 		super.paint(g);
 		
 	}
-	
+
+	private StudentEntity student() throws Exception {
+		return EntityMapper.get(StudentsRegistryEntity.class).getStudent(this.ID);
+	}
+
+	// The student's log plus attendance lines (still in the old attendance file), by date like the old single file.
+	private String[] allRecords() throws Exception {
+		return java.util.stream.Stream.concat(Arrays.stream(student().getAllRecords()), Arrays.stream(AttendanceModule.getAttendanceRecords(this.ID)))
+			   .sorted(java.util.Comparator.comparing(line -> line.split(" ", 3).length > 1 ? line.split(" ", 3)[1] : ""))
+			   .toArray(String[]::new);
+	}
+
 }

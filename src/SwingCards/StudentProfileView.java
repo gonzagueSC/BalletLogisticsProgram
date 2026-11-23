@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -9,7 +11,6 @@ import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
 import util.Globals;
 
@@ -65,7 +66,7 @@ public class StudentProfileView extends Screen {
 		studentFullName = FieldRules.fullName(name);
 		studentBirthDate = FieldRules.birthDate(name);
 		
-		studentData = StudentsModule.getStudentInfo(studentFullName, studentBirthDate);
+		studentData = EntityMapper.get(StudentsRegistryEntity.class).getInfo(studentFullName, studentBirthDate);
 		
 		form.getInput(FIRST_NAME).setValue(studentData[0]);
 		form.getInput(LAST_NAME).setValue(studentData[1]);
@@ -131,7 +132,7 @@ public class StudentProfileView extends Screen {
 		
 		String newName = studentData[0] + " " + studentData[1] + " " + name.split(" ")[2] + " " + name.split(" ")[3];
 		
-		StudentsModule.writeToFile(studentFullName, studentBirthDate, studentData);
+		EntityMapper.get(StudentsRegistryEntity.class).saveInfo(studentFullName, studentBirthDate, studentData);
 		
 		Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW, newName);
 		

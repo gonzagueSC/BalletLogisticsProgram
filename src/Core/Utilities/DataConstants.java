@@ -54,7 +54,7 @@ public class DataConstants {
 	public static final EntityField PHONE_NUMBER = new EntityField("phone_number", true, String.class);
 	public static final EntityField MEDICAL_CONDITIONS = new EntityField("medical_conditions", true, String.class);
 	public static final EntityField GENDER = new EntityField("gender", true, String.class);
-	public static final EntityField DATE_JOINED = new EntityField("date_joined", false, LocalDate.class);
+	public static final EntityField DATE_JOINED = new EntityField("date_joined", true, LocalDate.class);
 	public static final EntityField ADDRESS = new EntityField("address", true, String.class);
 	public static final EntityField ACTIVITY_STATUS = new EntityField("activity_status", true, String.class);
 	public static final EntityField TUITION_PLAN = new EntityField("tuition_plan", true, String.class);

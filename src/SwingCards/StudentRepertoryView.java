@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -12,7 +14,6 @@ import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import control.DialogGenerator;
 import control.Main;
-import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
 
 public class StudentRepertoryView extends Screen {
@@ -96,7 +97,7 @@ public class StudentRepertoryView extends Screen {
 	
 	public void Update ( int page, String[] filters ) {
 		
-		String[] allStudents = StudentsModule.getAllStudentNames(filters);
+		String[] allStudents = EntityMapper.get(StudentsRegistryEntity.class).getRows(filters);
 		
 		filterButton.onClick(() -> DialogGenerator.createFilterFrame(page, filters));
 		

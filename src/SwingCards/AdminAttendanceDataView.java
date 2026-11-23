@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.Screen;
@@ -8,7 +10,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import databaseAccess.StudentsModule;
 import swingConstants.ViewConstants;
 import systemSwing.AttendanceGraph;
 import systemSwing.DataWindow;
@@ -34,7 +35,7 @@ public class AdminAttendanceDataView extends Screen {
 	
 	public void Update ( String ID ) {
 		
-		setTitle(StudentsModule.getStudentDisplayByID(ID));
+		setTitle(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(ID));
 		
 		if ( attendanceGraph == null ) {
 			

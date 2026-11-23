@@ -12,6 +12,11 @@ import static Core.Utilities.DataConstants.*;
 
 public class ConfigEntity extends JSONObjectEntity {
 	
+	private static final EntityField[] FIELDS = { LAST_STUDENT_ID };
+	
+	@Override
+	protected EntityField[] fields () { return FIELDS; }
+	
 	public static final String filePath = "config";
 	public static final File folder = FilePaths.configFolder;
 	
@@ -19,7 +24,6 @@ public class ConfigEntity extends JSONObjectEntity {
 		
 		super(filePath, folder);
 		
-		ENTITY_FIELDS = new EntityField[]{ LAST_STUDENT_ID };
 		
 		initializeComponents();
 		

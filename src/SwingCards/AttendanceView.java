@@ -1,5 +1,9 @@
 package SwingCards;
 
+import control.PromptsService;
+import Core.Utilities.Chronos;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -9,7 +13,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import databaseAccess.LogInModule;
 import swingConstants.ViewConstants;
 
 public class AttendanceView extends Screen {
@@ -32,7 +35,7 @@ public class AttendanceView extends Screen {
 			
 			form.changeSaveButtonText("Log in");
 			form.changeSaveButtonIcon(Icons.NEXT);
-			form.onSubmit(values -> LogInModule.LogStudentIn(values.get(FULL_NAME), values.get(BIRTH_DATE)));
+			form.onSubmit(values -> logStudentIn(values.get(FULL_NAME), values.get(BIRTH_DATE)));
 			
 			setBody(form);
 			
@@ -47,6 +50,26 @@ public class AttendanceView extends Screen {
 	public void Update () {
 		
 		form.clearValues();
+		
+	}
+	
+	private void logStudentIn ( String fullName, String birthDate ) {
+		
+		if ( fullName.isBlank() ) return;
+		
+		try {
+			Chronos.getStandardizedDate(birthDate.strip());
+		} catch ( AppWarning e ) {
+			PromptsService.FailurePrompt("Enter the birth date as MM/DD/YYYY.");
+			return;
+		}
+		
+		String ID = EntityMapper.get(StudentsRegistryEntity.class).findID(fullName, birthDate);
+		if ( ID == null ) {
+			PromptsService.FailurePrompt("No student matches that name and birth date.");
+			return;
+		}
+		Main.Router.showDynamicView(ViewConstants.STUDENT_VIEW, ID);
 		
 	}
 	

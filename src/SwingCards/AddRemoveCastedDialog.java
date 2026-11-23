@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -13,7 +15,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import databaseAccess.ProductionsModule;
-import databaseAccess.StudentsModule;
 
 import javax.swing.*;
 import java.util.Arrays;
@@ -44,7 +45,7 @@ public class AddRemoveCastedDialog extends Dialog {
 		remove.onClick(() -> Alert.confirm(content, "Remove from \u201C" + role + "\u201D?",
 			   "The student will be taken off every cast of this role.", "Remove", true, () -> {
 			
-			StudentsModule.removeStudentFromRole(studentID, productionName, role,
+			ProductionsModule.removeStudentFromRole(studentID, productionName, role,
 				   ProductionsModule.getAllCastsByProduction(productionName));
 			
 			panel.Update(productionName, role);
@@ -67,9 +68,9 @@ public class AddRemoveCastedDialog extends Dialog {
 			
 			if ( !this.studentID.isBlank() && casts.length != 0 ) {
 				
-				StudentsModule.removeStudentFromRole(this.studentID, productionName, role,
+				ProductionsModule.removeStudentFromRole(this.studentID, productionName, role,
 					   ProductionsModule.getAllCastsByProduction(productionName));
-				StudentsModule.addStudentToRole(this.studentID, productionName, role, casts);
+				ProductionsModule.addStudentToRole(this.studentID, productionName, role, casts);
 				
 				panel.Update(productionName, role);
 				
@@ -105,7 +106,7 @@ public class AddRemoveCastedDialog extends Dialog {
 	
 	private static Label studentLabel ( View content, String studentID ) {
 		
-		return new Label(content, StudentsModule.getStudentDisplayByID(studentID), TextRole.BODY);
+		return new Label(content, EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID), TextRole.BODY);
 		
 	}
 	

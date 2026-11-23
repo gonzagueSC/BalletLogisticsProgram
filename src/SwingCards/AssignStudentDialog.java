@@ -1,5 +1,8 @@
 package SwingCards;
 
+import databaseAccess.ProductionsModule;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.Prompt;
@@ -10,7 +13,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import databaseAccess.StudentsModule;
 
 import javax.swing.*;
 import java.util.Arrays;
@@ -51,7 +53,7 @@ public class AssignStudentDialog extends Dialog {
 			
 			if ( studentID != null && !studentID.isBlank() && casts.length != 0 ) {
 				
-				StudentsModule.UpdateStudentRoles(studentID, productionName, role, casts);
+				ProductionsModule.UpdateStudentRoles(studentID, productionName, role, casts);
 				
 				panel.Update(productionName, role);
 				
@@ -97,7 +99,7 @@ public class AssignStudentDialog extends Dialog {
 		
 		studentID = ID;
 		
-		studentLabel.setText(ID == null ? "No student selected" : StudentsModule.getStudentDisplayByID(ID));
+		studentLabel.setText(ID == null ? "No student selected" : EntityMapper.get(StudentsRegistryEntity.class).getDisplay(ID));
 		
 	}
 	

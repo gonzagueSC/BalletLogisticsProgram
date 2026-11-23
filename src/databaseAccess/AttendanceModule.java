@@ -1,5 +1,8 @@
 package databaseAccess;
 
+import java.util.Arrays;
+import Core.Utilities.DataConstants;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.LevelsRegistry;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -293,8 +296,7 @@ public class AttendanceModule {
 
 	public static String[] getAllStatusRecords(String studentID) throws Exception {
 
-		File database = StudentsModule.getStudentFile(studentID);
-		String[] allFile = DatabaseCore.returnAllFile(database);
+		String[] allFile = EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID).getAllRecords();
 
 		ArrayList<String> fullFile = new ArrayList<String>();
 
@@ -316,7 +318,7 @@ public class AttendanceModule {
 
 		int minutes = 0;
 
-		String[] attendanceRecords = StudentsModule.getAllRecords(studentID, Globals.ATTENDANCE);
+		String[] attendanceRecords = getAttendanceRecords(studentID);
 
 		ArrayList<String> attendanceWithinRange = new ArrayList<String>();
 
@@ -344,7 +346,7 @@ public class AttendanceModule {
 	public static double getComplianceScoreOverRange(String startDate, String endDate, String studentID)
 			throws Exception {
 
-		double classesPerWeek = EntityMapper.get(LevelsRegistry.class).getRequiredClasses(StudentsModule.getStudentDetail(studentID, DatabaseUtilities.LEVEL));
+		double classesPerWeek = EntityMapper.get(LevelsRegistry.class).getRequiredClasses(EntityMapper.get(StudentsRegistryEntity.class).<String>getFieldValue(studentID, DataConstants.LEVEL));
 		double daysBetweenDates = DatabaseCore.getUnitsBetweenTimes(
 				databaseAccess.DatabaseCore.isValidDateTime(startDate).toLocalDate().atStartOfDay().toString(),
 				databaseAccess.DatabaseCore.isValidDateTime(endDate).toLocalDate().atTime(LocalTime.MAX).toString(),
@@ -428,7 +430,7 @@ public class AttendanceModule {
 
 		}
 
-		String[] attendanceRecords = StudentsModule.getAllRecords(studentID, Globals.ATTENDANCE);
+		String[] attendanceRecords = getAttendanceRecords(studentID);
 
 		int classesTaken = 0;
 
@@ -584,6 +586,15 @@ public class AttendanceModule {
 
 		return Math.round(databaseAccess.AttendanceModule.getComplianceScoreOverRange(firstDayOfWeek.toString(),
 				lastDayOfWeek.toString(), ID) * 100) / 100.0;
+
+	}
+
+	// Attendance lines still live in the old per-student text file until attendance moves to the new backend.
+	public static String[] getAttendanceRecords(String studentID) throws Exception {
+
+		File log = new File(Globals.StudentsFolder, studentID);
+		if (!log.exists()) return new String[0];
+		return Arrays.stream(DatabaseCore.returnAllFile(log)).filter(line -> line.startsWith(Globals.ATTENDANCE)).toArray(String[]::new);
 
 	}
 
