@@ -18,7 +18,6 @@ import javax.swing.*;
 
 import control.PromptsService;
 
-import databaseAccess.*;
 
 public class MovableCalendarPanel extends WeekCalendarPanel {
 

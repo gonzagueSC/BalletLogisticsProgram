@@ -6,7 +6,6 @@ import java.time.LocalDate;
 
 import static util.SwingConstants.*;
 
-import databaseAccess.*;
 
 public class SingleSelectMovableCalendar extends MovableCalendarPanel {
 

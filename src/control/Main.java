@@ -13,7 +13,6 @@ import Core.ComposedObjects.SettingsWindow;
 import Core.ComposedObjects.ThemeSettings;
 import Core.Swing.Frame;
 import Core.Utilities.Theme;
-import databaseAccess.*;
 import swingConstants.*;
 
 public class Main {
