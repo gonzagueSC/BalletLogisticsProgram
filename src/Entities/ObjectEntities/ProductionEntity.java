@@ -1,6 +1,7 @@
 package Entities.ObjectEntities;
 
 import Core.Databases.JSONObjectEntity;
+import Entities.TopLevelEntities.SchedulesRegistry;
 import Core.Utilities.AppError;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Chronos;
@@ -30,12 +31,11 @@ public class ProductionEntity extends JSONObjectEntity {
 	@SuppressWarnings("All")
 	private final File productionsFolder;
 	
-	public ProductionEntity ( String Name, File folder ) throws IOException, IllegalClassFormatException, AppWarning {
+	public ProductionEntity ( String ID, File productionsRoot ) throws IOException, IllegalClassFormatException, AppWarning {
 		
-		super(Name, folder);
-		
-		
-		productionsFolder = folder;
+		// each production gets its own folder, named by ID so user-typed names never become paths
+		super("Production", new File(productionsRoot, ID));
+		productionsFolder = new File(productionsRoot, ID);
 		
 		castsRegistry = new CastRegistry(productionsFolder);
 		rolesEntity = new RolesEntity(productionsFolder);
@@ -272,5 +272,130 @@ public class ProductionEntity extends JSONObjectEntity {
 		
 	}
 	
+	
+	private static final java.time.format.DateTimeFormatter PERFORMANCE_TIME =
+		   java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a", Locale.ENGLISH);
+	
+	public boolean castExists ( String castName ) { return getAllCasts().contains(castName); }
+	
+	public boolean roleExists ( String roleName ) throws IOException, AppWarning { return getAllRoles().contains(roleName); }
+	
+	public boolean performanceExists ( String performanceName ) { return getAllPerformances().contains(performanceName); }
+	
+	/** Adds a performance at a date and time, with every role uncast ("None"). */
+	public void addPerformance ( String performanceName, java.time.LocalDateTime when ) throws IOException, AppWarning {
+		
+		String ID = this.performancesRegistry.addPerformance(performanceName);
+		this.performancesRegistry.changeRegisterValue(ID, DATE, when.toLocalDate().toString(), true);
+		this.performancesRegistry.changeRegisterValue(ID, START_TIME, when.toLocalTime().toString(), false);
+		this.performancesRegistry.loadRoles(ID, this.rolesEntity.getAllRoles());
+		
+	}
+	
+	/** "name, MM/dd/yyyy hh:mm a" per performance, in the order they were added. */
+	public String[] getPerformanceLines () {
+		
+		List<String> lines = new ArrayList<>();
+		for ( String ID : performancesRegistry.getOrderedIDs() ) {
+			Map<String, String> p = performancesRegistry.getDataMap().get(ID);
+			String when = p.get(DATE.getName()) == null ? "" : ", " + java.time.LocalDate.parse(p.get(DATE.getName()))
+				   .atTime(Chronos.getStandardizedTimeOrNull(p.get(START_TIME.getName()))).format(PERFORMANCE_TIME);
+			lines.add(p.get(Core.Databases.ListRegistry.ENTRY_NAME.getName()) + when);
+		}
+		return lines.toArray(String[]::new);
+		
+	}
+	
+	/** The cast playing a role in a performance, or "None". */
+	public String getCastFor ( String performanceName, String role ) throws AppWarning {
+		
+		String cast = performancesRegistry.getEntryValue(performancesRegistry.getPerformanceID(performanceName), role);
+		return cast == null ? "None" : cast;
+		
+	}
+	
+	public void setCastFor ( String performanceName, String role, String cast ) throws AppWarning, IOException {
+		
+		performancesRegistry.assignCast(performancesRegistry.getPerformanceID(performanceName), role, "None".equals(cast) ? null : cast);
+		
+	}
+	
+	/** Every student cast in a role, across all casts. */
+	public String[] getStudentsByRole ( String role ) {
+		
+		Set<String> students = new LinkedHashSet<>();
+		for ( String castID : castsRegistry.getOrderedIDs() ) students.addAll(castsRegistry.getStudents(castID, role));
+		return students.toArray(String[]::new);
+		
+	}
+	
+	public String[] getCastsByStudentRole ( String studentID, String role ) {
+		
+		List<String> casts = new ArrayList<>();
+		for ( String castID : castsRegistry.getOrderedIDs() ) {
+			if ( castsRegistry.getStudents(castID, role).contains(studentID) ) casts.add(castsRegistry.getEntryValue(castID, Core.Databases.ListRegistry.ENTRY_NAME.getName()));
+		}
+		return casts.toArray(String[]::new);
+		
+	}
+	
+	public void addStudentToRole ( String studentID, String role, String[] casts ) throws AppWarning, IOException {
+		
+		for ( String cast : casts ) castsRegistry.castStudent(castsRegistry.getCastID(cast), role, studentID);
+		
+	}
+	
+	/** Takes a student off a role in the given casts; casts or roles they aren't in are skipped. */
+	public void removeStudentFromRole ( String studentID, String role, String[] casts ) throws AppWarning, IOException {
+		
+		for ( String cast : casts ) {
+			String castID = castsRegistry.getCastID(cast);
+			if ( castID != null ) castsRegistry.uncastStudent(castID, role, studentID);
+		}
+		
+	}
+	
+	public void addRehearsal ( String name, String date, String startTime, String endTime, String studio, String teacher,
+	                           String[] roles ) throws IOException, AppWarning {
+		
+		Map<EntityField, String> fields = new HashMap<>();
+		fields.put(NAME, name);
+		fields.put(DATE, date);
+		fields.put(START_TIME, startTime);
+		fields.put(END_TIME, endTime);
+		fields.put(LOCATION, studio);
+		fields.put(TEACHER, teacher);
+		fields.put(CAST, String.join("|", roles));
+		rehearsalsEntity.createNewEntry(fields);
+		
+	}
+	
+	/** "name, date, start, end, studio, teacher, roles joined with |" per rehearsal. */
+	public List<String> getRehearsalLines () {
+		
+		List<String> lines = new ArrayList<>();
+		for ( String ID : rehearsalsEntity.getOrderedIDs() ) lines.add(rehearsalLine(ID));
+		return lines;
+		
+	}
+	
+	private String rehearsalLine ( String ID ) {
+		
+		Map<EntityField, String> r = rehearsalsEntity.getMapForID(ID);
+		return String.join(", ", r.get(NAME), r.get(DATE), SchedulesRegistry.displayTime(r.get(START_TIME)),
+			   SchedulesRegistry.displayTime(r.get(END_TIME)), r.get(LOCATION), r.get(TEACHER), Objects.toString(r.get(CAST), ""));
+		
+	}
+	
+	public void removeRehearsalLine ( String line ) throws AppWarning, IOException {
+		
+		for ( String ID : rehearsalsEntity.getOrderedIDs() ) {
+			if ( rehearsalLine(ID).equals(line) ) {
+				rehearsalsEntity.removeRehearsal(ID);
+				return;
+			}
+		}
+		
+	}
 	
 }

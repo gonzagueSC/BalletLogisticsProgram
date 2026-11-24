@@ -1,6 +1,6 @@
 package systemSwing;
 
-import databaseAccess.ProductionsModule;
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Core.Utilities.AppError;
 import Entities.TopLevelEntities.SchedulesRegistry;
 import Core.Databases.EntityMapper;
@@ -182,7 +182,7 @@ public class MovableCalendarPanel extends WeekCalendarPanel {
 
 		java.util.List<String> events = new java.util.ArrayList<>();
 		AppError.attempt(() -> events.addAll(EntityMapper.get(SchedulesRegistry.class).getCalendarEntriesOn(LocalDate.parse(date))));
-		events.addAll(java.util.Arrays.asList(ProductionsModule.getRehearsalsOn(date)));
+		AppError.attempt(() -> events.addAll(java.util.Arrays.asList(EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(date))));
 		return events.toArray(String[]::new);
 
 	}

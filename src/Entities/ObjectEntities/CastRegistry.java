@@ -1,6 +1,5 @@
 package Entities.ObjectEntities;
 
-import Core.Utilities.AppError;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import Core.Databases.ListRegistry;
@@ -8,6 +7,7 @@ import Core.Databases.ListRegistry;
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.IllegalClassFormatException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,30 +79,30 @@ public class CastRegistry extends ListRegistry {
 	}
 	
 	@SuppressWarnings("unused")
-	public void castStudent(String ID, String role, String studentID) throws AppWarning, IOException, AppError {
+	/** Students in a cast's role; empty when the role has no one yet. */
+	public List<String> getStudents ( String ID, String role ) {
+		
+		String casting = this.getEntryValue(ID, role);
+		return casting == null || casting.isBlank() ? new ArrayList<>() : new ArrayList<>(List.of(casting.split(", ")));
+		
+	}
+	
+	/** Adds a student to a cast's role; a role the cast doesn't have yet is created, a repeat does nothing. */
+	public void castStudent ( String ID, String role, String studentID ) throws AppWarning, IOException {
 		
 		ValidateID(ID);
+		List<String> students = getStudents(ID, role);
+		if ( students.contains(studentID) ) return;
+		students.add(studentID);
+		this.editEntry(ID, role, String.join(", ", students));
 		
-		if (!this.complexEntityData.get(ID).containsKey(role)) {
-			throw new AppWarning("Tried to cast a student to a non-existing role");
-		}
+	}
+	
+	public void uncastStudent ( String ID, String role, String studentID ) throws AppWarning, IOException {
 		
-		
-		
-		String currentCasting = this.complexEntityData.get(ID).get(role);
-		
-		if (currentCasting == null) {
-			
-			currentCasting = "";
-			
-		}
-		
-		if (currentCasting.contains(studentID))
-			throw new AppError( new AppWarning("Tried to cast the same student twice"));
-		
-		currentCasting += ((!currentCasting.isBlank())?", ":"") + studentID;
-		
-		this.editEntry(ID, role, currentCasting);
+		List<String> students = getStudents(ID, role);
+		if ( !students.remove(studentID) ) return;
+		this.editEntry(ID, role, students.isEmpty() ? null : String.join(", ", students));
 		
 	}
 	

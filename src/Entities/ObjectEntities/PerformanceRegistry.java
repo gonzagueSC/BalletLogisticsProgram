@@ -116,7 +116,7 @@ public class PerformanceRegistry extends ListRegistry {
 	
 		for (String key: this.getRawMapForID(ID).keySet()) {
 		
-			if (this.getRawMapForID(ID).get(key).equals(cast)) {
+			if (cast.equals(this.getRawMapForID(ID).get(key))) {
 				
 				assignCast(ID, key, null);
 				

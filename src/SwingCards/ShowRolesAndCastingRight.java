@@ -1,6 +1,6 @@
 package SwingCards;
 
-import databaseAccess.ProductionsModule;
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -65,12 +65,12 @@ public class ShowRolesAndCastingRight extends View {
 		assignStudent.setVisible(roleSelected);
 		assignStudent.onClick(() -> DialogGenerator.assignStudentDialog(name, selectedRole, this));
 		
-		String[] studentIDs = ProductionsModule.getAllStudentsByRole(name, selectedRole);
+		String[] studentIDs = EntityMapper.get(ProductionsRegistryEntity.class).read(name, p -> p.getStudentsByRole(selectedRole), new String[0]);
 		
 		students.setRows(studentIDs.length, ( list, index ) -> {
 			
 			String studentID = studentIDs[index];
-			String[] casts = ProductionsModule.getCastsByStudentRole(name, studentID, selectedRole);
+			String[] casts = EntityMapper.get(ProductionsRegistryEntity.class).read(name, p -> p.getCastsByStudentRole(studentID, selectedRole), new String[0]);
 			
 			View row = new View(list, new int[]{ 1 }, new int[]{ 3, 2 });
 			row.setFill(ButtonStyle.ADD::background);
@@ -82,7 +82,7 @@ public class ShowRolesAndCastingRight extends View {
 			student.setTextRole(TextRole.HEADING);
 			student.setRaised(false);
 			student.onClick(() -> DialogGenerator.addRemoveDialog(name, selectedRole, this, studentID,
-				   ProductionsModule.getCastsByStudentRole(name, studentID, selectedRole)));
+				   EntityMapper.get(ProductionsRegistryEntity.class).read(name, p -> p.getCastsByStudentRole(studentID, selectedRole), new String[0])));
 			
 			Label castList = new Label(row, Arrays.toString(casts), TextRole.BODY);
 			castList.setAlignment(SwingConstants.RIGHT);

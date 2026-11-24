@@ -230,4 +230,15 @@ public class Chronos {
 		
 	}
 	
+	/** Parses a stored time, or midnight when there is none. */
+	public static LocalTime getStandardizedTimeOrNull ( String time ) {
+		
+		try {
+			return time == null ? LocalTime.MIDNIGHT : getStandardizedTime(time);
+		} catch ( AppWarning e ) {
+			return LocalTime.MIDNIGHT;
+		}
+		
+	}
+	
 }

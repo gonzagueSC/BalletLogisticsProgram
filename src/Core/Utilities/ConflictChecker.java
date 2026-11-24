@@ -1,9 +1,7 @@
-package databaseAccess;
+package Core.Utilities;
 
 import Core.Databases.EntityMapper;
-import Core.Utilities.AppWarning;
-import Core.Utilities.Chronos;
-import Core.Utilities.EntityField;
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.SchedulesRegistry;
 
 import java.time.LocalDate;
@@ -18,8 +16,6 @@ import static Core.Utilities.DataConstants.*;
 
 /**
  * Studio / teacher / role clashes between classes and rehearsals. Each check throws an AppWarning naming the clash.
- * shortcut: rehearsals still come from ProductionsModule's text files; move this next to the rehearsal registry
- * when Productions is migrated.
  */
 public class ConflictChecker {
 	
@@ -43,7 +39,7 @@ public class ConflictChecker {
 		}
 		
 		// upcoming rehearsal: production, name, date, start, end, studio, teacher, roles
-		for ( String rehearsal : ProductionsModule.getAllUpcomingRehearsals() ) {
+		for ( String rehearsal : EntityMapper.get(ProductionsRegistryEntity.class).getAllUpcomingRehearsals() ) {
 			String[] r = rehearsal.split(", ");
 			String day = LocalDate.parse(r[2]).getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
 			if ( !dayList.contains(day) || !overlaps(start, end, r[3], r[4]) ) continue;
@@ -60,7 +56,7 @@ public class ConflictChecker {
 		LocalTime start = Chronos.getStandardizedTime(startTime), end = Chronos.getStandardizedTime(endTime);
 		
 		// rehearsal: name, date, start, end, studio, teacher, roles joined with "|"
-		for ( String rehearsal : ProductionsModule.getRehearsalsOn(date) ) {
+		for ( String rehearsal : EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(date) ) {
 			String[] r = rehearsal.split(", ");
 			if ( !overlaps(start, end, r[2], r[3]) ) continue;
 			if ( studio.equals(r[4]) ) throw new AppWarning("Studio is already Booked with " + r[0]);

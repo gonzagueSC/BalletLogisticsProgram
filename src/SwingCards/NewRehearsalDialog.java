@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.TeachersRegistry;
 import Entities.TopLevelEntities.StudiosRegistry;
 import Core.Databases.EntityMapper;
@@ -16,7 +17,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import databaseAccess.ProductionsModule;
 import systemSwing.SingleSelectMovableCalendar;
 
 import javax.swing.*;
@@ -56,7 +56,7 @@ public class NewRehearsalDialog extends Dialog {
 		DropdownMenu teacher = new DropdownMenu(content,
 			   EntityMapper.get(TeachersRegistry.class).getAllTeacherNames().toArray(String[]::new));
 		
-		DropdownMenu production = new DropdownMenu(content, ProductionsModule.getAllProductions(false, false));
+		DropdownMenu production = new DropdownMenu(content, EntityMapper.get(ProductionsRegistryEntity.class).getProductionList(false, false));
 		
 		productionName = productionOf(production.getSelected());
 		
@@ -161,7 +161,7 @@ public class NewRehearsalDialog extends Dialog {
 		
 		try {
 			
-			ProductionsModule.addRehearsal(productionOf(production), name, date, studio, teacher, roles, times[0],
+			EntityMapper.get(ProductionsRegistryEntity.class).addRehearsal(productionOf(production), name, date, studio, teacher, roles, times[0],
 				   times[1]);
 			
 		} catch ( Exception ex ) {

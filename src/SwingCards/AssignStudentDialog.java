@@ -1,6 +1,6 @@
 package SwingCards;
 
-import databaseAccess.ProductionsModule;
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -53,7 +53,7 @@ public class AssignStudentDialog extends Dialog {
 			
 			if ( studentID != null && !studentID.isBlank() && casts.length != 0 ) {
 				
-				ProductionsModule.UpdateStudentRoles(studentID, productionName, role, casts);
+				AppError.attempt(() -> EntityMapper.get(ProductionsRegistryEntity.class).updateStudentRoles(studentID, productionName, role, casts));
 				
 				panel.Update(productionName, role);
 				

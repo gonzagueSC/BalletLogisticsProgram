@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.ItemList;
@@ -9,7 +11,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import databaseAccess.ProductionsModule;
 
 import javax.swing.*;
 
@@ -45,8 +46,8 @@ public class ShowPerformancesRight extends View {
 		
 		String performanceName = performance.split(", ")[0];
 		
-		String[] allRoles = ProductionsModule.getAllRolesByProduction(showName);
-		String[] allCasts = ProductionsModule.getAllCastsForDropDown(showName);
+		String[] allRoles = EntityMapper.get(ProductionsRegistryEntity.class).read(showName, p -> p.getAllRoles().toArray(String[]::new), new String[0]);
+		String[] allCasts = EntityMapper.get(ProductionsRegistryEntity.class).read(showName, p -> java.util.stream.Stream.concat(java.util.stream.Stream.of("None"), p.getAllCasts().stream()).toArray(String[]::new), new String[]{ "None" });
 		
 		roles.setRows(allRoles.length, ( list, index ) -> {
 			
@@ -64,9 +65,9 @@ public class ShowPerformancesRight extends View {
 			roleName.setRaised(false);
 			
 			DropdownMenu casts = new DropdownMenu(row, allCasts);
-			casts.setSelected(ProductionsModule.getCastByRoleAndPerformance(showName, role, performanceName));
-			casts.onChange(() -> ProductionsModule.setCastToPerformanceRole(showName, performanceName, role,
-				   casts.getSelected()));
+			casts.setSelected(EntityMapper.get(ProductionsRegistryEntity.class).read(showName, p -> p.getCastFor(performanceName, role), "None"));
+			casts.onChange(() -> AppError.attempt(() -> EntityMapper.get(ProductionsRegistryEntity.class).getProduction(showName).setCastFor(performanceName, role,
+				   casts.getSelected())));
 			
 			try {
 				

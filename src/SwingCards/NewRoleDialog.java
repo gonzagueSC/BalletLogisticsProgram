@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.FormDialog;
@@ -7,12 +9,9 @@ import Core.ComposedObjects.Prompt;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.ProductionsModule;
 import swingConstants.ViewConstants;
-import util.Globals;
 
 import javax.swing.*;
-import java.io.File;
 import java.util.Map;
 
 public class NewRoleDialog extends FormDialog {
@@ -55,11 +54,9 @@ public class NewRoleDialog extends FormDialog {
 			
 		}
 		
-		File roles = new File(new File(Globals.ProductionsFolder, productionName), "Roles");
-		
 		try {
 			
-			ProductionsModule.checkForRole(roles, roleName);
+			if ( EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName).roleExists(roleName) ) throw new Exception();
 			
 		} catch ( Exception ex ) {
 			
@@ -71,7 +68,7 @@ public class NewRoleDialog extends FormDialog {
 		
 		try {
 			
-			ProductionsModule.addRole(productionName, roleName);
+			EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName).addRole(roleName);
 			
 		} catch ( Exception ex ) {
 			

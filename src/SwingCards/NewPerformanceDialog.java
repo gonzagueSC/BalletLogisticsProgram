@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.FormDialog;
@@ -8,13 +10,9 @@ import Core.Swing.TextField;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.DatabaseCore;
-import databaseAccess.ProductionsModule;
 import swingConstants.ViewConstants;
-import util.Globals;
 
 import javax.swing.*;
-import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -87,11 +85,9 @@ public class NewPerformanceDialog extends FormDialog {
 			
 		}
 		
-		File performances = new File(new File(Globals.ProductionsFolder, productionName), "Performances");
-		
 		try {
 			
-			DatabaseCore.checkForSameLine(performances, performanceName + ", " + date);
+			if ( EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName).performanceExists(performanceName) ) throw new Exception();
 			
 		} catch ( Exception ex ) {
 			
@@ -103,9 +99,8 @@ public class NewPerformanceDialog extends FormDialog {
 		
 		try {
 			
-			DatabaseCore.writeToDatabase(performances, performanceName + ", " + date);
-			ProductionsModule.UpdateProductions();
-			ProductionsModule.createPerformance(productionName, performanceName);
+			EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName).addPerformance(performanceName,
+				   LocalDateTime.parse(date, DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a")));
 			
 			panel.Update(productionName);
 			

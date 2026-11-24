@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.FormDialog;
@@ -7,7 +9,6 @@ import Core.Swing.TextField;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.ProductionsModule;
 import swingConstants.ViewConstants;
 
 import javax.swing.*;
@@ -55,7 +56,7 @@ public class NewProductionDialog extends FormDialog {
 		
 		try {
 			
-			ProductionsModule.checkForShow(productionName);
+			if ( EntityMapper.get(ProductionsRegistryEntity.class).productionExists(productionName) ) throw new Exception();
 			
 		} catch ( Exception ex ) {
 			
@@ -67,7 +68,7 @@ public class NewProductionDialog extends FormDialog {
 		
 		try {
 			
-			ProductionsModule.createProduction(productionName, values.get(END_DATE));
+			EntityMapper.get(ProductionsRegistryEntity.class).createProduction(productionName, values.get(END_DATE));
 			
 		} catch ( Exception ex ) {
 			

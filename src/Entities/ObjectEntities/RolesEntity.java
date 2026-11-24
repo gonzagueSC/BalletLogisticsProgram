@@ -1,67 +1,56 @@
 package Entities.ObjectEntities;
 
+import Core.Databases.ListRegistry;
 import Core.Utilities.AppWarning;
-import Core.Databases.DBEntity;
+import Core.Utilities.EntityField;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.IllegalClassFormatException;
 import java.util.List;
 
-import static Core.Utilities.DataConstants.*;
+/** A production's roles, in the order they were added. */
+public class RolesEntity extends ListRegistry {
 
-public class RolesEntity extends DBEntity {
-	
-	public static String dataType = TEXT_TYPE;
-	File productionFolder;
-	
 	private static final String filePath = "Roles";
-	
+	public static final String format = "ROLE-%04d";
+
 	public RolesEntity ( File folder ) throws IOException, IllegalClassFormatException, AppWarning {
-		
-		super(new File(folder, filePath));
-		this.productionFolder = folder;
-		
+
+		super(new File(folder, filePath), new EntityField[0], format);
+
 	}
-	
-	public void addRole ( String roleName ) throws IllegalClassFormatException, IOException, AppWarning {
-		
-		this.addToFile(roleName);
-		this.save();
-		
+
+	public void addRole ( String roleName ) throws IOException, AppWarning {
+
+		this.createNewEntry(roleName);
+
 	}
-	
-	public void removeRole ( String roleName ) throws IllegalClassFormatException, IOException, AppWarning {
-		
-		this.removeLine(roleName);
-		this.save();
-		
+
+	public void removeRole ( String roleName ) throws IOException, AppWarning {
+
+		String ID = this.getID(ENTRY_NAME, roleName);
+		if ( ID != null ) this.deleteRegister(ID);
+
 	}
-	
-	@SuppressWarnings("unused")
-	public boolean roleExists (String roleName) throws IOException {
-		
-		return this.fileChecker.lineExists(roleName);
-		
+
+	public boolean roleExists ( String roleName ) {
+
+		return this.checkForRegister(ENTRY_NAME, roleName);
+
 	}
-	
-	public List<String> getAllRoles() throws IOException, AppWarning {
-		
-		return List.of(this.fileChecker.getLines());
-		
+
+	public List<String> getAllRoles () {
+
+		return this.getAllOfField(ENTRY_NAME);
+
 	}
-	
-	public void changeRole(String oldRole, String newRole) throws IOException {
-	
-		this.fileChecker.editLine(oldRole, newRole);
-	
+
+	public void changeRole ( String oldRole, String newRole ) throws IOException, AppWarning {
+
+		String ID = this.getID(ENTRY_NAME, oldRole);
+		if ( ID != null ) this.changeRegisterValue(ID, ENTRY_NAME, newRole, false);
+
 	}
-	
-	@Override
-	protected void initializeComponents () throws IllegalClassFormatException, IOException, AppWarning {
-		
-		setDataType(dataType);
-		
-	}
-	
+
 }

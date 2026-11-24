@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -14,7 +15,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import databaseAccess.ProductionsModule;
 
 import javax.swing.*;
 import java.util.Arrays;
@@ -45,8 +45,10 @@ public class AddRemoveCastedDialog extends Dialog {
 		remove.onClick(() -> Alert.confirm(content, "Remove from \u201C" + role + "\u201D?",
 			   "The student will be taken off every cast of this role.", "Remove", true, () -> {
 			
-			ProductionsModule.removeStudentFromRole(studentID, productionName, role,
-				   ProductionsModule.getAllCastsByProduction(productionName));
+			AppError.attempt(() -> {
+				var production = EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName);
+				production.removeStudentFromRole(studentID, role, production.getAllCasts().toArray(String[]::new));
+			});
 			
 			panel.Update(productionName, role);
 			
@@ -68,9 +70,11 @@ public class AddRemoveCastedDialog extends Dialog {
 			
 			if ( !this.studentID.isBlank() && casts.length != 0 ) {
 				
-				ProductionsModule.removeStudentFromRole(this.studentID, productionName, role,
-					   ProductionsModule.getAllCastsByProduction(productionName));
-				ProductionsModule.addStudentToRole(this.studentID, productionName, role, casts);
+				AppError.attempt(() -> {
+					var production = EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName);
+					production.removeStudentFromRole(this.studentID, role, production.getAllCasts().toArray(String[]::new));
+					production.addStudentToRole(this.studentID, role, casts);
+				});
 				
 				panel.Update(productionName, role);
 				

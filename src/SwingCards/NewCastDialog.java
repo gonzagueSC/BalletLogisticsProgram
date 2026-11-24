@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.ComposedObjects.FormDialog;
@@ -7,13 +9,9 @@ import Core.ComposedObjects.Prompt;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.DatabaseCore;
-import databaseAccess.ProductionsModule;
 import swingConstants.ViewConstants;
-import util.Globals;
 
 import javax.swing.*;
-import java.io.File;
 import java.util.Map;
 
 public class NewCastDialog extends FormDialog {
@@ -56,11 +54,9 @@ public class NewCastDialog extends FormDialog {
 			
 		}
 		
-		File cast = new File(new File(Globals.ProductionsFolder, productionName), "Casts");
-		
 		try {
 			
-			ProductionsModule.checkForCast(cast, castName);
+			if ( EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName).castExists(castName) ) throw new Exception();
 			
 		} catch ( Exception ex ) {
 			
@@ -72,8 +68,7 @@ public class NewCastDialog extends FormDialog {
 		
 		try {
 			
-			DatabaseCore.writeToDatabase(cast, castName);
-			ProductionsModule.UpdateProductions();
+			EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName).addCast(castName);
 			
 		} catch ( Exception ex ) {
 			

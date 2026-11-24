@@ -1,5 +1,8 @@
 package SwingCards;
 
+import Entities.ObjectEntities.ProductionEntity;
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -9,7 +12,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
-import databaseAccess.ProductionsModule;
 
 public class ShowPerformancesLeft extends View {
 	
@@ -58,7 +60,7 @@ public class ShowPerformancesLeft extends View {
 		
 		newPerformance.onClick(() -> DialogGenerator.newPerformanceDialog(name, this));
 		
-		String[] allPerformances = ProductionsModule.getAllPerformancesByProduction(name);
+		String[] allPerformances = EntityMapper.get(ProductionsRegistryEntity.class).read(name, ProductionEntity::getPerformanceLines, new String[0]);
 		
 		performances.setRows(allPerformances.length, ( row, index ) -> {
 			

@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -9,7 +11,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
-import databaseAccess.ProductionsModule;
 
 public class ShowRolesAndCastingLeft extends View {
 	
@@ -52,7 +53,7 @@ public class ShowRolesAndCastingLeft extends View {
 		
 		newRole.onClick(() -> DialogGenerator.createNewRoleFrame(name));
 		
-		String[] allRoles = ProductionsModule.getAllRolesByProduction(name);
+		String[] allRoles = EntityMapper.get(ProductionsRegistryEntity.class).read(name, p -> p.getAllRoles().toArray(String[]::new), new String[0]);
 		
 		roles.setRows(allRoles.length, ( row, index ) -> {
 			

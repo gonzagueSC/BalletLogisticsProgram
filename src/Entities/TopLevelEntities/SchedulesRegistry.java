@@ -4,7 +4,7 @@ import Core.Databases.EntityMapper;
 import Core.Utilities.*;
 import Entities.UtilityEntities.SchedulesAuditRegistry;
 import Entities.UtilityEntities.SchedulesGeneralRegistry;
-import databaseAccess.ConflictChecker;
+import Core.Utilities.ConflictChecker;
 
 import java.io.File;
 import java.io.IOException;

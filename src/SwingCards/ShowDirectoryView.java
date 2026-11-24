@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
 
 import Core.Swing.Icons;
@@ -12,7 +14,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
 import control.Main;
-import databaseAccess.ProductionsModule;
 import swingConstants.ViewConstants;
 
 public class ShowDirectoryView extends Screen {
@@ -41,7 +42,7 @@ public class ShowDirectoryView extends Screen {
 		addProduction.setIcon(Icons.PLUS);
 		addProduction.onClick(DialogGenerator::createNewProductionFrame);
 		
-		productions = new ActionList(body, () -> ProductionsModule.getAllProductions(onlyShowUpcoming, onlyShowPast));
+		productions = new ActionList(body, () -> EntityMapper.get(ProductionsRegistryEntity.class).getProductionList(onlyShowUpcoming, onlyShowPast));
 		productions.setDisplayName(ShowDirectoryView::productionName);
 		productions.onItemClick(entry -> Main.Router.showDynamicView(ViewConstants.SHOW_VIEW, productionName(entry)));
 		
