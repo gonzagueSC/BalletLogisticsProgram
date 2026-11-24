@@ -6,7 +6,7 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Chronos;
 import Core.Utilities.EntityField;
 import Core.Utilities.FilePaths;
-import util.DataPoint;
+import Core.Utilities.DataPoint;
 import util.Globals;
 
 import java.io.File;
@@ -233,7 +233,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	}
 
-	// ---------- graph data (AttendanceGraph) ----------
+	// ---------- graph data (AdminAttendanceDataView) ----------
 
 	private static LocalDate dateOf ( String date ) throws Exception { return Chronos.isValidDateTime(date).toLocalDate(); }
 
@@ -244,7 +244,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 		for ( int i = 0; i < yearData.length; i++ ) {
 			double hours = getHoursOverRange(current, current.with(TemporalAdjusters.lastDayOfMonth()), ID);
-			yearData[i] = new DataPoint(Globals.Months[i].substring(0, 3), hours, "%.0f Hours");
+			yearData[i] = new DataPoint(Globals.Months[i].substring(0, 3), hours, String.format("%.0f Hours", hours));
 			current = current.plusMonths(1);
 		}
 
@@ -274,8 +274,9 @@ public class AttendanceRegistry extends SimpleRegistry {
 		for ( int i = 0; i < monthData.length; i++ ) {
 			LocalDate startOfWeek = current.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
 			LocalDate endOfWeek = current.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-			monthData[i] = new DataPoint("Week " + (i + 1), getHoursOverRange(startOfWeek, endOfWeek, ID),
-				   "%.0f Hours\n" + startOfWeek.toString().substring(5) + " - " + endOfWeek.toString().substring(5));
+			double hours = getHoursOverRange(startOfWeek, endOfWeek, ID);
+			monthData[i] = new DataPoint("Week " + (i + 1), hours,
+				   String.format("%.0f Hours", hours) + "\n" + startOfWeek.toString().substring(5) + " - " + endOfWeek.toString().substring(5));
 			current = current.plusWeeks(1);
 		}
 
@@ -297,9 +298,8 @@ public class AttendanceRegistry extends SimpleRegistry {
 		DataPoint[] weekData = new DataPoint[7];
 
 		for ( int i = 0; i < weekData.length; i++ ) {
-			weekData[i] = new DataPoint(Globals.DaysOfTheWeek[i], getHoursOverRange(current, current, ID),
-				   "%.0f Hours\n" + current);
-			weekData[i].setFinal(true);
+			double hours = getHoursOverRange(current, current, ID);
+			weekData[i] = new DataPoint(Globals.DaysOfTheWeek[i], hours, String.format("%.0f Hours", hours) + "\n" + current);
 			current = current.plusDays(1);
 		}
 
