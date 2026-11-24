@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.ComposedObjects.WeekCalendar;
 import java.util.Map;
 import Core.Utilities.EntityField;
 import Entities.TopLevelEntities.SchedulesRegistry;
@@ -14,13 +15,11 @@ import Core.Swing.Button;
 import Core.Swing.Dialog;
 import Core.Swing.DropdownMenu;
 import Core.Swing.Label;
-import Core.Swing.LegacyComponent;
 import Core.Swing.TextField;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import systemSwing.MultipleSelectStaticCalendar;
 
 import javax.swing.*;
 
@@ -44,11 +43,11 @@ public class SchedulesClassesEditor extends Dialog {
 		String[] parts = { details.get(NAME), details.get(DAYS_OF_THE_WEEK), SchedulesRegistry.displayTime(details.get(START_TIME)),
 			   SchedulesRegistry.displayTime(details.get(END_TIME)), details.get(LOCATION), details.get(TEACHER), details.get(LEVEL) };
 		
-		MultipleSelectStaticCalendar calendar = new MultipleSelectStaticCalendar(970, 240);
+		WeekCalendar calendar = new WeekCalendar(content, WeekCalendar.Mode.PICK_WEEKDAYS);
 		
 		for ( String day : parts[1].split(" ") ) {
 			
-			calendar.UpdateSelected(day);
+			calendar.toggleDay(day);
 			
 		}
 		
@@ -95,7 +94,7 @@ public class SchedulesClassesEditor extends Dialog {
 		try {
 			
 			content.add(new Label(content, parts[0], TextRole.HEADING), 2, ScheduleLayout.TITLE_ROW, 2, 1);
-			content.add(new LegacyComponent<>(content, calendar), 1, ScheduleLayout.CALENDAR_ROW, 4, 1);
+			content.add(calendar, 1, ScheduleLayout.CALENDAR_ROW, 4, 1);
 			
 			ScheduleLayout.place(content, "Class Start Time - End Time", classTime, 2, 1);
 			ScheduleLayout.place(content, "Studio", studio, 1, 2);

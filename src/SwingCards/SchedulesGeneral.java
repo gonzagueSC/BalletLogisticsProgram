@@ -1,12 +1,11 @@
 package SwingCards;
 
+import Core.ComposedObjects.WeekCalendar;
 import Core.Utilities.AppError;
 
-import Core.Swing.LegacyComponent;
 import Core.Swing.UIComponent;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
-import systemSwing.MovableCalendarPanel;
 
 public class SchedulesGeneral extends View {
 	
@@ -16,7 +15,9 @@ public class SchedulesGeneral extends View {
 		
 		try {
 			
-			this.add(new LegacyComponent<>(this, new MovableCalendarPanel(1060, 450)), 1, 1);
+			WeekCalendar calendar = new WeekCalendar(this, WeekCalendar.Mode.BROWSE_WEEK);
+			calendar.setEvents(ScheduleLayout::eventsOn);
+			this.add(calendar, 1, 1);
 			
 		} catch ( AppWarning e ) {
 			

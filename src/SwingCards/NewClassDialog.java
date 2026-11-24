@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.ComposedObjects.WeekCalendar;
 import java.time.LocalDate;
 import Entities.TopLevelEntities.SchedulesRegistry;
 import Entities.TopLevelEntities.TeachersRegistry;
@@ -12,13 +13,11 @@ import Core.Swing.Button;
 import Core.Swing.Dialog;
 import Core.Swing.DropdownMenu;
 import Core.Swing.Label;
-import Core.Swing.LegacyComponent;
 import Core.Swing.TextField;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import systemSwing.MultipleSelectStaticCalendar;
 
 import javax.swing.*;
 import java.util.Arrays;
@@ -41,7 +40,7 @@ public class NewClassDialog extends Dialog {
 		
 		content = newContent;
 		
-		MultipleSelectStaticCalendar calendar = new MultipleSelectStaticCalendar(970, 240);
+		WeekCalendar calendar = new WeekCalendar(content, WeekCalendar.Mode.PICK_WEEKDAYS);
 		
 		TextField className = new TextField(content);
 		
@@ -86,7 +85,7 @@ public class NewClassDialog extends Dialog {
 		try {
 			
 			content.add(new Label(content, "New Class", TextRole.HEADING), 2, ScheduleLayout.TITLE_ROW, 2, 1);
-			content.add(new LegacyComponent<>(content, calendar), 1, ScheduleLayout.CALENDAR_ROW, 4, 1);
+			content.add(calendar, 1, ScheduleLayout.CALENDAR_ROW, 4, 1);
 			
 			ScheduleLayout.place(content, "Class Name", className, 1, 1);
 			ScheduleLayout.place(content, "Class Start Time - End Time", classTime, 2, 1);
@@ -107,7 +106,7 @@ public class NewClassDialog extends Dialog {
 		
 	}
 	
-	private boolean save ( MultipleSelectStaticCalendar calendar, String name, String time, String studio,
+	private boolean save ( WeekCalendar calendar, String name, String time, String studio,
 	                       String teacher ) {
 		
 		String[] days = calendar.getSelectedDays();

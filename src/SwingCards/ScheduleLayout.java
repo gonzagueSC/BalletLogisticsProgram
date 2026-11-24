@@ -52,4 +52,14 @@ public final class ScheduleLayout {
 		
 	}
 	
+	/** Classes and rehearsals held on a date, as "name, ..., start time" strings for WeekCalendar. */
+	public static java.util.List<String> eventsOn ( java.time.LocalDate date ) {
+		
+		java.util.List<String> events = new java.util.ArrayList<>();
+		Core.Utilities.AppError.attempt(() -> events.addAll(Core.Databases.EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class).getCalendarEntriesOn(date)));
+		Core.Utilities.AppError.attempt(() -> events.addAll(java.util.Arrays.asList(Core.Databases.EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getRehearsalsOn(date.toString()))));
+		return events;
+		
+	}
+	
 }
