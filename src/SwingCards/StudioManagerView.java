@@ -9,7 +9,7 @@ import Core.ComposedObjects.RegistryManagerView;
 import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 public class StudioManagerView extends RegistryManagerView {
 	

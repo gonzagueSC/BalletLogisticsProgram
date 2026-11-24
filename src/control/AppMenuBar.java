@@ -16,7 +16,7 @@ import javax.swing.event.MenuListener;
 import javax.swing.text.DefaultEditorKit;
 
 import Core.Utilities.SystemAppearance;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 public class AppMenuBar {
 

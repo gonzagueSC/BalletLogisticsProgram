@@ -12,7 +12,7 @@ import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;

@@ -16,7 +16,7 @@ import Core.Utilities.DataPoint;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;

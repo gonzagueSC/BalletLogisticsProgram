@@ -17,7 +17,7 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;

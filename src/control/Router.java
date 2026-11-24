@@ -5,7 +5,7 @@ import java.awt.*;
 import javax.swing.JPanel;
 
 import Core.Swing.UIComponent;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 public class Router {
 

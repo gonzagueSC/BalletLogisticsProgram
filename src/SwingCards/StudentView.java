@@ -14,7 +14,7 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 public class StudentView extends Screen {
 	

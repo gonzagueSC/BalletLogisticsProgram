@@ -1,4 +1,4 @@
-package swingConstants;
+package control;
 
 public class ViewConstants {
 

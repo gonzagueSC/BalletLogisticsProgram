@@ -13,7 +13,7 @@ import Core.ComposedObjects.SettingsWindow;
 import Core.ComposedObjects.ThemeSettings;
 import Core.Swing.Frame;
 import Core.Utilities.Theme;
-import swingConstants.*;
+import control.ViewConstants;
 
 public class Main {
 

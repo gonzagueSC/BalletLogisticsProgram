@@ -1,4 +1,4 @@
-package util;
+package Core.Utilities;
 
 
 public final class Globals {

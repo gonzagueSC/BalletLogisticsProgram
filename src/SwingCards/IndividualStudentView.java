@@ -11,7 +11,7 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 public class IndividualStudentView extends Screen {
 	

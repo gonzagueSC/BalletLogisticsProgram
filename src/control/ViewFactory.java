@@ -3,7 +3,7 @@ package control;
 import javax.swing.Timer;
 
 import SwingCards.*;
-import swingConstants.*;
+import control.ViewConstants;
 
 public class ViewFactory {
 

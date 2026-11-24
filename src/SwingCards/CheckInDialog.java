@@ -12,7 +12,7 @@ import Core.Utilities.AppError;
 import Core.ComposedObjects.ChoiceDialog;
 import Core.ComposedObjects.Prompt;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 import javax.swing.*;
 import java.util.stream.Stream;

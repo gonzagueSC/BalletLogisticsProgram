@@ -8,7 +8,7 @@ import Core.Swing.Icons;
 import Core.ComposedObjects.RegistryManagerView;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 public class AdminManagerView extends RegistryManagerView {
 	

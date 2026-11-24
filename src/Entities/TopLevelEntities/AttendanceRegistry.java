@@ -7,7 +7,7 @@ import Core.Utilities.Chronos;
 import Core.Utilities.EntityField;
 import Core.Utilities.FilePaths;
 import Core.Utilities.DataPoint;
-import util.Globals;
+import Core.Utilities.Globals;
 
 import java.io.File;
 import java.io.IOException;

@@ -137,7 +137,7 @@ public class StudentsRegistryEntity extends ComplexRegistry {
 		
 	}
 	
-	// Slots of the directory's filter array, in the order of util.Globals.filters.
+	// Slots of the directory's filter array, in the order of Core.Utilities.Globals.filters.
 	private static final int F_FIRST = 0, F_LAST = 1, SORT_FIRST = 2, SORT_LAST = 3, F_MEDICAL = 4, SORT_JOINED = 5,
 		   F_AGE = 6, SORT_AGE = 7, F_GENDER = 8, F_LEVEL = 9, F_STATUS = 10, F_OWES = 11;
 	

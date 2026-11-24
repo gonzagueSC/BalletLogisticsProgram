@@ -9,7 +9,7 @@ import Core.Swing.TextField;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 import javax.swing.*;
 import java.util.Map;

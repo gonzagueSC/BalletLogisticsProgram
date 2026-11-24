@@ -8,7 +8,7 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 public class SchedulesMainView extends Screen {
 	

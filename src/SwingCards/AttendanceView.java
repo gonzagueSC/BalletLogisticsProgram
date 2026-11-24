@@ -13,7 +13,7 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import Core.Utilities.Theme.ButtonStyle;
 import control.Main;
-import swingConstants.ViewConstants;
+import control.ViewConstants;
 
 public class AttendanceView extends Screen {
 	

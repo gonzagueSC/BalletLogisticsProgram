@@ -11,8 +11,8 @@ import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import swingConstants.ViewConstants;
-import util.Globals;
+import control.ViewConstants;
+import Core.Utilities.Globals;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
