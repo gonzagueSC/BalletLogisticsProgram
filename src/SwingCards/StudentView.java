@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.AttendanceRegistry;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -13,8 +14,6 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.DialogGenerator;
 import control.Main;
-import databaseAccess.AttendanceModule;
-import databaseAccess.DatabaseCore;
 import swingConstants.ViewConstants;
 
 public class StudentView extends Screen {
@@ -55,7 +54,13 @@ public class StudentView extends Screen {
 		
 		setTitle("Welcome, " + EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID).split(" ")[0] + "!");
 		
-		boolean checkedIn = DatabaseCore.isStudentIn(studentID);
+		boolean checkedIn;
+		try {
+			checkedIn = AttendanceRegistry.isStudentIn(studentID);
+		} catch ( Exception e ) {
+			AppError.report(e);
+			checkedIn = false;
+		}
 		
 		checkInOut.setText(checkedIn ? "Check Out" : "Check In");
 		
@@ -63,7 +68,7 @@ public class StudentView extends Screen {
 			
 			checkInOut.onClick(() -> {
 				
-				AttendanceModule.CheckStudentOut(this.studentID);
+				AppError.attempt(() -> AttendanceRegistry.checkOut(this.studentID));
 				
 				Update(this.studentID);
 				

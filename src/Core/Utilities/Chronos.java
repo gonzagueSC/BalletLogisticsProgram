@@ -1,5 +1,13 @@
 package Core.Utilities;
 
+import java.time.format.DateTimeParseException;
+
+import java.util.Locale;
+import java.util.List;
+import java.util.Arrays;
+import java.time.temporal.ChronoField;
+import java.time.format.ResolverStyle;
+import java.time.format.DateTimeFormatterBuilder;
 import util.Globals;
 
 import java.time.DayOfWeek;
@@ -241,4 +249,170 @@ public class Chronos {
 		
 	}
 	
+	// Lenient parsers moved from the old DatabaseCore; they accept the many formats users type.
+	public static LocalDate isValidDate(String dateString) throws Exception {
+
+		final List<String> DATE_PATTERNS = Arrays.asList("MM/dd/yyyy", // 11/26/2025
+				"M/d/yyyy", // 1/1/2025
+				"MM-dd-yyyy", // 11-26-2025
+				"yyyy-MM-dd", // 2025-11-26 (ISO Standard)
+				"MMM dd, yyyy", // Nov 26, 2025
+				"MMMM dd, yyyy", // November 26, 2025
+				"M/d/yy", // 1/1/25 (Two-digit year)
+				"dd-MMM-yyyy" // 26-Nov-2025 (European style)
+		);
+
+		if (dateString == null || dateString.trim().isEmpty()) {
+
+			return null;
+
+		}
+
+		// Clean up the string to handle common small mistakes (like multiple spaces)
+		String cleanedDateString = dateString.trim().replaceAll("\\s+", " ");
+
+		for (String pattern : DATE_PATTERNS) {
+
+			try {
+
+				// 1. Create the formatter for the specific pattern
+				DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
+
+				// 2. Attempt to parse the cleaned string
+				return LocalDate.parse(cleanedDateString, formatter);
+
+			} catch (Exception e) {
+
+				// Ignore the ParseException for this pattern and try the next one
+				continue;
+
+			}
+
+		}
+
+		throw new Exception("Date Incorrectly Formatted");
+
+	}
+
+	public static LocalTime isValidTime(String dateString) throws Exception {
+
+		final List<String> DATE_PATTERNS = Arrays.asList("h:mma", // 1:30PM
+				"hh:mm a", // 01:30 PM
+				"HH:mm", // 13:30
+				"hh:mma", // 01:30PM
+				"HH:mm:ss", "h:mma", "h:mm a" // 1:30 PM
+		);
+
+		if (dateString == null || dateString.trim().isEmpty()) {
+
+			return null;
+
+		}
+
+		// Clean up the string to handle common small mistakes (like multiple spaces)
+		String cleanedDateString = dateString.trim().replaceAll("\\s+", " ");
+		cleanedDateString.toUpperCase();
+
+		for (String pattern : DATE_PATTERNS) {
+
+			try {
+
+				// 1. Create the formatter for the specific pattern
+				DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
+
+				// 2. Attempt to parse the cleaned string
+				return LocalTime.parse(cleanedDateString, formatter);
+
+			} catch (Exception e) {
+
+				// Ignore the ParseException for this pattern and try the next one
+				continue;
+
+			}
+
+		}
+
+		throw new Exception("Date Incorrectly Formatted");
+
+	}
+
+	public static LocalDateTime isValidDateTime(String dateTimeString) throws Exception {
+
+		final List<String> DATETIME_PATTERNS = Arrays.asList(
+				// U.S. / Standard Formats
+				"MM/dd/yyyy h:mm a", // 11/26/2025 7:30 PM
+				"M/d/yyyy H:mm", // 1/1/2025 19:30 (24-hour)
+				"MM-dd-yyyy hh:mm a", // 11-26-2025 07:30 PM
+				"yyyy-MM-dd hh:mm a", "yyyy-MM-dd h:mm a", "yyyy-MM-dd H:mm a",
+
+				// ISO / 24-Hour Formats
+				"yyyy-MM-dd HH:mm:ss", // 2025-11-26 19:30:00 (Full ISO)
+				"yyyy-MM-dd HH:mm", // 2025-11-26 19:30 (Partial ISO)
+
+				// Long Formats
+				"MMM dd, yyyy h:mm a", // Nov 26, 2025 7:30 PM
+				"MMMM dd, yyyy h:mm a", // November 26, 2025 7:30 PM
+				"dd-MMM-yyyy HH:mm", // 26-Nov-2025 19:30 (European/24hr)
+				"yyyy-MM-dd'T'hh:mm:ss.SSS", // ISO Standard
+				"yyyy-MM-dd'T'hh:mm:ss.SSSSS", "yyyy-MM-dd'T'hh:mm:ss.SSSSSS");
+
+		if (dateTimeString == null || dateTimeString.trim().isEmpty()) {
+
+			return null;
+
+		}
+
+		try {
+
+			LocalDate check = Chronos.isValidDate(dateTimeString);
+			LocalDateTime val = check.atStartOfDay();
+			return val;
+
+		} catch (Exception e) {
+
+		}
+
+		try {
+
+			return LocalDateTime.parse(dateTimeString);
+
+		} catch (Exception e) {
+
+		}
+
+		// 1. Clean up and standardize the input for robustness
+		String cleanedDateTimeString = dateTimeString.trim().replaceAll("\\s+", " ").toUpperCase();
+
+		for (String pattern : DATETIME_PATTERNS) {
+
+			try {
+
+				// 2. Create the formatter with specific rules for leniency and
+				// internationalization
+				DateTimeFormatter formatter = new DateTimeFormatterBuilder().appendPattern(pattern)
+						.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
+						// Use ResolverStyle.LENIENT for forgiving parsing (e.g., 2025-02-30 ->
+						// 2025-03-02)
+						.toFormatter(Locale.US)
+						// Locale.US is used to correctly parse English month names (MMM) and AM/PM
+						// markers (a)
+						.withResolverStyle(ResolverStyle.LENIENT);
+
+				// 3. Attempt to parse the cleaned string
+				return LocalDateTime.parse(cleanedDateTimeString, formatter);
+
+			} catch (DateTimeParseException e) {
+
+				// Ignore this pattern's failure and try the next one
+				continue;
+
+			}
+
+		}
+
+		// 4. If all patterns fail, throw a specific exception
+		throw new DateTimeParseException("Date/Time incorrectly formatted or unparsable.", dateTimeString, 0);
+
+	}
+
 }

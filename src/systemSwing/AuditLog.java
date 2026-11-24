@@ -1,6 +1,6 @@
 package systemSwing;
 
-import databaseAccess.AttendanceModule;
+import Entities.TopLevelEntities.AttendanceRegistry;
 import Entities.ObjectEntities.StudentEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.TeachersRegistry;
@@ -17,7 +17,6 @@ import javax.swing.*;
 
 import SwingCards.TeacherPanelView;
 import control.PromptsService;
-import databaseConstants.DatabaseUtilities;
 
 import static util.SwingConstants.MainGray;
 
@@ -296,9 +295,9 @@ public class AuditLog extends Panel {
 		return EntityMapper.get(StudentsRegistryEntity.class).getStudent(this.ID);
 	}
 
-	// The student's log plus attendance lines (still in the old attendance file), by date like the old single file.
+	// The student's log plus their attendance visits, by date like the old single file.
 	private String[] allRecords() throws Exception {
-		return java.util.stream.Stream.concat(Arrays.stream(student().getAllRecords()), Arrays.stream(AttendanceModule.getAttendanceRecords(this.ID)))
+		return java.util.stream.Stream.concat(Arrays.stream(student().getAllRecords()), Arrays.stream(AttendanceRegistry.getAttendanceRecords(this.ID)))
 			   .sorted(java.util.Comparator.comparing(line -> line.split(" ", 3).length > 1 ? line.split(" ", 3)[1] : ""))
 			   .toArray(String[]::new);
 	}

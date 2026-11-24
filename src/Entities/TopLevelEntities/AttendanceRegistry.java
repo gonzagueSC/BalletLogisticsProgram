@@ -1,0 +1,320 @@
+package Entities.TopLevelEntities;
+
+import Core.Databases.EntityMapper;
+import Core.Databases.SimpleRegistry;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Chronos;
+import Core.Utilities.EntityField;
+import Core.Utilities.FilePaths;
+import util.DataPoint;
+import util.Globals;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.instrument.IllegalClassFormatException;
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static Core.Utilities.DataConstants.*;
+
+/**
+ * One day of attendance, stored as its own JSON file in that month's folder (see FilePaths.attendanceFile).
+ * Each record: ID = student ID, NAME = class, START_TIME = check-in, END_TIME = check-out (empty while in class).
+ * The static methods work across days; every call opens the file for the date it needs, so midnight is handled.
+ */
+public class AttendanceRegistry extends SimpleRegistry {
+
+	protected static final String format = "ATT-%04d";
+
+	public static final EntityField[] ENTITY_FIELDS = { ID, NAME, START_TIME, END_TIME };
+
+	public static final int AUTO_CHECKOUT_MINUTES = 90;
+	private static final String OPEN_PRACTICE = "Open Practice";
+
+	public AttendanceRegistry ( LocalDate date ) throws AppWarning, IllegalClassFormatException, IOException {
+
+		super(FilePaths.attendanceFile(date), ENTITY_FIELDS, format);
+
+	}
+
+	/** A finished or open visit, read back from a day file. */
+	public record Visit( LocalDate date, String studentID, String className, LocalTime in, LocalTime out ) {
+
+		int minutes () { return out == null ? 0 : (int) Duration.between(in, out).toMinutes(); }
+
+	}
+
+	// ---------- writes ----------
+
+	public static void checkIn ( String studentID, String className ) throws Exception {
+
+		Map<EntityField, String> visit = new HashMap<>();
+		visit.put(ID, studentID);
+		visit.put(NAME, className);
+		visit.put(START_TIME, Chronos.standardizeTime(LocalTime.now()));
+		new AttendanceRegistry(LocalDate.now()).createNewEntry(visit);
+
+	}
+
+	public static void checkOut ( String studentID ) throws Exception {
+
+		AttendanceRegistry today = new AttendanceRegistry(LocalDate.now());
+		for ( String key : today.openVisitIDs(studentID) )
+			today.changeRegisterValue(key, END_TIME, Chronos.standardizeTime(LocalTime.now()), false);
+
+	}
+
+	public static boolean isStudentIn ( String studentID ) throws Exception {
+
+		return FilePaths.attendanceFile(LocalDate.now()).exists()
+			   && !new AttendanceRegistry(LocalDate.now()).openVisitIDs(studentID).isEmpty();
+
+	}
+
+	/** Closes visits left open on earlier days at check-in + 90 minutes (run at startup). */
+	public static void autoCheckOut () throws Exception {
+
+		for ( LocalDate date : savedDays() ) {
+
+			if ( !date.isBefore(LocalDate.now()) ) continue;
+
+			AttendanceRegistry day = new AttendanceRegistry(date);
+			for ( String key : day.openVisitIDs(null) ) {
+
+				LocalTime in = day.getFieldValue(key, START_TIME);
+				LocalTime out = in.plusMinutes(AUTO_CHECKOUT_MINUTES);
+				if ( out.isBefore(in) ) out = LocalTime.of(23, 59, 59); // don't wrap past midnight
+				day.changeRegisterValue(key, END_TIME, Chronos.standardizeTime(out), false);
+
+			}
+
+		}
+
+	}
+
+	private List<String> openVisitIDs ( String studentID ) {
+
+		List<String> open = new ArrayList<>();
+		for ( String key : getOrderedIDs() ) {
+			if ( getFieldValue(key, END_TIME) != null ) continue;
+			if ( studentID == null || studentID.equals(getFieldValue(key, ID)) ) open.add(key);
+		}
+		return open;
+
+	}
+
+	// ---------- reads ----------
+
+	/** Dates that have an attendance file, oldest first. */
+	public static List<LocalDate> savedDays () {
+
+		List<LocalDate> days = new ArrayList<>();
+		File[] months = FilePaths.AttendanceFolder.listFiles(File::isDirectory);
+		if ( months == null ) return days;
+
+		for ( File month : months ) {
+			File[] files = month.listFiles();
+			if ( files == null ) continue;
+			for ( File file : files ) {
+				String name = file.getName();
+				if ( !name.startsWith(FilePaths.ATTENDANCE_PREFIX) ) continue;
+				try {
+					days.add(LocalDate.parse(name.substring(FilePaths.ATTENDANCE_PREFIX.length())));
+				} catch ( Exception _ ) { } // not an attendance day file
+			}
+		}
+
+		days.sort(null);
+		return days;
+
+	}
+
+	/** Visits between two dates (inclusive), for one student or for everyone when studentID is null. */
+	public static List<Visit> visits ( LocalDate start, LocalDate end, String studentID ) throws Exception {
+
+		List<Visit> visits = new ArrayList<>();
+
+		for ( LocalDate date : savedDays() ) {
+
+			if ( date.isBefore(start) || date.isAfter(end) ) continue;
+
+			AttendanceRegistry day = new AttendanceRegistry(date);
+			for ( String key : day.getOrderedIDs() ) {
+				String student = day.getFieldValue(key, ID);
+				if ( studentID != null && !studentID.equals(student) ) continue;
+				visits.add(new Visit(date, student, day.getFieldValue(key, NAME), day.getFieldValue(key, START_TIME),
+					   day.getFieldValue(key, END_TIME)));
+			}
+
+		}
+
+		return visits;
+
+	}
+
+	/** The student's visits as log lines, in the same format the student log used for attendance. */
+	public static String[] getAttendanceRecords ( String studentID ) throws Exception {
+
+		return visits(LocalDate.MIN, LocalDate.MAX, studentID).stream().map(v -> v.out() == null
+			   ? String.format(Globals.AttendanceEnteredFormat, v.date(), Chronos.standardizeTime(v.in()), v.className())
+			   : String.format(Globals.AttendanceExitFormat, v.date(), Chronos.standardizeTime(v.in()),
+			   Chronos.standardizeTime(v.out()), v.className())).toArray(String[]::new);
+
+	}
+
+	/** Hours of finished visits between two dates (inclusive). Visits still open count as 0. */
+	public static double getHoursOverRange ( LocalDate start, LocalDate end, String studentID ) throws Exception {
+
+		return visits(start, end, studentID).stream().mapToInt(Visit::minutes).sum() / 60.0;
+
+	}
+
+	/**
+	 * Classes taken versus classes required (level's classes per week × weeks in range), as a percentage.
+	 * Days after a status change containing "Injured" or "Out" (until the next status change) don't count.
+	 */
+	public static double getComplianceScoreOverRange ( LocalDate start, LocalDate end, String studentID ) throws Exception {
+
+		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+		double classesPerWeek = EntityMapper.get(LevelsRegistry.class)
+			   .getRequiredClasses(students.<String>getFieldValue(studentID, LEVEL));
+
+		long days = ChronoUnit.DAYS.between(start, end) + 1 - daysAway(start, end, students.getStudent(studentID).getAllRecords());
+		double required = days / 7.0 * classesPerWeek;
+		if ( required <= 0 ) return 100.0;
+
+		long classesTaken = visits(start, end, studentID).stream().filter(v -> !OPEN_PRACTICE.equals(v.className())).count();
+		return classesTaken / required * 100;
+
+	}
+
+	/** Days inside [start, end] the student was away ("Injured"/"Out" status), from the status-change log lines. */
+	static long daysAway ( LocalDate start, LocalDate end, String[] studentLog ) {
+
+		String marker = ": Status Changed to ";
+		long away = 0;
+		LocalDate awaySince = null;
+
+		for ( String line : studentLog ) {
+
+			if ( !line.startsWith(Globals.PROFILEDATA + " ") || !line.contains(marker) ) continue;
+
+			LocalDate date = LocalDate.parse(line.substring(Globals.PROFILEDATA.length() + 1, line.indexOf(marker)));
+			String status = line.substring(line.indexOf(marker) + marker.length());
+			boolean nowAway = status.contains("Injured") || status.contains("Out");
+
+			if ( nowAway && awaySince == null ) awaySince = date;
+			if ( !nowAway && awaySince != null ) {
+				away += overlap(awaySince, date, start, end);
+				awaySince = null;
+			}
+
+		}
+
+		if ( awaySince != null ) away += overlap(awaySince, end.plusDays(1), start, end);
+		return away;
+
+	}
+
+	/** Days of [from, to) that fall inside [start, end]. */
+	private static long overlap ( LocalDate from, LocalDate to, LocalDate start, LocalDate end ) {
+
+		LocalDate a = from.isAfter(start) ? from : start;
+		LocalDate b = to.isBefore(end.plusDays(1)) ? to : end.plusDays(1);
+		return Math.max(0, ChronoUnit.DAYS.between(a, b));
+
+	}
+
+	// ---------- graph data (AttendanceGraph) ----------
+
+	private static LocalDate dateOf ( String date ) throws Exception { return Chronos.isValidDateTime(date).toLocalDate(); }
+
+	public static DataPoint[] getYearData ( String date, String ID ) throws Exception {
+
+		LocalDate current = dateOf(date).with(TemporalAdjusters.firstDayOfYear());
+		DataPoint[] yearData = new DataPoint[12];
+
+		for ( int i = 0; i < yearData.length; i++ ) {
+			double hours = getHoursOverRange(current, current.with(TemporalAdjusters.lastDayOfMonth()), ID);
+			yearData[i] = new DataPoint(Globals.Months[i].substring(0, 3), hours, "%.0f Hours");
+			current = current.plusMonths(1);
+		}
+
+		return yearData;
+
+	}
+
+	public static double getYearComplianceScore ( String date, String ID ) throws Exception {
+
+		LocalDate day = dateOf(date);
+		return round(getComplianceScoreOverRange(day.with(TemporalAdjusters.firstDayOfYear()),
+			   day.with(TemporalAdjusters.lastDayOfYear()), ID));
+
+	}
+
+	public static DataPoint[] getMonthData ( String date, String ID ) throws Exception {
+
+		LocalDate firstDayOfMonth = dateOf(date).with(TemporalAdjusters.firstDayOfMonth());
+		LocalDate lastDayOfMonth = firstDayOfMonth.with(TemporalAdjusters.lastDayOfMonth());
+
+		int weeks = 1;
+		for ( LocalDate d = firstDayOfMonth; !d.isAfter(lastDayOfMonth); d = d.plusWeeks(1) ) weeks++;
+
+		DataPoint[] monthData = new DataPoint[weeks];
+		LocalDate current = firstDayOfMonth;
+
+		for ( int i = 0; i < monthData.length; i++ ) {
+			LocalDate startOfWeek = current.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+			LocalDate endOfWeek = current.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+			monthData[i] = new DataPoint("Week " + (i + 1), getHoursOverRange(startOfWeek, endOfWeek, ID),
+				   "%.0f Hours\n" + startOfWeek.toString().substring(5) + " - " + endOfWeek.toString().substring(5));
+			current = current.plusWeeks(1);
+		}
+
+		return monthData;
+
+	}
+
+	public static double getMonthComplianceScore ( String date, String ID ) throws Exception {
+
+		LocalDate day = dateOf(date);
+		return round(getComplianceScoreOverRange(day.with(TemporalAdjusters.firstDayOfMonth()),
+			   day.with(TemporalAdjusters.lastDayOfMonth()), ID));
+
+	}
+
+	public static DataPoint[] getWeekData ( String date, String ID ) throws Exception {
+
+		LocalDate current = dateOf(date).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+		DataPoint[] weekData = new DataPoint[7];
+
+		for ( int i = 0; i < weekData.length; i++ ) {
+			weekData[i] = new DataPoint(Globals.DaysOfTheWeek[i], getHoursOverRange(current, current, ID),
+				   "%.0f Hours\n" + current);
+			weekData[i].setFinal(true);
+			current = current.plusDays(1);
+		}
+
+		return weekData;
+
+	}
+
+	public static double getWeekComplianceScore ( String date, String ID ) throws Exception {
+
+		LocalDate day = dateOf(date);
+		return round(getComplianceScoreOverRange(day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
+			   day.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)), ID));
+
+	}
+
+	private static double round ( double score ) { return Math.round(score * 100) / 100.0; }
+
+}

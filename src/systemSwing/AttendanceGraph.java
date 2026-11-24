@@ -1,5 +1,7 @@
 package systemSwing;
 
+import Core.Utilities.Chronos;
+import Entities.TopLevelEntities.AttendanceRegistry;
 import Core.Utilities.AppError;
 
 import java.awt.Color;
@@ -14,7 +16,6 @@ import java.time.temporal.TemporalAdjuster;
 import java.time.temporal.TemporalAdjusters;
 
 import SwingCards.AdminAttendanceDataView;
-import databaseAccess.DatabaseCore;
 import util.DataPoint;
 import util.Globals;
 
@@ -78,11 +79,11 @@ public class AttendanceGraph extends BasicGraph {
 			switch (index) {
 			
 			case 0:
-				return databaseAccess.AttendanceModule.getYearComplianceScore(currentDay, currentID);
+				return AttendanceRegistry.getYearComplianceScore(currentDay, currentID);
 			case 1:
-				return databaseAccess.AttendanceModule.getMonthComplianceScore(currentDay, currentID);
+				return AttendanceRegistry.getMonthComplianceScore(currentDay, currentID);
 			case 2:
-				return databaseAccess.AttendanceModule.getWeekComplianceScore(currentDay, currentID);
+				return AttendanceRegistry.getWeekComplianceScore(currentDay, currentID);
 			
 			}
 
@@ -128,7 +129,7 @@ public class AttendanceGraph extends BasicGraph {
 
 			try {
 
-				swapData(DatabaseCore.isValidDateTime(currentDay).minus(1, times[index]).toString(), currentScope, currentID);
+				swapData(Chronos.isValidDateTime(currentDay).minus(1, times[index]).toString(), currentScope, currentID);
 
 			} catch (Exception e1) {
 
@@ -200,7 +201,7 @@ public class AttendanceGraph extends BasicGraph {
 
 			try {
 
-				swapData(DatabaseCore.isValidDateTime(currentDay).plus(1, times[index]).toString(), currentScope, currentID);
+				swapData(Chronos.isValidDateTime(currentDay).plus(1, times[index]).toString(), currentScope, currentID);
 
 			} catch (Exception e1) {
 
@@ -251,16 +252,16 @@ public class AttendanceGraph extends BasicGraph {
 			this.label = switch (scope) {
 
 			case ChronoUnit.YEARS:
-				yield "Year of " + DatabaseCore.isValidDateTime(date).getYear();
+				yield "Year of " + Chronos.isValidDateTime(date).getYear();
 
 			case ChronoUnit.MONTHS:
-				yield Globals.Months[DatabaseCore.isValidDateTime(date).getMonthValue() - 1] + " "
-						+ DatabaseCore.isValidDateTime(date).getYear();
+				yield Globals.Months[Chronos.isValidDateTime(date).getMonthValue() - 1] + " "
+						+ Chronos.isValidDateTime(date).getYear();
 
 			case ChronoUnit.WEEKS:
-				yield DatabaseCore.isValidDateTime(date).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+				yield Chronos.isValidDateTime(date).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 						.toLocalDate().toString() + " - "
-						+ DatabaseCore.isValidDateTime(date).with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+						+ Chronos.isValidDateTime(date).with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
 								.toLocalDate().toString();
 
 			default:
@@ -270,9 +271,9 @@ public class AttendanceGraph extends BasicGraph {
 
 			DataPoint[] attendanceHourData = switch (scope) {
 
-			case ChronoUnit.YEARS -> databaseAccess.AttendanceModule.getYearData(date, ID);
-			case ChronoUnit.MONTHS -> databaseAccess.AttendanceModule.getMonthData(date, ID);
-			case ChronoUnit.WEEKS -> databaseAccess.AttendanceModule.getWeekData(date, ID);
+			case ChronoUnit.YEARS -> AttendanceRegistry.getYearData(date, ID);
+			case ChronoUnit.MONTHS -> AttendanceRegistry.getMonthData(date, ID);
+			case ChronoUnit.WEEKS -> AttendanceRegistry.getWeekData(date, ID);
 
 			default -> throw new IllegalArgumentException("Unexpected value: " + scope.name());
 
@@ -285,10 +286,10 @@ public class AttendanceGraph extends BasicGraph {
 				LocalDateTime firstOfScope = switch (scope) {
 
 				case ChronoUnit.YEARS ->
-					databaseAccess.DatabaseCore.isValidDateTime(currentDay).with(TemporalAdjusters.firstDayOfYear());
+					Chronos.isValidDateTime(currentDay).with(TemporalAdjusters.firstDayOfYear());
 				case ChronoUnit.MONTHS ->
-					databaseAccess.DatabaseCore.isValidDateTime(currentDay).with(TemporalAdjusters.firstDayOfMonth());
-				case ChronoUnit.WEEKS -> databaseAccess.DatabaseCore.isValidDateTime(currentDay)
+					Chronos.isValidDateTime(currentDay).with(TemporalAdjusters.firstDayOfMonth());
+				case ChronoUnit.WEEKS -> Chronos.isValidDateTime(currentDay)
 						.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
 
 				default -> throw new IllegalArgumentException("Unexpected value: " + scope);

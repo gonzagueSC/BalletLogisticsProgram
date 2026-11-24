@@ -1,5 +1,7 @@
 package control;
 
+import Core.Utilities.AppError;
+import Entities.TopLevelEntities.AttendanceRegistry;
 import Entities.TopLevelEntities.AdminRegistry;
 import java.awt.CardLayout;
 
@@ -48,9 +50,9 @@ public class Main {
 		viewFactory = new ViewFactory();
 		Router = new Router(cardLayout, deckPanel, viewFactory);
 
-		DatabaseCore.Update();
-		
 		EntityMapper.getInstance();
+		
+		AppError.attempt(AttendanceRegistry::autoCheckOut);
 
 		viewFactory.setUp();
 

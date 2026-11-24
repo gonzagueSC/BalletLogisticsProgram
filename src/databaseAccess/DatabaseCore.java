@@ -426,61 +426,6 @@ public class DatabaseCore {
 
 	}
 
-	public static void Update() {
-
-		// CHECK THAT EVERY IMPORTANT FOLDER MARKED BY THE GLOBALS FOLDER EXISTS SO THE
-		// PROGRAM CAN FUNCTION
-
-		for (File folder : Globals.folders) {
-
-			if (!folder.exists()) {
-
-				folder.mkdirs();
-
-			}
-
-		}
-
-		// CHECK THAT EVERY IMPORTANT FILE MARKED BY THE GLBOALS FOLDER EXISTS SO THE
-		// PROGRAM CAN FUNCIOTN
-
-		for (File file : Globals.files) {
-
-			if (file != null && !file.exists()) {
-
-				try {
-
-					file.createNewFile();
-
-				} catch (IOException e) {
-
-					AppError.report(e);
-
-				}
-
-			}
-
-		}
-
-		for (File MonthFile : Globals.AttendanceFolder.listFiles()) {
-
-			if (!MonthFile.getName().equals(".DS_Store")) {
-
-				for (File AttendanceFile : MonthFile.listFiles()) {
-
-					if (!AttendanceFile.getName().equals(".DS_Store")) {
-
-						AttendanceModule.checkForNotCheckedOut(AttendanceFile);
-
-					}
-
-				}
-
-			}
-
-		}
-
-	}
 
 	public static boolean compareArguments(String[] array, String[] arguments) {
 
@@ -740,37 +685,6 @@ public class DatabaseCore {
 
 	}
 
-	public static boolean isStudentIn(String studentID) {
-
-		File attendanceToday = Globals.attendanceToday();
-
-		try {
-
-			String[] allAttendanceToday = DatabaseCore.returnAllFile(attendanceToday);
-
-			for (String attendanceLog : allAttendanceToday) {
-
-				if (attendanceLog.split(", ")[0].strip().equals(studentID)) {
-
-					if (attendanceLog.split(", ").length == 3) {
-
-						return true;
-
-					}
-
-				}
-
-			}
-
-		} catch (Exception e) {
-
-			AppError.report(e);
-
-		}
-
-		return false;
-
-	}
 
 
 	public static boolean isValidPhoneNumber(String phoneNumber) throws Exception {

@@ -3,7 +3,6 @@ package Entities.ObjectEntities;
 import Core.Databases.EntityMapper;
 import Core.Databases.JSONObjectEntity;
 import Core.Utilities.AppWarning;
-import Core.Utilities.AttendanceCalculator;
 import Core.Utilities.EntityField;
 import Core.Utilities.FilePaths;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
@@ -31,8 +30,6 @@ public class StudentEntity extends JSONObjectEntity {
 		   " to %s";
 	public static final String ChangeLevelFormat = LEVELCHANGE + " %s" + DELIMITER + " Moved to %s";
 	public static final String CastingFormat = CASTING + " %s: Casted as %s in casts: %s";
-	public static final String AttendanceEnteredFormat = ATTENDANCE + " %s" + DELIMITER + " %s" + DELIMITER + " %s";
-	public static final String AttendanceExitFormat = ATTENDANCE + " %s" + DELIMITER + " %s %s" + DELIMITER + " %s";
 	public static final String TeachersNoteFormat = ADMINNOTE + " %s: %s - %s";
 	
 	public static final String ACTIVE = "ACTIVE";
@@ -203,46 +200,7 @@ public class StudentEntity extends JSONObjectEntity {
 		
 	}
 	
-	@SuppressWarnings("unused")
-	public void signStudentIn ( String classAttending ) throws IOException, AppWarning {
-		
-		String log = String.format(AttendanceEnteredFormat, LocalDate.now(), LocalTime.now().format(DateFormat),
-			   classAttending);
-		
-		addLog(log);
-		
-	}
 	
-	@SuppressWarnings("unused")
-	public void signStudentOut ( boolean hourBuffer ) throws IOException, AppWarning {
-		
-		String allLogs = getFieldValue(AUDIT_LOG);
-		
-		String[] Logs = allLogs.split("\n");
-		
-		int logsIndex;
-		
-		if ( Logs[Logs.length - 1].isBlank() ) {
-			
-			logsIndex = Logs.length - 2;
-			
-		} else {
-			
-			logsIndex = Logs.length - 1;
-			
-		}
-		
-		String[] logSplits = Logs[logsIndex].split(DELIMITER);
-		
-		String date = logSplits[0];
-		String timeIn = logSplits[1];
-		String className = logSplits[2];
-		
-		String log = String.format(AttendanceExitFormat, date, timeIn, LocalTime.now(), className);
-		
-		addLog(log);
-		
-	}
 	
 	@SuppressWarnings("unused")
 	public void addTeachersNote ( String teacher, String Note ) throws IOException, AppWarning {
@@ -294,15 +252,6 @@ public class StudentEntity extends JSONObjectEntity {
 		
 	}
 	
-	public double getHoursOverRange ( String startDate, String endDate ) throws Exception {
-		
-		int minutes = 0;
-		
-		String[] attendanceRecords = this.getAllOfRecords(new String[]{ ATTENDANCE });
-		
-		return AttendanceCalculator.getHoursOverRange(attendanceRecords, startDate, endDate);
-		
-	}
 	
 	
 }

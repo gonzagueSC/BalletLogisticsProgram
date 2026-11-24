@@ -1,5 +1,7 @@
 package SwingCards;
 
+import Core.Utilities.Chronos;
+import Core.Utilities.InputValidator;
 import java.util.HashMap;
 import control.PromptsService;
 import Core.Utilities.DataConstants;
@@ -14,7 +16,6 @@ import Core.ComposedObjects.Screen;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
 import control.Main;
-import databaseAccess.DatabaseCore;
 import swingConstants.ViewConstants;
 
 import java.util.Map;
@@ -107,7 +108,7 @@ public class StudentCreationView extends Screen {
 		
 		try {
 			
-			DatabaseCore.isValidEmail(email);
+			InputValidator.isValidEmail(email);
 			
 		} catch ( Exception ex ) {
 			
@@ -119,7 +120,7 @@ public class StudentCreationView extends Screen {
 		
 		try {
 			
-			DatabaseCore.isValidPhoneNumber(phoneNumber);
+			InputValidator.isValidPhoneNumber(phoneNumber);
 			
 		} catch ( Exception ex ) {
 			
@@ -131,7 +132,7 @@ public class StudentCreationView extends Screen {
 		
 		try {
 			
-			DatabaseCore.isValidDate(dateOfBirth);
+			Chronos.isValidDate(dateOfBirth);
 			
 		} catch ( Exception ex ) {
 			
@@ -144,7 +145,7 @@ public class StudentCreationView extends Screen {
 		try {
 			
 			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
-			String birthDate = DatabaseCore.isValidDate(dateOfBirth).toString();
+			String birthDate = Chronos.isValidDate(dateOfBirth).toString();
 			
 			if ( students.findID(firstName + " " + lastName, birthDate) != null ) {
 				PromptsService.FailurePrompt("This student is already registered.");

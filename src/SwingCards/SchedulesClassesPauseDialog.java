@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Utilities.Chronos;
 import Entities.TopLevelEntities.SchedulesRegistry;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -9,7 +10,6 @@ import Core.ComposedObjects.Prompt;
 import Core.Swing.TextField;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-import databaseAccess.DatabaseCore;
 
 import javax.swing.*;
 import java.time.LocalDate;
@@ -57,8 +57,8 @@ public class SchedulesClassesPauseDialog extends FormDialog {
 		
 		try {
 			
-			LocalDate startDate = start.isBlank() ? LocalDate.now() : DatabaseCore.isValidDate(start);
-			LocalDate endDate = DatabaseCore.isValidDate(values.get(END_DATE));
+			LocalDate startDate = start.isBlank() ? LocalDate.now() : Chronos.isValidDate(start);
+			LocalDate endDate = Chronos.isValidDate(values.get(END_DATE));
 			
 			EntityMapper.get(SchedulesRegistry.class).pauseClass(classID, startDate, endDate);
 			

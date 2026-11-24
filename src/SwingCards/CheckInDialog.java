@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Entities.TopLevelEntities.AttendanceRegistry;
 import java.util.List;
 import java.util.ArrayList;
 import Entities.TopLevelEntities.SchedulesRegistry;
@@ -11,7 +12,6 @@ import Core.Utilities.AppError;
 import Core.ComposedObjects.ChoiceDialog;
 import Core.ComposedObjects.Prompt;
 import control.Main;
-import databaseAccess.AttendanceModule;
 import swingConstants.ViewConstants;
 
 import javax.swing.*;
@@ -42,7 +42,7 @@ public class CheckInDialog {
 				   
 				   try {
 					   
-					   AttendanceModule.CheckStudentIn(ID, className);
+					   AttendanceRegistry.checkIn(ID, className);
 					   
 				   } catch ( Exception e ) {
 					   
