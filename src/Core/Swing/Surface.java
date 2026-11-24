@@ -95,9 +95,14 @@ public final class Surface {
 	
 	public static void paintInput ( Graphics2D g2, Rectangle area, Color fill, boolean focused ) {
 		
-		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		paintInput(g2, area, fill, focused, pillArc(area));
 		
-		int arc = pillArc(area);
+	}
+	
+	/** Same as the pill input, with a fixed corner radius (for tall inputs such as TextArea). */
+	public static void paintInput ( Graphics2D g2, Rectangle area, Color fill, boolean focused, int arc ) {
+		
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		
 		g2.setColor(fill);
 		g2.fillRoundRect(area.x, area.y, area.width, area.height, arc, arc);
