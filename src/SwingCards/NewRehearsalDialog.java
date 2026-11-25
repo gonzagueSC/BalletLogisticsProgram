@@ -1,5 +1,7 @@
 package SwingCards;
 
+import control.PickerDialogs;
+
 import Core.ComposedObjects.WeekCalendar;
 import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.TeachersRegistry;
@@ -71,7 +73,7 @@ public class NewRehearsalDialog extends Dialog {
 		});
 		
 		selectRoles = new Button(content, "Select Roles\u2026", ButtonStyle.MENU);
-		selectRoles.onClick(() -> new RoleSelectionDialog(dialog, productionOf(production.getSelected()), roles,
+		selectRoles.onClick(() -> PickerDialogs.roles(dialog, productionOf(production.getSelected()), roles,
 			   this::setRoles));
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);

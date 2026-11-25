@@ -1,5 +1,7 @@
 package SwingCards;
 
+import control.PickerDialogs;
+
 import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Core.Databases.EntityMapper;
@@ -57,7 +59,7 @@ public class AddRemoveCastedDialog extends Dialog {
 		}).show());
 		
 		Button selectCasts = new Button(content, "Select Casts\u2026", ButtonStyle.MENU);
-		selectCasts.onClick(() -> new CastSelectionDialog(dialog, productionName, casts, this::setCasts));
+		selectCasts.onClick(() -> PickerDialogs.casts(dialog, productionName, casts, this::setCasts));
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
 		cancel.setRole(Button.Role.CANCEL);

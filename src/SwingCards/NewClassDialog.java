@@ -1,5 +1,7 @@
 package SwingCards;
 
+import control.PickerDialogs;
+
 import Core.ComposedObjects.WeekCalendar;
 import java.time.LocalDate;
 import Entities.TopLevelEntities.SchedulesRegistry;
@@ -54,7 +56,7 @@ public class NewClassDialog extends Dialog {
 			   EntityMapper.get(TeachersRegistry.class).getAllTeacherNames().toArray(String[]::new));
 		
 		selectLevels = new Button(content, "Select Levels\u2026", ButtonStyle.MENU);
-		selectLevels.onClick(() -> new LevelSelectionDialog(dialog, levels, this::setLevels));
+		selectLevels.onClick(() -> PickerDialogs.levels(dialog, levels, this::setLevels));
 		
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
 		cancel.setRole(Button.Role.CANCEL);
