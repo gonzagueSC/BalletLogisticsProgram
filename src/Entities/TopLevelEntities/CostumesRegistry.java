@@ -33,10 +33,24 @@ public class CostumesRegistry extends SimpleRegistry {
 
 	}
 
+	/** IDs grouped by their letters, then by number (B-2, T-1, T-2, T-10), since admins choose their own IDs. */
+	@Override
+	public List<String> getOrderedIDs () {
+		
+		List<String> ids = new ArrayList<>(super.getOrderedIDs());
+		ids.sort(Comparator.comparing(( String id ) -> id.replaceAll("\\d", "").toUpperCase())
+			   .thenComparingInt(this::getNumberFromID).thenComparing(Comparator.naturalOrder()));
+		return ids;
+		
+	}
+	
 	/** The ID the creation form suggests. */
 	public String suggestID () {
 
-		return getNextID(format);
+		// only COSTUME-#### IDs count, so admin-made IDs like T-12 don't make the suggestion jump
+		int next = 1;
+		while ( idTaken(String.format(format, next)) ) next++;
+		return String.format(format, next);
 
 	}
 

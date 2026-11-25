@@ -20,7 +20,7 @@ public class ShowMainView extends Screen {
 	
 	private final TabBar tabs;
 	
-	private final View costumesPanel;
+	private ShowCostumesManager costumesPanel;
 	
 	private ShowRolesAndCasting rolesCastingPanel;
 	
@@ -44,7 +44,6 @@ public class ShowMainView extends Screen {
 		tabs = new TabBar(body, new String[]{ "Roles & Casting", "Performances", "Costumes" },
 			   index -> Update(name, index + 1));
 		
-		costumesPanel = new View(body, new int[]{ 1 }, new int[]{ 1 });
 		
 		try {
 			
@@ -88,7 +87,14 @@ public class ShowMainView extends Screen {
 				
 			}
 			
-			case COSTUMES -> costumesPanel;
+			case COSTUMES -> {
+				
+				if ( costumesPanel == null ) costumesPanel = new ShowCostumesManager(body, name);
+				else costumesPanel.Update(name, costumesPanel.selectedRole(name));
+				
+				yield costumesPanel;
+				
+			}
 			
 			default -> rolesCastingPanel;
 			

@@ -48,6 +48,8 @@ public class ViewFactory {
 		   screen(STUDIO_MANAGER_VIEW, ManagerScreens::studios, 0, ( v, p ) -> v.refresh()),
 		   screen(ADMIN_MANAGER_VIEW, ManagerScreens::admins, 0, ( v, p ) -> v.refresh()),
 		   screen(TEACHER_MANAGER_VIEW, ManagerScreens::teachers, 0, ( v, p ) -> v.refresh()),
+		   screen(COSTUMES_VIEW, ManagerScreens::costumes, 0, ( v, p ) -> v.refresh()),
+		   screen(PIECE_TYPES_VIEW, ManagerScreens::pieceTypes, 0, ( v, p ) -> v.refresh()),
 		   screen(SHOW_DIRECTORY_VIEW, ShowDirectoryView::new, 0, ( v, p ) -> {
 			   if ( p.length >= 2 ) v.Update(Boolean.parseBoolean(p[0]), Boolean.parseBoolean(p[1]));
 			   else v.Update();

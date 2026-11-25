@@ -11,23 +11,27 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import control.FormDialogs;
+import Core.Swing.UIComponent;
+
+import java.util.function.BiConsumer;
 
 public class ShowRolesAndCastingLeft extends View {
 	
 	private static final int ROW_HEIGHT = 70;
 	private static final int ROW_GAP = 20;
 	
-	private final ShowRolesAndCasting parent;
+	private final BiConsumer<String, String> onSelect;
 	
 	private final ItemList roles;
 	
 	private final Button newRole;
 	
-	public ShowRolesAndCastingLeft ( ShowRolesAndCasting parent ) {
+	/** onSelect gets (production name, role) when a role is clicked. */
+	public ShowRolesAndCastingLeft ( UIComponent<?> parent, BiConsumer<String, String> onSelect ) {
 		
 		super(parent, new int[]{ 1, 1 }, new int[]{ 6, 1 });
 		
-		this.parent = parent;
+		this.onSelect = onSelect;
 		this.setPadding(1, 2);
 		
 		roles = new ItemList(this);
@@ -59,7 +63,7 @@ public class ShowRolesAndCastingLeft extends View {
 			
 			String role = allRoles[index];
 			
-			return ItemList.selectableButton(row, role, role.equals(selectedRole), () -> parent.Update(name, role));
+			return ItemList.selectableButton(row, role, role.equals(selectedRole), () -> onSelect.accept(name, role));
 			
 		});
 		

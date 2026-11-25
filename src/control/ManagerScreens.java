@@ -11,7 +11,10 @@ import Core.Swing.Icons;
 import Core.Utilities.AppError;
 import Core.Utilities.EntityField;
 import Core.Utilities.Theme.ButtonStyle;
+import Core.ComposedObjects.Alert;
 import Entities.TopLevelEntities.AdminRegistry;
+import Entities.TopLevelEntities.CostumesRegistry;
+import Entities.TopLevelEntities.PieceTypesRegistry;
 import Entities.TopLevelEntities.LevelsRegistry;
 import Entities.TopLevelEntities.StudiosRegistry;
 import Entities.TopLevelEntities.TeachersRegistry;
@@ -39,6 +42,8 @@ public final class ManagerScreens {
 		private String addText;
 		private Payload add;
 		private boolean movable;
+		private String cornerText;
+		private Payload corner;
 		private final List<Row<R>> rows = new ArrayList<>();
 
 		private Spec ( String title, Class<R> registry ) {
@@ -59,6 +64,9 @@ public final class ManagerScreens {
 		public Spec<R> hint ( String hint ) { this.hint = hint; return this; }
 
 		public Spec<R> add ( String text, Payload add ) { this.addText = text; this.add = add; return this; }
+		
+		/** A button in the header's right corner. */
+		public Spec<R> corner ( String text, Payload corner ) { this.cornerText = text; this.corner = corner; return this; }
 
 		/** Up and down buttons that reorder the records. */
 		public Spec<R> movable () { this.movable = true; return this; }
@@ -92,6 +100,7 @@ public final class ManagerScreens {
 		if ( spec.back != null ) view.setBackButton(Router.to(spec.back));
 		if ( spec.hint != null ) view.setHint(spec.hint);
 		if ( spec.add != null ) view.setAddButton(spec.addText, Router.to(spec.add));
+		if ( spec.corner != null ) view.setRightButton(spec.cornerText, ButtonStyle.NAVIGATION, Router.to(spec.corner));
 		if ( spec.movable )
 			view.setMoveActions(id -> AppError.attempt(() -> registry.swapUp(id)),
 				   id -> AppError.attempt(() -> registry.swapDown(id)));
@@ -145,4 +154,55 @@ public final class ManagerScreens {
 
 	}
 
+	public static RegistryManagerView costumes () {
+		
+		return build(manager("Costumes", CostumesRegistry.class)
+			   .label(CostumesRegistry::label)
+			   .back(show(ADMIN_VIEW))
+			   .corner("Piece Types\u2026", load(PIECE_TYPES_VIEW))
+			   .hint("Every costume piece in storage.")
+			   .add("Add Costume\u2026", run(FormDialogs::newCostume))
+			   .row("Edit\u2026", ButtonStyle.NAVIGATION, null, ( r, id ) -> FormDialogs.editCostume(id))
+			   .remove(( r, id ) -> {
+				   java.util.List<String> places = r.whereAssigned(id);
+				   if ( places.isEmpty() ) r.deleteCostume(id);
+				   else removeAnyway(id + " is still assigned", "Assigned to " + String.join("; ", places)
+					   + ". Removing it takes it off them.", () -> r.deleteCostume(id));
+			   }));
+		
+	}
+	
+	public static RegistryManagerView pieceTypes () {
+		
+		return build(manager("Piece Types", PieceTypesRegistry.class)
+			   .label(( r, id ) -> r.getFieldValue(id, NAME) + " \u2014 " + measurementNames(r, id))
+			   .back(load(COSTUMES_VIEW))
+			   .hint("Each type lists the measurements its costumes are fitted by.")
+			   .add("Add Piece Type\u2026", run(FormDialogs::newPieceType))
+			   .remove(( r, id ) -> {
+				   String name = r.getFieldValue(id, NAME);
+				   long used = EntityMapper.get(CostumesRegistry.class).countOfType(name);
+				   if ( used == 0 ) r.deleteType(id);
+				   else removeAnyway(used + (used == 1 ? " costume is a " : " costumes are a ") + name,
+					   "They keep their measurements, but can no longer be ranked by type.", () -> r.deleteType(id));
+			   }));
+		
+	}
+	
+	private static String measurementNames ( PieceTypesRegistry types, String id ) {
+		
+		java.util.List<EntityField> all = java.util.Arrays.asList(MEASUREMENT_FIELDS);
+		String names = java.util.Arrays.stream(types.measurementsOf(types.getFieldValue(id, NAME)))
+			   .map(f -> MEASUREMENT_LABELS[all.indexOf(f)]).collect(java.util.stream.Collectors.joining(", "));
+		return names.isEmpty() ? "no measurements" : names;
+		
+	}
+	
+	/** The second warning when what's being removed is still in use; blocks until the admin answers. */
+	private static void removeAnyway ( String title, String message, AppError.Action remove ) {
+		
+		Alert.confirm(Main.frame, title, message, "Remove Anyway", true, () -> AppError.attempt(remove)).show();
+		
+	}
+	
 }

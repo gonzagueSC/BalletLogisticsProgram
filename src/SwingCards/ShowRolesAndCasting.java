@@ -18,7 +18,7 @@ public class ShowRolesAndCasting extends View {
 		
 		this.setPadding(0, 2);
 		
-		leftPanel = new ShowRolesAndCastingLeft(this);
+		leftPanel = new ShowRolesAndCastingLeft(this, this::Update);
 		rightPanel = new ShowRolesAndCastingRight(this);
 		
 		try {

@@ -1,10 +1,17 @@
 package control;
 
 import java.awt.Window;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import Core.ComposedObjects.ChoiceDialog;
 import Core.Databases.EntityMapper;
+import Core.Utilities.EntityField;
+import Entities.ObjectEntities.ProductionEntity;
+import Entities.TopLevelEntities.CostumesRegistry;
 import Entities.TopLevelEntities.LevelsRegistry;
 import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
@@ -68,4 +75,69 @@ public final class PickerDialogs {
 
 	}
 
+	public static final int RECOMMENDED = 5;
+	
+	/**
+	 * Costumes free for this student in this role (nobody in one of their casts wears them, and they don't already
+	 * have it), closest fit first; the closest few are starred. onPick gets the costume ID after the picker closes.
+	 */
+	public static void costume ( Window owner, String productionName, String role, String studentID, Consumer<String> onPick ) {
+		
+		CostumesRegistry costumes = EntityMapper.get(CostumesRegistry.class);
+		List<String> ranked = freeCostumesByFit(productionName, role, studentID);
+		Map<EntityField, Double> size = studentSize(studentID);
+		Set<String> starred = new HashSet<>();
+		
+		for ( String id : ranked.subList(0, Math.min(RECOMMENDED, ranked.size())) )
+			if ( costumes.fitDistance(id, size) != null ) starred.add(id);
+		
+		ChoiceDialog dialog = ChoiceDialog.single(owner, "Assign a Costume",
+			   query -> ranked.stream().filter(id -> costumes.label(id).toLowerCase().contains(query.toLowerCase().trim()))
+				   .toArray(String[]::new),
+			   id -> (starred.contains(id) ? "\u2605 " : "") + costumes.label(id)
+				   + (starred.contains(id) ? String.format("  \u00B7 about %.1f off", costumes.fitDistance(id, size)) : ""),
+			   id -> {
+				   if ( id == null ) return false;
+				   javax.swing.SwingUtilities.invokeLater(() -> onPick.accept(id));
+				   return true;
+			   });
+		
+		if ( ranked.isEmpty() ) dialog.showEmptyMessage("No free costumes for this dancer");
+		
+		dialog.show();
+		
+	}
+	
+	/** The costume IDs the picker offers, in the order it offers them. */
+	public static List<String> freeCostumesByFit ( String productionName, String role, String studentID ) {
+		
+		CostumesRegistry costumes = EntityMapper.get(CostumesRegistry.class);
+		ProductionEntity production = EntityMapper.get(ProductionsRegistryEntity.class).read(productionName, p -> p, null);
+		if ( production == null ) return List.of();
+		
+		Set<String> theirs = new HashSet<>();
+		for ( String a : production.getCostumeAssignments().forStudent(role, studentID) )
+			theirs.add(production.getCostumeAssignments().getFieldValue(a, Core.Utilities.DataConstants.COSTUME));
+		
+		List<String> free = costumes.getOrderedIDs().stream()
+			   .filter(id -> !theirs.contains(id) && production.costumeClash(id, role, studentID) == null).toList();
+		
+		return costumes.rankByFit(free, studentSize(studentID));
+		
+	}
+	
+	private static Map<EntityField, Double> studentSize ( String studentID ) {
+		
+		try {
+			
+			return CostumesRegistry.measurementsOf(EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID));
+			
+		} catch ( Exception e ) {
+			
+			return Map.of();
+			
+		}
+		
+	}
+	
 }

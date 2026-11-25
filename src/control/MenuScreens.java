@@ -111,6 +111,7 @@ public final class MenuScreens {
 			   button("Student Directory", ButtonStyle.MENU, Icons.SEARCH,
 				   run(() -> Main.Router.showStudentDirectoryView(0, new String[Globals.filters.length]))),
 			   button("Show Center", ButtonStyle.MENU, load(SHOW_DIRECTORY_VIEW, "false", "false")),
+			   button("Costumes", ButtonStyle.MENU, load(COSTUMES_VIEW)),
 			   button("System Settings", ButtonStyle.FEATURED, show(SYSTEM_SETTINGS_VIEW)))
 			   .menu(show(MAIN_MENU)));
 

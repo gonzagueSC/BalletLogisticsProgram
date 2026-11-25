@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -17,12 +18,15 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Chronos;
 import Core.Utilities.EntityField;
 import Entities.ObjectEntities.ProductionEntity;
+import Entities.TopLevelEntities.CostumesRegistry;
 import Entities.TopLevelEntities.LevelsRegistry;
+import Entities.TopLevelEntities.PieceTypesRegistry;
 import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.SchedulesRegistry;
 import Entities.TopLevelEntities.StudiosRegistry;
 import Entities.TopLevelEntities.TeachersRegistry;
 
+import static Core.Utilities.DataConstants.*;
 import static control.Payload.*;
 import static control.ViewConstants.*;
 
@@ -34,7 +38,7 @@ public final class FormDialogs {
 	/** The save itself; values are keyed by field label. An AppWarning's message is shown to the user. */
 	public interface Save { void run ( Map<String, String> values ) throws Exception; }
 
-	private record Field( String label, String placeholder, boolean required ) { }
+	private record Field( String label, String placeholder, boolean required, String[] options ) { }
 
 	/** Says whether a value is already taken. */
 	public interface Check { boolean test ( String value ) throws Exception; }
@@ -47,6 +51,7 @@ public final class FormDialogs {
 		private final String title;
 		private final List<Field> fields = new ArrayList<>();
 		private final List<Unique> uniques = new ArrayList<>();
+		private final Map<String, String> values = new HashMap<>();
 		private Save save;
 		private String failLabel, failMessage;
 		private Payload then;
@@ -56,9 +61,15 @@ public final class FormDialogs {
 		/** A required field; left blank it shows "Enter a <label>." */
 		public Spec field ( String label ) { return field(label, null); }
 
-		public Spec field ( String label, String placeholder ) { fields.add(new Field(label, placeholder, true)); return this; }
+		public Spec field ( String label, String placeholder ) { fields.add(new Field(label, placeholder, true, null)); return this; }
 
-		public Spec optional ( String label, String placeholder ) { fields.add(new Field(label, placeholder, false)); return this; }
+		public Spec optional ( String label, String placeholder ) { fields.add(new Field(label, placeholder, false, null)); return this; }
+		
+		/** A dropdown of options. */
+		public Spec choice ( String label, String... options ) { fields.add(new Field(label, null, true, options)); return this; }
+		
+		/** Fills a field in when the dialog opens. */
+		public Spec value ( String label, String value ) { values.put(label, value); return this; }
 
 		/** Refuses the save when exists says the value is taken. */
 		public Spec unique ( String label, Check exists, String message ) {
@@ -86,7 +97,8 @@ public final class FormDialogs {
 	public static FormDialog build ( Spec spec ) {
 
 		int height = spec.fields.size() > 2 ? Dialog.DEFAULT_HEIGHT : FormDialog.SMALL_HEIGHT;
-		FormDialog dialog = new FormDialog(Main.frame, spec.title, spec.fields.size(), 1, Dialog.DEFAULT_WIDTH, height);
+		int columns = spec.fields.size() > 5 ? 2 : 1;
+		FormDialog dialog = new FormDialog(Main.frame, spec.title, spec.fields.size(), columns, Dialog.DEFAULT_WIDTH, height);
 
 		Map<String, EntityField> inputs = new LinkedHashMap<>();
 
@@ -98,9 +110,14 @@ public final class FormDialogs {
 				inputs.put(field.label(), input);
 				dialog.getForm().addField(input);
 
+				if ( field.options() != null ) dialog.getForm().setOptions(input, field.options());
+				
 				if ( field.placeholder() != null )
 					((TextField) dialog.getForm().getInput(input)).setPlaceholder(field.placeholder());
-
+				
+				if ( spec.values.get(field.label()) != null )
+					dialog.getForm().getInput(input).setValue(spec.values.get(field.label()));
+				
 			}
 
 		} catch ( AppWarning e ) {
@@ -301,4 +318,117 @@ public final class FormDialogs {
 
 	}
 
+	// Costumes
+	
+	/** Asks for the piece type first, since it decides which measurements the costume form shows. */
+	public static void newCostume () {
+		
+		String[] types = EntityMapper.get(PieceTypesRegistry.class).getTypeNames().toArray(String[]::new);
+		
+		Core.ComposedObjects.ChoiceDialog.single(Main.frame, "What kind of piece is it?", types, type -> type, type -> {
+			if ( type == null ) return false;
+			javax.swing.SwingUtilities.invokeLater(() -> costumeForm(type, null));
+			return true;
+		}).show();
+		
+	}
+	
+	public static void editCostume ( String costumeID ) {
+		
+		costumeForm(EntityMapper.get(CostumesRegistry.class).getFieldValue(costumeID, TYPE), costumeID);
+		
+	}
+	
+	/** New costume when editID is null; otherwise edits that costume (its ID and type stay). */
+	private static void costumeForm ( String type, String editID ) {
+		
+		CostumesRegistry costumes = EntityMapper.get(CostumesRegistry.class);
+		EntityField[] measured = EntityMapper.get(PieceTypesRegistry.class).measurementsOf(type);
+		List<EntityField> all = Arrays.asList(MEASUREMENT_FIELDS);
+		
+		Spec spec = form(editID == null ? "New " + type : "Edit " + editID);
+		
+		if ( editID == null )
+			spec.field("ID").value("ID", costumes.suggestID())
+				   .unique("ID", costumes::idTaken, "A costume with that ID already exists.");
+		
+		spec.field("Name").value("Name", editID == null ? null : costumes.getFieldValue(editID, NAME));
+		
+		for ( EntityField field : measured ) {
+			
+			String label = MEASUREMENT_LABELS[all.indexOf(field)];
+			Object current = editID == null ? null : costumes.getFieldValue(editID, field);
+			spec.optional(label, null).value(label, current == null ? null : current.toString());
+			
+		}
+		
+		spec.optional("Notes", null).value("Notes", editID == null ? null : costumes.getFieldValue(editID, NOTES));
+		
+		spec.save(v -> {
+			
+			java.util.Map<EntityField, String> fields = new HashMap<>();
+			fields.put(NAME, v.get("Name"));
+			fields.put(NOTES, v.get("Notes"));
+			
+			for ( EntityField field : measured ) {
+				
+				String value = v.get(MEASUREMENT_LABELS[all.indexOf(field)]);
+				if ( !value.isBlank() ) number(value, "Enter measurements as numbers.");
+				fields.put(field, value);
+				
+			}
+			
+			if ( editID == null ) {
+				
+				fields.put(TYPE, type);
+				costumes.createCostume(v.get("ID"), fields);
+				
+			} else costumes.updateCostume(editID, fields);
+			
+		}).then(load(COSTUMES_VIEW));
+		
+		build(spec);
+		
+	}
+	
+	/** Name first, then which measurements the new type is fitted by. */
+	public static void newPieceType () {
+		
+		PieceTypesRegistry types = EntityMapper.get(PieceTypesRegistry.class);
+		
+		build(form("New Piece Type")
+			   .field("Piece Type Name")
+			   .unique("Piece Type Name", types::checkForType, "A piece type with that name already exists.")
+			   .save(v -> PickerDialogs.pickMany(Main.frame, "Measurements for " + v.get("Piece Type Name"), MEASUREMENT_LABELS,
+				   new String[0], chosen -> AppError.attempt(() -> types.createType(v.get("Piece Type Name"),
+					   Arrays.stream(chosen).map(label -> MEASUREMENT_FIELDS[Arrays.asList(MEASUREMENT_LABELS).indexOf(label)])
+						   .toArray(EntityField[]::new))), null))
+			   .then(load(PIECE_TYPES_VIEW)));
+		
+	}
+	
+	/** The last step of assigning: optional fitting notes, then the assignment (refused if the cast rule is broken). */
+	public static void assignCostume ( String productionName, String role, String studentID, String costumeID, Runnable afterSave ) {
+		
+		build(form("Assign " + costumeID)
+			   .optional("Fitting Notes", null)
+			   .save(v -> production(productionName).assignCostume(role, studentID, costumeID, v.get("Fitting Notes")))
+			   .then(run(afterSave)));
+		
+	}
+	
+	public static void editFitting ( String productionName, String assignmentID, Runnable afterSave ) throws Exception {
+		
+		var assignments = production(productionName).getCostumeAssignments();
+		
+		build(form("Fitting for " + assignments.getFieldValue(assignmentID, COSTUME))
+			   .choice("Status", COSTUME_STATUSES)
+			   .value("Status", assignments.getFieldValue(assignmentID, COSTUME_STATUS))
+			   .optional("Fitting Notes", null)
+			   .value("Fitting Notes", assignments.getFieldValue(assignmentID, NOTES))
+			   .save(v -> assignments.update(assignmentID, v.get("Status"), v.get("Fitting Notes")))
+			   .then(run(afterSave)));
+		
+	}
+	
 }
