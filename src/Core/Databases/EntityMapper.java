@@ -21,7 +21,9 @@ public class EntityMapper {
 		   StudiosRegistry.class,
 		   LevelsRegistry.class,
 		   AdminRolesRegistry.class,
-		   AdminRegistry.class
+		   AdminRegistry.class,
+		   PieceTypesRegistry.class,
+		   CostumesRegistry.class
 	};
 	
 	public Object[] EntitiesList = new Object[EntitiesClasses.length];

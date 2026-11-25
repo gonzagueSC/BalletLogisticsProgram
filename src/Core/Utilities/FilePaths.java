@@ -24,6 +24,7 @@ public class FilePaths {
 	public static final File ClassSchedules = new File(AdminFolder, "active_schedules");
 	public static final File AuditSchedules = new File(AdminFolder, "audit_schedules");
 	public static final File Costumes = new File(AdminFolder, "costumes");
+	public static final File PieceTypes = new File(AdminFolder, "costume_types");
 	public static final File ProductionsFolder = new File(storageFolder, "Productions");
 	public static final File ProductionsFile = new File(ProductionsFolder, "AllProductions");
 	public static final File RegisteredStudents = new File(StudentsFolder, "RegisteredStudents");

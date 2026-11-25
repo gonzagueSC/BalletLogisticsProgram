@@ -1,101 +1,89 @@
 package Entities.ObjectEntities;
 
+import Core.Databases.SimpleRegistry;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
-import Core.Databases.ListRegistry;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.IllegalClassFormatException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static Core.Utilities.DataConstants.*;
 
-public class ProductionCostumesRegistry extends ListRegistry {
-	
-	public static final EntityField[] ENTITY_FIELDS = {NAME, ID, ROLE, CAST};
-	public static final String RegistryName = "Costumes";
-	public static final String format = "COSTUME-%04d";
+/** One production's costume assignments: which costume a student wears for a role, its fitting status and notes. */
+public class ProductionCostumesRegistry extends SimpleRegistry {
 
-	public ProductionCostumesRegistry( File Production) throws AppWarning, IllegalClassFormatException, IOException {
-		
-		File Registry = new File(Production, RegistryName);
-		
-		super(Registry, new EntityField[0], format);
-	
+	public static final EntityField[] ENTITY_FIELDS = { ROLE, STUDENT, COSTUME, COSTUME_STATUS, NOTES };
+	// shortcut: the older "Costumes" file (role names only, never used) is left on disk untouched
+	public static final String RegistryName = "CostumeAssignments";
+	public static final String format = "ASSIGNMENT-%04d";
+
+	public ProductionCostumesRegistry ( File production ) throws AppWarning, IllegalClassFormatException, IOException {
+
+		super(new File(production, RegistryName), ENTITY_FIELDS, format);
+
 	}
-	
-	public void addRole(String role) throws AppWarning, IOException {
-	
-		this.createNewEntry(role);
-	
+
+	public String assign ( String role, String studentID, String costumeID, String notes ) throws AppWarning, IOException {
+
+		Map<EntityField, String> data = new HashMap<>();
+		data.put(ROLE, role);
+		data.put(STUDENT, studentID);
+		data.put(COSTUME, costumeID);
+		data.put(COSTUME_STATUS, ASSIGNED);
+		data.put(NOTES, notes == null || notes.isBlank() ? null : notes);
+
+		return this.createNewEntry(data);
+
 	}
-	
-	public void editRole(String roleName, String newRoleName) throws AppWarning, IOException {
-		
-		if (this.complexEntityData.containsKey(roleName)) {
-			
-			String ID = this.createBuiltListEntry(newRoleName, this.getRawMapForID(roleName));
-			
-			this.deleteRegister(roleName);
-			
+
+	public void update ( String assignmentID, String status, String notes ) throws AppWarning, IOException {
+
+		this.changeRegisterValue(assignmentID, COSTUME_STATUS, status, false);
+		this.changeRegisterValue(assignmentID, NOTES, notes == null || notes.isBlank() ? null : notes, false);
+
+	}
+
+	public void unassign ( String assignmentID ) throws AppWarning, IOException {
+
+		this.deleteRegister(assignmentID);
+
+	}
+
+	/** Assignment IDs matching every given field. */
+	public List<String> find ( Map<EntityField, String> match ) {
+
+		List<String> found = new ArrayList<>();
+
+		for ( String id : getOrderedIDs() ) {
+
+			if ( match.entrySet().stream().allMatch(e -> e.getValue().equals(this.<String>getFieldValue(id, e.getKey()))) )
+				found.add(id);
+
 		}
-		
+
+		return found;
+
 	}
-	
-	public void deleteRole(String roleName) throws AppWarning, IOException {
-		
-		if (this.checkForRegister(ENTRY_NAME, roleName)) {
-			
-			this.deleteRegister(roleName);
-			
-		}
-		
+
+	public List<String> forStudent ( String role, String studentID ) { return find(Map.of(ROLE, role, STUDENT, studentID)); }
+
+	public List<String> forCostume ( String costumeID ) { return find(Map.of(COSTUME, costumeID)); }
+
+	public void renameRole ( String oldRole, String newRole ) throws AppWarning, IOException {
+
+		for ( String id : find(Map.of(ROLE, oldRole)) ) this.changeRegisterValue(id, ROLE, newRole, false);
+
 	}
-	
-	public void addCostume(String roleName, String studentID, String CostumeID, String cast) throws AppWarning, IOException {
-		
-		this.ValidateID(roleName);
-		
-		this.addEntry(roleName, studentID, CostumeID + DELIMITER + cast);
-	
-	}
-	
-	public void removeCostume(String roleName, String studentID) throws AppWarning, IOException {
-	
-		this.ValidateID(roleName);
-		
-		this.removeEntry(roleName, studentID);
-		this.addEntry(roleName, studentID, null);
-	
-	}
-	
-	public void editCostume(String roleName, String studentID, String CostumeID, String cast) throws AppWarning, IOException {
-		
-		this.addCostume(roleName, studentID, CostumeID, cast);
-		
-	}
-	
-	public void removeStudentFromRole(String roleName, String studentID) throws AppWarning, IOException {
-		
-		this.ValidateID(roleName);
-	
-		this.removeEntry(roleName, studentID);
-	
-	}
-	
-	public void addStudentToRole(String roleName, String studentID) throws AppWarning, IOException {
-		
-		this.ValidateID(roleName);
-		
-		this.addEntry(roleName, studentID, null);
-		
-	}
-	
-	public void ValidateID(String ID) throws AppWarning {
-		
-		if (!this.checkForRegister(ENTRY_NAME, ID))
-			throw new AppWarning("Could not find that role");
-	
+
+	public void removeRole ( String role ) throws AppWarning, IOException {
+
+		for ( String id : find(Map.of(ROLE, role)) ) unassign(id);
+
 	}
 
 }

@@ -67,6 +67,8 @@ public abstract class SimpleRegistry extends DBEntity {
 	
 	public synchronized String createNewEntry(String ID) throws AppWarning, IOException {
 		
+		if ( this.complexEntityData.containsKey(ID) ) throw new AppWarning("A record with the ID " + ID + " already exists.");
+		
 		Map<String, String> allFields = new HashMap<>();
 		
 		for ( EntityField field : ENTITY_FIELDS ) {
@@ -194,9 +196,10 @@ public abstract class SimpleRegistry extends DBEntity {
 		if ( field.isNotNull() && newValue == null && field.getDefaultValue() == null)
 			throw new AppWarning("Cannot assign a null value to a field defined as Not Null");
 		
-		String parsedValue = TypeController.checkParseability(newValue, field.getFieldType());
-		
-		if ( parsedValue != null ) {
+		// null clears the field (not-null fields were refused above)
+		String parsedValue = newValue == null ? null : TypeController.checkParseability(newValue, field.getFieldType());
+
+		if ( newValue == null || parsedValue != null ) {
 			
 			this.complexEntityData.get(ID).put(field.getName(), parsedValue);
 			

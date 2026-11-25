@@ -78,6 +78,22 @@ public class DataConstants {
 		   false);
 	public static final EntityField ADMIN_ROLE = new EntityField("admin_role", true, String.class, true);
 	public static final EntityField TYPE = new EntityField("object_type", true, String.class);
+	public static final EntityField NOTES = new EntityField("notes", true, String.class);
+	public static final EntityField MEASUREMENTS = new EntityField("measurements", true, String.class);
+	public static final EntityField STUDENT = new EntityField("student", true, String.class);
+	public static final EntityField COSTUME = new EntityField("costume", true, String.class);
+	public static final EntityField COSTUME_STATUS = new EntityField("costume_status", true, String.class);
+	
+	/** A student's body measurements, in the order the student's measurement screen shows them. */
+	public static final EntityField[] MEASUREMENT_FIELDS = { HEIGHT, GIRTH, WAIST, HIPS, BUST_CHEST, INSEAM,
+		   SLEEVE_LENGTH, NECK, BACK_LENGTH, SHOE_SIZE };
+	public static final String[] MEASUREMENT_LABELS = { "Height", "Girth", "Waist", "Hips", "Bust/Chest", "Inseam",
+		   "Sleeve Length", "Neck", "Back Length", "Shoe Size" };
+	
+	public static final String ASSIGNED = "Assigned";
+	public static final String NEEDS_ALTERATIONS = "Needs alterations";
+	public static final String READY_FOR_SHOW = "Ready for show";
+	public static final String[] COSTUME_STATUSES = { ASSIGNED, NEEDS_ALTERATIONS, READY_FOR_SHOW };
 	
 	public static final EntityField[] Permissions = {};
 	

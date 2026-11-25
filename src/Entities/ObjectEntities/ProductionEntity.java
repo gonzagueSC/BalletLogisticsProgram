@@ -107,7 +107,6 @@ public class ProductionEntity extends JSONObjectEntity {
 		this.rolesEntity.addRole(roleName);
 		this.performancesRegistry.addRoles(roleName);
 		castsRegistry.addRole(roleName);
-		this.costumesRegistry.addRole(roleName);
 		
 	}
 	
@@ -196,7 +195,7 @@ public class ProductionEntity extends JSONObjectEntity {
 		
 		this.rehearsalsEntity.changeRole(oldRole, newRole);
 		
-		this.costumesRegistry.editRole(oldRole, newRole);
+		this.costumesRegistry.renameRole(oldRole, newRole);
 		
 	}
 	
@@ -211,7 +210,7 @@ public class ProductionEntity extends JSONObjectEntity {
 		
 		this.rehearsalsEntity.removeRole(roleName);
 		
-		this.costumesRegistry.deleteRole(roleName);
+		this.costumesRegistry.removeRole(roleName);
 		
 	}
 	
@@ -320,6 +319,53 @@ public class ProductionEntity extends JSONObjectEntity {
 		
 	}
 	
+	public ProductionCostumesRegistry getCostumeAssignments () {
+		
+		return costumesRegistry;
+		
+	}
+	
+	/** Who already wears this costume in a cast the student dances this role in, or null when it is free for them. */
+	public String costumeClash ( String costumeID, String role, String studentID ) {
+		
+		Set<String> mine = new HashSet<>(List.of(getCastsByStudentRole(studentID, role)));
+		
+		for ( String assignment : costumesRegistry.forCostume(costumeID) ) {
+			
+			String other = costumesRegistry.getFieldValue(assignment, STUDENT);
+			String otherRole = costumesRegistry.getFieldValue(assignment, ROLE);
+			
+			if ( other.equals(studentID) ) continue;
+			
+			for ( String cast : getCastsByStudentRole(other, otherRole) ) {
+				
+				if ( mine.contains(cast) )
+					return Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getDisplay(other)
+						   + " (" + otherRole + ", " + cast + ")";
+				
+			}
+			
+		}
+		
+		return null;
+		
+	}
+	
+	/** Gives a student a costume piece for a role, unless someone in one of their casts already wears it. */
+	public String assignCostume ( String role, String studentID, String costumeID, String notes ) throws AppWarning, IOException {
+		
+		for ( String assignment : costumesRegistry.forStudent(role, studentID) )
+			if ( costumeID.equals(costumesRegistry.getFieldValue(assignment, COSTUME)) )
+				throw new AppWarning(costumeID + " is already assigned to this student for " + role + ".");
+		
+		String clash = costumeClash(costumeID, role, studentID);
+		
+		if ( clash != null ) throw new AppWarning(costumeID + " is already worn by " + clash + ".");
+		
+		return costumesRegistry.assign(role, studentID, costumeID, notes);
+		
+	}
+	
 	/** Every student cast in a role, across all casts. */
 	public String[] getStudentsByRole ( String role ) {
 		
@@ -352,6 +398,10 @@ public class ProductionEntity extends JSONObjectEntity {
 			String castID = castsRegistry.getCastID(cast);
 			if ( castID != null ) castsRegistry.uncastStudent(castID, role, studentID);
 		}
+		
+		// out of the role entirely: their costume pieces for it go back to storage
+		if ( getCastsByStudentRole(studentID, role).length == 0 )
+			for ( String assignment : costumesRegistry.forStudent(role, studentID) ) costumesRegistry.unassign(assignment);
 		
 	}
 	
