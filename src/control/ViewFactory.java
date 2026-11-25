@@ -1,523 +1,119 @@
 package control;
 
+import java.util.Arrays;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.Supplier;
+
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
+import Core.Utilities.AppError;
 import SwingCards.*;
-import control.ViewConstants;
+
+import static control.ViewConstants.*;
 
 public class ViewFactory {
 
-    private static final int LOADING_TIME_MS = 100;
+	private static final int LOADING_TIME_MS = 100;
 
-    static LoadingView loadingView = new LoadingView();
-    static MainMenuView mainMenuView;
-    static AdminCreationView adminCreationView;
-    static AdminView adminView;
-    static AttendanceView attendanceView;
-    static CostumeMeasurementsView costumeMeasurementsView;
-    static EnrollmentDetailsView enrollmentDetailsView;
-    static IndividualStudentView individualStudentView;
-    static LogInView logInView;
-    static MedicalConditionsView medicalConditionsView;
-    static StudentCreationView studentCreationView;
-    static StudentProfileView studentProfileView;
-    static StudentRepertoryView studentRepertoryView;
-    static ShowDirectoryView showDirectoryView;
-    static ShowMainView showMainView;
-    static SystemSettingsView systemSettingsView;
-    static LevelManagerView levelManagerView;
-    static StudioManagerView studioManagerView;
-    static AdminManagerView adminManagerView;
-    static TeacherManagerView teacherManagerView;
-    static SchedulesMainView schedulesMainView;
-    static StudentView studentView;
-    static TeacherPanelView teacherPanelView;
-    static AdminAttendanceDataView adminAttendanceView;
+	/** How to build a screen, and how to refresh it; needs = parameters the refresh requires (fewer given: no refresh). */
+	private record Entry<T>( Supplier<T> create, BiConsumer<T, String[]> refresh, int needs ) { }
 
-    public void setUp() {
+	private static <T> Map.Entry<String, Entry<?>> screen ( String name, Supplier<T> create ) {
 
-        Main.Router.setViewToPanel(ViewConstants.LOADING_SCREEN, loadingView);
+		return Map.entry(name, new Entry<>(create, null, 0));
 
-    }
+	}
 
-    public Object getViewFromName(String name) {
+	private static <T> Map.Entry<String, Entry<?>> screen ( String name, Supplier<T> create, int needs,
+	                                                         BiConsumer<T, String[]> refresh ) {
 
-        Object View = switch (name) {
+		return Map.entry(name, new Entry<>(create, refresh, needs));
 
-            case ViewConstants.MAIN_MENU -> mainMenuView;
-            case ViewConstants.ADMIN_CREATION_VIEW -> adminCreationView;
-            case ViewConstants.ADMIN_VIEW -> adminView;
-            case ViewConstants.ATTENDANCE_VIEW -> attendanceView;
-            case ViewConstants.COSTUME_MEASUREMENTS_VIEW -> costumeMeasurementsView;
-            case ViewConstants.ENROLLMENT_DETAILS_VIEW -> enrollmentDetailsView;
-            case ViewConstants.INDIVIDUAL_STUDENT_VIEW -> individualStudentView;
-            case ViewConstants.LOGIN_VIEW -> logInView;
-            case ViewConstants.MEDICAL_CONDITIONS_VIEW -> medicalConditionsView;
-            case ViewConstants.STUDENT_CREATION_VIEW -> studentCreationView;
-            case ViewConstants.STUDENT_PROFILE_VIEW -> studentProfileView;
-            case ViewConstants.STUDENT_DIRECTORY_VIEW -> studentRepertoryView;
-            case ViewConstants.SHOW_DIRECTORY_VIEW -> showDirectoryView;
-            case ViewConstants.SHOW_VIEW -> showMainView;
-            case ViewConstants.SYSTEM_SETTINGS_VIEW -> systemSettingsView;
-            case ViewConstants.LEVEL_MANAGER_VIEW -> levelManagerView;
-            case ViewConstants.STUDIO_MANAGER_VIEW -> studioManagerView;
-            case ViewConstants.ADMIN_MANAGER_VIEW -> adminManagerView;
-            case ViewConstants.TEACHER_MANAGER_VIEW -> teacherManagerView;
-            case ViewConstants.SCHEDULES_VIEW -> schedulesMainView;
-            case ViewConstants.STUDENT_VIEW -> studentView;
-            case ViewConstants.TEACHER_VIEW -> teacherPanelView;
-            case ViewConstants.ADMIN_ATTENDANCE_VIEW -> adminAttendanceView;
-            default -> throw new IllegalArgumentException("Unexpected value: " + name);
+	}
 
-        };
+	// Every screen the router can show: add a screen here and it can be reached by name.
+	private static final Map<String, Entry<?>> SCREENS = Map.ofEntries(
+		   screen(MAIN_MENU, MainMenuView::new),
+		   screen(ADMIN_CREATION_VIEW, AdminCreationView::new),
+		   screen(ADMIN_VIEW, AdminView::new),
+		   screen(SYSTEM_SETTINGS_VIEW, SystemSettingsView::new),
+		   screen(ATTENDANCE_VIEW, AttendanceView::new, 0, ( v, p ) -> v.Update()),
+		   screen(LOGIN_VIEW, LogInView::new, 0, ( v, p ) -> v.Update()),
+		   screen(STUDENT_CREATION_VIEW, StudentCreationView::new, 0, ( v, p ) -> v.Update()),
+		   screen(SCHEDULES_VIEW, SchedulesMainView::new, 0, ( v, p ) -> v.Update()),
+		   screen(LEVEL_MANAGER_VIEW, LevelManagerView::new, 0, ( v, p ) -> v.Update()),
+		   screen(STUDIO_MANAGER_VIEW, StudioManagerView::new, 0, ( v, p ) -> v.Update()),
+		   screen(ADMIN_MANAGER_VIEW, AdminManagerView::new, 0, ( v, p ) -> v.Update()),
+		   screen(TEACHER_MANAGER_VIEW, TeacherManagerView::new, 0, ( v, p ) -> v.Update()),
+		   screen(SHOW_DIRECTORY_VIEW, ShowDirectoryView::new, 0, ( v, p ) -> {
+			   if ( p.length >= 2 ) v.Update(Boolean.parseBoolean(p[0]), Boolean.parseBoolean(p[1]));
+			   else v.Update();
+		   }),
+		   screen(COSTUME_MEASUREMENTS_VIEW, CostumeMeasurementsView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(ENROLLMENT_DETAILS_VIEW, EnrollmentDetailsView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(INDIVIDUAL_STUDENT_VIEW, IndividualStudentView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(MEDICAL_CONDITIONS_VIEW, MedicalConditionsView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(STUDENT_PROFILE_VIEW, StudentProfileView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(SHOW_VIEW, ShowMainView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(STUDENT_VIEW, StudentView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(TEACHER_VIEW, TeacherPanelView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(ADMIN_ATTENDANCE_VIEW, AdminAttendanceDataView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   // params: page, then the filters
+		   screen(STUDENT_DIRECTORY_VIEW, StudentRepertoryView::new, 1,
+			   ( v, p ) -> v.Update(Integer.parseInt(p[0]), Arrays.copyOfRange(p, 1, p.length)))
+	);
 
-        return View;
+	private final Map<String, Object> built = new ConcurrentHashMap<>();
 
-    }
+	public void setUp() {
 
-    public void generateView(String name) {
+		Main.Router.setViewToPanel(LOADING_SCREEN, new LoadingView());
 
-        switch (name) {
+	}
 
-            case ViewConstants.MAIN_MENU:
-                mainMenuView = new MainMenuView();
-                break;
+	/** Builds the screen once, refreshes it if asked (and given enough parameters), then shows it. */
+	@SuppressWarnings("unchecked")
+	public void load ( String name, boolean refresh, String... params ) {
 
-            case ViewConstants.ADMIN_CREATION_VIEW:
-                adminCreationView = new AdminCreationView();
-                break;
+		Entry<Object> entry = (Entry<Object>) SCREENS.get(name);
 
-            case ViewConstants.ADMIN_VIEW:
-                adminView = new AdminView();
-                break;
+		if ( entry == null ) throw new IllegalArgumentException("Unexpected value: " + name);
 
-            case ViewConstants.ATTENDANCE_VIEW:
-                attendanceView = new AttendanceView();
-                break;
+		Timer loadingTimer = new Timer(LOADING_TIME_MS, e -> Main.Router.showLoadingScreen());
+		loadingTimer.setRepeats(false);
+		loadingTimer.start();
 
-            case ViewConstants.COSTUME_MEASUREMENTS_VIEW:
-                costumeMeasurementsView = new CostumeMeasurementsView();
-                break;
+		new Thread(() -> {
 
-            case ViewConstants.ENROLLMENT_DETAILS_VIEW:
-                enrollmentDetailsView = new EnrollmentDetailsView();
-                break;
+			try {
 
-            case ViewConstants.INDIVIDUAL_STUDENT_VIEW:
-                individualStudentView = new IndividualStudentView();
-                break;
+				boolean isNew = !built.containsKey(name);
+				Object view = built.computeIfAbsent(name, n -> entry.create().get());
+				boolean refreshed = refresh && entry.refresh() != null && params.length >= entry.needs();
 
-            case ViewConstants.LOGIN_VIEW:
-                logInView = new LogInView();
-                break;
+				if ( refreshed ) entry.refresh().accept(view, params);
 
-            case ViewConstants.MEDICAL_CONDITIONS_VIEW:
-                medicalConditionsView = new MedicalConditionsView();
-                break;
+				if ( isNew || refresh ) Main.Router.setViewToPanel(name, view);
 
-            case ViewConstants.STUDENT_CREATION_VIEW:
-                studentCreationView = new StudentCreationView();
-                break;
+				SwingUtilities.invokeLater(() -> {
 
-            case ViewConstants.STUDENT_PROFILE_VIEW:
-                studentProfileView = new StudentProfileView();
-                break;
+					loadingTimer.stop();
+					Main.Router.displayView(name);
 
-            case ViewConstants.STUDENT_DIRECTORY_VIEW:
-                studentRepertoryView = new StudentRepertoryView();
-                break;
+				});
 
-            case ViewConstants.SHOW_DIRECTORY_VIEW:
-                showDirectoryView = new ShowDirectoryView();
-                break;
+			} catch ( RuntimeException e ) {
 
-            case ViewConstants.SHOW_VIEW:
-                showMainView = new ShowMainView();
-                break;
+				loadingTimer.stop();
+				AppError.report(e);
 
-            case ViewConstants.SYSTEM_SETTINGS_VIEW:
-                systemSettingsView = new SystemSettingsView();
-                break;
+			}
 
-            case ViewConstants.LEVEL_MANAGER_VIEW:
-                levelManagerView = new LevelManagerView();
-                break;
+		}).start();
 
-            case ViewConstants.STUDIO_MANAGER_VIEW:
-                studioManagerView = new StudioManagerView();
-                break;
-
-            case ViewConstants.ADMIN_MANAGER_VIEW:
-                adminManagerView = new AdminManagerView();
-                break;
-
-            case ViewConstants.TEACHER_MANAGER_VIEW:
-                teacherManagerView = new TeacherManagerView();
-                break;
-
-            case ViewConstants.SCHEDULES_VIEW:
-                schedulesMainView = new SchedulesMainView();
-                break;
-
-            case ViewConstants.STUDENT_VIEW:
-                studentView = new StudentView();
-                break;
-
-            case ViewConstants.TEACHER_VIEW:
-                teacherPanelView = new TeacherPanelView();
-                break;
-
-            case ViewConstants.ADMIN_ATTENDANCE_VIEW:
-                adminAttendanceView = new AdminAttendanceDataView();
-                break;
-
-        }
-
-    }
-
-    public boolean isViewGenerated(String name) {
-
-        if (getViewFromName(name) == null)
-            return false;
-        return true;
-
-    }
-
-    public void LoadView(String name) {
-
-        Timer loadingTimer = new Timer(LOADING_TIME_MS, e -> {
-
-            Main.Router.showLoadingScreen();
-
-        });
-
-        loadingTimer.setRepeats(false);
-
-        loadingTimer.start();
-
-        String viewName = name;
-
-        new Thread(() -> {
-
-            if (!isViewGenerated(name)) {
-
-                generateView(name);
-                Main.Router.setViewToPanel(name, getViewFromName(name));
-
-            }
-
-            javax.swing.SwingUtilities.invokeLater(() -> {
-
-                loadingTimer.stop();
-
-                Main.Router.displayView(name);
-
-            });
-
-        }).start();
-
-    }
-
-    public void loadDynamicView(String name) {
-
-        Timer loadingTimer = new Timer(LOADING_TIME_MS, e -> {
-
-            Main.Router.showLoadingScreen();
-
-        });
-
-        loadingTimer.setRepeats(false);
-
-        loadingTimer.start();
-
-        String viewName = name;
-
-        new Thread(() -> {
-
-            if (!isViewGenerated(name)) {
-
-                generateView(name);
-
-            }
-
-            switch (name) {
-
-                case ViewConstants.ATTENDANCE_VIEW:
-                    attendanceView.Update();
-                    break;
-
-                case ViewConstants.LOGIN_VIEW:
-                    logInView.Update();
-                    break;
-
-                case ViewConstants.LEVEL_MANAGER_VIEW:
-                    levelManagerView.Update();
-                    break;
-
-                case ViewConstants.STUDIO_MANAGER_VIEW:
-                    studioManagerView.Update();
-                    break;
-
-                case ViewConstants.ADMIN_MANAGER_VIEW:
-                    adminManagerView.Update();
-                    break;
-
-                case ViewConstants.TEACHER_MANAGER_VIEW:
-                    teacherManagerView.Update();
-                    break;
-
-                case ViewConstants.SHOW_DIRECTORY_VIEW:
-                    showDirectoryView.Update();
-                    break;
-
-                case ViewConstants.STUDENT_CREATION_VIEW:
-                    studentCreationView.Update();
-                    break;
-
-                case ViewConstants.SCHEDULES_VIEW:
-                    schedulesMainView.Update();
-                    break;
-
-            }
-
-            Main.Router.setViewToPanel(name, getViewFromName(name));
-
-            javax.swing.SwingUtilities.invokeLater(() -> {
-
-                loadingTimer.stop();
-
-                Main.Router.displayView(name);
-
-            });
-
-        }).start();
-
-    }
-
-    public void loadDynamicView(String name, String param1) {
-
-        Timer loadingTimer = new Timer(LOADING_TIME_MS, e -> {
-
-            Main.Router.showLoadingScreen();
-
-        });
-
-        loadingTimer.setRepeats(false);
-
-        loadingTimer.start();
-
-        String viewName = name;
-
-        new Thread(() -> {
-
-            if (!isViewGenerated(name)) {
-
-                generateView(name);
-
-            }
-
-            switch (name) {
-
-                case ViewConstants.ATTENDANCE_VIEW:
-                    attendanceView.Update();
-                    break;
-
-                case ViewConstants.COSTUME_MEASUREMENTS_VIEW:
-                    costumeMeasurementsView.Update(param1);
-                    break;
-
-                case ViewConstants.ENROLLMENT_DETAILS_VIEW:
-                    enrollmentDetailsView.Update(param1);
-                    break;
-
-                case ViewConstants.INDIVIDUAL_STUDENT_VIEW:
-                    individualStudentView.Update(param1);
-                    break;
-
-                case ViewConstants.LOGIN_VIEW:
-                    logInView.Update();
-                    break;
-
-                case ViewConstants.MEDICAL_CONDITIONS_VIEW:
-                    medicalConditionsView.Update(param1);
-                    break;
-
-                case ViewConstants.STUDENT_PROFILE_VIEW:
-                    studentProfileView.Update(param1);
-                    break;
-
-                case ViewConstants.SHOW_VIEW:
-                    showMainView.Update(param1);
-                    break;
-
-                case ViewConstants.LEVEL_MANAGER_VIEW:
-                    levelManagerView.Update();
-                    break;
-
-                case ViewConstants.STUDIO_MANAGER_VIEW:
-                    studioManagerView.Update();
-                    break;
-
-                case ViewConstants.ADMIN_MANAGER_VIEW:
-                    adminManagerView.Update();
-                    break;
-
-                case ViewConstants.TEACHER_MANAGER_VIEW:
-                    teacherManagerView.Update();
-                    break;
-
-                case ViewConstants.SCHEDULES_VIEW:
-                    schedulesMainView.Update();
-                    break;
-
-                case ViewConstants.STUDENT_VIEW:
-                    studentView.Update(param1);
-                    break;
-                case ViewConstants.ADMIN_ATTENDANCE_VIEW:
-                    adminAttendanceView.Update(param1);
-                    break;
-                case ViewConstants.TEACHER_VIEW:
-                    teacherPanelView.Update(param1);
-                    break;
-
-
-            }
-
-            Main.Router.setViewToPanel(name, getViewFromName(name));
-
-            javax.swing.SwingUtilities.invokeLater(() -> {
-
-                loadingTimer.stop();
-
-                Main.Router.displayView(name);
-
-            });
-
-        }).start();
-
-    }
-
-    public void loadDynamicView(String name, String param1, String param2) {
-
-        Timer loadingTimer = new Timer(LOADING_TIME_MS, e -> {
-
-            Main.Router.showLoadingScreen();
-
-        });
-
-        loadingTimer.setRepeats(false);
-
-        loadingTimer.start();
-
-        String viewName = name;
-
-        new Thread(() -> {
-
-            if (!isViewGenerated(name)) {
-
-                generateView(name);
-
-            }
-
-            switch (name) {
-
-                case ViewConstants.SHOW_DIRECTORY_VIEW:
-                    showDirectoryView.Update(Boolean.parseBoolean(param1), Boolean.parseBoolean(param2));
-                    break;
-
-            }
-
-            Main.Router.setViewToPanel(name, getViewFromName(name));
-
-            javax.swing.SwingUtilities.invokeLater(() -> {
-
-                loadingTimer.stop();
-
-                Main.Router.displayView(name);
-
-            });
-
-        }).start();
-
-    }
-
-    public void loadDynamicView(String name, String param1, String param2, String param3) {
-
-        Timer loadingTimer = new Timer(LOADING_TIME_MS, e -> {
-
-            Main.Router.showLoadingScreen();
-
-        });
-
-        loadingTimer.setRepeats(false);
-
-        loadingTimer.start();
-
-        String viewName = name;
-
-        new Thread(() -> {
-
-            if (!isViewGenerated(name)) {
-
-                generateView(name);
-
-            }
-
-            switch (name) {
-
-
-            }
-
-            Main.Router.setViewToPanel(name, getViewFromName(name));
-
-            javax.swing.SwingUtilities.invokeLater(() -> {
-
-                loadingTimer.stop();
-
-                Main.Router.displayView(name);
-
-            });
-
-        }).start();
-
-    }
-
-    public void loadStudentDirectory(int page, String[] filters) {
-
-        Timer loadingTimer = new Timer(LOADING_TIME_MS, e -> {
-
-            Main.Router.showLoadingScreen();
-
-        });
-
-        loadingTimer.start();
-
-        loadingTimer.setRepeats(false);
-
-        new Thread(() -> {
-
-            String viewName = ViewConstants.STUDENT_DIRECTORY_VIEW;
-
-            if (!isViewGenerated(viewName)) {
-
-                generateView(viewName);
-
-            }
-
-            studentRepertoryView.Update(page, filters);
-
-            Main.Router.setViewToPanel(viewName, studentRepertoryView);
-
-            javax.swing.SwingUtilities.invokeLater(() -> {
-
-                loadingTimer.stop();
-
-                Main.Router.displayView(viewName);
-
-            });
-
-        }).start();
-
-    }
+	}
 
 }

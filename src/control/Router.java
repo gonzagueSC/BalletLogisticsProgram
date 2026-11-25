@@ -1,11 +1,12 @@
 package control;
 
 import java.awt.*;
+import java.util.Arrays;
+import java.util.stream.Stream;
 
 import javax.swing.JPanel;
 
 import Core.Swing.UIComponent;
-import control.ViewConstants;
 
 public class Router {
 
@@ -21,40 +22,42 @@ public class Router {
 
 	}
 
+	public void go(Payload payload) {
+
+		switch ( payload ) {
+
+			case Payload.Show show -> showView(show.view());
+			case Payload.Load load -> showDynamicView(load.view(), load.params());
+			case Payload.Run run -> run.action().run();
+
+		}
+
+	}
+
+	/** Lets a component that only takes a Runnable carry a payload. */
+	public static Runnable to(Payload payload) {
+
+		return () -> Main.Router.go(payload);
+
+	}
+
 	public void showView(String viewName) {
-		
-		viewFactory.LoadView(viewName);
+
+		viewFactory.load(viewName, false);
 
 	}
 
-	public void showDynamicView(String viewName) {
-		
-		viewFactory.loadDynamicView(viewName);
+	public void showDynamicView(String viewName, String... params) {
+
+		viewFactory.load(viewName, true, params);
 
 	}
 
-	public void showDynamicView(String viewName, String param1) {
-		
-		viewFactory.loadDynamicView(viewName, param1);
-
-	}
-
-	public void showDynamicView(String viewName, String param1, String param2) {
-		
-		viewFactory.loadDynamicView(viewName, param1, param2);
-
-	}
-
-	public void showDynamicView(String viewName, String param1, String param2, String param3) {
-		
-		viewFactory.loadDynamicView(viewName, param1, param2, param3);
-
-	}
-	
 	public void showStudentDirectoryView(int page, String[] filters) {
-		
-		viewFactory.loadStudentDirectory(page, filters);
-		
+
+		showDynamicView(ViewConstants.STUDENT_DIRECTORY_VIEW,
+			   Stream.concat(Stream.of(String.valueOf(page)), Arrays.stream(filters)).toArray(String[]::new));
+
 	}
 
 	public void displayView(String viewName) {
@@ -70,7 +73,7 @@ public class Router {
 		deckPanel.add(viewName, card);
 
 	}
-	
+
 	public Runnable currentBackAction() {
 
 		for (Component card : deckPanel.getComponents()) {
@@ -89,9 +92,9 @@ public class Router {
 	}
 
 	public void showLoadingScreen() {
-		
+
 		cardLayout.show(deckPanel, ViewConstants.LOADING_SCREEN);
-		
+
 	}
 
 }
