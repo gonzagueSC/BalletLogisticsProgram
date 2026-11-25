@@ -12,7 +12,7 @@ import Core.Swing.Button;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
-import control.DialogGenerator;
+import control.FormDialogs;
 import control.Main;
 import control.ViewConstants;
 
@@ -40,7 +40,7 @@ public class ShowDirectoryView extends Screen {
 		
 		Button addProduction = new Button(body, "Add New Production\u2026", ButtonStyle.ADD);
 		addProduction.setIcon(Icons.PLUS);
-		addProduction.onClick(DialogGenerator::createNewProductionFrame);
+		addProduction.onClick(FormDialogs::newProduction);
 		
 		productions = new ActionList(body, () -> EntityMapper.get(ProductionsRegistryEntity.class).getProductionList(onlyShowUpcoming, onlyShowPast));
 		productions.setDisplayName(ShowDirectoryView::productionName);

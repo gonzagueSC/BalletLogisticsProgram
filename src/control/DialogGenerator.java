@@ -4,41 +4,11 @@ import SwingCards.*;
 
 public class DialogGenerator {
 
-	public static void createNewRoleFrame(String productionName) {
 
-		new NewRoleDialog(Main.frame, productionName);
-
-	}
-
-	public static void createNewProductionFrame() {
-
-		new NewProductionDialog(Main.frame);
-
-	}
 	
-	public static void createNewLevelFrame() {
-
-		new NewLevelDialog(Main.frame);
-
-	}
 	
-	public static void createNewStudioFrame() {
-
-		new NewStudioDialog(Main.frame);
-
-	}
 	
-	public static void createNewTeacherFrame() {
 
-		new NewTeacherDialog(Main.frame);
-
-	}
-
-	public static void createNewCastDialog(String productionName) {
-
-		new NewCastDialog(Main.frame, productionName);
-
-	}
 
 	public static void assignStudentDialog(String productionName, String role, ShowRolesAndCastingRight panel) {
 
@@ -83,17 +53,7 @@ public class DialogGenerator {
 
 	}
 	
-	public static void createRoleSelectionDialog(NewRehearsalDialog parent, String productionName, String[] roles) {
-		
-		new RoleSelectionDialog(parent.getDialog(), productionName, roles, parent::setRoles);
-		
-	}
 	
-	public static void createPauseClassDialog(SchedulesClasses panel, String classString) {
-		
-		new SchedulesClassesPauseDialog(Main.frame, panel, classString);
-		
-	}
 	
 	public static void createCheckInDialog(String studentID, StudentView panel) {
 		
@@ -107,10 +67,5 @@ public class DialogGenerator {
 
 	}
 	
-	public static void createLevelSelectionDialog(NewClassDialog parent, String[] levels) {
-		
-		new LevelSelectionDialog(parent.getDialog(), levels, parent::setLevels);
-		
-	}
 
 }

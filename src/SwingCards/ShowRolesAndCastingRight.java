@@ -14,6 +14,7 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import control.DialogGenerator;
+import control.FormDialogs;
 
 import javax.swing.*;
 import java.util.Arrays;
@@ -58,7 +59,7 @@ public class ShowRolesAndCastingRight extends View {
 	
 	public void Update ( String name, String selectedRole ) {
 		
-		newCast.onClick(() -> DialogGenerator.createNewCastDialog(name));
+		newCast.onClick(() -> FormDialogs.newCast(name));
 		
 		boolean roleSelected = !selectedRole.equals("N/A");
 		

@@ -110,7 +110,7 @@ public final class ManagerScreens {
 		return build(manager("All Levels", LevelsRegistry.class)
 			   .back(show(SYSTEM_SETTINGS_VIEW))
 			   .hint("Higher in the list means a more advanced level.")
-			   .add("Add New Level…", run(DialogGenerator::createNewLevelFrame))
+			   .add("Add New Level…", run(FormDialogs::newLevel))
 			   .movable()
 			   .remove(LevelsRegistry::deleteLevel));
 
@@ -120,7 +120,7 @@ public final class ManagerScreens {
 
 		return build(manager("All Studios", StudiosRegistry.class)
 			   .back(show(SYSTEM_SETTINGS_VIEW))
-			   .add("Add New Studio…", run(DialogGenerator::createNewStudioFrame))
+			   .add("Add New Studio…", run(FormDialogs::newStudio))
 			   .remove(StudiosRegistry::deleteStudio));
 
 	}
@@ -130,7 +130,7 @@ public final class ManagerScreens {
 		return build(manager("All Teachers", TeachersRegistry.class)
 			   .label(TeachersRegistry::getFullName)
 			   .back(show(SYSTEM_SETTINGS_VIEW))
-			   .add("Add New Teacher…", run(DialogGenerator::createNewTeacherFrame))
+			   .add("Add New Teacher…", run(FormDialogs::newTeacher))
 			   .remove(TeachersRegistry::deleteTeacher));
 
 	}

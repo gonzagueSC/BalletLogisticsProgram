@@ -10,7 +10,7 @@ import Core.Swing.Button;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
-import control.DialogGenerator;
+import control.FormDialogs;
 
 public class ShowRolesAndCastingLeft extends View {
 	
@@ -51,7 +51,7 @@ public class ShowRolesAndCastingLeft extends View {
 	
 	public void Update ( String name, String selectedRole ) {
 		
-		newRole.onClick(() -> DialogGenerator.createNewRoleFrame(name));
+		newRole.onClick(() -> FormDialogs.newRole(name));
 		
 		String[] allRoles = EntityMapper.get(ProductionsRegistryEntity.class).read(name, p -> p.getAllRoles().toArray(String[]::new), new String[0]);
 		

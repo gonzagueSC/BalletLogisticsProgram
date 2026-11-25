@@ -15,6 +15,7 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import control.DialogGenerator;
+import control.FormDialogs;
 
 public class SchedulesClasses extends View {
 	
@@ -32,7 +33,7 @@ public class SchedulesClasses extends View {
 		classes.setDisplayName(ID -> schedules.getMapForID(ID).get(DataConstants.NAME) + ": " + schedules.getMapForID(ID).get(DataConstants.DAYS_OF_THE_WEEK));
 		classes.onItemClick(entry -> DialogGenerator.newClassEditor(this, entry));
 		
-		classes.addRowAction("Pause\u2026", ButtonStyle.NEUTRAL, entry -> DialogGenerator.createPauseClassDialog(this, entry));
+		classes.addRowAction("Pause\u2026", ButtonStyle.NEUTRAL, entry -> FormDialogs.pauseClass(entry, this::Update));
 		classes.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ID -> AppError.attempt(() -> schedules.endClass(ID, LocalDate.now())));
 		
 		Button addClasses = new Button(this, "Add Classes\u2026", ButtonStyle.NAVIGATION);
