@@ -16,19 +16,19 @@ public class DialogGenerator {
 
 	}
 	
-	public static void createNewLevelFrame(LevelManagerView panel) {
+	public static void createNewLevelFrame() {
 
 		new NewLevelDialog(Main.frame);
 
 	}
 	
-	public static void createNewStudioFrame(StudioManagerView panel) {
+	public static void createNewStudioFrame() {
 
 		new NewStudioDialog(Main.frame);
 
 	}
 	
-	public static void createNewTeacherFrame(TeacherManagerView panel) {
+	public static void createNewTeacherFrame() {
 
 		new NewTeacherDialog(Main.frame);
 

@@ -44,10 +44,10 @@ public class ViewFactory {
 		   screen(LOGIN_VIEW, LogInView::new, 0, ( v, p ) -> v.Update()),
 		   screen(STUDENT_CREATION_VIEW, StudentCreationView::new, 0, ( v, p ) -> v.Update()),
 		   screen(SCHEDULES_VIEW, SchedulesMainView::new, 0, ( v, p ) -> v.Update()),
-		   screen(LEVEL_MANAGER_VIEW, LevelManagerView::new, 0, ( v, p ) -> v.Update()),
-		   screen(STUDIO_MANAGER_VIEW, StudioManagerView::new, 0, ( v, p ) -> v.Update()),
-		   screen(ADMIN_MANAGER_VIEW, AdminManagerView::new, 0, ( v, p ) -> v.Update()),
-		   screen(TEACHER_MANAGER_VIEW, TeacherManagerView::new, 0, ( v, p ) -> v.Update()),
+		   screen(LEVEL_MANAGER_VIEW, ManagerScreens::levels, 0, ( v, p ) -> v.refresh()),
+		   screen(STUDIO_MANAGER_VIEW, ManagerScreens::studios, 0, ( v, p ) -> v.refresh()),
+		   screen(ADMIN_MANAGER_VIEW, ManagerScreens::admins, 0, ( v, p ) -> v.refresh()),
+		   screen(TEACHER_MANAGER_VIEW, ManagerScreens::teachers, 0, ( v, p ) -> v.refresh()),
 		   screen(SHOW_DIRECTORY_VIEW, ShowDirectoryView::new, 0, ( v, p ) -> {
 			   if ( p.length >= 2 ) v.Update(Boolean.parseBoolean(p[0]), Boolean.parseBoolean(p[1]));
 			   else v.Update();
