@@ -36,10 +36,10 @@ public class ViewFactory {
 
 	// Every screen the router can show: add a screen here and it can be reached by name.
 	private static final Map<String, Entry<?>> SCREENS = Map.ofEntries(
-		   screen(MAIN_MENU, MainMenuView::new),
+		   screen(MAIN_MENU, MenuScreens::mainMenu),
 		   screen(ADMIN_CREATION_VIEW, AdminCreationView::new),
-		   screen(ADMIN_VIEW, AdminView::new),
-		   screen(SYSTEM_SETTINGS_VIEW, SystemSettingsView::new),
+		   screen(ADMIN_VIEW, MenuScreens::adminMenu),
+		   screen(SYSTEM_SETTINGS_VIEW, MenuScreens::settingsMenu),
 		   screen(ATTENDANCE_VIEW, AttendanceView::new, 0, ( v, p ) -> v.Update()),
 		   screen(LOGIN_VIEW, LogInView::new, 0, ( v, p ) -> v.Update()),
 		   screen(STUDENT_CREATION_VIEW, StudentCreationView::new, 0, ( v, p ) -> v.Update()),
