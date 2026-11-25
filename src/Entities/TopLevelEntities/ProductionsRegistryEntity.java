@@ -98,6 +98,7 @@ public class ProductionsRegistryEntity extends SimpleRegistry {
 	public void updateStudentRoles ( String studentID, String productionName, String role, String[] casts ) throws Exception {
 		
 		ProductionEntity production = getProduction(productionName);
+		production.checkCostumesFit(studentID, role, casts); // before removing, so a refusal changes nothing
 		production.removeStudentFromRole(studentID, role, casts);
 		production.addStudentToRole(studentID, role, casts);
 		EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID)

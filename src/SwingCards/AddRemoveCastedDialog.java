@@ -49,7 +49,7 @@ public class AddRemoveCastedDialog extends Dialog {
 			
 			AppError.attempt(() -> {
 				var production = EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName);
-				production.removeStudentFromRole(studentID, role, production.getAllCasts().toArray(String[]::new));
+				production.takeOffRole(studentID, role);
 			});
 			
 			panel.Update(productionName, role);
@@ -74,8 +74,7 @@ public class AddRemoveCastedDialog extends Dialog {
 				
 				AppError.attempt(() -> {
 					var production = EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName);
-					production.removeStudentFromRole(this.studentID, role, production.getAllCasts().toArray(String[]::new));
-					production.addStudentToRole(this.studentID, role, casts);
+					production.setCasts(this.studentID, role, casts);
 				});
 				
 				panel.Update(productionName, role);

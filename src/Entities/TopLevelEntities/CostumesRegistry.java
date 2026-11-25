@@ -127,12 +127,13 @@ public class CostumesRegistry extends SimpleRegistry {
 
 		ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
 
-		for ( String productionName : productions.getAllProductions() ) {
-
-			ProductionCostumesRegistry assignments = productions.getProduction(productionName).getCostumeAssignments();
+		// load them all first, so a production that can't be read stops the delete before anything changes
+		List<ProductionCostumesRegistry> all = new ArrayList<>();
+		for ( String productionName : productions.getAllProductions() )
+			all.add(productions.getProduction(productionName).getCostumeAssignments());
+		
+		for ( ProductionCostumesRegistry assignments : all )
 			for ( String a : assignments.forCostume(costumeID) ) assignments.unassign(a);
-
-		}
 
 		this.deleteRegister(costumeID);
 

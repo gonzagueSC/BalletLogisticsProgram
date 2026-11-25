@@ -328,7 +328,12 @@ public class ProductionEntity extends JSONObjectEntity {
 	/** Who already wears this costume in a cast the student dances this role in, or null when it is free for them. */
 	public String costumeClash ( String costumeID, String role, String studentID ) {
 		
-		Set<String> mine = new HashSet<>(List.of(getCastsByStudentRole(studentID, role)));
+		return clashIn(costumeID, studentID, new HashSet<>(List.of(getCastsByStudentRole(studentID, role))));
+		
+	}
+	
+	/** Who else wears this costume in one of these casts, or null. */
+	private String clashIn ( String costumeID, String studentID, Set<String> mine ) {
 		
 		for ( String assignment : costumesRegistry.forCostume(costumeID) ) {
 			
@@ -387,7 +392,45 @@ public class ProductionEntity extends JSONObjectEntity {
 	
 	public void addStudentToRole ( String studentID, String role, String[] casts ) throws AppWarning, IOException {
 		
+		checkCostumesFit(studentID, role, casts);
+		
 		for ( String cast : casts ) castsRegistry.castStudent(castsRegistry.getCastID(cast), role, studentID);
+		
+	}
+	
+	/** Refuses casts where one of the student's costume pieces for this role is already worn by someone else. */
+	public void checkCostumesFit ( String studentID, String role, String[] casts ) throws AppWarning {
+		
+		Set<String> wanted = new HashSet<>(List.of(casts));
+		
+		for ( String assignment : costumesRegistry.forStudent(role, studentID) ) {
+			
+			String costumeID = costumesRegistry.getFieldValue(assignment, COSTUME);
+			String clash = clashIn(costumeID, studentID, wanted);
+			
+			if ( clash != null )
+				throw new AppWarning(Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class)
+					   .getDisplay(studentID) + " can't be cast there: their costume " + costumeID + " is already worn by "
+					   + clash + ". Unassign it from one of them first.");
+			
+		}
+		
+	}
+	
+	/** Replaces the student's casts for a role, refusing (with nothing changed) if it would double-book a costume. */
+	public void setCasts ( String studentID, String role, String[] casts ) throws AppWarning, IOException {
+		
+		checkCostumesFit(studentID, role, casts);
+		removeStudentFromRole(studentID, role, getAllCasts().toArray(String[]::new));
+		addStudentToRole(studentID, role, casts);
+		
+	}
+	
+	/** Takes the student out of the role in every cast; their costume pieces for it go back to storage. */
+	public void takeOffRole ( String studentID, String role ) throws AppWarning, IOException {
+		
+		removeStudentFromRole(studentID, role, getAllCasts().toArray(String[]::new));
+		for ( String assignment : costumesRegistry.forStudent(role, studentID) ) costumesRegistry.unassign(assignment);
 		
 	}
 	
@@ -398,10 +441,6 @@ public class ProductionEntity extends JSONObjectEntity {
 			String castID = castsRegistry.getCastID(cast);
 			if ( castID != null ) castsRegistry.uncastStudent(castID, role, studentID);
 		}
-		
-		// out of the role entirely: their costume pieces for it go back to storage
-		if ( getCastsByStudentRole(studentID, role).length == 0 )
-			for ( String assignment : costumesRegistry.forStudent(role, studentID) ) costumesRegistry.unassign(assignment);
 		
 	}
 	
