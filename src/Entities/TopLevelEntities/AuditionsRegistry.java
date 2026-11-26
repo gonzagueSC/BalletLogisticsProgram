@@ -119,49 +119,106 @@ public class AuditionsRegistry extends SimpleRegistry {
 
 	}
 
-	/**
-	 * Adds a category, or replaces the one with the same name. bands is "1-3: needs work; 4-7: solid; 8-10: excellent"
-	 * (separated by semicolons or new lines); each band must sit inside 0..max.
-	 */
-	public void putCategory ( String id, String categoryName, String maxText, String bandsText ) throws Exception {
+	/** Adds a category (oldName null) or renames / rescores one, keeping its bands and its place in the rubric. */
+	public void saveCategory ( String id, String oldName, String name, String maxText ) throws Exception {
 
-		mustBeOpen(id);
-		if ( EntityMapper.get(AuditionScoresRegistry.class).hasScores(id) )
-			throw new AppWarning("Scores have been entered, so the rubric is locked to keep everyone on the same scale.");
-		if ( categoryName.isBlank() ) throw new FieldWarning("Category", "Enter a category name.");
-		int max;
-		try {
-			max = Integer.parseInt(maxText.strip());
-		} catch ( NumberFormatException e ) {
-			throw new FieldWarning("Max Score", "Enter the top score as a whole number, like 10.");
-		}
+		mustBeEditable(id);
+		if ( name == null || name.isBlank() ) throw new FieldWarning("Category", "Enter a category name.");
+		int max = whole(maxText, "Max Score", "Enter the top score as a whole number, like 10.");
 		if ( max <= 0 ) throw new FieldWarning("Max Score", "The top score must be above zero.");
 
-		List<Band> bands = new ArrayList<>();
-		for ( String part : bandsText.split("[;\\n]") ) {
-			if ( part.isBlank() ) continue;
-			var m = java.util.regex.Pattern.compile("^\\s*(\\d+)\\s*(?:-|\\u2013|to)\\s*(\\d+)\\s*:\\s*(.+)$").matcher(part);
-			if ( !m.find() ) throw new FieldWarning("Bands", "Write each band like \"1-3: needs work\", separated by semicolons.");
-			int from = Integer.parseInt(m.group(1)), to = Integer.parseInt(m.group(2));
-			if ( from > to || to > max ) throw new FieldWarning("Bands", "\"" + part.strip() + "\" doesn't fit inside 0 to " + max + ".");
-			bands.add(new Band(from, to, m.group(3).strip()));
-		}
-
 		List<Category> rubric = new ArrayList<>(rubric(id));
-		rubric.removeIf(c -> c.name().equalsIgnoreCase(categoryName.strip()));
-		rubric.add(new Category(categoryName.strip(), max, bands));
-		changeRegisterValue(id, RUBRIC, JSON.writeValueAsString(rubric), false);
+		if ( rubric.stream().anyMatch(c -> c.name().equalsIgnoreCase(name.strip()) && !c.name().equals(oldName)) )
+			throw new FieldWarning("Category", "This rubric already has a category with that name.");
+		int at = oldName == null ? -1 : indexOf(rubric, oldName);
+		List<Band> bands = at < 0 ? List.of() : rubric.get(at).bands();
+		int highest = bands.stream().mapToInt(Band::to).max().orElse(0);
+		if ( highest > max ) throw new FieldWarning("Max Score", "A band goes up to " + highest + ". Change that band first.");
+
+		Category saved = new Category(name.strip(), max, bands);
+		if ( at < 0 ) rubric.add(saved);
+		else rubric.set(at, saved);
+		write(id, rubric);
 
 	}
 
 	public void removeCategory ( String id, String categoryName ) throws Exception {
 
+		mustBeEditable(id);
+		List<Category> rubric = new ArrayList<>(rubric(id));
+		rubric.removeIf(c -> c.name().equals(categoryName));
+		write(id, rubric);
+
+	}
+
+	/**
+	 * Adds a band to a category (index -1) or replaces band index: a score range inside 0..max that doesn't overlap
+	 * the category's other bands, and what that range means. Bands stay sorted by score.
+	 */
+	public void saveBand ( String id, String categoryName, int index, String fromText, String toText, String text ) throws Exception {
+
+		mustBeEditable(id);
+		List<Category> rubric = new ArrayList<>(rubric(id));
+		int at = indexOf(rubric, categoryName);
+		Category category = rubric.get(at);
+		int from = whole(fromText, "From", "Enter a whole number.");
+		int to = whole(toText, "To", "Enter a whole number.");
+		if ( from < 0 || from > category.max() ) throw new FieldWarning("From", "Enter a score from 0 to " + category.max() + ".");
+		if ( to < from || to > category.max() ) throw new FieldWarning("To", "Enter a score from " + from + " to " + category.max() + ".");
+		if ( text == null || text.isBlank() ) throw new FieldWarning("Description", "Describe what these scores mean.");
+
+		List<Band> bands = new ArrayList<>(category.bands());
+		if ( index >= 0 ) bands.remove(index);
+		for ( Band b : bands )
+			if ( from <= b.to() && b.from() <= to ) throw new FieldWarning("From", "Overlaps the " + b.from() + "-" + b.to() + " band.");
+		bands.add(new Band(from, to, text.strip()));
+		bands.sort(Comparator.comparingInt(Band::from));
+		rubric.set(at, new Category(category.name(), category.max(), bands));
+		write(id, rubric);
+
+	}
+
+	public void removeBand ( String id, String categoryName, int index ) throws Exception {
+
+		mustBeEditable(id);
+		List<Category> rubric = new ArrayList<>(rubric(id));
+		int at = indexOf(rubric, categoryName);
+		List<Band> bands = new ArrayList<>(rubric.get(at).bands());
+		bands.remove(index);
+		rubric.set(at, new Category(rubric.get(at).name(), rubric.get(at).max(), bands));
+		write(id, rubric);
+
+	}
+
+	/** Open, and no scores yet: once anyone is scored, everyone stays on the same scale. */
+	private void mustBeEditable ( String id ) throws AppWarning {
+
 		mustBeOpen(id);
 		if ( EntityMapper.get(AuditionScoresRegistry.class).hasScores(id) )
 			throw new AppWarning("Scores have been entered, so the rubric is locked to keep everyone on the same scale.");
-		List<Category> rubric = new ArrayList<>(rubric(id));
-		rubric.removeIf(c -> c.name().equals(categoryName));
+
+	}
+
+	private void write ( String id, List<Category> rubric ) throws AppWarning, IOException {
+
 		changeRegisterValue(id, RUBRIC, JSON.writeValueAsString(rubric), false);
+
+	}
+
+	private static int indexOf ( List<Category> rubric, String name ) throws AppWarning {
+
+		for ( int i = 0; i < rubric.size(); i++ ) if ( rubric.get(i).name().equals(name) ) return i;
+		throw new AppWarning("That category is no longer in the rubric.");
+
+	}
+
+	private static int whole ( String text, String field, String message ) throws FieldWarning {
+
+		try {
+			return Integer.parseInt(text == null ? "" : text.strip());
+		} catch ( NumberFormatException e ) {
+			throw new FieldWarning(field, message);
+		}
 
 	}
 

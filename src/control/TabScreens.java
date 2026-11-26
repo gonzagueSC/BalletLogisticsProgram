@@ -421,15 +421,46 @@ public final class TabScreens {
 			   .tab("Rubric", parent -> new ListTab(parent,
 					  id -> id == null ? new String[0] : auditions.rubric(id).stream().map(c -> id + "|" + c.name()).toArray(String[]::new),
 					  key -> {
-						  String id = key.substring(0, key.indexOf('|')), name = key.substring(key.indexOf('|') + 1);
-						  var c = auditions.rubric(id).stream().filter(x -> x.name().equals(name)).findFirst().orElseThrow();
-						  return c.name() + " \u2014 out of " + c.max() + (c.bands().isEmpty() ? "" : " \u00B7 " + c.bands().stream()
-								 .map(b -> b.from() + "-" + b.to() + ": " + b.text()).collect(java.util.stream.Collectors.joining("; ")));
+						  var c = category(key);
+						  return c.name() + " — out of " + c.max() + " · " + c.bands().size() + (c.bands().size() == 1 ? " band" : " bands");
 					  },
-					  ( key, tab ) -> FormDialogs.editCategory(tab.ctx(), key.substring(key.indexOf('|') + 1), tab::refresh),
+					  ( key, tab ) -> Main.Router.go(load(CATEGORY_VIEW, key)),
+					  List.of(new RowAction("Edit…", ButtonStyle.NAVIGATION, null, ( key, tab ) -> FormDialogs.editCategory(tab.ctx(), category(key).name(), tab::refresh)),
+							 new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ( key, tab ) -> AppError.attempt(() -> auditions.removeCategory(tab.ctx(), category(key).name())))),
+					  "Add Category…", tab -> FormDialogs.editCategory(tab.ctx(), null, tab::refresh))));
+
+	}
+
+	/** The category a key "auditionID|category name" points at. */
+	private static Entities.TopLevelEntities.AuditionsRegistry.Category category ( String key ) {
+
+		String id = key.substring(0, key.indexOf('|')), name = key.substring(key.indexOf('|') + 1);
+		return auditionsRegistry().rubric(id).stream().filter(c -> c.name().equals(name)).findFirst().orElseThrow();
+
+	}
+
+	/** The audition ID and band index inside keys "auditionID|category" and "auditionID|category|index". */
+	private static String auditionOf ( String key ) { return key.substring(0, key.indexOf('|')); }
+
+	private static int bandIndex ( String bandKey ) { return Integer.parseInt(bandKey.substring(bandKey.lastIndexOf('|') + 1)); }
+
+	/** One rubric category's bands, lowest scores first. The page's context is "auditionID|category name". */
+	public static Page category () {
+
+		var auditions = auditionsRegistry();
+
+		return build(tabsTitled(key -> key == null ? "Category" : category(key).name() + ", out of " + category(key).max())
+			   .backFor(key -> load(AUDITION_VIEW, key == null ? "" : auditionOf(key)))
+			   .tab("Bands", parent -> new ListTab(parent,
+					  key -> key == null ? new String[0] : java.util.stream.IntStream.range(0, category(key).bands().size()).mapToObj(i -> key + "|" + i).toArray(String[]::new),
+					  band -> {
+						  var b = category(band.substring(0, band.lastIndexOf('|'))).bands().get(bandIndex(band));
+						  return (b.from() == b.to() ? String.valueOf(b.from()) : b.from() + "-" + b.to()) + ": " + b.text();
+					  },
+					  ( band, tab ) -> FormDialogs.editBand(auditionOf(tab.ctx()), category(tab.ctx()).name(), bandIndex(band), tab::refresh),
 					  List.of(new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH,
-							 ( key, tab ) -> AppError.attempt(() -> auditions.removeCategory(tab.ctx(), key.substring(key.indexOf('|') + 1))))),
-					  "Add Category\u2026", tab -> FormDialogs.editCategory(tab.ctx(), null, tab::refresh))));
+							 ( band, tab ) -> AppError.attempt(() -> auditions.removeBand(auditionOf(tab.ctx()), category(tab.ctx()).name(), bandIndex(band))))),
+					  "Add Band…", tab -> FormDialogs.editBand(auditionOf(tab.ctx()), category(tab.ctx()).name(), -1, tab::refresh))));
 
 	}
 

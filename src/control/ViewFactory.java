@@ -54,6 +54,7 @@ public class ViewFactory {
 		   screen(STUDENT_SCHEDULE_VIEW, TabScreens::studentSchedule, 1, TabScreens.Page::refresh),
 		   screen(AUDITIONS_VIEW, TabScreens::auditions, 0, TabScreens.Page::refresh),
 		   screen(AUDITION_VIEW, TabScreens::audition, 1, TabScreens.Page::refresh),
+		   screen(CATEGORY_VIEW, TabScreens::category, 1, TabScreens.Page::refresh),
 		   screen(COMPANY_RANKS_VIEW, ManagerScreens::companyRanks, 0, ( v, p ) -> v.refresh()),
 		   screen(PAST_AUDITIONS_VIEW, MenuScreens::pastAuditions, 1, MenuScreens.Page::refresh),
 		   screen(INBOX_VIEW, MenuScreens::inbox, 1, MenuScreens.Page::refresh),

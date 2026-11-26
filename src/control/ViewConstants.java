@@ -42,4 +42,5 @@ public class ViewConstants {
 	public final static String AUDITION_VIEW = "AUDITION_VIEW";
 	public final static String COMPANY_RANKS_VIEW = "COMPANY_RANKS_VIEW";
 	public final static String PAST_AUDITIONS_VIEW = "PAST_AUDITIONS_VIEW";
+	public final static String CATEGORY_VIEW = "CATEGORY_VIEW";
 }

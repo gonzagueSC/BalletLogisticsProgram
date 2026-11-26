@@ -842,19 +842,28 @@ public final class FormDialogs {
 
 	}
 
-	/** A rubric category; name is null for a new one. */
+	/** A rubric category: its name and top score. name is null for a new one; bands are added from the category's page. */
 	public static void editCategory ( String auditionID, String name, Runnable after ) {
 
 		var existing = name == null ? null : auditions().rubric(auditionID).stream().filter(c -> c.name().equals(name)).findFirst().orElse(null);
 		build(form(name == null ? "Add Category" : "Edit " + name)
 			   .field("Category", "e.g. Technique").value("Category", name)
 			   .field("Max Score", "e.g. 10").value("Max Score", existing == null ? null : String.valueOf(existing.max()))
-			   .optional("Bands", "1-3: needs work; 4-7: solid; 8-10: excellent").value("Bands", existing == null ? null
-					  : existing.bands().stream().map(b -> b.from() + "-" + b.to() + ": " + b.text()).collect(java.util.stream.Collectors.joining("; ")))
-			   .save(v -> {
-				   if ( name != null && !name.equalsIgnoreCase(v.get("Category").strip()) ) auditions().removeCategory(auditionID, name);
-				   auditions().putCategory(auditionID, v.get("Category"), v.get("Max Score"), v.get("Bands"));
-			   })
+			   .save(v -> auditions().saveCategory(auditionID, name, v.get("Category"), v.get("Max Score")))
+			   .then(run(after)));
+
+	}
+
+	/** One band of a category: a score range and what it means. index -1 adds a new one. */
+	public static void editBand ( String auditionID, String category, int index, Runnable after ) {
+
+		var c = auditions().rubric(auditionID).stream().filter(x -> x.name().equals(category)).findFirst().orElseThrow();
+		var band = index < 0 ? null : c.bands().get(index);
+		build(form(index < 0 ? "Add a Band to " + category : "Edit Band")
+			   .field("From", "0 to " + c.max()).value("From", band == null ? null : String.valueOf(band.from()))
+			   .field("To", "0 to " + c.max()).value("To", band == null ? null : String.valueOf(band.to()))
+			   .field("Description", "e.g. Clean, controlled turns").value("Description", band == null ? null : band.text())
+			   .save(v -> auditions().saveBand(auditionID, category, index, v.get("From"), v.get("To"), v.get("Description")))
 			   .then(run(after)));
 
 	}
