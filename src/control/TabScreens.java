@@ -376,7 +376,8 @@ public final class TabScreens {
 					  ( id, tab ) -> Main.Router.go(load(AUDITION_VIEW, id)),
 					  List.of(new RowAction("Publish", ButtonStyle.SUCCESS, Icons.CHECK, ( id, tab ) -> publish(id, tab))),
 					  "New Audition\u2026", tab -> FormDialogs.newAudition(tab::refresh)))
-			   .tab("Rankings", SplitScreens::rankings));
+			   .tab("Rankings", SplitScreens::rankings)
+			   .tab("Placement", SplitScreens::placement));
 
 	}
 

@@ -896,4 +896,28 @@ public final class FormDialogs {
 
 	}
 
+	public static void placementReason ( String scoreRow, String newRank, Runnable after ) {
+
+		build(form("Why place them " + (newRank == null ? "out of the company" : "in " + newRank) + "?")
+			   .field("Reason", "Saved with the decision")
+			   .save(v -> EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class).place(scoreRow, newRank, Session.adminName(), v.get("Reason")))
+			   .then(run(after)));
+
+	}
+
+	public interface Range { void set ( LocalDate from, LocalDate to ); }
+
+	public static void attendanceRange ( String from, String to, Range onSave ) {
+
+		build(form("Attendance Range")
+			   .field("From", "e.g. 09/01/2026").value("From", from)
+			   .field("To", "e.g. 11/30/2026").value("To", to)
+			   .save(v -> {
+				   LocalDate start = Chronos.getStandardizedDate(v.get("From")), end = Chronos.getStandardizedDate(v.get("To"));
+				   if ( end.isBefore(start) ) throw new Core.Utilities.FieldWarning("To", "The end date must be on or after the start date.");
+				   onSave.set(start, end);
+			   }));
+
+	}
+
 }

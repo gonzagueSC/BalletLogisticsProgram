@@ -415,4 +415,92 @@ public final class SplitScreens {
 
 	}
 
+	/** The attendance range the Placement view shows, for this run of the app; the last 90 days until an admin picks one. */
+	private static java.time.LocalDate rangeFrom = java.time.LocalDate.now().minusDays(90), rangeTo = java.time.LocalDate.now();
+
+	/**
+	 * Placement: each student from the picked audition with their place, total, scores, attendance hours and
+	 * compliance over a range, a flag when their score doesn't match their company standing, and a rank to choose.
+	 */
+	public static Split placement ( UIComponent<?> parent ) {
+
+		java.time.format.DateTimeFormatter shortDate = java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy");
+		return build(parent, split()
+			   .items(ctx -> auditions().newestFirst().stream().filter(id -> !scores().ranked(id).isEmpty()).toArray(String[]::new), id -> auditions().label(id))
+			   .rows(( ctx, audition ) -> scores().ranked(audition).toArray(String[]::new), SplitScreens::placementRow)
+			   .rightRows(100, 12)
+			   .rightButton("Attendance Range\u2026", null, false, s -> FormDialogs.attendanceRange(rangeFrom.format(shortDate), rangeTo.format(shortDate), ( from, to ) -> {
+				   rangeFrom = from;
+				   rangeTo = to;
+				   s.refresh();
+			   })));
+
+	}
+
+	private static View placementRow ( View list, String row, Split s ) {
+
+		String studentID = scores().getFieldValue(row, STUDENT);
+		var ranks = EntityMapper.get(Entities.TopLevelEntities.CompanyRanksRegistry.class);
+		String current, flag, attendance;
+		try {
+			current = Entities.TopLevelEntities.AuditionScoresRegistry.rankOf(studentID);
+			flag = scores().flag(row);
+			attendance = TabScreens.trim(Entities.TopLevelEntities.AttendanceRegistry.getHoursOverRange(rangeFrom, rangeTo, studentID)) + " h, "
+				   + Math.round(Entities.TopLevelEntities.AttendanceRegistry.getComplianceScoreOverRange(rangeFrom, rangeTo, studentID)) + "% compliance";
+		} catch ( Exception e ) {
+			AppError.report(e);
+			current = null;
+			flag = null;
+			attendance = "attendance unavailable";
+		}
+
+		View card = card(list, new int[]{ 1, 1 }, new int[]{ 3, 2 });
+		Label name = new Label(card, scores().place(row) + ". " + EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID) + " \u2014 "
+			   + TabScreens.trim(scores().total(row)) + " / " + auditions().maxTotal(s.selected()), TextRole.HEADING);
+		name.setAlignment(SwingConstants.LEFT);
+		name.setColor(ButtonStyle.MENU.foreground());
+		Label details = new Label(card, breakdown(row) + " \u00B7 " + attendance + (flag == null ? "" : " \u00B7 \u2691 " + flag), TextRole.BODY);
+		details.setAlignment(SwingConstants.LEFT);
+		details.setColor(ButtonStyle.MENU.foreground());
+
+		String[] options = java.util.stream.Stream.concat(java.util.stream.Stream.of(NO_RANK), ranks.names().stream()).toArray(String[]::new);
+		DropdownMenu rank = new DropdownMenu(card, options);
+		rank.setSelected(current == null ? NO_RANK : current);
+		rank.onChange(() -> choosePlacement(row, NO_RANK.equals(rank.getSelected()) ? null : rank.getSelected(), s));
+
+		place(card, name, 1, 1);
+		place(card, rank, 2, 1);
+		try {
+			card.add(details, 1, 2, 2, 1);
+		} catch ( AppWarning e ) {
+			AppError.log(e);
+		}
+		return card;
+
+	}
+
+	private static final String NO_RANK = "No rank";
+
+	/** Places at once when it follows the scores; otherwise says who it puts out of order and asks for a written reason. */
+	private static void choosePlacement ( String row, String newRank, Split s ) {
+
+		java.util.List<String> inverted;
+		try {
+			inverted = scores().inversions(row, newRank);
+		} catch ( Exception e ) {
+			AppError.report(e);
+			s.refresh();
+			return;
+		}
+		if ( inverted.isEmpty() ) {
+			AppError.attempt(() -> scores().place(row, newRank, Session.adminName(), null));
+			s.refresh();
+			return;
+		}
+		Core.ComposedObjects.Alert.confirm(Main.frame, "This placement goes against the scores", String.join("; ", inverted) + ". You can still place them, with a reason.",
+			   "Write Reason\u2026", false, () -> FormDialogs.placementReason(row, newRank, s::refresh)).show();
+		s.refresh(); // shows the current rank again until the reason is saved
+
+	}
+
 }
