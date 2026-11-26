@@ -1,6 +1,5 @@
 package control;
 
-import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
@@ -50,10 +49,7 @@ public class ViewFactory {
 		   screen(TEACHER_MANAGER_VIEW, ManagerScreens::teachers, 0, ( v, p ) -> v.refresh()),
 		   screen(COSTUMES_VIEW, ManagerScreens::costumes, 0, ( v, p ) -> v.refresh()),
 		   screen(PIECE_TYPES_VIEW, ManagerScreens::pieceTypes, 0, ( v, p ) -> v.refresh()),
-		   screen(SHOW_DIRECTORY_VIEW, ShowDirectoryView::new, 0, ( v, p ) -> {
-			   if ( p.length >= 2 ) v.Update(Boolean.parseBoolean(p[0]), Boolean.parseBoolean(p[1]));
-			   else v.Update();
-		   }),
+		   screen(SHOW_DIRECTORY_VIEW, TabScreens::productions, 0, TabScreens.Page::refresh),
 		   screen(COSTUME_MEASUREMENTS_VIEW, FormScreens::costumeMeasurements, 1, FormScreens.Page::refresh),
 		   screen(ENROLLMENT_DETAILS_VIEW, FormScreens::enrollmentDetails, 1, FormScreens.Page::refresh),
 		   screen(INDIVIDUAL_STUDENT_VIEW, MenuScreens::student, 1, MenuScreens.Page::refresh),
@@ -64,8 +60,7 @@ public class ViewFactory {
 		   screen(TEACHER_VIEW, TeacherPanelView::new, 1, ( v, p ) -> v.Update(p[0])),
 		   screen(ADMIN_ATTENDANCE_VIEW, AdminAttendanceDataView::new, 1, ( v, p ) -> v.Update(p[0])),
 		   // params: page, then the filters
-		   screen(STUDENT_DIRECTORY_VIEW, StudentRepertoryView::new, 1,
-			   ( v, p ) -> v.Update(Integer.parseInt(p[0]), Arrays.copyOfRange(p, 1, p.length)))
+		   screen(STUDENT_DIRECTORY_VIEW, MenuScreens::studentDirectory, 1, MenuScreens.Page::refresh)
 	);
 
 	private final Map<String, Object> built = new ConcurrentHashMap<>();

@@ -47,12 +47,22 @@ public final class TabScreens {
 		private final Function<String, String> title;
 		private final List<TabDef> tabs = new ArrayList<>();
 		private Payload back;
+		private String asideText;
+		private ButtonStyle asideStyle;
+		private Icons asideIcon;
+		private Runnable aside;
 
 		private Spec ( Function<String, String> title ) { this.title = title; }
 
 		public Spec back ( Payload back ) { this.back = back; return this; }
 
 		public Spec tab ( String name, Function<UIComponent<?>, Tab> create ) { tabs.add(new TabDef(name, create)); return this; }
+
+		/** A button beside the tab bar (like Add New Production). */
+		public Spec aside ( String text, ButtonStyle style, Icons icon, Runnable action ) {
+			this.asideText = text; this.asideStyle = style; this.asideIcon = icon; this.aside = action;
+			return this;
+		}
 
 	}
 
@@ -78,7 +88,7 @@ public final class TabScreens {
 			this.built = new Tab[spec.tabs.size()];
 			if ( spec.back != null ) setBackButton(() -> Main.Router.go(spec.back));
 
-			body = createBody(new int[]{ 3, 2 }, new int[]{ 1, 6 });
+			body = spec.aside == null ? createBody(new int[]{ 3, 2 }, new int[]{ 1, 6 }) : createBody(new int[]{ 3, 1, 2 }, new int[]{ 1, 5 });
 			body.setPadding(0, 2);
 			bar = new TabBar(body, spec.tabs.stream().map(TabDef::name).toArray(String[]::new), index -> {
 				current = index;
@@ -87,6 +97,12 @@ public final class TabScreens {
 
 			try {
 				body.add(bar, 1, 1);
+				if ( spec.aside != null ) {
+					Button aside = new Button(body, spec.asideText, spec.asideStyle);
+					if ( spec.asideIcon != null ) aside.setIcon(spec.asideIcon);
+					aside.onClick(spec.aside);
+					body.add(aside, 3, 1);
+				}
 			} catch ( AppWarning e ) {
 				AppError.log(e);
 			}
@@ -110,7 +126,7 @@ public final class TabScreens {
 			built[current].refresh(ctx);
 
 			try {
-				body.add(built[current].view(), 1, 2, 2, 1);
+				body.add(built[current].view(), 1, 2, spec.aside == null ? 2 : 3, 1);
 			} catch ( AppWarning e ) {
 				AppError.log(e);
 			}
@@ -166,6 +182,20 @@ public final class TabScreens {
 
 		@Override
 		public void refresh ( String ctx ) { refresh(); }
+
+	}
+
+	/** A plain clickable list, refreshed each time its tab is shown. */
+	public static Tab list ( UIComponent<?> parent, Supplier<String[]> rows, Function<String, String> display, Consumer<String> onClick ) {
+
+		ActionList list = new ActionList(parent, rows);
+		list.setDisplayName(display);
+		list.onItemClick(onClick);
+
+		return new Tab() {
+			public UIComponent<?> view () { return list; }
+			public void refresh ( String ctx ) { list.refresh(); }
+		};
 
 	}
 
@@ -229,6 +259,22 @@ public final class TabScreens {
 					  List.of(new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ( row, tab ) -> AppError.attempt(() -> productions.removeRehearsal(row)))),
 					  "Add Rehearsal…", tab -> ScheduleDialogs.newRehearsal(tab::refresh)))
 			   .tab("General", TabScreens::calendar));
+
+	}
+
+	/** Every production, filtered by tab; a row opens the production. */
+	public static Page productions () {
+
+		ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
+		Function<String, String> name = row -> row.substring(0, row.length() - 11); // rows end in " MM/dd/yyyy"
+		Consumer<String> open = row -> Main.Router.showDynamicView(SHOW_VIEW, name.apply(row));
+
+		return build(tabs("All Productions")
+			   .back(show(ADMIN_VIEW))
+			   .aside("Add New Production\u2026", ButtonStyle.ADD, Icons.PLUS, FormDialogs::newProduction)
+			   .tab("All", parent -> list(parent, () -> productions.getProductionList(false, false), name, open))
+			   .tab("Upcoming", parent -> list(parent, () -> productions.getProductionList(true, false), name, open))
+			   .tab("Past", parent -> list(parent, () -> productions.getProductionList(false, true), name, open)));
 
 	}
 

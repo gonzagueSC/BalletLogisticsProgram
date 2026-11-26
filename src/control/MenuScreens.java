@@ -4,6 +4,7 @@ import java.util.List;
 
 import Core.ComposedObjects.MenuGrid;
 import Core.ComposedObjects.Screen;
+import Core.Swing.Button;
 import Core.Swing.Label;
 import Core.Swing.View;
 import Core.Utilities.Theme.TextRole;
@@ -42,6 +43,13 @@ public final class MenuScreens {
 		private Payload back, menu;
 		private Item corner, left;
 		private String heading;
+		private String[] items;
+		private java.util.function.Function<String, Item> itemButton;
+		private int page = -1;
+		private Payload previous, next;
+		private Item tool;
+		private String toolLabel;
+		private Item[] toggles = new Item[0];
 
 		private Spec ( String title, Item[] buttons ) {
 
@@ -62,6 +70,17 @@ public final class MenuScreens {
 
 		/** A button at the header's left, in place of back or menu. */
 		public Spec left ( Item left ) { this.left = left; return this; }
+
+		/**
+		 * A long list shown a page at a time: one button per item, made by button. With paging, the grid
+		 * shows page (from 0) of them and previous/next buttons underneath.
+		 */
+		public Spec items ( String[] items, java.util.function.Function<String, Item> button ) { this.items = items; this.itemButton = button; return this; }
+
+		public Spec paging ( int page, Payload previous, Payload next ) { this.page = page; this.previous = previous; this.next = next; return this; }
+
+		/** A row above the grid: an action button, a label, then toggle buttons (their style shows which is on). */
+		public Spec toolbar ( Item tool, String label, Item... toggles ) { this.tool = tool; this.toolLabel = label; this.toggles = toggles; return this; }
 
 		/** A line above the grid (the student's name). */
 		public Spec heading ( String heading ) { this.heading = heading; return this; }
@@ -103,6 +122,11 @@ public final class MenuScreens {
 
 	private static void fill ( Screen screen, Spec spec ) {
 
+		if ( spec.items != null ) {
+			fillPaged(screen, spec);
+			return;
+		}
+
 		screen.setTitle(spec.title);
 		if ( spec.back != null ) screen.setBackButton(Router.to(spec.back));
 		if ( spec.menu != null ) screen.setMenuButton(Router.to(spec.menu));
@@ -135,6 +159,82 @@ public final class MenuScreens {
 
 	}
 
+	/** The paged layout: toolbar, a page of item buttons, previous/next. */
+	private static void fillPaged ( Screen screen, Spec spec ) {
+
+		screen.setTitle(spec.title);
+		if ( spec.back != null ) screen.setBackButton(Router.to(spec.back));
+
+		int perPage = spec.columns * spec.rows, page = Math.max(0, spec.page);
+		View body = new View(screen, new int[]{ 1 }, new int[]{ 3, 16, 2 });
+		body.setPadding(0, 2);
+
+		int[] toolWeights = new int[3 + spec.toggles.length];
+		java.util.Arrays.fill(toolWeights, 3);
+		toolWeights[0] = 2;
+		toolWeights[2] = 2;
+		View toolbar = new View(body, toolWeights, new int[]{ 1 });
+		toolbar.setPadding(0, 1);
+
+		View grid = new View(body, ones(spec.columns), ones(spec.rows));
+		grid.setPadding(0, 2);
+
+		View navigation = new View(body, new int[]{ 1, 6, 1 }, new int[]{ 1 });
+		navigation.setPadding(0, 0);
+
+		try {
+
+			if ( spec.tool != null ) toolbar.add(itemButton(toolbar, spec.tool), 1, 1);
+			if ( spec.toolLabel != null ) toolbar.add(new Label(toolbar, spec.toolLabel, TextRole.BODY), 3, 1);
+			for ( int i = 0; i < spec.toggles.length; i++ ) toolbar.add(itemButton(toolbar, spec.toggles[i]), 4 + i, 1);
+
+			Button previous = new Button(navigation, "", ButtonStyle.CONFIRM);
+			previous.setIconOnly(Icons.BACK, "Previous Page");
+			previous.setVisible(page > 0);
+			if ( spec.previous != null ) previous.onClick(Router.to(spec.previous));
+			Button next = new Button(navigation, "", ButtonStyle.CONFIRM);
+			next.setIconOnly(Icons.NEXT, "Next Page");
+			next.setVisible(spec.items.length > perPage * (page + 1));
+			if ( spec.next != null ) next.onClick(Router.to(spec.next));
+			navigation.add(previous, 1, 1);
+			navigation.add(next, 3, 1);
+
+			for ( int i = perPage * page; i < perPage * (page + 1) && i < spec.items.length; i++ ) {
+				int slot = i - perPage * page;
+				grid.add(itemButton(grid, spec.itemButton.apply(spec.items[i])), slot % spec.columns + 1, slot / spec.columns + 1);
+			}
+
+			body.add(toolbar, 1, 1);
+			body.add(grid, 1, 2);
+			body.add(navigation, 1, 3);
+
+		} catch ( AppWarning e ) {
+
+			AppError.log(e);
+
+		}
+
+		screen.setBody(body);
+
+	}
+
+	private static Button itemButton ( View parent, Item item ) {
+
+		Button button = new Button(parent, item.text(), item.style());
+		if ( item.icon() != null ) button.setIcon(item.icon());
+		button.onClick(Router.to(item.payload()));
+		return button;
+
+	}
+
+	private static int[] ones ( int length ) {
+
+		int[] weights = new int[length];
+		java.util.Arrays.fill(weights, 1);
+		return weights;
+
+	}
+
 	// The menus. A new one is a spec here plus a line in ViewFactory.
 
 	public static Screen mainMenu () {
@@ -154,7 +254,7 @@ public final class MenuScreens {
 			   button("Add Students", ButtonStyle.MENU, Icons.PLUS, load(STUDENT_CREATION_VIEW)),
 			   button("Student Directory", ButtonStyle.MENU, Icons.SEARCH,
 				   run(() -> Main.Router.showStudentDirectoryView(0, new String[Globals.filters.length]))),
-			   button("Show Center", ButtonStyle.MENU, load(SHOW_DIRECTORY_VIEW, "false", "false")),
+			   button("Show Center", ButtonStyle.MENU, load(SHOW_DIRECTORY_VIEW)),
 			   button("Costumes", ButtonStyle.MENU, load(COSTUMES_VIEW)),
 			   button("System Settings", ButtonStyle.FEATURED, show(SYSTEM_SETTINGS_VIEW)))
 			   .menu(show(MAIN_MENU)));
@@ -226,6 +326,42 @@ public final class MenuScreens {
 				   PromptsService.SuccessPrompt("Checked out.");
 			   }))
 			   : button("Check In", ButtonStyle.SUCCESS, Icons.CHECK, run(() -> PickerDialogs.checkIn(studentID, reopen)));
+
+	}
+
+	/** Slots in the directory's filters array that hold sort choices, and their button names. */
+	private static final int[] SORTS = { 2, 3, 7, 5 };
+	private static final String[] SORT_NAMES = { "First Name", "Last Name", "Age", "Date Joined" };
+
+	/** Every student as a button, 15 to a page, with Filter… and the sort choices on top. Params: page, then the filters. */
+	public static Page studentDirectory () {
+
+		return page(p -> {
+
+			String[] filters = p.length > 1 ? java.util.Arrays.copyOfRange(p, 1, p.length) : new String[Globals.filters.length];
+			String[] students = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getRows(filters);
+			int lastPage = Math.max(0, (students.length - 1) / 15);
+			int page = Math.min(p.length > 0 ? Integer.parseInt(p[0]) : 0, lastPage);
+
+			Item[] sorts = new Item[SORTS.length];
+			for ( int i = 0; i < SORTS.length; i++ ) {
+				int slot = SORTS[i];
+				sorts[i] = button(SORT_NAMES[i], filters[slot] == null ? ButtonStyle.CONFIRM : ButtonStyle.FEATURED, run(() -> {
+					for ( int other : SORTS ) if ( other != slot ) filters[other] = null;
+					filters[slot] = "Yes".equals(filters[slot]) ? null : "Yes";
+					Main.Router.showStudentDirectoryView(page, filters);
+				}));
+			}
+
+			return menu("Student Directory")
+				   .back(show(ADMIN_VIEW))
+				   .grid(3, 5)
+				   .toolbar(button("Filter\u2026", ButtonStyle.CONFIRM, Icons.FILTER, run(() -> FormDialogs.filters(filters))), "Sort By:", sorts)
+				   .items(students, student -> button(Core.Utilities.FieldRules.fullName(student), ButtonStyle.MENU, load(INDIVIDUAL_STUDENT_VIEW, student)))
+				   .paging(page, run(() -> Main.Router.showStudentDirectoryView(page - 1, filters)),
+						  run(() -> Main.Router.showStudentDirectoryView(page + 1, filters)));
+
+		});
 
 	}
 
