@@ -374,8 +374,30 @@ public final class TabScreens {
 					  id -> auditions.label(id) + " \u00B7 " + (auditions.isPublished(id) ? "published"
 							 : scores.forAudition(id).stream().filter(scores::isComplete).count() + " of " + scores.forAudition(id).size() + " scored"),
 					  ( id, tab ) -> Main.Router.go(load(AUDITION_VIEW, id)),
-					  List.of(),
-					  "New Audition\u2026", tab -> FormDialogs.newAudition(tab::refresh))));
+					  List.of(new RowAction("Publish", ButtonStyle.SUCCESS, Icons.CHECK, ( id, tab ) -> publish(id, tab))),
+					  "New Audition\u2026", tab -> FormDialogs.newAudition(tab::refresh)))
+			   .tab("Rankings", SplitScreens::rankings));
+
+	}
+
+	/** Shows the results to students after a confirm; it can't be taken back. */
+	private static void publish ( String id, ListTab tab ) {
+
+		var auditions = auditionsRegistry();
+		if ( auditions.isPublished(id) ) {
+			Core.ComposedObjects.Prompt.info(tab, "These results are already published.");
+			return;
+		}
+		int students = scoresRegistry().forAudition(id).size();
+		Core.ComposedObjects.Alert.confirm(Main.frame, "Publish " + auditions.label(id) + "?",
+			   students + (students == 1 ? " student" : " students") + " will see their own results and get an inbox message. This can't be taken back.",
+			   "Publish", false, () -> {
+				   AppError.attempt(() -> {
+					   int told = auditions.publish(id, Session.adminName());
+					   PromptsService.SuccessPrompt("Results published. " + told + (told == 1 ? " student was" : " students were") + " told.");
+				   });
+				   tab.refresh();
+			   }).show();
 
 	}
 

@@ -346,4 +346,73 @@ public final class SplitScreens {
 
 	}
 
+	// ---- auditions ----
+
+	private static Entities.TopLevelEntities.AuditionsRegistry auditions () { return EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class); }
+
+	private static Entities.TopLevelEntities.AuditionScoresRegistry scores () { return EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class); }
+
+	/** Auditions with scores on the left; their full ranked results on the right (admins only: judge names show). */
+	public static Split rankings ( UIComponent<?> parent ) {
+
+		return build(parent, split()
+			   .items(ctx -> auditions().newestFirst().stream().filter(id -> !scores().ranked(id).isEmpty()).toArray(String[]::new), id -> auditions().label(id))
+			   .rows(( ctx, audition ) -> scores().ranked(audition).toArray(String[]::new), SplitScreens::rankingRow)
+			   .rightRows(90, 12)
+			   .hint(audition -> audition == null ? "Pick an audition to see everyone's results."
+					  : auditions().isPublished(audition) ? "Published: students can see their own results." : "Not published: students can't see these yet."));
+
+	}
+
+	private static View rankingRow ( View list, String row, Split s ) {
+
+		View card = card(list, new int[]{ 1 }, new int[]{ 3, 2 });
+		Button name = new Button(card, scores().place(row) + ". " + EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores().getFieldValue(row, STUDENT))
+			   + " \u2014 " + TabScreens.trim(scores().total(row)) + " / " + auditions().maxTotal(s.selected()), ButtonStyle.ADD);
+		name.setAlignment(SwingConstants.LEFT);
+		name.setTextRole(TextRole.HEADING);
+		name.setRaised(false);
+		name.onClick(() -> showResult(row, true));
+		Label breakdown = new Label(card, breakdown(row), TextRole.BODY);
+		breakdown.setAlignment(SwingConstants.RIGHT);
+		breakdown.setColor(ButtonStyle.MENU.foreground());
+		place(card, name, 1, 1);
+		place(card, breakdown, 1, 2);
+		return card;
+
+	}
+
+	/** "Technique 9 · Artistry 7.5 · Musicality 4" */
+	static String breakdown ( String row ) {
+
+		var scores = scores().scores(row);
+		return auditions().rubric(scores().getFieldValue(row, AUDITION)).stream()
+			   .map(c -> c.name() + " " + (scores.containsKey(c.name()) ? TabScreens.trim(scores.get(c.name())) : "\u2013"))
+			   .collect(java.util.stream.Collectors.joining(" \u00B7 "));
+
+	}
+
+	/**
+	 * One student's result: total, each category with its band, and each judge's comment. Admins see judges by
+	 * name; students see "Judge A", "Judge B"… (lettered by the judges' order, so a letter is always the same judge).
+	 */
+	public static void showResult ( String row, boolean judgeNames ) {
+
+		String audition = scores().getFieldValue(row, AUDITION);
+		var scores = scores().scores(row);
+		var comments = scores().comments(row);
+		java.util.LinkedHashMap<String, String> details = new java.util.LinkedHashMap<>();
+		details.put("Total", TabScreens.trim(scores().total(row)) + " out of " + auditions().maxTotal(audition));
+		for ( var c : auditions().rubric(audition) ) {
+			Double score = scores.get(c.name());
+			var band = score == null ? null : c.bandFor(score);
+			details.put(c.name(), (score == null ? "\u2013" : TabScreens.trim(score)) + " out of " + c.max() + (band == null ? "" : " \u2014 " + band.text()));
+		}
+		List<String> judges = auditions().judges(audition);
+		for ( int i = 0; i < judges.size(); i++ )
+			if ( comments.containsKey(judges.get(i)) ) details.put(judgeNames ? judges.get(i) : "Judge " + (char) ('A' + i), comments.get(judges.get(i)));
+		new Core.ComposedObjects.DetailsDialog(Main.frame, auditions().label(audition), details).show();
+
+	}
+
 }
