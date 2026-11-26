@@ -162,8 +162,10 @@ public class Screen extends View {
 
 	}
 
+	/** Shows a body, replacing the one shown before. */
 	public void setBody ( View body ) {
 
+		if ( this.body != null && this.body != body ) bodyCard.remove(this.body);
 		this.body = body;
 
 		try {

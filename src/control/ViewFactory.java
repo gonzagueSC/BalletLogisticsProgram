@@ -37,12 +37,12 @@ public class ViewFactory {
 	// Every screen the router can show: add a screen here and it can be reached by name.
 	private static final Map<String, Entry<?>> SCREENS = Map.ofEntries(
 		   screen(MAIN_MENU, MenuScreens::mainMenu),
-		   screen(ADMIN_CREATION_VIEW, AdminCreationView::new),
+		   screen(ADMIN_CREATION_VIEW, FormScreens::newAdmin, 0, FormScreens.Page::refresh),
 		   screen(ADMIN_VIEW, MenuScreens::adminMenu),
 		   screen(SYSTEM_SETTINGS_VIEW, MenuScreens::settingsMenu),
 		   screen(ATTENDANCE_VIEW, AttendanceView::new, 0, ( v, p ) -> v.Update()),
-		   screen(LOGIN_VIEW, LogInView::new, 0, ( v, p ) -> v.Update()),
-		   screen(STUDENT_CREATION_VIEW, StudentCreationView::new, 0, ( v, p ) -> v.Update()),
+		   screen(LOGIN_VIEW, FormScreens::logIn, 0, FormScreens.Page::refresh),
+		   screen(STUDENT_CREATION_VIEW, FormScreens::newStudent, 0, FormScreens.Page::refresh),
 		   screen(SCHEDULES_VIEW, SchedulesMainView::new, 0, ( v, p ) -> v.Update()),
 		   screen(LEVEL_MANAGER_VIEW, ManagerScreens::levels, 0, ( v, p ) -> v.refresh()),
 		   screen(STUDIO_MANAGER_VIEW, ManagerScreens::studios, 0, ( v, p ) -> v.refresh()),
@@ -54,11 +54,11 @@ public class ViewFactory {
 			   if ( p.length >= 2 ) v.Update(Boolean.parseBoolean(p[0]), Boolean.parseBoolean(p[1]));
 			   else v.Update();
 		   }),
-		   screen(COSTUME_MEASUREMENTS_VIEW, CostumeMeasurementsView::new, 1, ( v, p ) -> v.Update(p[0])),
-		   screen(ENROLLMENT_DETAILS_VIEW, EnrollmentDetailsView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(COSTUME_MEASUREMENTS_VIEW, FormScreens::costumeMeasurements, 1, FormScreens.Page::refresh),
+		   screen(ENROLLMENT_DETAILS_VIEW, FormScreens::enrollmentDetails, 1, FormScreens.Page::refresh),
 		   screen(INDIVIDUAL_STUDENT_VIEW, IndividualStudentView::new, 1, ( v, p ) -> v.Update(p[0])),
-		   screen(MEDICAL_CONDITIONS_VIEW, MedicalConditionsView::new, 1, ( v, p ) -> v.Update(p[0])),
-		   screen(STUDENT_PROFILE_VIEW, StudentProfileView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(MEDICAL_CONDITIONS_VIEW, FormScreens::medicalConditions, 1, FormScreens.Page::refresh),
+		   screen(STUDENT_PROFILE_VIEW, FormScreens::studentProfile, 1, FormScreens.Page::refresh),
 		   screen(SHOW_VIEW, ShowMainView::new, 1, ( v, p ) -> v.Update(p[0])),
 		   screen(STUDENT_VIEW, StudentView::new, 1, ( v, p ) -> v.Update(p[0])),
 		   screen(TEACHER_VIEW, TeacherPanelView::new, 1, ( v, p ) -> v.Update(p[0])),

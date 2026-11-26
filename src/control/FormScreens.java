@@ -1,0 +1,307 @@
+package control;
+
+import java.util.Map;
+import java.util.function.Function;
+
+import Core.ComposedObjects.Form;
+import Core.ComposedObjects.Screen;
+import Core.Databases.EntityMapper;
+import Core.Swing.Icons;
+import Core.Utilities.AppError;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Chronos;
+import Core.Utilities.DataConstants;
+import Core.Utilities.EntityField;
+import Core.Utilities.Globals;
+import Core.Utilities.InputValidator;
+import Core.Utilities.Theme.ButtonStyle;
+import Entities.TopLevelEntities.AdminRegistry;
+import Entities.TopLevelEntities.LevelsRegistry;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import SwingCards.FieldRules;
+
+import static Core.Utilities.SwingConstants.FORM_MAX_AUTO_COLUMNS;
+import static control.FormDialogs.form;
+import static control.Payload.*;
+import static control.ViewConstants.*;
+
+/** Full-page forms. They take the same Spec as FormDialogs, plus a header (back, menu, corner button). */
+public final class FormScreens {
+
+	private FormScreens () { }
+
+	/** A full-page form. refresh(params) rebuilds it from a fresh spec, so it always shows current values. */
+	public static final class Page extends Screen {
+
+		private final Function<String[], FormDialogs.Spec> spec;
+		private String[] params = new String[0];
+
+		private Page ( String title, Function<String[], FormDialogs.Spec> spec ) {
+
+			super(null, title);
+			this.spec = spec;
+			refresh();
+
+		}
+
+		public void refresh ( String... params ) {
+
+			this.params = params;
+			FormDialogs.Spec s = spec.apply(params);
+
+			// leaving or saving rebuilds the form, so nothing typed (a password, a half-filled student) stays behind
+			if ( s.back != null ) setBackButton(() -> { refresh(this.params); Main.Router.go(s.back); });
+			if ( s.menu != null ) setMenuButton(() -> { refresh(this.params); Main.Router.go(s.menu); });
+			if ( s.corner != null ) setRightButton(s.cornerText, ButtonStyle.NAVIGATION, s.corner);
+
+			try {
+
+				int count = s.fields.size();
+				Form form = new Form(this, "", count, count <= 3 ? 1 : FORM_MAX_AUTO_COLUMNS);
+				Map<String, EntityField> inputs = FormDialogs.fill(form, s);
+				form.onSubmit(entered -> { if ( FormDialogs.save(s, form, inputs, entered) ) refresh(this.params); });
+				setBody(form);
+
+			} catch ( AppWarning e ) {
+
+				AppError.log(e);
+
+			}
+
+		}
+
+	}
+
+	public static Page build ( String title, Function<String[], FormDialogs.Spec> spec ) {
+
+		return new Page(title, spec);
+
+	}
+
+	// ---- variants ----
+
+	public static Page logIn () {
+
+		return build("Log In", p -> form("Log In")
+			   .menu(show(MAIN_MENU))
+			   .noRequiredMarks().button("Log In", Icons.NEXT)
+			   .optional("Username", null).optional("Password", null)
+			   .save(v -> {
+				   if ( !EntityMapper.get(AdminRegistry.class).isValidAdmin(v.get("Username").strip(), v.get("Password")) )
+					   throw new AppWarning("The username or password is incorrect.");
+			   })
+			   .then(show(ADMIN_VIEW)));
+
+	}
+
+	public static Page newAdmin () {
+
+		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+
+		return build("New Admin", p -> form("New Admin")
+			   .back(load(ADMIN_MANAGER_VIEW))
+			   .noRequiredMarks().button("Create Account", Icons.USER)
+			   .field("Username").field("Password")
+			   .unique("Username", name -> admins.checkForAdmin(name.strip()), "An admin with that username already exists.")
+			   .save(v -> {
+				   if ( v.get("Username").strip().contains(" ") ) throw new AppWarning("Usernames can’t contain spaces.");
+				   admins.createAdmin(v.get("Username").strip(), v.get("Password"));
+			   })
+			   .then(show(SYSTEM_SETTINGS_VIEW)));
+
+	}
+
+	public static Page newStudent () {
+
+		return build("New Student", p -> form("New Student")
+			   .back(show(ADMIN_VIEW))
+			   .button("Save", Icons.CHECK)
+			   .field("First Name").field("Last Name")
+			   .choice("Level", levelNames())
+			   .field("Email").field("Phone No.")
+			   .optional("Medical Conditions", null)
+			   .field("Date Of Birth")
+			   .choice("Gender", "Female", "Male", "Other")
+			   .save(v -> {
+				   if ( v.get("Level").isBlank() ) throw new AppWarning("Add a level in System Settings before adding students.");
+				   if ( v.get("First Name").strip().contains(" ") || v.get("Last Name").strip().contains(" ") )
+					   throw new AppWarning("First and last names can’t contain spaces.");
+				   check(() -> InputValidator.isValidEmail(v.get("Email")), "Enter an email address like name@example.com.");
+				   check(() -> InputValidator.isValidPhoneNumber(v.get("Phone No.")), "Enter a US or Mexican phone number, like 801-555-1234, or N/A.");
+				   String birthDate = Chronos.getStandardizedDate(v.get("Date Of Birth")).toString();
+				   String name = v.get("First Name").strip() + " " + v.get("Last Name").strip();
+
+				   StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+				   if ( students.findID(name, birthDate) != null ) throw new AppWarning("This student is already registered.");
+
+				   Map<EntityField, String> student = new java.util.HashMap<>();
+				   student.put(DataConstants.FIRST_NAME, v.get("First Name").strip());
+				   student.put(DataConstants.LAST_NAME, v.get("Last Name").strip());
+				   student.put(DataConstants.LEVEL, v.get("Level"));
+				   student.put(DataConstants.EMAIL, v.get("Email"));
+				   student.put(DataConstants.PHONE_NUMBER, v.get("Phone No."));
+				   student.put(DataConstants.MEDICAL_CONDITIONS, v.get("Medical Conditions").isBlank() ? "none" : v.get("Medical Conditions"));
+				   student.put(DataConstants.DATE_OF_BIRTH, birthDate);
+				   student.put(DataConstants.GENDER, v.get("Gender"));
+				   students.addStudent(student);
+				   PromptsService.SuccessPrompt("Student added to the directory.");
+			   })
+			   .then(show(ADMIN_VIEW)));
+
+	}
+
+	public static Page studentProfile () {
+
+		return build("Student Profile", p -> {
+
+			FormDialogs.Spec spec = form("Student Profile").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
+			Student s = Student.of(p);
+			if ( s == null ) return spec;
+
+			return spec
+				   .field("First Name").value("First Name", s.get(0))
+				   .field("Last Name").value("Last Name", s.get(1))
+				   .field("Email").value("Email", s.get(3))
+				   .field("Date Of Birth").value("Date Of Birth", s.get(6))
+				   .field("Gender").value("Gender", s.get(7))
+				   .optional("Address", null).value("Address", s.get(9))
+				   .save(v -> {
+					   if ( v.get("First Name").strip().contains(" ") || v.get("Last Name").strip().contains(" ") )
+						   throw new AppWarning("First and last names can’t contain spaces.");
+					   Chronos.getStandardizedDate(v.get("Date Of Birth"));
+					   s.info[0] = v.get("First Name").strip();
+					   s.info[1] = v.get("Last Name").strip();
+					   s.info[3] = v.get("Email");
+					   s.info[6] = v.get("Date Of Birth");
+					   s.info[7] = v.get("Gender").strip();
+					   s.info[9] = v.get("Address").isBlank() ? "-1" : v.get("Address").strip();
+					   s.save();
+					   String[] key = p[0].split(" ");
+					   Main.Router.showDynamicView(INDIVIDUAL_STUDENT_VIEW, s.info[0] + " " + s.info[1] + " " + key[2] + " " + key[3]);
+				   });
+
+		});
+
+	}
+
+	public static Page enrollmentDetails () {
+
+		return build("Enrollment Details", p -> {
+
+			FormDialogs.Spec spec = form("Enrollment Details").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
+			Student s = Student.of(p);
+			if ( s == null ) return spec;
+
+			return spec
+				   .field("Date Joined").value("Date Joined", s.get(8))
+				   .field("Activity Status").value("Activity Status", s.get(10))
+				   .optional("Tuition Plan", null).value("Tuition Plan", s.get(11))
+				   .field("Account Balance").value("Account Balance", s.get(12))
+				   .choice("Level", levelNames()).value("Level", s.get(2))
+				   .save(v -> {
+					   if ( v.get("Level").isBlank() ) throw new AppWarning("Add a level in System Settings before adding students.");
+					   Chronos.getStandardizedDate(v.get("Date Joined"));
+					   check(() -> Double.parseDouble(v.get("Account Balance")), "Enter the balance as a number, like 120.50.");
+					   s.info[2] = v.get("Level");
+					   s.info[8] = v.get("Date Joined");
+					   s.info[10] = v.get("Activity Status");
+					   s.info[11] = v.get("Tuition Plan").isBlank() ? "-1" : v.get("Tuition Plan");
+					   s.info[12] = v.get("Account Balance");
+					   s.save();
+				   })
+				   .then(show(INDIVIDUAL_STUDENT_VIEW));
+
+		});
+
+	}
+
+	public static Page medicalConditions () {
+
+		return build("Medical Conditions", p -> {
+
+			FormDialogs.Spec spec = form("Medical Conditions").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
+			Student s = Student.of(p);
+			if ( s == null ) return spec;
+
+			return spec
+				   .field("Medical Conditions").value("Medical Conditions", s.get(5))
+				   .save(v -> { s.info[5] = v.get("Medical Conditions"); s.save(); })
+				   .then(show(INDIVIDUAL_STUDENT_VIEW));
+
+		});
+
+	}
+
+	public static Page costumeMeasurements () {
+
+		return build("Costume Measurements", p -> {
+
+			FormDialogs.Spec spec = form("Costume Measurements").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
+			Student s = Student.of(p);
+			if ( s == null ) return spec;
+
+			for ( int i = FIRST_MEASUREMENT; i <= LAST_MEASUREMENT; i++ )
+				spec.optional(Globals.StudentInfo[i], null).value(Globals.StudentInfo[i], s.get(i));
+
+			return spec
+				   .corner("Mark as Current", () -> AppError.attempt(() -> {
+					   EntityMapper.get(StudentsRegistryEntity.class).getStudent(s.full, s.birth).markMeasurementsCurrent();
+					   PromptsService.SuccessPrompt("Measurements marked as current.");
+				   }))
+				   .save(v -> {
+					   for ( int i = FIRST_MEASUREMENT; i <= LAST_MEASUREMENT; i++ ) {
+						   String value = v.get(Globals.StudentInfo[i]).strip();
+						   if ( !value.isEmpty() ) check(() -> Double.parseDouble(value), "Enter measurements as numbers.");
+						   s.info[i] = value.isEmpty() ? "-1" : value;
+					   }
+					   s.save();
+				   })
+				   .then(show(INDIVIDUAL_STUDENT_VIEW));
+
+		});
+
+	}
+
+	// ---- helpers ----
+
+	/** Where the costume measurements sit in a student's info array (Height to Shoe Size). */
+	private static final int FIRST_MEASUREMENT = 13, LAST_MEASUREMENT = 22;
+
+	/** A student's info array, read when the page opens and written back on save. */
+	private record Student( String full, String birth, String[] info ) {
+
+		static Student of ( String[] params ) {
+
+			if ( params.length == 0 || params[0] == null ) return null;
+			String full = FieldRules.fullName(params[0]), birth = FieldRules.birthDate(params[0]);
+			return new Student(full, birth, EntityMapper.get(StudentsRegistryEntity.class).getInfo(full, birth));
+
+		}
+
+		/** A slot's value, with the old "-1" (not set) shown as blank. */
+		String get ( int slot ) { return "-1".equals(info[slot]) ? "" : info[slot]; }
+
+		void save () { EntityMapper.get(StudentsRegistryEntity.class).saveInfo(full, birth, info); }
+
+	}
+
+	private interface Attempt { void run () throws Exception; }
+
+	/** Runs a check that throws on bad input, turning any failure into a message for the user. */
+	private static void check ( Attempt attempt, String message ) throws AppWarning {
+
+		try {
+			attempt.run();
+		} catch ( Exception e ) {
+			throw new AppWarning(message);
+		}
+
+	}
+
+	private static String[] levelNames () {
+
+		return EntityMapper.get(LevelsRegistry.class).getAllLevelNames().toArray(String[]::new);
+
+	}
+
+}

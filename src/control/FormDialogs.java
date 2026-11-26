@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import Core.ComposedObjects.Alert;
+import Core.ComposedObjects.Form;
 import Core.ComposedObjects.FormDialog;
 import Core.ComposedObjects.Prompt;
 import Core.Databases.EntityMapper;
@@ -41,23 +42,29 @@ public final class FormDialogs {
 	/** The save itself; values are keyed by field label. An AppWarning's message is shown to the user. */
 	public interface Save { void run ( Map<String, String> values ) throws Exception; }
 
-	private record Field( String label, String placeholder, boolean required, String[] options ) { }
+	record Field( String label, String placeholder, boolean required, String[] options ) { }
 
 	/** Says whether a value is already taken. */
 	public interface Check { boolean test ( String value ) throws Exception; }
 	
 	private record Unique( String label, Check exists, String message ) { }
 
-	/** Everything a form dialog can vary; unset parts are left out. */
+	/** Everything a form can vary, as a dialog here or as a page in FormScreens; unset parts are left out. */
 	public static final class Spec {
 
-		private final String title;
-		private final List<Field> fields = new ArrayList<>();
+		final String title;
+		final List<Field> fields = new ArrayList<>();
 		private final List<Unique> uniques = new ArrayList<>();
 		private final Map<String, String> values = new HashMap<>();
 		private Save save;
 		private String failLabel, failMessage;
 		private Payload then;
+		String buttonText;
+		Core.Swing.Icons buttonIcon;
+		boolean requiredMarks = true;
+		Payload back, menu;
+		String cornerText;
+		Runnable corner;
 
 		private Spec ( String title ) { this.title = title; }
 
@@ -89,6 +96,20 @@ public final class FormDialogs {
 
 		public Spec then ( Payload then ) { this.then = then; return this; }
 
+		/** The save button's text and icon. */
+		public Spec button ( String text, Core.Swing.Icons icon ) { this.buttonText = text; this.buttonIcon = icon; return this; }
+
+		/** Hides the required-field marks (for short forms like logging in). */
+		public Spec noRequiredMarks () { this.requiredMarks = false; return this; }
+
+		/** Pages only: the header's back button, or its menu button. */
+		public Spec back ( Payload back ) { this.back = back; return this; }
+
+		public Spec menu ( Payload menu ) { this.menu = menu; return this; }
+
+		/** Pages only: a button in the header's right corner. */
+		public Spec corner ( String text, Runnable action ) { this.cornerText = text; this.corner = action; return this; }
+
 	}
 
 	public static Spec form ( String title ) {
@@ -103,7 +124,21 @@ public final class FormDialogs {
 		int columns = spec.fields.size() > 5 ? 2 : 1;
 		FormDialog dialog = new FormDialog(Main.frame, spec.title, spec.fields.size(), columns, Dialog.DEFAULT_WIDTH, height);
 
+		Map<String, EntityField> inputs = fill(dialog.getForm(), spec);
+		dialog.onSave(entered -> save(spec, dialog.getForm(), inputs, entered));
+		dialog.show();
+
+		return dialog;
+
+	}
+
+	/** Adds the spec's fields to an empty form, keyed by label. */
+	static Map<String, EntityField> fill ( Form form, Spec spec ) {
+
 		Map<String, EntityField> inputs = new LinkedHashMap<>();
+		form.setRequireFields(spec.requiredMarks);
+		if ( spec.buttonText != null ) form.changeSaveButtonText(spec.buttonText);
+		if ( spec.buttonIcon != null ) form.changeSaveButtonIcon(spec.buttonIcon);
 
 		try {
 
@@ -111,16 +146,13 @@ public final class FormDialogs {
 
 				EntityField input = new EntityField(field.label(), String.class);
 				inputs.put(field.label(), input);
-				dialog.getForm().addField(input);
+				if ( field.options() != null ) form.setOptions(input, field.options());
+				form.addField(input);
 
-				if ( field.options() != null ) dialog.getForm().setOptions(input, field.options());
-				
-				if ( field.placeholder() != null )
-					((TextField) dialog.getForm().getInput(input)).setPlaceholder(field.placeholder());
-				
-				if ( spec.values.get(field.label()) != null )
-					dialog.getForm().getInput(input).setValue(spec.values.get(field.label()));
-				
+				if ( field.placeholder() != null && form.getInput(input) instanceof TextField text ) text.setPlaceholder(field.placeholder());
+				if ( form.getInput(input) instanceof Core.Swing.PasswordBox password ) password.onEnter(form::submit);
+				if ( spec.values.get(field.label()) != null ) form.getInput(input).setValue(spec.values.get(field.label()));
+
 			}
 
 		} catch ( AppWarning e ) {
@@ -129,14 +161,12 @@ public final class FormDialogs {
 
 		}
 
-		dialog.onSave(entered -> save(spec, dialog, inputs, entered));
-		dialog.show();
-
-		return dialog;
+		return inputs;
 
 	}
 
-	private static boolean save ( Spec spec, FormDialog dialog, Map<String, EntityField> inputs, Map<EntityField, String> entered ) {
+	/** Checks required fields and duplicates, saves, then goes where the spec says. False keeps the form open. */
+	static boolean save ( Spec spec, Form form, Map<String, EntityField> inputs, Map<EntityField, String> entered ) {
 
 		Map<String, String> values = new HashMap<>();
 		inputs.forEach(( label, input ) -> values.put(label, entered.get(input)));
@@ -145,7 +175,7 @@ public final class FormDialogs {
 
 			if ( field.required() && values.get(field.label()).isBlank() ) {
 
-				dialog.getForm().showError(inputs.get(field.label()), "Enter a " + field.label().toLowerCase() + ".");
+				form.showError(inputs.get(field.label()), "Enter a " + field.label().toLowerCase() + ".");
 				return false;
 
 			}
@@ -158,7 +188,7 @@ public final class FormDialogs {
 
 				if ( unique.exists().test(values.get(unique.label())) ) {
 
-					dialog.getForm().showError(inputs.get(unique.label()), unique.message());
+					form.showError(inputs.get(unique.label()), unique.message());
 					return false;
 
 				}
@@ -169,14 +199,17 @@ public final class FormDialogs {
 
 		} catch ( Exception e ) {
 
+			for ( EntityField input : inputs.values() )
+				if ( form.getInput(input) instanceof Core.Swing.PasswordBox password ) password.setValue(""); // never leave a refused password typed in
+
 			if ( spec.failMessage != null && spec.failLabel != null )
-				dialog.getForm().showError(inputs.get(spec.failLabel), spec.failMessage);
-			else if ( spec.failMessage != null ) Prompt.error(dialog.getForm(), spec.failMessage);
-			else if ( e instanceof AppWarning ) Prompt.error(dialog.getForm(), e.getMessage());
+				form.showError(inputs.get(spec.failLabel), spec.failMessage);
+			else if ( spec.failMessage != null ) Prompt.error(form, spec.failMessage);
+			else if ( e instanceof AppWarning ) Prompt.error(form, e.getMessage());
 			else {
 
 				AppError.log(e);
-				Prompt.error(dialog.getForm(), "Something went wrong while saving. Try again.");
+				Prompt.error(form, "Something went wrong while saving. Try again.");
 
 			}
 
