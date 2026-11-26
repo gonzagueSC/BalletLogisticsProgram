@@ -418,19 +418,32 @@ public class ProductionEntity extends JSONObjectEntity {
 	}
 	
 	/** Replaces the student's casts for a role, refusing (with nothing changed) if it would double-book a costume. */
-	public void setCasts ( String studentID, String role, String[] casts ) throws AppWarning, IOException {
+	public void setCasts ( String studentID, String role, String[] casts ) throws Exception {
 		
 		checkCostumesFit(studentID, role, casts);
+		String[] before = getCastsByStudentRole(studentID, role);
 		removeStudentFromRole(studentID, role, getAllCasts().toArray(String[]::new));
 		addStudentToRole(studentID, role, casts);
+		logCastChange(studentID, role, before, getCastsByStudentRole(studentID, role));
 		
 	}
 	
 	/** Takes the student out of the role in every cast; their costume pieces for it go back to storage. */
-	public void takeOffRole ( String studentID, String role ) throws AppWarning, IOException {
+	public void takeOffRole ( String studentID, String role ) throws Exception {
 		
+		String[] before = getCastsByStudentRole(studentID, role);
 		removeStudentFromRole(studentID, role, getAllCasts().toArray(String[]::new));
 		for ( String assignment : costumesRegistry.forStudent(role, studentID) ) costumesRegistry.unassign(assignment);
+		logCastChange(studentID, role, before, new String[0]);
+		
+	}
+	
+	/** Writes the switch or removal on the student's log, which the Teacher Panel shows. */
+	private void logCastChange ( String studentID, String role, String[] before, String[] after ) throws Exception {
+		
+		String line = StudentEntity.castChangeLog(role, before, after);
+		if ( line != null )
+			Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent(studentID).addLog(line);
 		
 	}
 	

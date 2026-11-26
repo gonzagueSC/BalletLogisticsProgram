@@ -30,6 +30,8 @@ public class StudentEntity extends JSONObjectEntity {
 		   " to %s";
 	public static final String ChangeLevelFormat = LEVELCHANGE + " %s" + DELIMITER + " Moved to %s";
 	public static final String CastingFormat = CASTING + " %s: Casted as %s in casts: %s";
+	public static final String CastSwitchFormat = CASTING + " %s: %s: Switched from %s to %s";
+	public static final String CastRemovalFormat = CASTING + " %s: %s: Removed from %s";
 	public static final String TeachersNoteFormat = ADMINNOTE + " %s: %s - %s";
 	
 	public static final String ACTIVE = "ACTIVE";
@@ -201,6 +203,22 @@ public class StudentEntity extends JSONObjectEntity {
 	}
 	
 	
+	
+	/** The log line for a change in a student's casts for a role; null when the casts are the same. */
+	public static String castChangeLog ( String role, String[] before, String[] after ) {
+		
+		if ( Set.of(before).equals(Set.of(after)) ) return null;
+		if ( before.length == 0 ) return String.format(CastingFormat, LocalDate.now(), role, String.join(", ", after));
+		if ( after.length == 0 ) return String.format(CastRemovalFormat, LocalDate.now(), role, castList(before));
+		return String.format(CastSwitchFormat, LocalDate.now(), role, castList(before), castList(after));
+		
+	}
+	
+	private static String castList ( String[] casts ) {
+		
+		return (casts.length == 1 ? "Cast: " : "Casts: ") + String.join(", ", casts);
+		
+	}
 	
 	@SuppressWarnings("unused")
 	public void addTeachersNote ( String teacher, String Note ) throws IOException, AppWarning {
