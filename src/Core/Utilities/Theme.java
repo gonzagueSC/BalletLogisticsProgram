@@ -40,6 +40,11 @@ public final class Theme {
 		ROSE("Rose", "#8C3B5A", "#FFF4F8", "#FF8FAB", "#F7C6D9", "#FBE3EC", "#FFF0F5", "#2B0A17"),
 		OCEAN("Ocean", "#0F4C5C", "#ECFBFD", "#3BC4D1", "#A7E1E6", "#D8F3F5", "#E8FBFF", "#062A33"),
 		FOREST("Forest", "#2F4F3A", "#F4FAEE", "#8BC34A", "#C5E1A5", "#E8F5E9", "#F1F8E9", "#13261A"),
+		// dark neutral, light neutral, accent (clickables only), mid-tone, soft tint; then text on each
+		GLACIER("Glacier", "#1B2A41", "#DCEBF2", "#F4E04D", "#7F9BB5", "#EEF5F8", "#DCEBF2", "#1B2A41"),
+		LAGOON("Lagoon", "#0B3B3C", "#F5EEDC", "#F28C3A", "#82B5AC", "#FBF7EE", "#F5EEDC", "#0B3B3C"),
+		ORCHID("Orchid", "#1F2230", "#F4EEE1", "#E38BC0", "#9C8FA8", "#FAF6EE", "#F4EEE1", "#1F2230"),
+		SAFFRON("Saffron", "#163F4D", "#FAF6EC", "#F2B33D", "#8FB2BE", "#FDFBF5", "#FAF6EC", "#163F4D"),
 		PORCELAIN("Porcelain (light)", "#EFE8EE", "#FFFFFF", "#9A8CF7", "#D9CCE6", "#EADCF0", "#2E1F2A", "#1A1A1A");
 
 		public final String displayName;
