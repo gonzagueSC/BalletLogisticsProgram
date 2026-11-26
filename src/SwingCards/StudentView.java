@@ -12,7 +12,6 @@ import Core.ComposedObjects.Screen;
 import Core.Swing.Button;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
-import control.DialogGenerator;
 import control.Main;
 import control.ViewConstants;
 
@@ -78,7 +77,7 @@ public class StudentView extends Screen {
 			
 		} else {
 			
-			checkInOut.onClick(() -> DialogGenerator.createCheckInDialog(this.studentID, this));
+			checkInOut.onClick(() -> control.PickerDialogs.checkIn(this.studentID, () -> Update(this.studentID)));
 			
 		}
 		

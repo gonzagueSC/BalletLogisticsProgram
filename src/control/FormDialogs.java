@@ -91,7 +91,7 @@ public final class FormDialogs {
 
 		public Spec save ( Save save ) { this.save = save; return this; }
 
-		/** What a failed save shows: under a field, or as a popup when label is null. Otherwise a generic popup. */
+		/** What a failed save shows: under a field, or as a popup when label is null. With a label and no message, an AppWarning's own message goes under that field. */
 		public Spec onFail ( String label, String message ) { this.failLabel = label; this.failMessage = message; return this; }
 
 		public Spec then ( Payload then ) { this.then = then; return this; }
@@ -204,6 +204,7 @@ public final class FormDialogs {
 
 			if ( spec.failMessage != null && spec.failLabel != null )
 				form.showError(inputs.get(spec.failLabel), spec.failMessage);
+			else if ( spec.failLabel != null && e instanceof AppWarning ) form.showError(inputs.get(spec.failLabel), e.getMessage());
 			else if ( spec.failMessage != null ) Prompt.error(form, spec.failMessage);
 			else if ( e instanceof AppWarning ) Prompt.error(form, e.getMessage());
 			else {
@@ -480,4 +481,74 @@ public final class FormDialogs {
 		
 	}
 	
+	public static void newPerformance ( String productionName, Runnable after ) {
+
+		build(form("New Performance")
+			   .field("Performance Name")
+			   .field("Performance Date", "e.g. 11/26/2026 7:30 PM")
+			   .unique("Performance Name", name -> taken(() -> production(productionName).performanceExists(name)),
+					  "A performance with that name already exists.")
+			   .save(v -> {
+				   var when = Chronos.getStandardizedDateTime(v.get("Performance Date"));
+				   production(productionName).addPerformance(v.get("Performance Name"), when);
+				   after.run();
+			   })
+			   .onFail("Performance Date", null)
+			   .then(load(SHOW_VIEW, productionName)));
+
+	}
+
+	/** The student directory's filters; applying them reopens the directory at page 1. Sort choices are kept. */
+	public static void filters ( String[] filters ) {
+
+		// slots in Globals.filters
+		int first = 0, last = 1, medical = 4, age = 6, gender = 8, level = 9, status = 10, owes = 11;
+		EntityField firstName = new EntityField("First Name", String.class), lastName = new EntityField("Last Name", String.class),
+			   ageField = new EntityField("Age", String.class), genderField = new EntityField("Gender", String.class),
+			   levelField = new EntityField("Level", String.class), statusField = new EntityField("Activity Status", String.class),
+			   medicalField = new EntityField("Medical Conditions", Boolean.class), owesField = new EntityField("Money Owed", Boolean.class);
+
+		Map<EntityField, String> current = new HashMap<>();
+		current.put(firstName, filters[first]);
+		current.put(lastName, filters[last]);
+		current.put(ageField, filters[age]);
+		current.put(genderField, filters[gender]);
+		current.put(levelField, filters[level]);
+		current.put(statusField, filters[status]);
+		current.put(medicalField, String.valueOf(filters[medical] != null));
+		current.put(owesField, String.valueOf(filters[owes] != null));
+
+		try {
+
+			new Core.ComposedObjects.Filter(Main.frame, "Filters", new EntityField[]{ firstName, lastName, ageField, genderField, levelField,
+				   statusField, medicalField, owesField }, current, values -> {
+
+				String[] chosen = new String[filters.length];
+				for ( int sort : new int[]{ 2, 3, 5, 7 } ) chosen[sort] = filters[sort]; // the sort choices
+				if ( Boolean.parseBoolean(values.get(medicalField)) ) chosen[medical] = "Yes";
+				if ( Boolean.parseBoolean(values.get(owesField)) ) chosen[owes] = "Yes";
+				chosen[first] = blankAsNull(values.get(firstName), false);
+				chosen[last] = blankAsNull(values.get(lastName), false);
+				chosen[age] = blankAsNull(values.get(ageField), false);
+				chosen[gender] = blankAsNull(values.get(genderField), true);
+				chosen[level] = blankAsNull(values.get(levelField), true);
+				chosen[status] = blankAsNull(values.get(statusField), true);
+				Main.Router.showStudentDirectoryView(0, chosen);
+
+			}).show();
+
+		} catch ( AppWarning e ) {
+
+			AppError.log(e);
+
+		}
+
+	}
+
+	private static String blankAsNull ( String value, boolean lowerCase ) {
+
+		return value == null || value.isEmpty() ? null : lowerCase ? value.toLowerCase() : value;
+
+	}
+
 }

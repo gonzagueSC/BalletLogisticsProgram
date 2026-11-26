@@ -12,7 +12,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import control.DialogGenerator;
 
 public class SchedulesRehearsals extends View {
 	
@@ -34,13 +33,13 @@ public class SchedulesRehearsals extends View {
 		});
 		rehearsals.setNameRole(TextRole.BODY);
 		rehearsals.setDisplayName(entry -> entry.split(", ")[1] + ": " + entry.split(", ")[2]);
-		rehearsals.onItemClick(DialogGenerator::newRehearsalDataDialog);
+		rehearsals.onItemClick(control.ScheduleDialogs::rehearsalDetails);
 		
 		rehearsals.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, row -> AppError.attempt(() -> EntityMapper.get(ProductionsRegistryEntity.class).removeRehearsal(row)));
 		
 		Button addRehearsal = new Button(this, "Add Rehearsal\u2026", ButtonStyle.NAVIGATION);
 		addRehearsal.setIcon(Icons.PLUS);
-		addRehearsal.onClick(() -> DialogGenerator.newRehearsalDialog(this));
+		addRehearsal.onClick(() -> control.ScheduleDialogs.newRehearsal(this::Update));
 		
 		try {
 			

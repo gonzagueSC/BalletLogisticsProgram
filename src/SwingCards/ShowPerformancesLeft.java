@@ -11,7 +11,6 @@ import Core.Swing.Button;
 import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
-import control.DialogGenerator;
 
 public class ShowPerformancesLeft extends View {
 	
@@ -58,7 +57,7 @@ public class ShowPerformancesLeft extends View {
 	
 	public void Update ( String name, String selected ) {
 		
-		newPerformance.onClick(() -> DialogGenerator.newPerformanceDialog(name, this));
+		newPerformance.onClick(() -> control.FormDialogs.newPerformance(name, () -> Update(name)));
 		
 		String[] allPerformances = EntityMapper.get(ProductionsRegistryEntity.class).read(name, ProductionEntity::getPerformanceLines, new String[0]);
 		

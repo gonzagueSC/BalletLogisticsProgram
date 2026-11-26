@@ -12,7 +12,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import control.DialogGenerator;
 import control.Main;
 import control.ViewConstants;
 
@@ -99,7 +98,7 @@ public class StudentRepertoryView extends Screen {
 		
 		String[] allStudents = EntityMapper.get(StudentsRegistryEntity.class).getRows(filters);
 		
-		filterButton.onClick(() -> DialogGenerator.createFilterFrame(page, filters));
+		filterButton.onClick(() -> control.FormDialogs.filters(filters));
 		
 		for ( int i = 0; i < SORT_INDEXES.length; i++ ) {
 			

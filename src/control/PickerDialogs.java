@@ -8,6 +8,23 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import Core.ComposedObjects.ChoiceDialog;
+import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.function.Function;
+import Entities.TopLevelEntities.AttendanceRegistry;
+import Entities.TopLevelEntities.SchedulesRegistry;
+import static Core.Utilities.DataConstants.LEVEL;
+import Core.Utilities.Theme.TextRole;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.AppWarning;
+import Core.Utilities.AppError;
+import Core.Swing.View;
+import Core.Swing.Label;
+import Core.Swing.Icons;
+import Core.Swing.Dialog;
+import Core.Swing.Button;
+import Core.ComposedObjects.Prompt;
+import Core.ComposedObjects.Alert;
 import Core.Databases.EntityMapper;
 import Core.Utilities.EntityField;
 import Entities.ObjectEntities.ProductionEntity;
@@ -140,4 +157,200 @@ public final class PickerDialogs {
 		
 	}
 	
+
+	// ---- "pick, then confirm" dialogs ----
+
+	/** Opens a picker, given the dialog and what is picked now; done receives the new pick. */
+	public interface Opener { void open ( Window owner, String[] picked, Consumer<String[]> done ); }
+
+	/** The confirm step, given each pick in order. An AppWarning's message is shown and the dialog stays open. */
+	public interface Act { void run ( List<String[]> picked ) throws Exception; }
+
+	private record PickRow( String button, String[] initial, Opener opener, Function<String[], String> show ) { }
+
+	/** Everything a pick-then-confirm dialog can vary: a heading, rows of fixed text or picker buttons, Cancel and a primary button. */
+	public static final class Chooser {
+
+		private final String title;
+		private final List<Object> rows = new ArrayList<>(); // String (fixed text) or PickRow
+		private String cornerText;
+		private ButtonStyle cornerStyle;
+		private Icons cornerIcon;
+		private Consumer<Dialog> corner;
+		private String primary, need;
+		private Act act;
+		private Runnable after = () -> { };
+
+		private Chooser ( String title ) { this.title = title; }
+
+		public Chooser line ( String text ) { rows.add(text); return this; }
+
+		/** A picker button with a line under it showing what is picked (show turns the pick into that line). */
+		public Chooser pick ( String button, String[] initial, Opener opener, Function<String[], String> show ) {
+			rows.add(new PickRow(button, initial, opener, show));
+			return this;
+		}
+
+		/** A button beside the heading; it gets the dialog so it can close it. */
+		public Chooser corner ( String text, ButtonStyle style, Icons icon, Consumer<Dialog> action ) {
+			this.cornerText = text; this.cornerStyle = style; this.cornerIcon = icon; this.corner = action;
+			return this;
+		}
+
+		/** The primary button; need is shown when any pick is still empty. */
+		public Chooser confirm ( String text, String need, Act act ) { this.primary = text; this.need = need; this.act = act; return this; }
+
+		public Chooser after ( Runnable after ) { this.after = after; return this; }
+
+	}
+
+	public static Chooser chooser ( String title ) { return new Chooser(title); }
+
+	public static Dialog build ( Chooser spec ) {
+
+		List<Integer> weights = new ArrayList<>(List.of(2));
+		for ( Object row : spec.rows ) { if ( row instanceof PickRow ) weights.add(2); weights.add(1); }
+		weights.add(2);
+
+		View content = new View(null, new int[]{ 1, 2, 1 }, weights.stream().mapToInt(Integer::intValue).toArray());
+		Dialog dialog = new Dialog(Main.frame, spec.title, content, Dialog.DEFAULT_WIDTH, Dialog.DEFAULT_HEIGHT);
+		List<String[]> picked = new ArrayList<>();
+		var BODY = TextRole.BODY;
+
+		try {
+
+			content.add(new Label(content, spec.title, TextRole.HEADING), 1, 1, spec.corner == null ? 3 : 2, 1);
+
+			if ( spec.corner != null ) {
+				Button corner = new Button(content, spec.cornerText, spec.cornerStyle);
+				if ( spec.cornerIcon != null ) corner.setIcon(spec.cornerIcon);
+				corner.onClick(() -> spec.corner.accept(dialog));
+				content.add(corner, 3, 1);
+			}
+
+			int y = 2;
+			for ( Object row : spec.rows ) {
+
+				if ( row instanceof String text ) {
+					content.add(new Label(content, text, BODY), 1, y++, 3, 1);
+					continue;
+				}
+
+				PickRow pick = (PickRow) row;
+				int slot = picked.size();
+				picked.add(pick.initial());
+				Label shown = new Label(content, pick.show().apply(pick.initial()), BODY);
+				Button button = new Button(content, pick.button(), ButtonStyle.MENU);
+				button.onClick(() -> pick.opener().open(dialog.getDialog(), picked.get(slot), now -> {
+					picked.set(slot, now);
+					shown.setText(pick.show().apply(now));
+				}));
+				content.add(button, 2, y++);
+				content.add(shown, 1, y++, 3, 1);
+
+			}
+
+			Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
+			cancel.setRole(Button.Role.CANCEL);
+			cancel.onClick(dialog::close);
+
+			Button confirm = new Button(content, spec.primary, ButtonStyle.NAVIGATION);
+			confirm.setRole(Button.Role.PRIMARY);
+			confirm.onClick(() -> {
+				if ( picked.stream().anyMatch(p -> p.length == 0) ) {
+					Prompt.error(content, spec.need);
+					return;
+				}
+				try {
+					spec.act.run(picked);
+				} catch ( AppWarning e ) {
+					Prompt.error(content, e.getMessage());
+					return;
+				} catch ( Exception e ) {
+					AppError.report(e);
+					return;
+				}
+				spec.after.run();
+				dialog.close();
+			});
+
+			content.add(cancel, 1, y);
+			content.add(confirm, 3, y);
+
+		} catch ( AppWarning e ) {
+
+			AppError.log(e);
+
+		}
+
+		dialog.show();
+		return dialog;
+
+	}
+
+	public static Dialog assignStudent ( String productionName, String role, Runnable after ) {
+
+		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+
+		return build(chooser("Assign Student")
+			   .pick("Select Students\u2026", new String[0], ( owner, now, done ) -> student(owner, id -> done.accept(id == null ? new String[0] : new String[]{ id })),
+					  ids -> ids.length == 0 ? "No student selected" : students.getDisplay(ids[0]))
+			   .pick("Select Casts\u2026", new String[0], ( owner, now, done ) -> casts(owner, productionName, now, done),
+					  casts -> casts.length == 0 ? "No casts selected" : Arrays.toString(casts))
+			   .confirm("Assign", "Choose at least one student and one cast.", p ->
+					  EntityMapper.get(ProductionsRegistryEntity.class).updateStudentRoles(p.get(0)[0], productionName, role, p.get(1)))
+			   .after(after));
+
+	}
+
+	public static Dialog editCasting ( String productionName, String role, String studentID, String[] casts, Runnable after ) {
+
+		ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
+
+		return build(chooser("Edit Casting")
+			   .corner("Remove", ButtonStyle.DANGER, Icons.TRASH, dialog ->
+					  Alert.confirm(dialog.getDialog(), "Remove from \u201C" + role + "\u201D?",
+							 "The student will be taken off every cast of this role.", "Remove", true, () -> {
+								 AppError.attempt(() -> productions.getProduction(productionName).takeOffRole(studentID, role));
+								 after.run();
+								 dialog.close();
+							 }).show())
+			   .line(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID))
+			   .pick("Select Casts\u2026", casts, ( owner, now, done ) -> casts(owner, productionName, now, done), Arrays::toString)
+			   .confirm("Save", "Choose at least one cast.", p -> productions.getProduction(productionName).setCasts(studentID, role, p.get(0)))
+			   .after(after));
+
+	}
+
+	/** Which class a student is checking in to: today's classes for their level, or Open Practice. */
+	public static void checkIn ( String studentID, Runnable after ) {
+
+		List<String> classes = new ArrayList<>();
+		AppError.attempt(() -> classes.addAll(EntityMapper.get(SchedulesRegistry.class)
+			   .getUpcomingClassNamesToday(EntityMapper.get(StudentsRegistryEntity.class).<String>getFieldValue(studentID, LEVEL))));
+		classes.add("Open Practice");
+
+		ChoiceDialog[] holder = new ChoiceDialog[1];
+		holder[0] = ChoiceDialog.single(Main.frame, "What class will you be attending?", classes.toArray(String[]::new), name -> name, className -> {
+			if ( className == null || className.isBlank() ) {
+				Prompt.error(holder[0].getContent(), "Choose a class or activity.");
+				return false;
+			}
+			try {
+				AttendanceRegistry.checkIn(studentID, className);
+			} catch ( Exception e ) {
+				AppError.log(e);
+				Prompt.error(holder[0].getContent(), "Couldn’t save the check-in. Try again.");
+				return false;
+			}
+			holder[0].close();
+			after.run();
+			PromptsService.SuccessPrompt("Checked in.");
+			Main.Router.showDynamicView(ViewConstants.STUDENT_VIEW);
+			return true;
+		});
+		holder[0].show();
+
+	}
+
 }

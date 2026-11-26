@@ -13,7 +13,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import control.DialogGenerator;
 import control.FormDialogs;
 
 import javax.swing.*;
@@ -64,7 +63,7 @@ public class ShowRolesAndCastingRight extends View {
 		boolean roleSelected = !selectedRole.equals("N/A");
 		
 		assignStudent.setVisible(roleSelected);
-		assignStudent.onClick(() -> DialogGenerator.assignStudentDialog(name, selectedRole, this));
+		assignStudent.onClick(() -> control.PickerDialogs.assignStudent(name, selectedRole, () -> Update(name, selectedRole)));
 		
 		String[] studentIDs = EntityMapper.get(ProductionsRegistryEntity.class).read(name, p -> p.getStudentsByRole(selectedRole), new String[0]);
 		
@@ -82,8 +81,9 @@ public class ShowRolesAndCastingRight extends View {
 			student.setAlignment(SwingConstants.LEFT);
 			student.setTextRole(TextRole.HEADING);
 			student.setRaised(false);
-			student.onClick(() -> DialogGenerator.addRemoveDialog(name, selectedRole, this, studentID,
-				   EntityMapper.get(ProductionsRegistryEntity.class).read(name, p -> p.getCastsByStudentRole(studentID, selectedRole), new String[0])));
+			student.onClick(() -> control.PickerDialogs.editCasting(name, selectedRole, studentID,
+				   EntityMapper.get(ProductionsRegistryEntity.class).read(name, p -> p.getCastsByStudentRole(studentID, selectedRole), new String[0]),
+				   () -> Update(name, selectedRole)));
 			
 			Label castList = new Label(row, Arrays.toString(casts), TextRole.BODY);
 			castList.setAlignment(SwingConstants.RIGHT);

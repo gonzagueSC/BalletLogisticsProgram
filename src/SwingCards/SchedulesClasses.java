@@ -14,7 +14,6 @@ import Core.Swing.View;
 import Core.Utilities.AppWarning;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
-import control.DialogGenerator;
 import control.FormDialogs;
 
 public class SchedulesClasses extends View {
@@ -31,14 +30,14 @@ public class SchedulesClasses extends View {
 		classes = new ActionList(this, () -> schedules.getActiveClassIDs().toArray(String[]::new));
 		classes.setNameRole(TextRole.BODY);
 		classes.setDisplayName(ID -> schedules.getMapForID(ID).get(DataConstants.NAME) + ": " + schedules.getMapForID(ID).get(DataConstants.DAYS_OF_THE_WEEK));
-		classes.onItemClick(entry -> DialogGenerator.newClassEditor(this, entry));
+		classes.onItemClick(entry -> control.ScheduleDialogs.editClass(entry, this::Update));
 		
 		classes.addRowAction("Pause\u2026", ButtonStyle.NEUTRAL, entry -> FormDialogs.pauseClass(entry, this::Update));
 		classes.addRowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ID -> AppError.attempt(() -> schedules.endClass(ID, LocalDate.now())));
 		
 		Button addClasses = new Button(this, "Add Classes\u2026", ButtonStyle.NAVIGATION);
 		addClasses.setIcon(Icons.PLUS);
-		addClasses.onClick(() -> DialogGenerator.newClassDialog(this));
+		addClasses.onClick(() -> control.ScheduleDialogs.newClass(this::Update));
 		
 		try {
 			
