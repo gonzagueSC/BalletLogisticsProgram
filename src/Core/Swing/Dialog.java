@@ -4,7 +4,10 @@ import Core.Utilities.Theme;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
@@ -46,6 +49,19 @@ public class Dialog {
 
 		this.dialog.setContentPane(content.getComponent());
 		this.dialog.pack();
+
+		// rounded by its shape, not by see-through corners: a see-through window is redrawn whole on every
+		// change, which made scrolling lists flicker
+		int arc = (content instanceof View view) ? view.getCornerRadius() : Theme.PANEL_ARC;
+		this.dialog.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized ( ComponentEvent e ) {
+
+				dialog.setShape(new RoundRectangle2D.Double(0, 0, dialog.getWidth(), dialog.getHeight(), arc, arc));
+
+			}
+		});
+		this.dialog.setShape(new RoundRectangle2D.Double(0, 0, dialog.getWidth(), dialog.getHeight(), arc, arc));
 		this.dialog.setLocationRelativeTo(owner);
 
 		this.dialog.getRootPane().registerKeyboardAction(e -> close(),
@@ -75,9 +91,7 @@ public class Dialog {
 
 		dialog.setUndecorated(true);
 		dialog.setResizable(false);
-		dialog.setBackground(Theme.TRANSPARENT);
-		dialog.getRootPane().setOpaque(false);
-		dialog.getRootPane().setBackground(Theme.TRANSPARENT);
+		dialog.setBackground(Theme.background());
 
 	}
 

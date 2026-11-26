@@ -135,6 +135,12 @@ public class View extends UIComponent<JPanel> {
 
 	}
 
+	public int getCornerRadius () {
+
+		return cornerRadius;
+
+	}
+
 	public void setCornerRadius ( int cornerRadius ) {
 
 		this.cornerRadius = cornerRadius;
