@@ -43,7 +43,11 @@ public class Main {
 		Theme.load();
 
 		cardLayout = new CardLayout();
-		deckPanel = new JPanel(cardLayout);
+		deckPanel = new JPanel(cardLayout) {
+			// screens overlap while one replaces another, so paint them in order
+			@Override
+			public boolean isOptimizedDrawingEnabled () { return false; }
+		};
 		deckPanel.setBackground(Theme.background());
 
 		viewFactory = new ViewFactory();

@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.stream.Stream;
 
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 import Core.Swing.UIComponent;
 
@@ -13,6 +14,8 @@ public class Router {
 	private final CardLayout cardLayout;
 	private final JPanel deckPanel;
 	private final ViewFactory viewFactory;
+	private final java.util.Map<String, Component> cards = new java.util.HashMap<>();
+	private String pending;
 
 	public Router(CardLayout cardLayout, JPanel deckPanel, ViewFactory viewFactory) {
 
@@ -60,9 +63,37 @@ public class Router {
 
 	}
 
+	/**
+	 * Lays the new screen out behind the one on view, and only then swaps them and paints the new one in the same
+	 * step, so the window never shows a blank or half-built screen in between.
+	 */
 	public void displayView(String viewName) {
 
-		cardLayout.show(deckPanel, viewName);
+		Component next = cards.get(viewName);
+		Component current = Arrays.stream(deckPanel.getComponents()).filter(Component::isVisible).findFirst().orElse(null);
+
+		if ( next == null || current == null || next == current ) {
+
+			cardLayout.show(deckPanel, viewName);
+			return;
+
+		}
+
+		pending = viewName;
+		deckPanel.setComponentZOrder(next, deckPanel.getComponentCount() - 1);
+		next.setVisible(true);
+		deckPanel.validate();
+
+		// first hop: its resize events lay it out; second hop: after any re-layout they asked for
+		SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> {
+
+			if ( !viewName.equals(pending) ) return; // a later switch took over
+
+			for ( Component card : deckPanel.getComponents() ) if ( card != next ) card.setVisible(false);
+			cardLayout.show(deckPanel, viewName); // keeps CardLayout's idea of the current card in step
+			deckPanel.paintImmediately(0, 0, deckPanel.getWidth(), deckPanel.getHeight());
+
+		}));
 
 	}
 
@@ -70,6 +101,7 @@ public class Router {
 
 		Component card = (View instanceof UIComponent<?> newView) ? newView.getComponent() : (Component) View;
 
+		cards.put(viewName, card);
 		deckPanel.add(viewName, card);
 
 	}
