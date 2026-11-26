@@ -276,7 +276,9 @@ public final class MenuScreens {
 				   run(() -> Main.Router.showStudentDirectoryView(0, new String[Globals.filters.length]))),
 			   button("Show Center", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(SHOW_DIRECTORY_VIEW))),
 			   button("Costumes", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(COSTUMES_VIEW))),
+			   bookingRequests(),
 			   button("System Settings", ButtonStyle.FEATURED, show(SYSTEM_SETTINGS_VIEW)))
+			   .grid(2, 4)
 			   .menu(run(() -> { Session.logOut(); Main.Router.showView(MAIN_MENU); }))
 			   .live());
 
@@ -320,7 +322,7 @@ public final class MenuScreens {
 		return page(p -> {
 			Spec spec = menu("Welcome!",
 				   p.length == 0 ? button("Check In/Out", ButtonStyle.SUCCESS, Icons.CHECK, run(() -> { })) : checkInOrOut(p[0]),
-				   button("Reservations", ButtonStyle.MENU, run(() -> { })),
+				   p.length == 0 ? button("Reservations", ButtonStyle.MENU, run(() -> { })) : button("Reservations", ButtonStyle.MENU, load(RESERVATIONS_VIEW, p[0], "0")),
 				   p.length == 0 ? button("Inbox", ButtonStyle.MENU, run(() -> { })) : inboxButton(p[0]))
 				   .grid(1, 3)
 				   .left(button("Log Out", ButtonStyle.NAVIGATION, Icons.LOG_OUT, load(ATTENDANCE_VIEW)));
@@ -433,6 +435,65 @@ public final class MenuScreens {
 						  run(() -> Main.Router.showDynamicView(INBOX_VIEW, studentID, String.valueOf(page + 1))));
 
 		});
+
+	}
+
+	/** The pending count is counted when the Admin menu is shown (it's a live page), never stored. */
+	private static Item bookingRequests () {
+
+		long pending = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).pendingCount();
+		return button(pending == 0 ? "Booking Requests" : "Booking Requests (" + pending + ")", pending == 0 ? ButtonStyle.MENU : ButtonStyle.FEATURED,
+			   needs(PERM_BOOKINGS, load(BOOKINGS_VIEW)));
+
+	}
+
+	/** A student's booking requests, newest first; a row shows its details and lets them cancel when they still can. */
+	public static Page reservations () {
+
+		var bookings = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class);
+
+		return page(p -> {
+
+			if ( p.length == 0 ) return menu("Reservations");
+			String studentID = p[0];
+			java.util.List<String> mine = bookings.forStudent(studentID);
+			int page = Math.min(p.length > 1 ? Integer.parseInt(p[1]) : 0, Math.max(0, (mine.size() - 1) / 6));
+			Runnable reopen = () -> Main.Router.showDynamicView(RESERVATIONS_VIEW, studentID, String.valueOf(page));
+
+			return menu("Reservations")
+				   .back(load(STUDENT_VIEW, studentID))
+				   .grid(1, 6)
+				   .toolbar(button("Request a Studio\u2026", ButtonStyle.CONFIRM, Icons.PLUS, run(() -> FormDialogs.newBooking(studentID, reopen))),
+						  mine.isEmpty() ? "No requests yet." : null)
+				   .items(mine.toArray(String[]::new), id -> {
+					   String status = bookings.status(id);
+					   ButtonStyle style = switch ( status ) {
+						   case APPROVED -> ButtonStyle.SUCCESS;
+						   case PENDING -> ButtonStyle.CONFIRM;
+						   default -> ButtonStyle.MENU;
+					   };
+					   return button(bookings.describe(id) + " \u00B7 " + status, style, run(() -> openBooking(bookings, id, reopen)));
+				   })
+				   .paging(page, run(() -> Main.Router.showDynamicView(RESERVATIONS_VIEW, studentID, String.valueOf(page - 1))),
+						  run(() -> Main.Router.showDynamicView(RESERVATIONS_VIEW, studentID, String.valueOf(page + 1))));
+
+		});
+
+	}
+
+	private static void openBooking ( Entities.TopLevelEntities.BookingsRegistry bookings, String id, Runnable reopen ) {
+
+		String details = TabScreens.bookingDetails(bookings, id);
+		if ( bookings.canStudentCancel(id) ) {
+			Core.ComposedObjects.Alert.confirm(Main.frame, bookings.describe(id), details, "Cancel Booking", true, () -> {
+				AppError.attempt(() -> bookings.cancelByStudent(id));
+				reopen.run();
+			}).show();
+			return;
+		}
+		boolean tooLate = APPROVED.equals(bookings.status(id));
+		Core.ComposedObjects.Alert.message(Main.frame, Core.ComposedObjects.Alert.Kind.INFO, bookings.describe(id),
+			   details + (tooLate ? " It starts within 48 hours, so ask the front desk to cancel it." : "")).show();
 
 	}
 

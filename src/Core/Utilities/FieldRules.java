@@ -1,5 +1,7 @@
 package Core.Utilities;
 
+import java.time.LocalTime;
+
 import Core.Utilities.EntityField;
 
 
@@ -25,16 +27,26 @@ public final class FieldRules {
 
 	}
 
-	/** Both times of a typed range ("4:30 - 6 PM"), or null when either can't be read. */
+	/**
+	 * Both times of a typed range ("4:30 - 6 PM"), as stored times (HH:mm:ss), or null when either can't be read.
+	 * A start without AM/PM shares the end's ("8 - 9 PM"), and an end without AM/PM that would come before the
+	 * start is read as the later one ("5 - 7" is 5 PM to 7 PM).
+	 */
 	public static String[] timeRange ( String text ) {
 
-		String[] times = Core.Utilities.Chronos.splitTimeRange(text);
+		String[] times = Chronos.splitTimeRange(text);
 		if ( times == null ) return null;
 		try {
-			Core.Utilities.Chronos.getStandardizedTime(times[0]);
-			Core.Utilities.Chronos.getStandardizedTime(times[1]);
-			return times;
-		} catch ( Core.Utilities.AppWarning e ) {
+			LocalTime start = Chronos.getStandardizedTime(times[0]), end = Chronos.getStandardizedTime(times[1]);
+			String amPm = "(?i).*[ap]\\.?\\s*m?\\.?$";
+			boolean startSays = times[0].strip().matches(amPm), endSays = times[1].strip().matches(amPm);
+			if ( !startSays && endSays ) { // "8 - 9 PM": the start shares the end's AM/PM when that keeps it first
+				LocalTime shared = Chronos.getStandardizedTime(times[0] + (end.getHour() < 12 ? " AM" : " PM"));
+				if ( shared.isBefore(end) ) start = shared;
+			}
+			if ( !endSays && end.isBefore(start) && end.getHour() < 12 ) end = end.plusHours(12);
+			return new String[]{ Chronos.standardizeTime(start), Chronos.standardizeTime(end) };
+		} catch ( AppWarning e ) {
 			return null;
 		}
 

@@ -162,13 +162,14 @@ public final class TabScreens {
 			list.onItemClick(row -> onClick.accept(row, this));
 			for ( RowAction a : actions ) list.addRowAction(a.text(), a.style(), a.icon(), row -> a.action().accept(row, this)); // the list refreshes itself after
 
-			Button addButton = new Button(this, addText, ButtonStyle.NAVIGATION);
-			addButton.setIcon(Icons.PLUS);
-			addButton.onClick(() -> add.accept(this));
-
 			try {
-				add(list, 1, 1, 2, 1);
-				add(addButton, 2, 2);
+				add(list, 1, 1, 2, addText == null ? 2 : 1);
+				if ( addText != null ) {
+					Button addButton = new Button(this, addText, ButtonStyle.NAVIGATION);
+					addButton.setIcon(Icons.PLUS);
+					addButton.onClick(() -> add.accept(this));
+					add(addButton, 2, 2);
+				}
 			} catch ( AppWarning e ) {
 				AppError.log(e);
 			}
@@ -275,6 +276,65 @@ public final class TabScreens {
 			   .tab("All", parent -> list(parent, () -> productions.getProductionList(false, false), name, open))
 			   .tab("Upcoming", parent -> list(parent, () -> productions.getProductionList(true, false), name, open))
 			   .tab("Past", parent -> list(parent, () -> productions.getProductionList(false, true), name, open)));
+
+	}
+
+	/** Booking requests: Pending (approve or deny), Approved (upcoming; cancel with a reason), History. */
+	public static Page bookings () {
+
+		var bookings = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class);
+		var students = EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class);
+		Function<String, String> row = id -> students.getDisplay(bookings.getFieldValue(id, DataConstants.STUDENT)) + " \u00B7 " + bookings.describe(id);
+		java.util.function.BiConsumer<String, ListTab> details = ( id, tab ) -> Core.ComposedObjects.Alert.message(Main.frame,
+			   Core.ComposedObjects.Alert.Kind.INFO, row.apply(id), bookingDetails(bookings, id)).show();
+
+		return build(tabs("Booking Requests")
+			   .back(show(ADMIN_VIEW))
+			   .tab("Pending", parent -> new ListTab(parent, () -> bookings.withStatus(DataConstants.PENDING).toArray(String[]::new), row, details,
+					  List.of(new RowAction("Approve", ButtonStyle.SUCCESS, Icons.CHECK, ( id, tab ) -> approve(bookings, id, tab)),
+							 new RowAction("Deny\u2026", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.denyBooking(id, tab::refresh))),
+					  null, null))
+			   .tab("Approved", parent -> new ListTab(parent,
+					  () -> bookings.withStatus(DataConstants.APPROVED).stream().filter(id -> !bookings.date(id).isBefore(java.time.LocalDate.now())).toArray(String[]::new),
+					  row, details,
+					  List.of(new RowAction("Cancel\u2026", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.cancelBooking(id, tab::refresh))),
+					  null, null))
+			   .tab("History", parent -> list(parent, () -> {
+				   List<String> past = new ArrayList<>(bookings.getOrderedIDs().stream().filter(id -> !DataConstants.PENDING.equals(bookings.status(id))
+						  && !(DataConstants.APPROVED.equals(bookings.status(id)) && !bookings.date(id).isBefore(java.time.LocalDate.now()))).toList());
+				   java.util.Collections.reverse(past);
+				   return past.toArray(String[]::new);
+			   }, id -> row.apply(id) + " \u00B7 " + bookings.status(id), id -> details.accept(id, null))));
+
+	}
+
+	/** Approves, first confirming when it will deny other requests that overlap it. */
+	private static void approve ( Entities.TopLevelEntities.BookingsRegistry bookings, String id, ListTab tab ) {
+
+		Runnable go = () -> {
+			AppError.attempt(() -> {
+				int bumped = bookings.approve(id, Session.adminName()).size();
+				PromptsService.SuccessPrompt(bumped == 0 ? "Booking approved." : "Booking approved. " + bumped + " overlapping request"
+					   + (bumped == 1 ? " was" : "s were") + " denied.");
+			});
+			tab.refresh();
+		};
+
+		long overlapping = bookings.onDate(bookings.date(id), bookings.getFieldValue(id, DataConstants.LOCATION), DataConstants.PENDING).stream()
+			   .filter(other -> !other.equals(id) && bookings.start(other).isBefore(bookings.end(id)) && bookings.start(id).isBefore(bookings.end(other))).count();
+		if ( overlapping == 0 ) go.run();
+		else Core.ComposedObjects.Alert.confirm(Main.frame, "Approve and deny " + overlapping + " other request" + (overlapping == 1 ? "" : "s") + "?",
+			   overlapping + " pending request" + (overlapping == 1 ? " overlaps" : "s overlap") + " this one. They'll be denied with \u201C"
+					  + DataConstants.ALREADY_BOOKED + "\u201D and the students told.", "Approve", false, go).show();
+
+	}
+
+	static String bookingDetails ( Entities.TopLevelEntities.BookingsRegistry bookings, String id ) {
+
+		String reason = bookings.getFieldValue(id, DataConstants.REASON);
+		String decided = bookings.getFieldValue(id, DataConstants.DECIDED_BY);
+		return bookings.status(id) + (decided == null ? "" : " by " + decided) + (reason == null ? "" : ". Reason: " + reason)
+			   + ". Requested " + String.valueOf((Object) bookings.getFieldValue(id, DataConstants.REQUESTED_ON)).replace('T', ' ') + ".";
 
 	}
 

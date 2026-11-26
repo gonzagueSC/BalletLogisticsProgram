@@ -130,8 +130,13 @@ public final class ManagerScreens {
 	public static RegistryManagerView studios () {
 
 		return build(manager("All Studios", StudiosRegistry.class)
+			   .label(( r, id ) -> {
+				   Object rate = r.getFieldValue(id, PRICE);
+				   return r.getFieldValue(id, NAME) + (rate == null ? " \u2014 no hourly rate" : String.format(" \u2014 $%.2f an hour", Double.parseDouble(String.valueOf(rate))));
+			   })
 			   .back(show(SYSTEM_SETTINGS_VIEW))
 			   .add("Add New Studio…", run(FormDialogs::newStudio))
+			   .row("Rate\u2026", ButtonStyle.NAVIGATION, null, ( r, id ) -> FormDialogs.studioRate(id))
 			   .remove(StudiosRegistry::deleteStudio));
 
 	}

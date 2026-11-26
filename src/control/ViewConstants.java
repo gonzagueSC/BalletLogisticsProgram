@@ -34,4 +34,6 @@ public class ViewConstants {
 
 	public final static String ADMIN_ROLES_VIEW = "ADMIN_ROLES_VIEW";
 	public final static String INBOX_VIEW = "INBOX_VIEW";
+	public final static String RESERVATIONS_VIEW = "RESERVATIONS_VIEW";
+	public final static String BOOKINGS_VIEW = "BOOKINGS_VIEW";
 }

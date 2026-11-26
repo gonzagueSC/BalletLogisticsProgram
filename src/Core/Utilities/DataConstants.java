@@ -95,6 +95,15 @@ public class DataConstants {
 	public static final String READY_FOR_SHOW = "Ready for show";
 	public static final String[] COSTUME_STATUSES = { ASSIGNED, NEEDS_ALTERATIONS, READY_FOR_SHOW };
 	
+	/** Studio booking requests: their state, who decided, when, and why. */
+	public static final EntityField BOOKING_STATUS = new EntityField("booking_status", true, String.class);
+	public static final EntityField REQUESTED_ON = new EntityField("requested_on", true, String.class);
+	public static final EntityField DECIDED_BY = new EntityField("decided_by", true, String.class);
+	public static final EntityField DECIDED_ON = new EntityField("decided_on", true, String.class);
+	public static final EntityField REASON = new EntityField("reason", true, String.class);
+	public static final String PENDING = "Pending", APPROVED = "Approved", DENIED = "Denied", CANCELLED = "Cancelled";
+	public static final String ALREADY_BOOKED = "Studio already booked for this time.";
+
 	/** Inbox messages: what kind of news, the text, and whether the student has opened it. */
 	public static final EntityField INBOX_KIND = new EntityField("kind", true, String.class);
 	public static final EntityField MESSAGE = new EntityField("message", true, String.class);

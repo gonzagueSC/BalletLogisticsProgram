@@ -208,7 +208,9 @@ public final class FormDialogs {
 			for ( EntityField input : inputs.values() )
 				if ( form.getInput(input) instanceof Core.Swing.PasswordBox password ) password.setValue(""); // never leave a refused password typed in
 
-			if ( spec.failMessage != null && spec.failLabel != null )
+			if ( e instanceof Core.Utilities.FieldWarning field && inputs.containsKey(field.field) )
+				form.showError(inputs.get(field.field), field.getMessage());
+			else if ( spec.failMessage != null && spec.failLabel != null )
 				form.showError(inputs.get(spec.failLabel), spec.failMessage);
 			else if ( spec.failLabel != null && e instanceof AppWarning ) form.showError(inputs.get(spec.failLabel), e.getMessage());
 			else if ( spec.failMessage != null ) Prompt.error(form, spec.failMessage);
@@ -291,7 +293,12 @@ public final class FormDialogs {
 		build(form("New Studio")
 			   .field("Studio Name")
 			   .unique("Studio Name", studios::checkForStudio, "A studio with that name already exists.")
-			   .save(v -> studios.createStudio(v.get("Studio Name")))
+			   .field("Hourly Rate", "e.g. 25")
+			   .save(v -> {
+				   double rate = number(v.get("Hourly Rate"), "Enter the hourly rate as a number.");
+				   if ( rate < 0 ) throw new AppWarning("The hourly rate can’t be negative.");
+				   studios.editStudioData(studios.createStudio(v.get("Studio Name")), PRICE, String.valueOf(rate));
+			   })
 			   .then(load(STUDIO_MANAGER_VIEW)));
 
 	}
@@ -614,6 +621,82 @@ public final class FormDialogs {
 				   admins.update(adminID, role, active, v.get("First Name"), v.get("Last Name"));
 			   })
 			   .then(load(ADMIN_MANAGER_VIEW)));
+
+	}
+
+	// ---- studio bookings ----
+
+	/** A student's request from the kiosk; clashes and bad times show under their field. */
+	public static void newBooking ( String studentID, Runnable after ) {
+
+		build(form("Request a Studio")
+			   .choice("Studio", EntityMapper.get(StudiosRegistry.class).getAllStudioNames().toArray(String[]::new))
+			   .field("Date", "e.g. 12/02/2026")
+			   .field("Time", "e.g. 4:30 - 6 PM")
+			   .save(v -> {
+				   EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).request(studentID, v.get("Studio"), v.get("Date"), v.get("Time"));
+				   PromptsService.SuccessPrompt("Request sent. The answer will come to your Inbox.");
+			   })
+			   .then(run(after)));
+
+	}
+
+	public static void denyBooking ( String bookingID, Runnable after ) {
+
+		var bookings = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class);
+		build(form("Deny " + bookings.describe(bookingID))
+			   .optional("Reason", "Optional; the student will see it")
+			   .save(v -> bookings.deny(bookingID, Session.adminName(), v.get("Reason")))
+			   .then(run(after)));
+
+	}
+
+	public static void cancelBooking ( String bookingID, Runnable after ) {
+
+		var bookings = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class);
+		build(form("Cancel " + bookings.describe(bookingID))
+			   .field("Reason", "The student will see it")
+			   .save(v -> bookings.cancelByAdmin(bookingID, Session.adminName(), v.get("Reason")))
+			   .then(run(after)));
+
+	}
+
+	public static void studioRate ( String studioID ) {
+
+		StudiosRegistry studios = EntityMapper.get(StudiosRegistry.class);
+		Object rate = studios.getFieldValue(studioID, PRICE);
+		build(form("Hourly Rate for " + studios.getFieldValue(studioID, NAME))
+			   .field("Hourly Rate", "e.g. 25").value("Hourly Rate", rate == null ? null : String.valueOf(rate))
+			   .save(v -> {
+				   double value = number(v.get("Hourly Rate"), "Enter the hourly rate as a number.");
+				   if ( value < 0 ) throw new AppWarning("The hourly rate can’t be negative.");
+				   studios.editStudioData(studioID, PRICE, String.valueOf(value));
+			   })
+			   .then(load(STUDIO_MANAGER_VIEW)));
+
+	}
+
+	/** For the Teacher Panel: how many approved bookings a student has in a date range, and their hours. */
+	public static void bookingUsage ( String studentID ) {
+
+		LocalDate today = LocalDate.now();
+		build(form("Studio Bookings")
+			   .field("From", "e.g. 11/01/2026").value("From", today.withDayOfMonth(1).format(Core.Utilities.DataConstants.DateFormat))
+			   .field("To", "e.g. 11/30/2026").value("To", today.withDayOfMonth(today.lengthOfMonth()).format(Core.Utilities.DataConstants.DateFormat))
+			   .save(v -> {
+				   LocalDate from = Chronos.getStandardizedDate(v.get("From")), to = Chronos.getStandardizedDate(v.get("To"));
+				   if ( to.isBefore(from) ) throw new Core.Utilities.FieldWarning("To", "The end date must be on or after the start date.");
+				   var usage = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).approvedUsage(studentID, from, to);
+				   Core.ComposedObjects.Alert.message(Main.frame, Core.ComposedObjects.Alert.Kind.INFO, "Studio Bookings",
+						  usage.bookings() + " approved booking" + (usage.bookings() == 1 ? "" : "s") + ", " + hours(usage.hours())
+								 + " from " + from.format(Core.Utilities.DataConstants.DateFormat) + " to " + to.format(Core.Utilities.DataConstants.DateFormat) + ".").show();
+			   }));
+
+	}
+
+	private static String hours ( double hours ) {
+
+		return (hours == Math.rint(hours) ? String.valueOf((long) hours) : String.format("%.1f", hours)) + (hours == 1 ? " hour" : " hours");
 
 	}
 

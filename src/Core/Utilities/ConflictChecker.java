@@ -72,11 +72,44 @@ public class ConflictChecker {
 			if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning("Studio is already Booked with " + c.get(NAME));
 			if ( teacher.equals(c.get(TEACHER)) ) throw new AppWarning("Teacher is already Booked with " + c.get(NAME));
 		}
-		
+		String booked = studioClash(Chronos.getStandardizedDate(date), start, end, studio, null);
+		if ( booked != null ) throw new AppWarning("Studio is already Booked with " + booked);
+
 		return false;
 		
 	}
 	
+	/**
+	 * What already holds a studio at that time on that date (a class, a rehearsal or an approved booking), as
+	 * "Ballet 1 (5:00 PM - 6:00 PM)", or null when it's free. ignoreBooking skips one booking (the one being approved).
+	 */
+	public static String studioClash ( LocalDate date, LocalTime start, LocalTime end, String studio, String ignoreBooking ) throws Exception {
+
+		for ( String rehearsal : EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(date.toString()) ) {
+			String[] r = rehearsal.split(", ");
+			if ( studio.equals(r[4]) && overlaps(start, end, r[2], r[3]) ) return r[0] + " (" + span(r[2], r[3]) + ")";
+		}
+		for ( Map<EntityField, String> c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(date) )
+			if ( studio.equals(c.get(LOCATION)) && overlaps(start, end, c.get(START_TIME), c.get(END_TIME)) )
+				return c.get(NAME) + " (" + span(c.get(START_TIME), c.get(END_TIME)) + ")";
+		Entities.TopLevelEntities.BookingsRegistry bookings = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class);
+		for ( String id : bookings.onDate(date, studio, APPROVED) ) {
+			LocalTime bookedStart = bookings.start(id), bookedEnd = bookings.end(id);
+			if ( !id.equals(ignoreBooking) && start.isBefore(bookedEnd) && bookedStart.isBefore(end) )
+				return "another booking (" + bookedStart.format(Entities.TopLevelEntities.SchedulesRegistry.DISPLAY_TIME) + " - "
+					   + bookedEnd.format(Entities.TopLevelEntities.SchedulesRegistry.DISPLAY_TIME) + ")";
+		}
+		return null;
+
+	}
+
+	private static String span ( String start, String end ) throws AppWarning {
+
+		return Chronos.getStandardizedTime(start).format(Entities.TopLevelEntities.SchedulesRegistry.DISPLAY_TIME) + " - "
+			   + Chronos.getStandardizedTime(end).format(Entities.TopLevelEntities.SchedulesRegistry.DISPLAY_TIME);
+
+	}
+
 	/** Times overlap when each starts before the other ends; back-to-back (5–6 then 6–7) is not a clash. */
 	static boolean overlaps ( LocalTime start, LocalTime end, String otherStart, String otherEnd ) throws AppWarning {
 		

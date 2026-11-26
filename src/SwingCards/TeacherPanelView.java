@@ -47,6 +47,7 @@ public class TeacherPanelView extends Screen {
 		
 		super(null, "");
 		setBackButton(() -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		setRightButton("Bookings\u2026", ButtonStyle.NAVIGATION, () -> control.FormDialogs.bookingUsage(ID));
 		
 		View body = createBody(new int[]{ 2, 1 }, new int[]{ 1 });
 		View left = new View(body, new int[]{ 4, 1, 1, 1 }, new int[]{ 2, 16 });
