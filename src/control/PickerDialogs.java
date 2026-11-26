@@ -353,4 +353,26 @@ public final class PickerDialogs {
 
 	}
 
+	/** For the Teacher Panel: every audition the student took part in, newest first, opened with judges by name. */
+	public static void pastAuditions ( String studentID ) {
+
+		var auditions = EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class);
+		var scores = EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class);
+		String[] rows = scores.forStudent(studentID).stream()
+			   .sorted(java.util.Comparator.comparing((String row) -> auditions.date(scores.getFieldValue(row, Core.Utilities.DataConstants.AUDITION))).reversed()).toArray(String[]::new);
+		if ( rows.length == 0 ) {
+			Alert.message(Main.frame, Alert.Kind.INFO, "Past Auditions", "This student hasn't auditioned yet.").show();
+			return;
+		}
+		ChoiceDialog.single(Main.frame, "Past Auditions", rows, row -> {
+			String audition = scores.getFieldValue(row, Core.Utilities.DataConstants.AUDITION);
+			return auditions.label(audition) + " \u00B7 " + (scores.isComplete(row) ? TabScreens.trim(scores.total(row)) + " / " + auditions.maxTotal(audition) : "not scored")
+				   + (auditions.isPublished(audition) ? "" : " (not published)");
+		}, row -> {
+			javax.swing.SwingUtilities.invokeLater(() -> SplitScreens.showResult(row, true));
+			return true;
+		}).show();
+
+	}
+
 }

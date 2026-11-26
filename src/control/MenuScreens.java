@@ -333,8 +333,9 @@ public final class MenuScreens {
 				   p.length == 0 ? button("Check In/Out", ButtonStyle.SUCCESS, Icons.CHECK, run(() -> { })) : checkInOrOut(p[0]),
 				   p.length == 0 ? button("Reservations", ButtonStyle.MENU, run(() -> { })) : button("Reservations", ButtonStyle.MENU, load(RESERVATIONS_VIEW, p[0], "0")),
 				   p.length == 0 ? button("Inbox", ButtonStyle.MENU, run(() -> { })) : inboxButton(p[0]),
-				   button("Schedule", ButtonStyle.MENU, Icons.CALENDAR, p.length == 0 ? run(() -> { }) : load(STUDENT_SCHEDULE_VIEW, p[0])))
-				   .grid(2, 2)
+				   button("Schedule", ButtonStyle.MENU, Icons.CALENDAR, p.length == 0 ? run(() -> { }) : load(STUDENT_SCHEDULE_VIEW, p[0])),
+				   button("Past Auditions", ButtonStyle.MENU, p.length == 0 ? run(() -> { }) : load(PAST_AUDITIONS_VIEW, p[0], "0")))
+				   .grid(2, 3)
 				   .left(button("Log Out", ButtonStyle.NAVIGATION, Icons.LOG_OUT, load(ATTENDANCE_VIEW)));
 			if ( p.length == 0 ) return spec;
 			String first = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getDisplay(p[0]).split(" ")[0];
@@ -582,6 +583,37 @@ public final class MenuScreens {
 				   () -> FormDialogs.voidPayment(id, reopen)).show()));
 		return button(text, voided ? ButtonStyle.NEUTRAL : ButtonStyle.MENU,
 			   run(() -> Core.ComposedObjects.Alert.message(Main.frame, Core.ComposedObjects.Alert.Kind.INFO, kind, details).show()));
+
+	}
+
+	/** The kiosk's Past Auditions: only this student's published results, newest first. */
+	public static Page pastAuditions () {
+
+		var auditions = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class);
+		var scores = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class);
+
+		return page(p -> {
+
+			if ( p.length == 0 ) return menu("Past Auditions");
+			String studentID = p[0];
+			java.util.List<String> mine = scores.forStudent(studentID).stream()
+				   .filter(row -> auditions.isPublished(scores.getFieldValue(row, AUDITION)))
+				   .sorted(java.util.Comparator.comparing((String row) -> auditions.date(scores.getFieldValue(row, AUDITION))).reversed()).toList();
+			int page = Math.min(p.length > 1 ? Integer.parseInt(p[1]) : 0, Math.max(0, (mine.size() - 1) / 6));
+
+			return menu("Past Auditions")
+				   .back(load(STUDENT_VIEW, studentID))
+				   .grid(1, 6)
+				   .toolbar(null, mine.isEmpty() ? "No published results yet." : null)
+				   .items(mine.toArray(String[]::new), row -> {
+					   String audition = scores.getFieldValue(row, AUDITION);
+					   return button(auditions.label(audition) + " \u00B7 " + TabScreens.trim(scores.total(row)) + " / " + auditions.maxTotal(audition),
+							  ButtonStyle.MENU, run(() -> SplitScreens.showResult(row, false)));
+				   })
+				   .paging(page, run(() -> Main.Router.showDynamicView(PAST_AUDITIONS_VIEW, studentID, String.valueOf(page - 1))),
+						  run(() -> Main.Router.showDynamicView(PAST_AUDITIONS_VIEW, studentID, String.valueOf(page + 1))));
+
+		});
 
 	}
 

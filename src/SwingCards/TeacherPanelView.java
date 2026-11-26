@@ -77,6 +77,8 @@ public class TeacherPanelView extends Screen {
 		note = new TextArea(right);
 		teacher = new DropdownMenu(right, EntityMapper.get(TeachersRegistry.class).getAllTeacherNames().toArray(String[]::new));
 		Button submit = new Button(right, "Submit", ButtonStyle.CONFIRM);
+		Button pastAuditions = new Button(right, "Past Auditions\u2026", ButtonStyle.NAVIGATION);
+		pastAuditions.onClick(() -> control.PickerDialogs.pastAuditions(ID));
 		submit.onClick(this::addNote);
 		
 		try {
@@ -84,6 +86,7 @@ public class TeacherPanelView extends Screen {
 			left.add(search, 1, 1);
 			for ( int i = 0; i < 3; i++ ) left.add(filterButtons[i], i + 2, 1);
 			left.add(log, 1, 2, 4, 1);
+			right.add(pastAuditions, 1, 1);
 			right.add(note, 1, 2);
 			right.add(teacher, 1, 3);
 			right.add(submit, 1, 4);
