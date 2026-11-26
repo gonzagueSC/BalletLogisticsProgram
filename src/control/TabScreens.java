@@ -47,6 +47,7 @@ public final class TabScreens {
 		private final Function<String, String> title;
 		private final List<TabDef> tabs = new ArrayList<>();
 		private Payload back;
+		private Function<String, Payload> backFor;
 		private String asideText;
 		private ButtonStyle asideStyle;
 		private Icons asideIcon;
@@ -55,6 +56,9 @@ public final class TabScreens {
 		private Spec ( Function<String, String> title ) { this.title = title; }
 
 		public Spec back ( Payload back ) { this.back = back; return this; }
+
+		/** A back button that depends on the page's context (back to this student's screen). */
+		public Spec backFor ( Function<String, Payload> back ) { this.backFor = back; return this; }
 
 		public Spec tab ( String name, Function<UIComponent<?>, Tab> create ) { tabs.add(new TabDef(name, create)); return this; }
 
@@ -90,13 +94,14 @@ public final class TabScreens {
 
 			body = spec.aside == null ? createBody(new int[]{ 3, 2 }, new int[]{ 1, 6 }) : createBody(new int[]{ 3, 1, 2 }, new int[]{ 1, 5 });
 			body.setPadding(0, 2);
-			bar = new TabBar(body, spec.tabs.stream().map(TabDef::name).toArray(String[]::new), index -> {
+			// a single tab needs no tab bar
+			bar = spec.tabs.size() < 2 ? null : new TabBar(body, spec.tabs.stream().map(TabDef::name).toArray(String[]::new), index -> {
 				current = index;
 				show();
 			});
 
 			try {
-				body.add(bar, 1, 1);
+				if ( bar != null ) body.add(bar, 1, 1);
 				if ( spec.aside != null ) {
 					Button aside = new Button(body, spec.asideText, spec.asideStyle);
 					if ( spec.asideIcon != null ) aside.setIcon(spec.asideIcon);
@@ -115,18 +120,19 @@ public final class TabScreens {
 			ctx = params.length > 0 ? params[0] : null;
 			String title = spec.title.apply(ctx);
 			setTitle(title == null ? "" : title);
+			if ( spec.backFor != null ) setBackButton(() -> Main.Router.go(spec.backFor.apply(ctx)));
 			show();
 
 		}
 
 		private void show () {
 
-			bar.setSelected(current);
+			if ( bar != null ) bar.setSelected(current);
 			if ( built[current] == null ) built[current] = spec.tabs.get(current).create().apply(body);
 			built[current].refresh(ctx);
 
 			try {
-				body.add(built[current].view(), 1, 2, spec.aside == null ? 2 : 3, 1);
+				body.add(built[current].view(), 1, bar == null ? 1 : 2, spec.aside == null ? 2 : 3, bar == null ? 2 : 1);
 			} catch ( AppWarning e ) {
 				AppError.log(e);
 			}
@@ -200,13 +206,12 @@ public final class TabScreens {
 
 	}
 
-	/** A week calendar of every class and rehearsal. */
+	/** A week calendar of every class, rehearsal and approved booking, as the page's context (a student, or null for admins) may see them. */
 	private static Tab calendar ( UIComponent<?> parent ) {
 
 		View view = new View(parent, new int[]{ 1 }, new int[]{ 1 });
+		WeekCalendar calendar = new WeekCalendar(view, WeekCalendar.Mode.BROWSE_WEEK);
 		try {
-			WeekCalendar calendar = new WeekCalendar(view, WeekCalendar.Mode.BROWSE_WEEK);
-			calendar.setEvents(ScheduleLayout::eventsOn);
 			view.add(calendar, 1, 1);
 		} catch ( AppWarning e ) {
 			AppError.log(e);
@@ -214,7 +219,7 @@ public final class TabScreens {
 
 		return new Tab() {
 			public UIComponent<?> view () { return view; }
-			public void refresh ( String ctx ) { }
+			public void refresh ( String viewer ) { calendar.setEvents(date -> ScheduleLayout.eventsOn(date, viewer)); }
 		};
 
 	}
@@ -335,6 +340,15 @@ public final class TabScreens {
 		String decided = bookings.getFieldValue(id, DataConstants.DECIDED_BY);
 		return bookings.status(id) + (decided == null ? "" : " by " + decided) + (reason == null ? "" : ". Reason: " + reason)
 			   + ". Requested " + String.valueOf((Object) bookings.getFieldValue(id, DataConstants.REQUESTED_ON)).replace('T', ' ') + ".";
+
+	}
+
+	/** The kiosk's Schedule: the week's classes, rehearsals and bookings, with other students' bookings shown only as reserved. */
+	public static Page studentSchedule () {
+
+		return build(tabs("Schedule")
+			   .backFor(studentID -> load(STUDENT_VIEW, studentID))
+			   .tab("Week", TabScreens::calendar));
 
 	}
 

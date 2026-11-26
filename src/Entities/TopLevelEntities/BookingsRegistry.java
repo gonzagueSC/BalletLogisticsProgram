@@ -152,6 +152,7 @@ public class BookingsRegistry extends SimpleRegistry {
 		if ( clash != null ) throw new AppWarning("Can't approve: " + getFieldValue(id, LOCATION) + " is now taken by " + clash + ". Deny it instead.");
 
 		decide(id, APPROVED, admin, null, "Approved booking: " + describe(id), "Your booking for " + describe(id) + " was approved.");
+		EntityMapper.get(TuitionEntriesRegistry.class).chargeBooking(id, admin);
 
 		List<String> bumped = new ArrayList<>();
 		for ( String other : onDate(date(id), getFieldValue(id, LOCATION), PENDING) )
@@ -178,6 +179,7 @@ public class BookingsRegistry extends SimpleRegistry {
 			throw new AppWarning("Approved bookings can't be cancelled within 48 hours of the start. Ask the front desk.");
 		if ( !PENDING.equals(status(id)) && !APPROVED.equals(status(id)) ) throw new AppWarning("This booking is already " + status(id).toLowerCase() + ".");
 		decide(id, CANCELLED, "the student", null, "Cancelled booking: " + describe(id), null);
+		EntityMapper.get(TuitionEntriesRegistry.class).refundBooking(id, "the student"); // they gave 48 hours' notice
 
 	}
 
@@ -189,12 +191,13 @@ public class BookingsRegistry extends SimpleRegistry {
 	}
 
 	/** An admin's cancel (illness, emergencies): any time, with a reason; the student is told. */
-	public void cancelByAdmin ( String id, String admin, String reason ) throws Exception {
+	public void cancelByAdmin ( String id, String admin, String reason, boolean refund ) throws Exception {
 
 		if ( reason == null || reason.isBlank() ) throw new FieldWarning("Reason", "Enter a reason; the student will see it.");
 		if ( !PENDING.equals(status(id)) && !APPROVED.equals(status(id)) ) throw new AppWarning("This booking is already " + status(id).toLowerCase() + ".");
 		decide(id, CANCELLED, admin, reason, "Cancelled booking: " + describe(id),
 			   "Your booking for " + describe(id) + " was cancelled by the studio." + because(reason));
+		if ( refund ) EntityMapper.get(TuitionEntriesRegistry.class).refundBooking(id, admin);
 
 	}
 

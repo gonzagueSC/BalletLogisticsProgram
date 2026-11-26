@@ -45,7 +45,7 @@ public class StudentEntity extends JSONObjectEntity {
 	private static final EntityField[] FIELDS = {
 		   FIRST_NAME, LAST_NAME, DATE_OF_BIRTH, LEVEL, EMAIL, PHONE_NUMBER, MEDICAL_CONDITIONS, GENDER,
 		   DATE_JOINED, ADDRESS, ACTIVITY_STATUS, TUITION_PLAN, BALANCE, HEIGHT, GIRTH, WAIST, HIPS, BUST_CHEST
-		   , INSEAM, SLEEVE_LENGTH, NECK, BACK_LENGTH, SHOE_SIZE, CLASSES_PER_WEEK, AUDIT_LOG
+		   , INSEAM, SLEEVE_LENGTH, NECK, BACK_LENGTH, SHOE_SIZE, CLASSES_PER_WEEK, AUDIT_LOG, DISCOUNT
 	};
 	
 	@Override
@@ -146,6 +146,12 @@ public class StudentEntity extends JSONObjectEntity {
 		
 	}
 	
+	/** Percent off the class price, 0 to 100; 0 when none was set. */
+	public double discount () {
+		Object discount = getFieldValue(DISCOUNT);
+		return discount == null ? 0 : Double.parseDouble(String.valueOf(discount));
+	}
+
 	/** An admin's decision about this student: what was decided, by whom, and why when a reason was given. */
 	public void logDecision ( String category, String admin, String action, String reason ) throws IOException, AppWarning {
 		

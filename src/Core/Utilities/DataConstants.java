@@ -95,6 +95,17 @@ public class DataConstants {
 	public static final String READY_FOR_SHOW = "Ready for show";
 	public static final String[] COSTUME_STATUSES = { ASSIGNED, NEEDS_ALTERATIONS, READY_FOR_SHOW };
 	
+	/** Tuition entries: every payment, charge and correction, signed so that positive is credit and negative is owed. */
+	public static final EntityField ENTRY_KIND = new EntityField("entry_kind", true, String.class);
+	public static final EntityField AMOUNT = new EntityField("amount", true, Double.class);
+	public static final EntityField METHOD = new EntityField("method", true, String.class);
+	public static final EntityField LINK = new EntityField("link", true, String.class);
+	public static final EntityField CLASS_PRICE = new EntityField("class_price", true, Double.class);
+	public static final EntityField DISCOUNT = new EntityField("discount_percent", true, Double.class);
+	public static final String STARTING = "Starting balance", PAYMENT = "Payment", CLASS_CHARGE = "Class", STUDIO_CHARGE = "Studio booking",
+		   VOID = "Void", ADJUSTMENT = "Adjustment", REFUND = "Studio refund";
+	public static final String[] PAYMENT_METHODS = { "", "Cash", "Check", "Card", "Other" };
+
 	/** Studio booking requests: their state, who decided, when, and why. */
 	public static final EntityField BOOKING_STATUS = new EntityField("booking_status", true, String.class);
 	public static final EntityField REQUESTED_ON = new EntityField("requested_on", true, String.class);

@@ -237,18 +237,13 @@ public final class FormScreens {
 			return spec
 				   .field("Date Joined").value("Date Joined", s.get(8))
 				   .field("Activity Status").value("Activity Status", s.get(10))
-				   .optional("Tuition Plan", null).value("Tuition Plan", s.get(11))
-				   .field("Account Balance").value("Account Balance", s.get(12))
 				   .choice("Level", levelNames()).value("Level", s.get(2))
 				   .save(v -> {
 					   if ( v.get("Level").isBlank() ) throw new AppWarning("Add a level in System Settings before adding students.");
 					   Chronos.getStandardizedDate(v.get("Date Joined"));
-					   check(() -> Double.parseDouble(v.get("Account Balance")), "Enter the balance as a number, like 120.50.");
 					   s.info[2] = v.get("Level");
 					   s.info[8] = v.get("Date Joined");
 					   s.info[10] = v.get("Activity Status");
-					   s.info[11] = v.get("Tuition Plan").isBlank() ? "-1" : v.get("Tuition Plan");
-					   s.info[12] = v.get("Account Balance");
 					   s.save();
 				   })
 				   .then(show(INDIVIDUAL_STUDENT_VIEW));

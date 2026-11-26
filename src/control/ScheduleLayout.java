@@ -45,7 +45,25 @@ public final class ScheduleLayout {
 	/** Classes and rehearsals held on a date, as "name, ..., start time" strings for WeekCalendar. */
 	public static java.util.List<String> eventsOn ( java.time.LocalDate date ) {
 		
+		return eventsOn(date, null);
+		
+	}
+	
+	/**
+	 * Classes, rehearsals and approved studio bookings on a date. Admins (viewer null) see who booked; a student sees
+	 * their own as "Your booking" and everyone else's only as reserved.
+	 */
+	public static java.util.List<String> eventsOn ( java.time.LocalDate date, String viewer ) {
+		
 		java.util.List<String> events = new java.util.ArrayList<>();
+		var bookings = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class);
+		var students = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class);
+		for ( String id : bookings.withStatus(Core.Utilities.DataConstants.APPROVED) ) {
+			if ( !bookings.date(id).equals(date) ) continue;
+			String student = bookings.getFieldValue(id, Core.Utilities.DataConstants.STUDENT), studio = bookings.getFieldValue(id, Core.Utilities.DataConstants.LOCATION);
+			String who = viewer == null ? students.getDisplay(student) + " (" + studio + ")" : viewer.equals(student) ? "Your booking (" + studio + ")" : studio + " reserved";
+			events.add(who + ", booking, " + bookings.start(id).format(Entities.TopLevelEntities.SchedulesRegistry.DISPLAY_TIME)); // calendar shows "name: start"
+		}
 		Core.Utilities.AppError.attempt(() -> events.addAll(Core.Databases.EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class).getCalendarEntriesOn(date)));
 		Core.Utilities.AppError.attempt(() -> events.addAll(java.util.Arrays.asList(Core.Databases.EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getRehearsalsOn(date.toString()))));
 		return events;

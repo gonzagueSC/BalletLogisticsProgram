@@ -12,7 +12,7 @@ import static Core.Utilities.DataConstants.*;
 
 public class ConfigEntity extends JSONObjectEntity {
 	
-	private static final EntityField[] FIELDS = { LAST_STUDENT_ID };
+	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE };
 	
 	@Override
 	protected EntityField[] fields () { return FIELDS; }
@@ -29,6 +29,16 @@ public class ConfigEntity extends JSONObjectEntity {
 		
 	}
 	
+	/** The price of one class before a student's discount; 0 until an admin sets it. */
+	public double classPrice () {
+		Object price = getFieldValue(CLASS_PRICE);
+		return price == null ? 0 : Double.parseDouble(String.valueOf(price));
+	}
+
+	public void setClassPrice ( double price ) throws IOException, AppWarning {
+		saveField(CLASS_PRICE, String.valueOf(price), false);
+	}
+
 	public String returnNextStudentID () throws IOException, AppWarning {
 		
 		int lastID = getFieldValue(LAST_STUDENT_ID);

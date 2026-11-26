@@ -189,10 +189,14 @@ public final class MenuScreens {
 		View body = new View(screen, new int[]{ 1 }, new int[]{ 3, 16, 2 });
 		body.setPadding(0, 2);
 
-		int[] toolWeights = new int[3 + spec.toggles.length];
-		java.util.Arrays.fill(toolWeights, 3);
-		toolWeights[0] = 2;
-		toolWeights[2] = 2;
+		// [tool][gap][label][toggles...]; with only buttons, they share the row equally
+		boolean buttonsOnly = spec.tool == null && spec.toolLabel == null;
+		int[] toolWeights = buttonsOnly ? ones(Math.max(1, spec.toggles.length)) : new int[3 + spec.toggles.length];
+		if ( !buttonsOnly ) {
+			java.util.Arrays.fill(toolWeights, 3);
+			toolWeights[0] = 2;
+			toolWeights[2] = 2;
+		}
 		View toolbar = new View(body, toolWeights, new int[]{ 1 });
 		toolbar.setPadding(0, 1);
 
@@ -206,7 +210,7 @@ public final class MenuScreens {
 
 			if ( spec.tool != null ) toolbar.add(itemButton(toolbar, spec.tool), 1, 1);
 			if ( spec.toolLabel != null ) toolbar.add(new Label(toolbar, spec.toolLabel, TextRole.BODY), 3, 1);
-			for ( int i = 0; i < spec.toggles.length; i++ ) toolbar.add(itemButton(toolbar, spec.toggles[i]), 4 + i, 1);
+			for ( int i = 0; i < spec.toggles.length; i++ ) toolbar.add(itemButton(toolbar, spec.toggles[i]), (buttonsOnly ? 1 : 4) + i, 1);
 
 			Button previous = new Button(navigation, "", ButtonStyle.CONFIRM);
 			previous.setIconOnly(Icons.BACK, "Previous Page");
@@ -292,7 +296,9 @@ public final class MenuScreens {
 			   button("Admin Directory", ButtonStyle.MENU, needs(PERM_ADMINS, load(ADMIN_MANAGER_VIEW))),
 			   button("Admin Roles", ButtonStyle.MENU, needs(TOP_ROLE, load(ADMIN_ROLES_VIEW))),
 			   button("Manage Teachers", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(TEACHER_MANAGER_VIEW))),
+			   button("Pricing\u2026", ButtonStyle.MENU, needs(PERM_FINANCES, run(FormDialogs::pricing))),
 			   button("Appearance…", ButtonStyle.MENU, run(Main::openSettings)))
+			   .grid(2, 4)
 			   .back(show(ADMIN_VIEW)));
 
 	}
@@ -309,8 +315,10 @@ public final class MenuScreens {
 				   button("Medical Information", ButtonStyle.MENU, needs(PERM_STUDENTS, load(MEDICAL_CONDITIONS_VIEW, key))),
 				   button("Costume Measurements", ButtonStyle.MENU, needs(PERM_STUDENTS, load(COSTUME_MEASUREMENTS_VIEW, key))),
 				   button("Teacher Panel", ButtonStyle.FEATURED, needs(PERM_STUDENTS, load(TEACHER_VIEW, key))),
-				   button("Attendance", ButtonStyle.FEATURED, needs(PERM_ATTENDANCE, load(ADMIN_ATTENDANCE_VIEW, parts[parts.length - 1]))))
-				   .heading(p.length > 0 ? Core.Utilities.FieldRules.fullName(key) : "")
+				   button("Attendance", ButtonStyle.FEATURED, needs(PERM_ATTENDANCE, load(ADMIN_ATTENDANCE_VIEW, parts[parts.length - 1]))),
+				   button("Tuition", ButtonStyle.FEATURED, needs(PERM_FINANCES, load(TUITION_VIEW, key))))
+				   .grid(2, 4)
+				   .heading(p.length > 0 ? Core.Utilities.FieldRules.fullName(key) + owesFlag(parts[parts.length - 1]) : "")
 				   .back(show(STUDENT_DIRECTORY_VIEW));
 		});
 
@@ -323,8 +331,9 @@ public final class MenuScreens {
 			Spec spec = menu("Welcome!",
 				   p.length == 0 ? button("Check In/Out", ButtonStyle.SUCCESS, Icons.CHECK, run(() -> { })) : checkInOrOut(p[0]),
 				   p.length == 0 ? button("Reservations", ButtonStyle.MENU, run(() -> { })) : button("Reservations", ButtonStyle.MENU, load(RESERVATIONS_VIEW, p[0], "0")),
-				   p.length == 0 ? button("Inbox", ButtonStyle.MENU, run(() -> { })) : inboxButton(p[0]))
-				   .grid(1, 3)
+				   p.length == 0 ? button("Inbox", ButtonStyle.MENU, run(() -> { })) : inboxButton(p[0]),
+				   button("Schedule", ButtonStyle.MENU, Icons.CALENDAR, p.length == 0 ? run(() -> { }) : load(STUDENT_SCHEDULE_VIEW, p[0])))
+				   .grid(2, 2)
 				   .left(button("Log Out", ButtonStyle.NAVIGATION, Icons.LOG_OUT, load(ATTENDANCE_VIEW)));
 			if ( p.length == 0 ) return spec;
 			String first = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getDisplay(p[0]).split(" ")[0];
@@ -494,6 +503,84 @@ public final class MenuScreens {
 		boolean tooLate = APPROVED.equals(bookings.status(id));
 		Core.ComposedObjects.Alert.message(Main.frame, Core.ComposedObjects.Alert.Kind.INFO, bookings.describe(id),
 			   details + (tooLate ? " It starts within 48 hours, so ask the front desk to cancel it." : "")).show();
+
+	}
+
+	/** " · owes $20.00" after a student's name when their computed balance is negative, else "". */
+	private static String owesFlag ( String studentID ) {
+
+		double balance = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance(studentID);
+		return balance < -0.005 ? " \u00B7 " + Entities.TopLevelEntities.TuitionEntriesRegistry.balanceText(balance) : "";
+
+	}
+
+	/**
+	 * A student's tuition: the balance (in the title), plan and discount, and every entry newest first with the
+	 * balance after it. A payment can be voided from its row; nothing can be edited or deleted.
+	 */
+	public static Page tuition () {
+
+		var entries = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class);
+		var students = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class);
+
+		return page(p -> {
+
+			if ( p.length == 0 ) return menu("Tuition");
+			String key = p[0], studentID = key.split(" ")[key.split(" ").length - 1];
+			java.util.List<String> ordered = entries.forStudent(studentID);
+			java.util.Map<String, Double> after = new java.util.HashMap<>();
+			double running = 0;
+			for ( String id : ordered ) after.put(id, running += entries.amount(id));
+			java.util.List<String> newestFirst = new java.util.ArrayList<>(ordered);
+			java.util.Collections.reverse(newestFirst);
+			int shown = Math.min(p.length > 1 ? Integer.parseInt(p[1]) : 0, Math.max(0, (newestFirst.size() - 1) / 6));
+			Runnable reopen = () -> Main.Router.showDynamicView(TUITION_VIEW, key, String.valueOf(shown));
+
+			String plan, discount;
+			try {
+				var student = students.getStudent(studentID);
+				Object planValue = student.getFieldValue(TUITION_PLAN);
+				plan = planValue == null || "-1".equals(String.valueOf(planValue)) ? "No plan" : String.valueOf(planValue);
+				discount = student.discount() == 0 ? "no discount" : (student.discount() == Math.rint(student.discount()) ? String.valueOf((long) student.discount()) : String.valueOf(student.discount())) + "% off";
+			} catch ( Exception e ) {
+				AppError.report(e);
+				plan = discount = "";
+			}
+
+			return menu(Core.Utilities.FieldRules.fullName(key) + ": " + Entities.TopLevelEntities.TuitionEntriesRegistry.balanceText(running))
+				   .back(load(INDIVIDUAL_STUDENT_VIEW, key))
+				   .grid(1, 6)
+				   .toolbar(null, null,
+						  button("Record Payment\u2026", ButtonStyle.SUCCESS, Icons.PLUS, run(() -> FormDialogs.recordPayment(studentID, reopen))),
+						  button("Adjust Balance\u2026", ButtonStyle.CONFIRM, run(() -> FormDialogs.adjustBalance(studentID, reopen))),
+						  button(plan + ", " + discount + "\u2026", ButtonStyle.CONFIRM, run(() -> AppError.attempt(() -> FormDialogs.planAndDiscount(studentID, reopen)))),
+						  button("Suggestion\u2026", ButtonStyle.CONFIRM, run(() -> AppError.attempt(() -> FormDialogs.suggestion(studentID)))))
+				   .items(newestFirst.toArray(String[]::new), id -> entryButton(entries, id, after.get(id), reopen))
+				   .paging(shown, run(() -> Main.Router.showDynamicView(TUITION_VIEW, key, String.valueOf(shown - 1))),
+						  run(() -> Main.Router.showDynamicView(TUITION_VIEW, key, String.valueOf(shown + 1))));
+
+		});
+
+	}
+
+	private static Item entryButton ( Entities.TopLevelEntities.TuitionEntriesRegistry entries, String id, double balanceAfter, Runnable reopen ) {
+
+		String kind = entries.kind(id), method = entries.getFieldValue(id, METHOD), note = entries.getFieldValue(id, NOTES);
+		double amount = entries.amount(id);
+		boolean voided = PAYMENT.equals(kind) && entries.voidOf(id) != null;
+		String text = entries.date(id).format(DateFormat) + " \u00B7 " + kind + (method == null ? "" : " (" + method.toLowerCase() + ")")
+			   + (CLASS_CHARGE.equals(kind) && note != null ? ": " + note : "") + " \u00B7 " + (amount > 0 ? "+" : "\u2212")
+			   + Entities.TopLevelEntities.TuitionEntriesRegistry.money(Math.abs(amount)) + (voided ? " (voided)" : "")
+			   + " \u2192 " + Entities.TopLevelEntities.TuitionEntriesRegistry.balanceText(balanceAfter);
+		String details = kind + " of " + Entities.TopLevelEntities.TuitionEntriesRegistry.money(Math.abs(amount)) + " on " + entries.date(id).format(DateFormat)
+			   + ", entered by " + entries.getFieldValue(id, DECIDED_BY) + "." + (note == null ? "" : " " + note + ".");
+
+		if ( PAYMENT.equals(kind) && !voided )
+			return button(text, ButtonStyle.SUCCESS, run(() -> Core.ComposedObjects.Alert.confirm(Main.frame, "Void this payment?",
+				   details + " Voiding adds a reversing entry; the payment stays in the history.", "Void\u2026", true,
+				   () -> FormDialogs.voidPayment(id, reopen)).show()));
+		return button(text, voided ? ButtonStyle.NEUTRAL : ButtonStyle.MENU,
+			   run(() -> Core.ComposedObjects.Alert.message(Main.frame, Core.ComposedObjects.Alert.Kind.INFO, kind, details).show()));
 
 	}
 

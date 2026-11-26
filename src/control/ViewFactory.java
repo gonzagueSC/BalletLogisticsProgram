@@ -50,6 +50,8 @@ public class ViewFactory {
 		   screen(COSTUMES_VIEW, ManagerScreens::costumes, 0, ( v, p ) -> v.refresh()),
 		   screen(RESERVATIONS_VIEW, MenuScreens::reservations, 1, MenuScreens.Page::refresh),
 		   screen(BOOKINGS_VIEW, TabScreens::bookings, 0, TabScreens.Page::refresh),
+		   screen(TUITION_VIEW, MenuScreens::tuition, 1, MenuScreens.Page::refresh),
+		   screen(STUDENT_SCHEDULE_VIEW, TabScreens::studentSchedule, 1, TabScreens.Page::refresh),
 		   screen(INBOX_VIEW, MenuScreens::inbox, 1, MenuScreens.Page::refresh),
 		   screen(ADMIN_ROLES_VIEW, ManagerScreens::adminRoles, 0, ( v, p ) -> v.refresh()),
 		   screen(PIECE_TYPES_VIEW, ManagerScreens::pieceTypes, 0, ( v, p ) -> v.refresh()),

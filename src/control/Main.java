@@ -59,6 +59,8 @@ public class Main {
 
 		viewFactory.setUp();
 
+		// typed balances from before tuition entries existed become starting entries
+		AppError.attempt(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).migrateTypedBalances());
 		// admins from before roles existed get the top role
 		AppError.attempt(() -> EntityMapper.get(AdminRegistry.class).giveRoleWhereMissing(EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class).topRoleID()));
 

@@ -78,6 +78,9 @@ public final class FormDialogs {
 		
 		/** A dropdown of options. */
 		public Spec choice ( String label, String... options ) { fields.add(new Field(label, null, true, options, false)); return this; }
+
+		/** A dropdown that may be left on its blank first option. */
+		public Spec optionalChoice ( String label, String... options ) { fields.add(new Field(label, null, false, options, false)); return this; }
 		
 		/** An on/off switch; its value is "true" or "false". */
 		public Spec toggle ( String label ) { fields.add(new Field(label, null, false, null, true)); return this; }
@@ -656,7 +659,8 @@ public final class FormDialogs {
 		var bookings = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class);
 		build(form("Cancel " + bookings.describe(bookingID))
 			   .field("Reason", "The student will see it")
-			   .save(v -> bookings.cancelByAdmin(bookingID, Session.adminName(), v.get("Reason")))
+			   .toggle("Refund the studio charge").value("Refund the studio charge", "true")
+			   .save(v -> bookings.cancelByAdmin(bookingID, Session.adminName(), v.get("Reason"), Boolean.parseBoolean(v.get("Refund the studio charge"))))
 			   .then(run(after)));
 
 	}
@@ -699,5 +703,109 @@ public final class FormDialogs {
 		return (hours == Math.rint(hours) ? String.valueOf((long) hours) : String.format("%.1f", hours)) + (hours == 1 ? " hour" : " hours");
 
 	}
+
+	// ---- tuition ----
+
+	private static Entities.TopLevelEntities.TuitionEntriesRegistry tuition () { return EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class); }
+
+	public static void recordPayment ( String studentID, Runnable after ) {
+
+		build(form("Record Payment")
+			   .field("Amount", "e.g. 120.50")
+			   .optional("Date", "Today if left blank").value("Date", LocalDate.now().format(Core.Utilities.DataConstants.DateFormat))
+			   .optionalChoice("Method", PAYMENT_METHODS)
+			   .optional("Note", null)
+			   .save(v -> {
+				   tuition().recordPayment(studentID, v.get("Amount"), v.get("Date"), v.get("Method"), v.get("Note"), Session.adminName());
+				   PromptsService.SuccessPrompt("Payment recorded.");
+			   })
+			   .then(run(after)));
+
+	}
+
+	public static void voidPayment ( String paymentID, Runnable after ) {
+
+		var entries = tuition();
+		build(form("Void " + Entities.TopLevelEntities.TuitionEntriesRegistry.money(entries.amount(paymentID)) + " Payment")
+			   .field("Reason", "e.g. Entered twice")
+			   .save(v -> {
+				   entries.voidPayment(paymentID, v.get("Reason"), Session.adminName());
+				   PromptsService.SuccessPrompt("Payment voided.");
+			   })
+			   .then(run(after)));
+
+	}
+
+	/** Replaces typing a balance: a credit or a charge, always with a reason. */
+	public static void adjustBalance ( String studentID, Runnable after ) {
+
+		build(form("Adjust Balance")
+			   .choice("Direction", "Add credit", "Add a charge")
+			   .field("Amount", "e.g. 20")
+			   .field("Reason", "e.g. Sibling discount for October")
+			   .save(v -> {
+				   tuition().adjust(studentID, "Add credit".equals(v.get("Direction")), v.get("Amount"), v.get("Reason"), Session.adminName());
+				   PromptsService.SuccessPrompt("Balance adjusted.");
+			   })
+			   .then(run(after)));
+
+	}
+
+	public static void planAndDiscount ( String studentID, Runnable after ) throws Exception {
+
+		var student = EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID);
+		String plan = student.getFieldValue(TUITION_PLAN);
+		build(form("Plan & Discount")
+			   .optional("Tuition Plan", "e.g. Monthly").value("Tuition Plan", plan == null || "-1".equals(plan) ? "" : plan)
+			   .field("Discount (%)", "0 to 100").value("Discount (%)", trim(student.discount()))
+			   .save(v -> {
+				   double discount = number(v.get("Discount (%)"), "Enter the discount as a number from 0 to 100.");
+				   if ( discount < 0 || discount > 100 ) throw new Core.Utilities.FieldWarning("Discount (%)", "Enter a number from 0 to 100.");
+				   String newPlan = v.get("Tuition Plan").strip();
+				   if ( !newPlan.equals(plan == null || "-1".equals(plan) ? "" : plan) ) {
+					   student.saveField(TUITION_PLAN, newPlan.isEmpty() ? "-1" : newPlan, false);
+					   Session.logDecision(studentID, Entities.ObjectEntities.StudentEntity.FINANCIAL, "Set the tuition plan to " + (newPlan.isEmpty() ? "none" : newPlan), null);
+				   }
+				   if ( discount != student.discount() ) {
+					   student.saveField(DISCOUNT, String.valueOf(discount), false);
+					   Session.logDecision(studentID, Entities.ObjectEntities.StudentEntity.FINANCIAL, "Set the discount to " + trim(discount) + "%", null);
+				   }
+			   })
+			   .then(run(after)));
+
+	}
+
+	/** Next month's suggested amount, with how it was worked out. Only shown: saving just closes it. */
+	public static void suggestion ( String studentID ) throws Exception {
+
+		var s = tuition().suggestion(studentID);
+		String month = s.month().getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+		build(form("Suggested for " + month)
+			   .noRequiredMarks().button("Done", Core.Swing.Icons.CHECK)
+			   .optional("Classes (3-month average)", null).value("Classes (3-month average)",
+					  String.format("%.1f a month \u2192 %s", s.classes(), Entities.TopLevelEntities.TuitionEntriesRegistry.money(s.classCost())))
+			   .optional("Studio (3-month average)", null).value("Studio (3-month average)",
+					  String.format("%.1f hours a month \u2192 %s", s.studioHours(), Entities.TopLevelEntities.TuitionEntriesRegistry.money(s.studioCost())))
+			   .optional("Current Balance", null).value("Current Balance", Entities.TopLevelEntities.TuitionEntriesRegistry.balanceText(s.balance()))
+			   .optional("Suggested Amount", null).value("Suggested Amount", String.format("%.2f", s.amount()))
+			   .save(v -> { }));
+
+	}
+
+	public static void pricing () {
+
+		var config = EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class);
+		build(form("Pricing")
+			   .field("Class Price", "e.g. 18").value("Class Price", config.classPrice() == 0 ? null : trim(config.classPrice()))
+			   .save(v -> {
+				   double price = number(v.get("Class Price"), "Enter the class price as a number.");
+				   if ( price < 0 ) throw new Core.Utilities.FieldWarning("Class Price", "The price can’t be negative.");
+				   config.setClassPrice(price);
+				   PromptsService.SuccessPrompt("Class price saved. It applies to check-ins from now on.");
+			   }));
+
+	}
+
+	private static String trim ( double value ) { return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value); }
 
 }

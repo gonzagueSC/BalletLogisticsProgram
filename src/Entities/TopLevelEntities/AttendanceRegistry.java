@@ -61,6 +61,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 		visit.put(NAME, className);
 		visit.put(START_TIME, Chronos.standardizeTime(LocalTime.now()));
 		new AttendanceRegistry(LocalDate.now()).createNewEntry(visit);
+		if ( !OPEN_PRACTICE.equals(className) ) EntityMapper.get(TuitionEntriesRegistry.class).chargeClass(studentID, className);
 
 	}
 

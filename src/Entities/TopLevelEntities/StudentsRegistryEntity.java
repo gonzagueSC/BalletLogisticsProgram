@@ -145,9 +145,11 @@ public class StudentsRegistryEntity extends ComplexRegistry {
 	public String[] getRows ( String[] filters ) {
 		
 		Map<String, String[]> infoByRow = new LinkedHashMap<>();
+		Map<String, Double> balances = isSet(filters, F_OWES) ? Core.Databases.EntityMapper.get(TuitionEntriesRegistry.class).balances() : Map.of();
 		for ( String ID : getOrderedIDs() ) {
 			try {
 				String[] info = getStudent(ID).getInfo();
+				if ( isSet(filters, F_OWES) ) info[12] = String.valueOf(balances.getOrDefault(ID, 0.0)); // the computed balance, not the old typed one
 				if ( matches(info, filters) ) infoByRow.put(getRow(ID), info);
 			} catch ( Exception e ) {
 				AppError.log(e); // one unreadable student shouldn't hide the whole directory
@@ -190,10 +192,7 @@ public class StudentsRegistryEntity extends ComplexRegistry {
 				case F_GENDER -> info[7].toLowerCase().equals(filter);
 				case F_LEVEL -> info[2].toLowerCase().equals(filter);
 				case F_STATUS -> info[10].toLowerCase().equals(filter);
-				case F_OWES -> {
-					double balance = Double.parseDouble(info[12]);
-					yield !(balance < 0 && balance != -1);
-				}
+				case F_OWES -> Double.parseDouble(info[12]) < 0;
 				default -> true;
 			};
 			if ( !pass ) return false;
