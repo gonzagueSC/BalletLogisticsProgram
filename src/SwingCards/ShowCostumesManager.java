@@ -134,7 +134,7 @@ public class ShowCostumesManager extends View {
 
 		Button assign = new Button(row, "Assign Costume…", ButtonStyle.NAVIGATION);
 		assign.onClick(() -> PickerDialogs.costume(Main.frame, name, role, studentID,
-			   costumeID -> FormDialogs.assignCostume(name, role, studentID, costumeID, () -> Update(name, role))));
+			   costumeID -> AppError.attempt(() -> FormDialogs.assignCostume(name, role, studentID, costumeID, () -> Update(name, role)))));
 
 		try {
 

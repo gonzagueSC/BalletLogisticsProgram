@@ -44,6 +44,7 @@ public class CostumeMeasurementsView extends Screen {
 		super(null, "Costume Measurements");
 		
 		setBackButton(() -> Main.Router.showView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		setRightButton("Mark as Current", Core.Utilities.Theme.ButtonStyle.NAVIGATION, this::markCurrent);
 		
 		try {
 			
@@ -77,6 +78,16 @@ public class CostumeMeasurementsView extends Screen {
 			form.getInput(MEASUREMENTS[i]).setValue(value.equals("-1") ? "" : value);
 			
 		}
+		
+	}
+	
+	/** Logs the measurements on file as taken today, so costume fittings stop warning that they're out of date. */
+	private void markCurrent () {
+		
+		AppError.attempt(() -> {
+			EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentFullName, studentBirthDate).markMeasurementsCurrent();
+			Prompt.success(this, "Measurements marked as current.");
+		});
 		
 	}
 	

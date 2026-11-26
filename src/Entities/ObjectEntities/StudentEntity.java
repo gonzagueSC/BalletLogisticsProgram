@@ -204,6 +204,52 @@ public class StudentEntity extends JSONObjectEntity {
 	
 	
 	
+	/** Measurements older than this need retaking before a costume is fitted. */
+	public static final Period MEASUREMENTS_GOOD_FOR = Period.ofYears(1);
+	
+	/** When a measurement was last taken, from its newest dated "Updated to" log line; null if never. */
+	public LocalDate measuredOn ( EntityField field ) {
+		
+		String format = CHANGE_LOGS[Arrays.asList(INFO_ORDER).indexOf(field)];
+		String marker = format.substring(format.indexOf("%s") + 2, format.lastIndexOf("%s")); // ": Height Updated to "
+		LocalDate newest = null;
+		
+		for ( String line : getAllOfRecords(new String[]{ PROFILEDATA + " " }) ) {
+			int at = line.indexOf(marker);
+			if ( at < 0 ) continue;
+			try {
+				LocalDate date = LocalDate.parse(line.substring(PROFILEDATA.length() + 1, at));
+				if ( newest == null || date.isAfter(newest) ) newest = date;
+			} catch ( DateTimeException ignored ) { } // another log line that happens to contain the marker
+		}
+		return newest;
+		
+	}
+	
+	/** Which of these measurements were never taken or are older than MEASUREMENTS_GOOD_FOR. */
+	public List<EntityField> outdatedMeasurements ( EntityField... fields ) {
+		
+		LocalDate cutoff = LocalDate.now().minus(MEASUREMENTS_GOOD_FOR);
+		return Arrays.stream(fields).filter(f -> {
+			LocalDate taken = measuredOn(f);
+			return taken == null || taken.isBefore(cutoff);
+		}).toList();
+		
+	}
+	
+	/** Re-logs every filled-in measurement as taken today, for when a re-measure found no changes. */
+	public void markMeasurementsCurrent () throws IOException, AppWarning {
+		
+		String[] info = getInfo();
+		StringBuilder logs = new StringBuilder();
+		for ( EntityField field : MEASUREMENT_FIELDS ) {
+			int i = Arrays.asList(INFO_ORDER).indexOf(field);
+			if ( !info[i].isBlank() && !info[i].equals("-1") ) logs.append(String.format(CHANGE_LOGS[i], LocalDate.now(), info[i])).append("\n");
+		}
+		if ( !logs.isEmpty() ) saveField(AUDIT_LOG, Objects.requireNonNullElse(this.<String>getFieldValue(AUDIT_LOG), "") + logs, false);
+		
+	}
+	
 	/** The log line for a change in a student's casts for a role; null when the casts are the same. */
 	public static String castChangeLog ( String role, String[] before, String[] after ) {
 		

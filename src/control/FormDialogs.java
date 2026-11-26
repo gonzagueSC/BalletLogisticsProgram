@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import Core.ComposedObjects.Alert;
 import Core.ComposedObjects.FormDialog;
 import Core.ComposedObjects.Prompt;
 import Core.Databases.EntityMapper;
@@ -18,6 +19,8 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Chronos;
 import Core.Utilities.EntityField;
 import Entities.ObjectEntities.ProductionEntity;
+import Entities.ObjectEntities.StudentEntity;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.CostumesRegistry;
 import Entities.TopLevelEntities.LevelsRegistry;
 import Entities.TopLevelEntities.PieceTypesRegistry;
@@ -408,12 +411,25 @@ public final class FormDialogs {
 	}
 	
 	/** The last step of assigning: optional fitting notes, then the assignment (refused if the cast rule is broken). */
-	public static void assignCostume ( String productionName, String role, String studentID, String costumeID, Runnable afterSave ) {
+	/** Warns first when the measurements this piece is fitted by are missing or over a year old; the admin can go on. */
+	public static void assignCostume ( String productionName, String role, String studentID, String costumeID, Runnable afterSave ) throws Exception {
 		
-		build(form("Assign " + costumeID)
+		Runnable assign = () -> build(form("Assign " + costumeID)
 			   .optional("Fitting Notes", null)
 			   .save(v -> production(productionName).assignCostume(role, studentID, costumeID, v.get("Fitting Notes")))
 			   .then(run(afterSave)));
+		
+		StudentEntity student = EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID);
+		String type = EntityMapper.get(CostumesRegistry.class).getFieldValue(costumeID, TYPE);
+		List<EntityField> outdated = student.outdatedMeasurements(EntityMapper.get(PieceTypesRegistry.class).measurementsOf(type));
+		
+		if ( outdated.isEmpty() ) { assign.run(); return; }
+		
+		String names = outdated.stream().map(f -> MEASUREMENT_LABELS[Arrays.asList(MEASUREMENT_FIELDS).indexOf(f)].toLowerCase())
+			   .collect(java.util.stream.Collectors.joining(", "));
+		Alert.confirm(Main.frame, "Measurements out of date",
+			   EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID) + "'s " + names + " need retaking.",
+			   "Assign Anyway", false, assign).show();
 		
 	}
 	
