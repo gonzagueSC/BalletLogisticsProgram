@@ -22,7 +22,6 @@ import Core.Utilities.Theme.ButtonStyle;
 import Core.Utilities.Theme.TextRole;
 import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.SchedulesRegistry;
-import SwingCards.ScheduleLayout;
 
 import static control.Payload.*;
 import static control.ViewConstants.*;

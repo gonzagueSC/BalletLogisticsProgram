@@ -1,4 +1,4 @@
-package SwingCards;
+package control;
 
 import Core.Swing.Label;
 import Core.Swing.UIComponent;

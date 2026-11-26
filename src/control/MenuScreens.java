@@ -186,7 +186,7 @@ public final class MenuScreens {
 				   button("Costume Measurements", ButtonStyle.MENU, load(COSTUME_MEASUREMENTS_VIEW, key)),
 				   button("Teacher Panel", ButtonStyle.FEATURED, load(TEACHER_VIEW, key)),
 				   button("Attendance", ButtonStyle.FEATURED, load(ADMIN_ATTENDANCE_VIEW, parts[parts.length - 1])))
-				   .heading(p.length > 0 ? SwingCards.FieldRules.fullName(key) : "")
+				   .heading(p.length > 0 ? Core.Utilities.FieldRules.fullName(key) : "")
 				   .back(show(STUDENT_DIRECTORY_VIEW));
 		});
 

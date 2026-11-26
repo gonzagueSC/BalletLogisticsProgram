@@ -28,8 +28,7 @@ import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.SchedulesRegistry;
 import Entities.TopLevelEntities.StudiosRegistry;
 import Entities.TopLevelEntities.TeachersRegistry;
-import SwingCards.FieldRules;
-import SwingCards.ScheduleLayout;
+import Core.Utilities.FieldRules;
 
 import static Core.Utilities.DataConstants.*;
 

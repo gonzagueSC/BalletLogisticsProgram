@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Utilities.FieldRules;
 import Entities.ObjectEntities.StudentEntity;
 import Entities.TopLevelEntities.AttendanceRegistry;
 import Entities.TopLevelEntities.StudentsRegistryEntity;

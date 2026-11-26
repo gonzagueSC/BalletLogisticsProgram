@@ -33,8 +33,8 @@ import Entities.TopLevelEntities.LevelsRegistry;
 import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 
-import static SwingCards.FieldRules.birthDate;
-import static SwingCards.FieldRules.fullName;
+import static Core.Utilities.FieldRules.birthDate;
+import static Core.Utilities.FieldRules.fullName;
 
 /** Dialogs that pick from a list: several items with checkboxes, or one item by search. */
 public final class PickerDialogs {

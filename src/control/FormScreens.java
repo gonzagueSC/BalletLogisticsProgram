@@ -18,7 +18,7 @@ import Core.Utilities.Theme.ButtonStyle;
 import Entities.TopLevelEntities.AdminRegistry;
 import Entities.TopLevelEntities.LevelsRegistry;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
-import SwingCards.FieldRules;
+import Core.Utilities.FieldRules;
 
 import static Core.Utilities.SwingConstants.FORM_MAX_AUTO_COLUMNS;
 import static control.FormDialogs.form;

@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Utilities.FieldRules;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;

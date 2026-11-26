@@ -1,4 +1,4 @@
-package SwingCards;
+package Core.Utilities;
 
 import Core.Utilities.EntityField;
 
