@@ -1,0 +1,350 @@
+package control;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.stream.Stream;
+
+import javax.swing.SwingConstants;
+
+import Core.ComposedObjects.Alert;
+import Core.ComposedObjects.ItemList;
+import Core.Databases.EntityMapper;
+import Core.Swing.Button;
+import Core.Swing.DropdownMenu;
+import Core.Swing.Icons;
+import Core.Swing.Label;
+import Core.Swing.UIComponent;
+import Core.Swing.View;
+import Core.Utilities.AppError;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
+import Entities.ObjectEntities.ProductionCostumesRegistry;
+import Entities.ObjectEntities.ProductionEntity;
+import Entities.TopLevelEntities.CostumesRegistry;
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+
+import static Core.Utilities.DataConstants.*;
+
+/** List-and-details panels: pick an item on the left, its rows show on the right. Used as tabs of a TabScreens page. */
+public final class SplitScreens {
+
+	private SplitScreens () { }
+
+	/** What a button or row does; it gets the split, for its context, selection and refresh. */
+	public interface Action { void run ( Split split ) throws Exception; }
+
+	/** Builds one right-hand row for a key. */
+	public interface RowView { UIComponent<?> build ( View list, String key, Split split ); }
+
+	private record Btn( String text, Icons icon, boolean needsSelection, Action action ) { }
+
+	/** Everything a split can vary. ctx is what the whole page is about (a production); selected is the left pick. */
+	public static final class Spec {
+
+		private Function<String, String[]> items = ctx -> new String[0];
+		private Function<String, String> itemText = item -> item;
+		private int leftHeight = 70, leftGap = 20, rightHeight = 70, rightGap = 20;
+		private final List<Btn> leftButtons = new ArrayList<>(), rightButtons = new ArrayList<>();
+		private BiFunction<String, String, String[]> rows = ( ctx, selected ) -> new String[0];
+		private RowView rowView;
+		private Function<String, String> hint;
+
+		public Spec items ( Function<String, String[]> items, Function<String, String> text ) { this.items = items; this.itemText = text; return this; }
+
+		public Spec leftRows ( int height, int gap ) { this.leftHeight = height; this.leftGap = gap; return this; }
+
+		public Spec leftButton ( String text, Icons icon, Action action ) { leftButtons.add(new Btn(text, icon, false, action)); return this; }
+
+		/** The right-hand rows: their keys for a selection, and how each looks. */
+		public Spec rows ( BiFunction<String, String, String[]> keys, RowView view ) { this.rows = keys; this.rowView = view; return this; }
+
+		public Spec rightRows ( int height, int gap ) { this.rightHeight = height; this.rightGap = gap; return this; }
+
+		/** A button under the right list; with needsSelection it hides until something is picked. */
+		public Spec rightButton ( String text, Icons icon, boolean needsSelection, Action action ) {
+			rightButtons.add(new Btn(text, icon, needsSelection, action));
+			return this;
+		}
+
+		/** A line under the right list instead of buttons, given the selection (null when nothing is picked). */
+		public Spec hint ( Function<String, String> hint ) { this.hint = hint; return this; }
+
+	}
+
+	public static Spec split () { return new Spec(); }
+
+	/** A built split. refresh(ctx) keeps the selection only while ctx stays the same. */
+	public static final class Split extends View implements TabScreens.Tab {
+
+		private final Spec spec;
+		private final ItemList left, right;
+		private final List<Button> leftButtons = new ArrayList<>(), rightButtons = new ArrayList<>();
+		private final Label hint;
+		private String ctx, selected;
+
+		private Split ( UIComponent<?> parent, Spec spec ) {
+
+			super(parent, new int[]{ 1, 1 }, new int[]{ 1 });
+			this.spec = spec;
+			setPadding(0, 2);
+
+			View leftSide = new View(this, new int[]{ 1, 1 }, new int[]{ 6, 1 });
+			leftSide.setPadding(1, 2);
+			left = new ItemList(leftSide);
+			left.setRowHeight(spec.leftHeight, spec.leftGap);
+
+			boolean bottom = spec.hint != null || !spec.rightButtons.isEmpty();
+			View rightSide = new View(this, spec.hint != null ? new int[]{ 1 } : new int[]{ 1, 1 }, bottom ? new int[]{ 6, 1 } : new int[]{ 1 });
+			rightSide.setPadding(1, 2);
+			right = new ItemList(rightSide);
+			right.setRowHeight(spec.rightHeight, spec.rightGap);
+			hint = spec.hint == null ? null : new Label(rightSide, "", TextRole.BODY);
+
+			try {
+
+				leftSide.add(left, 1, 1, 2, 1);
+				for ( Btn b : spec.leftButtons ) leftSide.add(button(leftSide, b, leftButtons), leftButtons.size(), 2);
+
+				rightSide.add(right, 1, 1, spec.hint != null ? 1 : 2, 1);
+				if ( hint != null ) rightSide.add(hint, 1, 2);
+				for ( Btn b : spec.rightButtons ) rightSide.add(button(rightSide, b, rightButtons), rightButtons.size(), 2);
+
+				add(leftSide, 1, 1);
+				add(rightSide, 2, 1);
+
+			} catch ( AppWarning e ) {
+
+				AppError.log(e);
+
+			}
+
+		}
+
+		private Button button ( View side, Btn b, List<Button> built ) {
+
+			Button button = new Button(side, b.text(), ButtonStyle.NAVIGATION);
+			if ( b.icon() != null ) button.setIcon(b.icon());
+			button.onClick(() -> AppError.attempt(() -> b.action().run(this)));
+			built.add(button);
+			return button;
+
+		}
+
+		public String ctx () { return ctx; }
+
+		public String selected () { return selected; }
+
+		@Override
+		public UIComponent<?> view () { return this; }
+
+		@Override
+		public void refresh ( String ctx ) { refresh(ctx, ctx != null && ctx.equals(this.ctx) ? selected : null); }
+
+		/** Redraws both sides for the current context and selection. */
+		public void refresh () { refresh(ctx, selected); }
+
+		public void refresh ( String ctx, String selected ) {
+
+			this.ctx = ctx;
+			this.selected = selected;
+
+			String[] items = spec.items.apply(ctx);
+			left.setRows(items.length, ( row, i ) -> ItemList.selectableButton(row, spec.itemText.apply(items[i]), items[i].equals(selected),
+				   () -> refresh(ctx, items[i])));
+
+			for ( int i = 0; i < rightButtons.size(); i++ ) rightButtons.get(i).setVisible(selected != null || !spec.rightButtons.get(i).needsSelection());
+			if ( hint != null ) hint.setText(spec.hint.apply(selected));
+
+			String[] keys = selected == null ? new String[0] : spec.rows.apply(ctx, selected);
+			right.setRows(keys.length, ( list, i ) -> spec.rowView.build(list, keys[i], this));
+
+		}
+
+	}
+
+	public static Split build ( UIComponent<?> parent, Spec spec ) {
+
+		return new Split(parent, spec);
+
+	}
+
+	// ---- variants: a production's tabs; ctx is the production name ----
+
+	private static ProductionsRegistryEntity productions () { return EntityMapper.get(ProductionsRegistryEntity.class); }
+
+	private static String[] roles ( String production ) { return productions().read(production, p -> p.getAllRoles().toArray(String[]::new), new String[0]); }
+
+	private static String[] castsOf ( String production, String studentID, String role ) {
+		return productions().read(production, p -> p.getCastsByStudentRole(studentID, role), new String[0]);
+	}
+
+	public static Split rolesAndCasting ( UIComponent<?> parent ) {
+
+		return build(parent, split()
+			   .items(SplitScreens::roles, role -> role)
+			   .leftButton("Add Role…", Icons.PLUS, s -> FormDialogs.newRole(s.ctx()))
+			   .rows(( production, role ) -> productions().read(production, p -> p.getStudentsByRole(role), new String[0]), SplitScreens::castingRow)
+			   .rightRows(90, 20)
+			   .rightButton("Add Cast…", Icons.PLUS, false, s -> FormDialogs.newCast(s.ctx()))
+			   .rightButton("Assign Student…", null, true, s -> PickerDialogs.assignStudent(s.ctx(), s.selected(), s::refresh)));
+
+	}
+
+	private static View castingRow ( View list, String studentID, Split s ) {
+
+		View row = card(list, new int[]{ 1 }, new int[]{ 3, 2 });
+		Button student = new Button(row, EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID), ButtonStyle.ADD);
+		student.setAlignment(SwingConstants.LEFT);
+		student.setTextRole(TextRole.HEADING);
+		student.setRaised(false);
+		student.onClick(() -> PickerDialogs.editCasting(s.ctx(), s.selected(), studentID, castsOf(s.ctx(), studentID, s.selected()), s::refresh));
+		Label casts = new Label(row, Arrays.toString(castsOf(s.ctx(), studentID, s.selected())), TextRole.BODY);
+		casts.setAlignment(SwingConstants.RIGHT);
+		casts.setColor(ButtonStyle.ADD.foreground());
+		place(row, student, 1, 1);
+		place(row, casts, 1, 2);
+		return row;
+
+	}
+
+	public static Split performances ( UIComponent<?> parent ) {
+
+		return build(parent, split()
+			   .items(production -> productions().read(production, ProductionEntity::getPerformanceLines, new String[0]), line -> line.split(", ")[0])
+			   .leftButton("Add Performance…", Icons.PLUS, s -> FormDialogs.newPerformance(s.ctx(), s::refresh))
+			   .rows(( production, performance ) -> roles(production), SplitScreens::performanceRow));
+
+	}
+
+	private static View performanceRow ( View list, String role, Split s ) {
+
+		String production = s.ctx(), performance = s.selected().split(", ")[0];
+		String[] casts = productions().read(production, p -> Stream.concat(Stream.of("None"), p.getAllCasts().stream()).toArray(String[]::new), new String[]{ "None" });
+
+		View row = card(list, new int[]{ 1, 1 }, new int[]{ 1 });
+		row.setPadding(1, 2);
+		Button name = new Button(row, role, ButtonStyle.ADD);
+		name.setAlignment(SwingConstants.LEFT);
+		name.setTextRole(TextRole.HEADING);
+		name.setInteractive(false);
+		name.setRaised(false);
+		DropdownMenu cast = new DropdownMenu(row, casts);
+		cast.setSelected(productions().read(production, p -> p.getCastFor(performance, role), "None"));
+		cast.onChange(() -> AppError.attempt(() -> productions().getProduction(production).setCastFor(performance, role, cast.getSelected())));
+		place(row, name, 1, 1);
+		place(row, cast, 2, 1);
+		return row;
+
+	}
+
+	/** Roles on the left; each dancer in the role on the right, followed by their costume pieces. */
+	public static Split costumes ( UIComponent<?> parent ) {
+
+		return build(parent, split()
+			   .items(SplitScreens::roles, role -> role)
+			   .leftButton("Add Role…", Icons.PLUS, s -> FormDialogs.newRole(s.ctx()))
+			   .rows(SplitScreens::costumeRows, ( list, key, s ) -> key.contains("|") ? pieceRow(list, key, s) : dancerRow(list, key, s))
+			   .rightRows(90, 12)
+			   .hint(role -> role != null ? "★ marks the closest fits when you assign." : "Select a role to see its dancers’ costumes."));
+
+	}
+
+	/** "studentID" for a dancer, then "studentID|assignmentID" for each of their pieces. */
+	private static String[] costumeRows ( String production, String role ) {
+
+		ProductionCostumesRegistry assignments = productions().read(production, ProductionEntity::getCostumeAssignments, null);
+		List<String> keys = new ArrayList<>();
+		for ( String studentID : productions().read(production, p -> p.getStudentsByRole(role), new String[0]) ) {
+			keys.add(studentID);
+			if ( assignments != null ) for ( String a : assignments.forStudent(role, studentID) ) keys.add(studentID + "|" + a);
+		}
+		return keys.toArray(String[]::new);
+
+	}
+
+	private static View dancerRow ( View list, String studentID, Split s ) {
+
+		String production = s.ctx(), role = s.selected();
+		View row = card(list, new int[]{ 3, 2 }, new int[]{ 3, 2 });
+		Label dancer = new Label(row, EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID), TextRole.HEADING);
+		dancer.setAlignment(SwingConstants.LEFT);
+		dancer.setColor(ButtonStyle.ADD.foreground());
+		Label casts = new Label(row, Arrays.toString(castsOf(production, studentID, role)), TextRole.BODY);
+		casts.setAlignment(SwingConstants.LEFT);
+		casts.setColor(ButtonStyle.ADD.foreground());
+		Button assign = new Button(row, "Assign Costume…", ButtonStyle.NAVIGATION);
+		assign.onClick(() -> PickerDialogs.costume(Main.frame, production, role, studentID,
+			   costumeID -> AppError.attempt(() -> FormDialogs.assignCostume(production, role, studentID, costumeID, s::refresh))));
+		place(row, dancer, 1, 1);
+		place(row, casts, 1, 2);
+		try {
+			row.add(assign, 2, 1, 1, 2);
+		} catch ( AppWarning e ) {
+			AppError.log(e);
+		}
+		return row;
+
+	}
+
+	private static View pieceRow ( View list, String key, Split s ) {
+
+		String production = s.ctx(), assignmentID = key.substring(key.indexOf('|') + 1);
+		ProductionCostumesRegistry assignments = productions().read(production, ProductionEntity::getCostumeAssignments, null);
+		String costumeID = assignments.getFieldValue(assignmentID, COSTUME);
+		String status = assignments.getFieldValue(assignmentID, COSTUME_STATUS);
+		String notes = assignments.getFieldValue(assignmentID, NOTES);
+		CostumesRegistry costumes = EntityMapper.get(CostumesRegistry.class);
+
+		View row = new View(list, new int[]{ 1, 6, 2, 2 }, new int[]{ 1, 1 });
+		row.setPadding(2, 0);
+		Label piece = new Label(row, costumes.idTaken(costumeID) ? costumes.label(costumeID) : costumeID, TextRole.BODY);
+		piece.setAlignment(SwingConstants.LEFT);
+		Label fitting = new Label(row, status + (notes == null ? "" : " · " + notes), TextRole.PROMPT);
+		fitting.setAlignment(SwingConstants.LEFT);
+		Button edit = new Button(row, "Fitting…", ButtonStyle.NAVIGATION);
+		edit.onClick(() -> AppError.attempt(() -> FormDialogs.editFitting(production, assignmentID, s::refresh)));
+		Button unassign = new Button(row, "Unassign", ButtonStyle.DANGER);
+		unassign.onClick(() -> Alert.confirm(s, "Unassign " + costumeID + "?", "It goes back to storage.", "Unassign", true,
+			   () -> AppError.attempt(() -> {
+				   assignments.unassign(assignmentID);
+				   s.refresh();
+			   })).show());
+		place(row, piece, 2, 1);
+		place(row, fitting, 2, 2);
+		try {
+			row.add(edit, 3, 1, 1, 2);
+			row.add(unassign, 4, 1, 1, 2);
+		} catch ( AppWarning e ) {
+			AppError.log(e);
+		}
+		return row;
+
+	}
+
+	/** A rounded row in the light "add" colour, like a card. */
+	private static View card ( View list, int[] x, int[] y ) {
+
+		View row = new View(list, x, y);
+		row.setFill(ButtonStyle.ADD::background);
+		row.setCornerRadius(40);
+		row.setPadding(2, 0);
+		return row;
+
+	}
+
+	private static void place ( View row, UIComponent<?> part, int x, int y ) {
+
+		try {
+			row.add(part, x, y);
+		} catch ( AppWarning e ) {
+			AppError.log(e);
+		}
+
+	}
+
+}
