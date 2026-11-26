@@ -18,6 +18,7 @@ public class FilePaths {
 	public static final File AdminFolder = new File(storageFolder, ".AdminDetails");
 	public static final File AdminUsersAndPassword = new File(AdminFolder, "util");
 	public static final File AdminRoles = new File(AdminFolder, "adminRoles");
+	public static final File Inbox = new File(AdminFolder, "inbox");
 	public static final File Levels = new File(AdminFolder, "levels");
 	public static final File Studios = new File(AdminFolder, "studios");
 	public static final File Teachers = new File(AdminFolder, "teachers");

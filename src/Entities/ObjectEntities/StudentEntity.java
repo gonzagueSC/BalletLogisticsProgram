@@ -20,6 +20,8 @@ public class StudentEntity extends JSONObjectEntity {
 	public static final String ATTENDANCE = "ATTENDANCE";
 	public static final String LEVELCHANGE = "LEVELCHANGE";
 	public static final String CASTING = "CASTING";
+	public static final String BOOKING = "BOOKING";
+	public static final String AUDITION = "AUDITION";
 	public static final String FINANCIAL = "FINANCIAL";
 	public static final String ADMINNOTE = "ADMINNOTE";
 	
@@ -141,6 +143,14 @@ public class StudentEntity extends JSONObjectEntity {
 		save();
 		if ( !registryChanges.isEmpty() )
 			EntityMapper.get(StudentsRegistryEntity.class).changeRegister(getID(), registryChanges);
+		
+	}
+	
+	/** An admin's decision about this student: what was decided, by whom, and why when a reason was given. */
+	public void logDecision ( String category, String admin, String action, String reason ) throws IOException, AppWarning {
+		
+		addLog(category + " " + LocalDate.now() + ": " + action + " \u2014 by " + admin
+			   + (reason == null || reason.isBlank() ? "" : ". Reason: " + reason.strip()));
 		
 	}
 	
@@ -301,7 +311,7 @@ public class StudentEntity extends JSONObjectEntity {
 	@SuppressWarnings("unused")
 	public String[] getAllProductionRecords () {
 		
-		String[] allowedTypes = { CASTING };
+		String[] allowedTypes = { CASTING, AUDITION };
 		
 		return getAllOfRecords(allowedTypes);
 		
@@ -310,7 +320,7 @@ public class StudentEntity extends JSONObjectEntity {
 	@SuppressWarnings("unused")
 	public String[] getAllAdminRecords () {
 		
-		String[] allowedTypes = { LEVELCHANGE, FINANCIAL };
+		String[] allowedTypes = { LEVELCHANGE, FINANCIAL, BOOKING };
 		
 		return getAllOfRecords(allowedTypes);
 		

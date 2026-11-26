@@ -33,4 +33,5 @@ public class ViewConstants {
 	public final static String PIECE_TYPES_VIEW = "PIECE_TYPES_VIEW";
 
 	public final static String ADMIN_ROLES_VIEW = "ADMIN_ROLES_VIEW";
+	public final static String INBOX_VIEW = "INBOX_VIEW";
 }

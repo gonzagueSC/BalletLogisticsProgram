@@ -77,4 +77,11 @@ public final class Session {
 
 	}
 
+	/** Writes a decision by the logged-in admin into the student's audit log (shown in the Teacher Panel). */
+	public static void logDecision ( String studentID, String category, String action, String reason ) throws Exception {
+
+		EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent(studentID).logDecision(category, adminName(), action, reason);
+
+	}
+
 }

@@ -51,6 +51,7 @@ public final class MenuScreens {
 		private Item tool;
 		private String toolLabel;
 		private Item[] toggles = new Item[0];
+		private boolean live;
 
 		private Spec ( String title, Item[] buttons ) {
 
@@ -83,6 +84,9 @@ public final class MenuScreens {
 		/** A row above the grid: an action button, a label, then toggle buttons (their style shows which is on). */
 		public Spec toolbar ( Item tool, String label, Item... toggles ) { this.tool = tool; this.toolLabel = label; this.toggles = toggles; return this; }
 
+		/** Rebuilds the page every time it's shown, so counts on it (unread messages, pending requests) are always current. */
+		public Spec live () { this.live = true; return this; }
+
 		/** A line above the grid (the student's name). */
 		public Spec heading ( String heading ) { this.heading = heading; return this; }
 
@@ -107,15 +111,30 @@ public final class MenuScreens {
 
 		private final java.util.function.Function<String[], Spec> spec;
 
+		private String[] params = new String[0];
+		private boolean live;
+
 		private Page ( java.util.function.Function<String[], Spec> spec ) {
 
 			super(null, "");
 			this.spec = spec;
 			refresh();
+			// one hook here instead of a refresh on every button that leads back to this page
+			getComponent().addComponentListener(new java.awt.event.ComponentAdapter() {
+				@Override
+				public void componentShown ( java.awt.event.ComponentEvent e ) { if ( live ) refresh(params); }
+			});
 
 		}
 
-		public void refresh ( String... params ) { fill(this, spec.apply(params)); }
+		public void refresh ( String... params ) {
+
+			this.params = params;
+			Spec built = spec.apply(params);
+			live = built.live;
+			fill(this, built);
+
+		}
 
 	}
 
@@ -248,9 +267,9 @@ public final class MenuScreens {
 
 	}
 
-	public static Screen adminMenu () {
+	public static Page adminMenu () {
 
-		return build(menu("Admin",
+		return page(p -> menu("Admin",
 			   button("Schedules", ButtonStyle.MENU, Icons.CALENDAR, needs(PERM_SCHEDULES, load(SCHEDULES_VIEW))),
 			   button("Add Students", ButtonStyle.MENU, Icons.PLUS, needs(PERM_STUDENTS, load(STUDENT_CREATION_VIEW))),
 			   button("Student Directory", ButtonStyle.MENU, Icons.SEARCH,
@@ -258,7 +277,8 @@ public final class MenuScreens {
 			   button("Show Center", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(SHOW_DIRECTORY_VIEW))),
 			   button("Costumes", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(COSTUMES_VIEW))),
 			   button("System Settings", ButtonStyle.FEATURED, show(SYSTEM_SETTINGS_VIEW)))
-			   .menu(run(() -> { Session.logOut(); Main.Router.showView(MAIN_MENU); })));
+			   .menu(run(() -> { Session.logOut(); Main.Router.showView(MAIN_MENU); }))
+			   .live());
 
 	}
 
@@ -300,7 +320,8 @@ public final class MenuScreens {
 		return page(p -> {
 			Spec spec = menu("Welcome!",
 				   p.length == 0 ? button("Check In/Out", ButtonStyle.SUCCESS, Icons.CHECK, run(() -> { })) : checkInOrOut(p[0]),
-				   button("Reservations", ButtonStyle.MENU, run(() -> { })))
+				   button("Reservations", ButtonStyle.MENU, run(() -> { })),
+				   p.length == 0 ? button("Inbox", ButtonStyle.MENU, run(() -> { })) : inboxButton(p[0]))
 				   .grid(1, 3)
 				   .left(button("Log Out", ButtonStyle.NAVIGATION, Icons.LOG_OUT, load(ATTENDANCE_VIEW)));
 			if ( p.length == 0 ) return spec;
@@ -362,6 +383,54 @@ public final class MenuScreens {
 				   .items(students, student -> button(Core.Utilities.FieldRules.fullName(student), ButtonStyle.MENU, load(INDIVIDUAL_STUDENT_VIEW, student)))
 				   .paging(page, run(() -> Main.Router.showStudentDirectoryView(page - 1, filters)),
 						  run(() -> Main.Router.showStudentDirectoryView(page + 1, filters)));
+
+		});
+
+	}
+
+	/** "Inbox (2)" when there are unread messages; counted each time the welcome screen opens. */
+	private static Item inboxButton ( String studentID ) {
+
+		long unread = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.InboxRegistry.class).unreadCount(studentID);
+		return button(unread == 0 ? "Inbox" : "Inbox (" + unread + ")", unread == 0 ? ButtonStyle.MENU : ButtonStyle.FEATURED,
+			   load(INBOX_VIEW, studentID, "0"));
+
+	}
+
+	/** A student's messages, newest first, six to a page; unread ones are highlighted. Opening one marks it read. */
+	public static Page inbox () {
+
+		var inbox = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.InboxRegistry.class);
+
+		return page(p -> {
+
+			if ( p.length == 0 ) return menu("Inbox");
+			String studentID = p[0];
+			java.util.List<String> messages = inbox.forStudent(studentID);
+			int page = Math.min(p.length > 1 ? Integer.parseInt(p[1]) : 0, Math.max(0, (messages.size() - 1) / 6));
+			Runnable reopen = () -> Main.Router.showDynamicView(INBOX_VIEW, studentID, String.valueOf(page));
+
+			return menu("Inbox")
+				   .back(load(STUDENT_VIEW, studentID))
+				   .grid(1, 6)
+				   .toolbar(button("Mark All Read", ButtonStyle.CONFIRM, Icons.CHECK, run(() -> {
+					   AppError.attempt(() -> inbox.markAllSeen(studentID));
+					   reopen.run();
+				   })), messages.isEmpty() ? "No messages yet." : null)
+				   .items(messages.toArray(String[]::new), id -> {
+					   String kind = inbox.getFieldValue(id, INBOX_KIND), text = inbox.getFieldValue(id, MESSAGE);
+					   String date = String.valueOf(inbox.<Object>getFieldValue(id, DATE));
+					   String preview = text.length() > 60 ? text.substring(0, 57) + "\u2026" : text;
+					   boolean unread = !inbox.isSeen(id);
+					   return button((unread ? "\u25CF " : "") + date + " \u00B7 " + kind + ": " + preview,
+							  unread ? ButtonStyle.FEATURED : ButtonStyle.MENU, run(() -> {
+								  AppError.attempt(() -> inbox.markSeen(id));
+								  Core.ComposedObjects.Alert.message(Main.frame, Core.ComposedObjects.Alert.Kind.INFO, kind, text).show();
+								  reopen.run();
+							  }));
+				   })
+				   .paging(page, run(() -> Main.Router.showDynamicView(INBOX_VIEW, studentID, String.valueOf(page - 1))),
+						  run(() -> Main.Router.showDynamicView(INBOX_VIEW, studentID, String.valueOf(page + 1))));
 
 		});
 

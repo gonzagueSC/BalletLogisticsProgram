@@ -95,6 +95,14 @@ public class DataConstants {
 	public static final String READY_FOR_SHOW = "Ready for show";
 	public static final String[] COSTUME_STATUSES = { ASSIGNED, NEEDS_ALTERATIONS, READY_FOR_SHOW };
 	
+	/** Inbox messages: what kind of news, the text, and whether the student has opened it. */
+	public static final EntityField INBOX_KIND = new EntityField("kind", true, String.class);
+	public static final EntityField MESSAGE = new EntityField("message", true, String.class);
+	public static final EntityField SEEN = new EntityField("seen", true, Boolean.class);
+	public static final String INBOX_BOOKING = "Booking";
+	public static final String INBOX_AUDITION = "Audition Results";
+	public static final String INBOX_RANK = "Company Rank";
+
 	/** What an admin role allows; each is a true/false column on AdminRolesRegistry. */
 	public static final EntityField PERM_STUDENTS = new EntityField("perm_students", true, Boolean.class);
 	public static final EntityField PERM_ATTENDANCE = new EntityField("perm_attendance", true, Boolean.class);

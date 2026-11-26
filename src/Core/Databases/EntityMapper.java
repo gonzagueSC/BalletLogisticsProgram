@@ -21,6 +21,7 @@ public class EntityMapper {
 		   StudiosRegistry.class,
 		   LevelsRegistry.class,
 		   AdminRolesRegistry.class,
+		   InboxRegistry.class,
 		   AdminRegistry.class,
 		   PieceTypesRegistry.class,
 		   CostumesRegistry.class
