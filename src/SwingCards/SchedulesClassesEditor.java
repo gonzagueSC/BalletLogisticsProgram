@@ -27,7 +27,6 @@ import static Core.Utilities.DataConstants.*;
 
 public class SchedulesClassesEditor extends Dialog {
 	
-	private static final String TIME_PATTERN = "h:mm a";
 	
 	private final View content;
 	
@@ -52,7 +51,7 @@ public class SchedulesClassesEditor extends Dialog {
 		}
 		
 		TextField classTime = new TextField(content);
-		classTime.setPlaceholder("hh:mm AM/PM - hh:mm AM/PM");
+		classTime.setPlaceholder("e.g. 4:30 - 6 PM");
 		classTime.setText(parts[2] + " - " + parts[3]);
 		
 		DropdownMenu studio = new DropdownMenu(content,
@@ -119,12 +118,11 @@ public class SchedulesClassesEditor extends Dialog {
 		
 		if ( days.length < 1 || days[0].isBlank() ) return fail("Please select Day(s)");
 		
-		String[] times = ScheduleLayout.splitTimes(time);
+		String[] times = FieldRules.timeRange(time);
 		
-		if ( times == null || !FieldRules.isTimeValid(times[0], TIME_PATTERN)
-			   || !FieldRules.isTimeValid(times[1], TIME_PATTERN) ) {
+		if ( times == null ) {
 			
-			return fail("Please Format Times as hh:mm AM/PM - hh:mm AM/PM");
+			return fail("Enter the times like 4:30 - 6 PM or 16:30 - 18:00.");
 			
 		}
 		
@@ -137,7 +135,7 @@ public class SchedulesClassesEditor extends Dialog {
 		try {
 			
 			EntityMapper.get(SchedulesRegistry.class).editClass(classID, days, studio, teacher, level,
-				   time.trim().split(" - ")[0], time.trim().split(" - ")[1]);
+				   times[0], times[1]);
 			
 		} catch ( Exception ex ) {
 			

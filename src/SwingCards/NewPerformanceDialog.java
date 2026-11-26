@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Utilities.Chronos;
 import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -13,8 +14,6 @@ import control.Main;
 import control.ViewConstants;
 
 import javax.swing.*;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 public class NewPerformanceDialog extends FormDialog {
@@ -38,7 +37,7 @@ public class NewPerformanceDialog extends FormDialog {
 			form.addField(PERFORMANCE_NAME);
 			form.addField(PERFORMANCE_DATE);
 			
-			((TextField) form.getInput(PERFORMANCE_DATE)).setPlaceholder("MM/dd/yyyy hh:mm a");
+			((TextField) form.getInput(PERFORMANCE_DATE)).setPlaceholder("e.g. 11/26/2026 7:30 PM");
 			
 		} catch ( AppWarning e ) {
 			
@@ -75,11 +74,11 @@ public class NewPerformanceDialog extends FormDialog {
 		
 		try {
 			
-			LocalDateTime.parse(date, DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a"));
+			Chronos.getStandardizedDateTime(date);
 			
-		} catch ( Exception ex ) {
+		} catch ( AppWarning ex ) {
 			
-			form.showError(PERFORMANCE_DATE, "Enter the date and time as MM/DD/YYYY hh:mm AM/PM.");
+			form.showError(PERFORMANCE_DATE, ex.getMessage());
 			
 			return false;
 			
@@ -100,7 +99,7 @@ public class NewPerformanceDialog extends FormDialog {
 		try {
 			
 			EntityMapper.get(ProductionsRegistryEntity.class).getProduction(productionName).addPerformance(performanceName,
-				   LocalDateTime.parse(date, DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm a")));
+				   Chronos.getStandardizedDateTime(date));
 			
 			panel.Update(productionName);
 			

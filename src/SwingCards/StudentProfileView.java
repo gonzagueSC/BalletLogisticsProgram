@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Utilities.Chronos;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Core.Databases.EntityMapper;
 import Core.Utilities.AppError;
@@ -14,8 +15,6 @@ import control.Main;
 import control.ViewConstants;
 import Core.Utilities.Globals;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 public class StudentProfileView extends Screen {
@@ -105,11 +104,11 @@ public class StudentProfileView extends Screen {
 		
 		try {
 			
-			LocalDate.parse(dateOfBirth, DateTimeFormatter.ofPattern("MM/dd/yyyy"));
+			Chronos.getStandardizedDate(dateOfBirth);
 			
-		} catch ( Exception ex ) {
+		} catch ( AppWarning ex ) {
 			
-			Prompt.error(this, "Enter the date as MM/DD/YYYY.");
+			Prompt.error(this, ex.getMessage());
 			
 			return;
 			

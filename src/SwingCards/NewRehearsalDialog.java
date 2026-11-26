@@ -24,7 +24,6 @@ import javax.swing.*;
 
 public class NewRehearsalDialog extends Dialog {
 	
-	private static final String TIME_PATTERN = "[h]h:mm a";
 	
 	private static final int DATE_SUFFIX_LENGTH = 11;
 	
@@ -50,7 +49,7 @@ public class NewRehearsalDialog extends Dialog {
 		TextField rehearsalName = new TextField(content);
 		
 		TextField rehearsalTime = new TextField(content);
-		rehearsalTime.setPlaceholder("hh:mm AM/PM - hh:mm AM/PM");
+		rehearsalTime.setPlaceholder("e.g. 4:30 - 6 PM");
 		
 		DropdownMenu studio = new DropdownMenu(content,
 			   EntityMapper.get(StudiosRegistry.class).getAllStudioNames().toArray(String[]::new));
@@ -140,12 +139,11 @@ public class NewRehearsalDialog extends Dialog {
 		
 		if ( name.isBlank() ) return fail("Please Add a Name");
 		
-		String[] times = time.trim().split(" - ");
+		String[] times = FieldRules.timeRange(time);
 		
-		if ( times.length != 2 || !FieldRules.isTimeValid(times[0], TIME_PATTERN)
-			   || !FieldRules.isTimeValid(times[1], TIME_PATTERN) ) {
+		if ( times == null ) {
 			
-			return fail("Please Format Times as hh:mm AM/PM - hh:mm AM/PM");
+			return fail("Enter the times like 4:30 - 6 PM or 16:30 - 18:00.");
 			
 		}
 		

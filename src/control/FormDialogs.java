@@ -279,7 +279,7 @@ public final class FormDialogs {
 			   .field("Production End", DATE_HINT)
 			   .unique("Production Name", productions::productionExists, "A production with that name already exists.")
 			   .save(v -> productions.createProduction(v.get("Production Name"), v.get("Production End")))
-			   .onFail("Production End", "Enter the date as MM/DD/YYYY.")
+			   .onFail("Production End", "Enter a date, like 11/26/2026.")
 			   .then(load(SHOW_DIRECTORY_VIEW)));
 
 	}

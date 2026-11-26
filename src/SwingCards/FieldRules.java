@@ -2,8 +2,6 @@ package SwingCards;
 
 import Core.Utilities.EntityField;
 
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 
 public final class FieldRules {
 
@@ -27,20 +25,17 @@ public final class FieldRules {
 
 	}
 
-	public static boolean isTimeValid ( String time, String pattern ) {
+	/** Both times of a typed range ("4:30 - 6 PM"), or null when either can't be read. */
+	public static String[] timeRange ( String text ) {
 
-		if ( time == null ) return false;
-
+		String[] times = Core.Utilities.Chronos.splitTimeRange(text);
+		if ( times == null ) return null;
 		try {
-
-			LocalTime.parse(time.trim(), DateTimeFormatter.ofPattern(pattern));
-
-			return true;
-
-		} catch ( Exception e ) {
-
-			return false;
-
+			Core.Utilities.Chronos.getStandardizedTime(times[0]);
+			Core.Utilities.Chronos.getStandardizedTime(times[1]);
+			return times;
+		} catch ( Core.Utilities.AppWarning e ) {
+			return null;
 		}
 
 	}

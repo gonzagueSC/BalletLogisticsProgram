@@ -26,7 +26,6 @@ import java.util.Arrays;
 
 public class NewClassDialog extends Dialog {
 	
-	private static final String TIME_PATTERN = "h:mm a";
 	
 	private String[] levels = new String[0];
 	
@@ -47,7 +46,7 @@ public class NewClassDialog extends Dialog {
 		TextField className = new TextField(content);
 		
 		TextField classTime = new TextField(content);
-		classTime.setPlaceholder("hh:mm AM/PM - hh:mm AM/PM");
+		classTime.setPlaceholder("e.g. 4:30 - 6 PM");
 		
 		DropdownMenu studio = new DropdownMenu(content,
 			   EntityMapper.get(StudiosRegistry.class).getAllStudioNames().toArray(String[]::new));
@@ -117,12 +116,11 @@ public class NewClassDialog extends Dialog {
 		
 		if ( name.isBlank() ) return fail("Please Add a Name");
 		
-		String[] times = ScheduleLayout.splitTimes(time);
+		String[] times = FieldRules.timeRange(time);
 		
-		if ( times == null || !FieldRules.isTimeValid(times[0], TIME_PATTERN)
-			   || !FieldRules.isTimeValid(times[1], TIME_PATTERN) ) {
+		if ( times == null ) {
 			
-			return fail("Please Format Times as hh:mm AM/PM - hh:mm AM/PM");
+			return fail("Enter the times like 4:30 - 6 PM or 16:30 - 18:00.");
 			
 		}
 		
@@ -135,7 +133,7 @@ public class NewClassDialog extends Dialog {
 		try {
 			
 			EntityMapper.get(SchedulesRegistry.class).addClass(name, days, studio, teacher, String.join("|", levels),
-				   time.trim().split(" - ")[0], time.trim().split(" - ")[1], LocalDate.now());
+				   times[0], times[1], LocalDate.now());
 			
 		} catch ( Exception ex ) {
 			

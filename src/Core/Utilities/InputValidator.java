@@ -35,21 +35,6 @@ public class InputValidator {
 		   "d/M/yy",
 	};
 
-	public final static String[] allTimeFormats = {
-		   Chronos.TimeFormat,
-		   "HH:mm:ss",
-		   "HH:mm",
-		   "hh:mm a",
-		   "h:mm a",
-		   "hh:mm:ss a",
-		   "h:mm:ss a",
-		   "hh:mma",
-		   "h:mma",
-		   "H:mm",
-		   "H:mm:ss",
-		   "HHmm",
-		   "hhmm a"
-	};
 	
 
 	public static boolean isValidPhoneNumber(String phoneNumber) throws Exception {

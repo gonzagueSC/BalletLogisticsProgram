@@ -23,43 +23,75 @@ public class Chronos {
 	public static final DateTimeFormatter standardizedDate = DateTimeFormatter.ofPattern(DateFormat);
 	public static DateTimeFormatter standardizedTime = DateTimeFormatter.ofPattern(TimeFormat);
 	
-	public static LocalDate getStandardizedDate ( String date ) throws AppWarning {
+	private static final DateTimeFormatter[] DATE_READERS = Arrays.stream(InputValidator.allDateFormats).map(Chronos::reader).toArray(DateTimeFormatter[]::new);
+	private static final DateTimeFormatter[] AM_PM_READERS = Arrays.stream(new String[]{ "h:mma", "h:mm:ssa", "ha" }).map(Chronos::reader).toArray(DateTimeFormatter[]::new);
+	private static final DateTimeFormatter[] PLAIN_READERS = Arrays.stream(new String[]{ "H:mm:ss", "H:mm", "HHmm", "H" }).map(Chronos::reader).toArray(DateTimeFormatter[]::new);
+	
+	/** A trailing time in a date-and-time entry: " 7:30 pm", " 19:30", " 7pm". */
+	private static final java.util.regex.Pattern TRAILING_TIME =
+		   java.util.regex.Pattern.compile("\\s(\\d{1,2}(?::\\d{2}){0,2}\\s*(?:[ap]\\.?m?\\.?)?)$", java.util.regex.Pattern.CASE_INSENSITIVE);
+	
+	private static DateTimeFormatter reader ( String pattern ) {
 		
-		for ( String format : InputValidator.allDateFormats ) {
-			
-			DateTimeFormatter dateParser = DateTimeFormatter.ofPattern(format);
-			
-			try {
-				
-				return LocalDate.parse(date, dateParser);
-				
-			} catch ( Exception _ ) {
-			
-			}
-			
-		}
-		
-		throw new AppWarning("Date is un-parseable");
+		return new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(Locale.ENGLISH);
 		
 	}
 	
-	public static LocalTime getStandardizedTime ( String date ) throws AppWarning {
+	/** Reads a date typed in any common way: 11/26/2026, 2026-11-26, Nov 26 2026, November 26, 2026... */
+	public static LocalDate getStandardizedDate ( String date ) throws AppWarning {
 		
-		for ( String format : InputValidator.allTimeFormats ) {
-			
-			DateTimeFormatter dateParser = DateTimeFormatter.ofPattern(format);
-			
+		if ( date == null || date.isBlank() ) throw new AppWarning("Enter a date, like 11/26/2026.");
+		String cleaned = date.strip().replaceAll("\\s+", " ");
+		
+		for ( DateTimeFormatter reader : DATE_READERS ) {
 			try {
-				
-				return LocalTime.parse(date, dateParser);
-				
-			} catch ( Exception _ ) {
-			
-			}
-			
+				return LocalDate.parse(cleaned, reader);
+			} catch ( DateTimeParseException ignored ) { }
 		}
 		
-		throw new AppWarning("Time is un-parseable");
+		throw new AppWarning("\"" + date.strip() + "\" isn't a date. Try 11/26/2026.");
+		
+	}
+	
+	/**
+	 * Reads a time typed in 12- or 24-hour form: 1:30 pm, 1:30PM, 1pm, 13:30, 1330.
+	 * Without AM/PM, 1:00 to 6:59 counts as afternoon (classes don't run before 7 AM). Stored times keep seconds
+	 * (HH:mm:ss), so they are read exactly and never shifted.
+	 */
+	public static LocalTime getStandardizedTime ( String time ) throws AppWarning {
+		
+		if ( time == null || time.isBlank() ) throw new AppWarning("Enter a time, like 4:30 PM.");
+		String cleaned = time.strip().toUpperCase(Locale.ENGLISH).replace(".", "").replaceAll("\\s+", "")
+			   .replaceAll("([AP])$", "$1M"); // "1:30 p.m." and "1:30p" -> "1:30PM"
+		boolean amPm = cleaned.endsWith("AM") || cleaned.endsWith("PM");
+		
+		for ( DateTimeFormatter reader : amPm ? AM_PM_READERS : PLAIN_READERS ) {
+			try {
+				LocalTime read = LocalTime.parse(cleaned, reader);
+				boolean typed = !amPm && !cleaned.matches(".*:\\d\\d:\\d\\d");
+				return typed && read.getHour() >= 1 && read.getHour() < 7 ? read.plusHours(12) : read;
+			} catch ( DateTimeParseException ignored ) { }
+		}
+		
+		throw new AppWarning("\"" + time.strip() + "\" isn't a time. Try 4:30 PM or 16:30.");
+		
+	}
+	
+	/** Reads a date followed by a time, each typed any way the two readers above accept: "11/26/2026 7:30pm". */
+	public static LocalDateTime getStandardizedDateTime ( String dateTime ) throws AppWarning {
+		
+		var match = TRAILING_TIME.matcher(dateTime == null ? "" : dateTime.strip());
+		if ( !match.find() ) throw new AppWarning("Enter a date and a time, like 11/26/2026 7:30 PM.");
+		return getStandardizedDate(dateTime.strip().substring(0, match.start())).atTime(getStandardizedTime(match.group(1)));
+		
+	}
+	
+	/** Splits a typed time range ("4:30 - 6pm", "16:30-18:00", "4:30 to 6") into its two times, or null. */
+	public static String[] splitTimeRange ( String range ) {
+		
+		if ( range == null ) return null;
+		String[] times = range.strip().split("(?i)\\s*(?:-|\u2013|\u2014|\\bto\\b)\\s*");
+		return times.length == 2 && !times[0].isBlank() && !times[1].isBlank() ? times : null;
 		
 	}
 	
@@ -248,93 +280,13 @@ public class Chronos {
 		
 	}
 	
-	// Lenient parsers moved from the old DatabaseCore; they accept the many formats users type.
-	public static LocalDate isValidDate(String dateString) throws Exception {
-
-		final List<String> DATE_PATTERNS = Arrays.asList("MM/dd/yyyy", // 11/26/2025
-				"M/d/yyyy", // 1/1/2025
-				"MM-dd-yyyy", // 11-26-2025
-				"yyyy-MM-dd", // 2025-11-26 (ISO Standard)
-				"MMM dd, yyyy", // Nov 26, 2025
-				"MMMM dd, yyyy", // November 26, 2025
-				"M/d/yy", // 1/1/25 (Two-digit year)
-				"dd-MMM-yyyy" // 26-Nov-2025 (European style)
-		);
-
-		if (dateString == null || dateString.trim().isEmpty()) {
-
-			return null;
-
-		}
-
-		// Clean up the string to handle common small mistakes (like multiple spaces)
-		String cleanedDateString = dateString.trim().replaceAll("\\s+", " ");
-
-		for (String pattern : DATE_PATTERNS) {
-
-			try {
-
-				// 1. Create the formatter for the specific pattern
-				DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
-
-				// 2. Attempt to parse the cleaned string
-				return LocalDate.parse(cleanedDateString, formatter);
-
-			} catch (Exception e) {
-
-				// Ignore the ParseException for this pattern and try the next one
-				continue;
-
-			}
-
-		}
-
-		throw new Exception("Date Incorrectly Formatted");
-
+	/** The date typed, or null when blank; same formats as getStandardizedDate. */
+	public static LocalDate isValidDate ( String dateString ) throws AppWarning {
+		
+		return dateString == null || dateString.isBlank() ? null : getStandardizedDate(dateString);
+		
 	}
-
-	public static LocalTime isValidTime(String dateString) throws Exception {
-
-		final List<String> DATE_PATTERNS = Arrays.asList("h:mma", // 1:30PM
-				"hh:mm a", // 01:30 PM
-				"HH:mm", // 13:30
-				"hh:mma", // 01:30PM
-				"HH:mm:ss", "h:mma", "h:mm a" // 1:30 PM
-		);
-
-		if (dateString == null || dateString.trim().isEmpty()) {
-
-			return null;
-
-		}
-
-		// Clean up the string to handle common small mistakes (like multiple spaces)
-		String cleanedDateString = dateString.trim().replaceAll("\\s+", " ");
-		cleanedDateString.toUpperCase();
-
-		for (String pattern : DATE_PATTERNS) {
-
-			try {
-
-				// 1. Create the formatter for the specific pattern
-				DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
-
-				// 2. Attempt to parse the cleaned string
-				return LocalTime.parse(cleanedDateString, formatter);
-
-			} catch (Exception e) {
-
-				// Ignore the ParseException for this pattern and try the next one
-				continue;
-
-			}
-
-		}
-
-		throw new Exception("Date Incorrectly Formatted");
-
-	}
-
+	
 	public static LocalDateTime isValidDateTime(String dateTimeString) throws Exception {
 
 		final List<String> DATETIME_PATTERNS = Arrays.asList(

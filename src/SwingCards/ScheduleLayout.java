@@ -42,16 +42,6 @@ public final class ScheduleLayout {
 		
 	}
 	
-	public static String[] splitTimes ( String text ) {
-		
-		String[] times = text.strip().split("-");
-		
-		if ( times.length != 2 ) return null;
-		
-		return new String[]{ times[0].strip(), times[1].strip() };
-		
-	}
-	
 	/** Classes and rehearsals held on a date, as "name, ..., start time" strings for WeekCalendar. */
 	public static java.util.List<String> eventsOn ( java.time.LocalDate date ) {
 		

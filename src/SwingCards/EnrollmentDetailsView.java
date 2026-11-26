@@ -1,5 +1,6 @@
 package SwingCards;
 
+import Core.Utilities.Chronos;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.LevelsRegistry;
 import Core.Databases.EntityMapper;
@@ -14,8 +15,6 @@ import Core.Utilities.EntityField;
 import control.Main;
 import control.ViewConstants;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -116,11 +115,11 @@ public class EnrollmentDetailsView extends Screen {
 		
 		try {
 			
-			LocalDate.parse(dateJoined, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+			Chronos.getStandardizedDate(dateJoined);
 			
-		} catch ( Exception ex ) {
+		} catch ( AppWarning ex ) {
 			
-			Prompt.error(this, "Enter the date as YYYY-MM-DD.");
+			Prompt.error(this, ex.getMessage());
 			
 			return;
 			

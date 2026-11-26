@@ -19,7 +19,6 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -40,7 +39,6 @@ public class WeekCalendar extends View {
 	public static final String[] DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
 
 	private static final int EVENT_ROWS = 6;
-	private static final DateTimeFormatter JUMP_FORMAT = DateTimeFormatter.ofPattern("MM/dd/yyyy");
 
 	private final Mode mode;
 	private final Label title;
@@ -137,9 +135,9 @@ public class WeekCalendar extends View {
 			return;
 		}
 		try {
-			showWeek(LocalDate.parse(text.strip(), JUMP_FORMAT));
-		} catch ( Exception e ) {
-			Prompt.error(this, "Enter the date as MM/DD/YYYY.");
+			showWeek(Core.Utilities.Chronos.getStandardizedDate(text));
+		} catch ( Core.Utilities.AppWarning e ) {
+			Prompt.error(this, e.getMessage());
 		}
 
 	}
