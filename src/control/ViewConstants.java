@@ -38,4 +38,7 @@ public class ViewConstants {
 	public final static String BOOKINGS_VIEW = "BOOKINGS_VIEW";
 	public final static String TUITION_VIEW = "TUITION_VIEW";
 	public final static String STUDENT_SCHEDULE_VIEW = "STUDENT_SCHEDULE_VIEW";
+	public final static String AUDITIONS_VIEW = "AUDITIONS_VIEW";
+	public final static String AUDITION_VIEW = "AUDITION_VIEW";
+	public final static String COMPANY_RANKS_VIEW = "COMPANY_RANKS_VIEW";
 }

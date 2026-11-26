@@ -235,6 +235,17 @@ public final class FormDialogs {
 
 	}
 
+	/** A number typed in a field; a bad one is reported under that field. */
+	private static double numberIn ( String label, String value, String message ) throws Core.Utilities.FieldWarning {
+
+		try {
+			return Double.parseDouble(value.strip().replace("$", ""));
+		} catch ( NumberFormatException e ) {
+			throw new Core.Utilities.FieldWarning(label, message);
+		}
+
+	}
+
 	private static double number ( String value, String message ) throws AppWarning {
 
 		try {
@@ -298,8 +309,8 @@ public final class FormDialogs {
 			   .unique("Studio Name", studios::checkForStudio, "A studio with that name already exists.")
 			   .field("Hourly Rate", "e.g. 25")
 			   .save(v -> {
-				   double rate = number(v.get("Hourly Rate"), "Enter the hourly rate as a number.");
-				   if ( rate < 0 ) throw new AppWarning("The hourly rate can’t be negative.");
+				   double rate = numberIn("Hourly Rate", v.get("Hourly Rate"), "Enter the hourly rate as a number.");
+				   if ( rate < 0 ) throw new Core.Utilities.FieldWarning("Hourly Rate", "The hourly rate can’t be negative.");
 				   studios.editStudioData(studios.createStudio(v.get("Studio Name")), PRICE, String.valueOf(rate));
 			   })
 			   .then(load(STUDIO_MANAGER_VIEW)));
@@ -672,8 +683,8 @@ public final class FormDialogs {
 		build(form("Hourly Rate for " + studios.getFieldValue(studioID, NAME))
 			   .field("Hourly Rate", "e.g. 25").value("Hourly Rate", rate == null ? null : String.valueOf(rate))
 			   .save(v -> {
-				   double value = number(v.get("Hourly Rate"), "Enter the hourly rate as a number.");
-				   if ( value < 0 ) throw new AppWarning("The hourly rate can’t be negative.");
+				   double value = numberIn("Hourly Rate", v.get("Hourly Rate"), "Enter the hourly rate as a number.");
+				   if ( value < 0 ) throw new Core.Utilities.FieldWarning("Hourly Rate", "The hourly rate can’t be negative.");
 				   studios.editStudioData(studioID, PRICE, String.valueOf(value));
 			   })
 			   .then(load(STUDIO_MANAGER_VIEW)));
@@ -759,7 +770,7 @@ public final class FormDialogs {
 			   .optional("Tuition Plan", "e.g. Monthly").value("Tuition Plan", plan == null || "-1".equals(plan) ? "" : plan)
 			   .field("Discount (%)", "0 to 100").value("Discount (%)", trim(student.discount()))
 			   .save(v -> {
-				   double discount = number(v.get("Discount (%)"), "Enter the discount as a number from 0 to 100.");
+				   double discount = numberIn("Discount (%)", v.get("Discount (%)"), "Enter the discount as a number from 0 to 100.");
 				   if ( discount < 0 || discount > 100 ) throw new Core.Utilities.FieldWarning("Discount (%)", "Enter a number from 0 to 100.");
 				   String newPlan = v.get("Tuition Plan").strip();
 				   if ( !newPlan.equals(plan == null || "-1".equals(plan) ? "" : plan) ) {
@@ -798,7 +809,7 @@ public final class FormDialogs {
 		build(form("Pricing")
 			   .field("Class Price", "e.g. 18").value("Class Price", config.classPrice() == 0 ? null : trim(config.classPrice()))
 			   .save(v -> {
-				   double price = number(v.get("Class Price"), "Enter the class price as a number.");
+				   double price = numberIn("Class Price", v.get("Class Price"), "Enter the class price as a number.");
 				   if ( price < 0 ) throw new Core.Utilities.FieldWarning("Class Price", "The price can’t be negative.");
 				   config.setClassPrice(price);
 				   PromptsService.SuccessPrompt("Class price saved. It applies to check-ins from now on.");
@@ -807,5 +818,82 @@ public final class FormDialogs {
 	}
 
 	private static String trim ( double value ) { return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value); }
+
+	// ---- auditions ----
+
+	private static Entities.TopLevelEntities.AuditionsRegistry auditions () { return EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class); }
+
+	public static void newAudition ( Runnable after ) {
+
+		build(form("New Audition")
+			   .field("Audition Name", "e.g. Spring Company Audition")
+			   .field("Date", "e.g. 03/14/2027")
+			   .field("Judges", "Names, separated by commas")
+			   .save(v -> auditions().createAudition(v.get("Audition Name"), v.get("Date"), v.get("Judges")))
+			   .then(run(after)));
+
+	}
+
+	public static void editJudges ( String auditionID ) {
+
+		build(form("Judges")
+			   .field("Judges", "Names, separated by commas").value("Judges", String.join(", ", auditions().judges(auditionID)))
+			   .save(v -> auditions().setJudges(auditionID, v.get("Judges"))));
+
+	}
+
+	/** A rubric category; name is null for a new one. */
+	public static void editCategory ( String auditionID, String name, Runnable after ) {
+
+		var existing = name == null ? null : auditions().rubric(auditionID).stream().filter(c -> c.name().equals(name)).findFirst().orElse(null);
+		build(form(name == null ? "Add Category" : "Edit " + name)
+			   .field("Category", "e.g. Technique").value("Category", name)
+			   .field("Max Score", "e.g. 10").value("Max Score", existing == null ? null : String.valueOf(existing.max()))
+			   .optional("Bands", "1-3: needs work; 4-7: solid; 8-10: excellent").value("Bands", existing == null ? null
+					  : existing.bands().stream().map(b -> b.from() + "-" + b.to() + ": " + b.text()).collect(java.util.stream.Collectors.joining("; ")))
+			   .save(v -> {
+				   if ( name != null && !name.equalsIgnoreCase(v.get("Category").strip()) ) auditions().removeCategory(auditionID, name);
+				   auditions().putCategory(auditionID, v.get("Category"), v.get("Max Score"), v.get("Bands"));
+			   })
+			   .then(run(after)));
+
+	}
+
+	/** The secretary's entry for one student: each category's averaged score (from paper) and each judge's comment. */
+	public static void enterScores ( String scoreRow, Runnable after ) {
+
+		var scores = EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class);
+		String auditionID = scores.getFieldValue(scoreRow, AUDITION);
+		var rubric = auditions().rubric(auditionID);
+		if ( rubric.isEmpty() ) {
+			Prompt.error(null, "Add the rubric's categories first.");
+			return;
+		}
+		Map<String, Double> current = scores.scores(scoreRow);
+		Map<String, String> said = scores.comments(scoreRow);
+
+		Spec spec = form(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores.getFieldValue(scoreRow, STUDENT)));
+		for ( var c : rubric )
+			spec.optional(c.name(), "0 to " + c.max()).value(c.name(), current.containsKey(c.name()) ? TabScreens.trim(current.get(c.name())) : null);
+		for ( String judge : auditions().judges(auditionID) ) spec.optional("Comment from " + judge, null).value("Comment from " + judge, said.get(judge));
+
+		build(spec
+			   .save(v -> {
+				   Map<String, String> comments = new HashMap<>();
+				   for ( String judge : auditions().judges(auditionID) ) comments.put(judge, v.get("Comment from " + judge));
+				   scores.setScores(scoreRow, v, comments);
+			   })
+			   .then(run(after)));
+
+	}
+
+	public static void newRank () {
+
+		build(form("New Rank")
+			   .field("Rank Name", "e.g. Apprentice")
+			   .save(v -> EntityMapper.get(Entities.TopLevelEntities.CompanyRanksRegistry.class).createRank(v.get("Rank Name")))
+			   .then(load(COMPANY_RANKS_VIEW)));
+
+	}
 
 }

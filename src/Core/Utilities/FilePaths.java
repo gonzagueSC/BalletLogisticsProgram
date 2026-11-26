@@ -21,6 +21,9 @@ public class FilePaths {
 	public static final File Inbox = new File(AdminFolder, "inbox");
 	public static final File Bookings = new File(AdminFolder, "bookings");
 	public static final File TuitionEntries = new File(AdminFolder, "tuition");
+	public static final File CompanyRanks = new File(AdminFolder, "companyRanks");
+	public static final File Auditions = new File(AdminFolder, "auditions");
+	public static final File AuditionScores = new File(AdminFolder, "auditionScores");
 	public static final File Levels = new File(AdminFolder, "levels");
 	public static final File Studios = new File(AdminFolder, "studios");
 	public static final File Teachers = new File(AdminFolder, "teachers");

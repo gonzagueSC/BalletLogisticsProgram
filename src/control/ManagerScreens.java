@@ -247,4 +247,16 @@ public final class ManagerScreens {
 		
 	}
 	
+	/** Company ranks, lowest first; separate from class levels. Every rank counts as part of the company. */
+	public static RegistryManagerView companyRanks () {
+
+		return build(manager("Company Ranks", Entities.TopLevelEntities.CompanyRanksRegistry.class)
+			   .back(load(AUDITIONS_VIEW))
+			   .hint("Lowest rank at the top, highest at the bottom. Every rank is part of the company.")
+			   .add("Add Rank\u2026", run(FormDialogs::newRank))
+			   .movable()
+			   .remove(Entities.TopLevelEntities.CompanyRanksRegistry::deleteRank));
+
+	}
+
 }

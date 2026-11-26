@@ -281,6 +281,7 @@ public final class MenuScreens {
 			   button("Show Center", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(SHOW_DIRECTORY_VIEW))),
 			   button("Costumes", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(COSTUMES_VIEW))),
 			   bookingRequests(),
+			   button("Auditions", ButtonStyle.MENU, needs(PERM_AUDITIONS, load(AUDITIONS_VIEW))),
 			   button("System Settings", ButtonStyle.FEATURED, show(SYSTEM_SETTINGS_VIEW)))
 			   .grid(2, 4)
 			   .menu(run(() -> { Session.logOut(); Main.Router.showView(MAIN_MENU); }))

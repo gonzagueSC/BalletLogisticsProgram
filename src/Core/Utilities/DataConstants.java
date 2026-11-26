@@ -95,6 +95,15 @@ public class DataConstants {
 	public static final String READY_FOR_SHOW = "Ready for show";
 	public static final String[] COSTUME_STATUSES = { ASSIGNED, NEEDS_ALTERATIONS, READY_FOR_SHOW };
 	
+	/** Auditions: each keeps its own rubric (JSON text) and judges, so past auditions keep their scale. */
+	public static final EntityField RUBRIC = new EntityField("rubric", true, String.class);
+	public static final EntityField JUDGES = new EntityField("judges", true, String.class);
+	public static final EntityField AUDITION = new EntityField("audition", true, String.class);
+	public static final EntityField SCORES = new EntityField("scores", true, String.class);
+	public static final EntityField COMMENTS = new EntityField("comments", true, String.class);
+	/** On a student: the name of their company rank (names, because reordering ranks changes their IDs). */
+	public static final EntityField COMPANY_RANK = new EntityField("company_rank", true, String.class);
+
 	/** Tuition entries: every payment, charge and correction, signed so that positive is credit and negative is owed. */
 	public static final EntityField ENTRY_KIND = new EntityField("entry_kind", true, String.class);
 	public static final EntityField AMOUNT = new EntityField("amount", true, Double.class);

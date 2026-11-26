@@ -24,6 +24,9 @@ public class EntityMapper {
 		   InboxRegistry.class,
 		   BookingsRegistry.class,
 		   TuitionEntriesRegistry.class,
+		   CompanyRanksRegistry.class,
+		   AuditionsRegistry.class,
+		   AuditionScoresRegistry.class,
 		   AdminRegistry.class,
 		   PieceTypesRegistry.class,
 		   CostumesRegistry.class

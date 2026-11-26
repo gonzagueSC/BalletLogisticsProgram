@@ -51,7 +51,7 @@ public final class TabScreens {
 		private String asideText;
 		private ButtonStyle asideStyle;
 		private Icons asideIcon;
-		private Runnable aside;
+		private Consumer<String> aside;
 
 		private Spec ( Function<String, String> title ) { this.title = title; }
 
@@ -63,7 +63,7 @@ public final class TabScreens {
 		public Spec tab ( String name, Function<UIComponent<?>, Tab> create ) { tabs.add(new TabDef(name, create)); return this; }
 
 		/** A button beside the tab bar (like Add New Production). */
-		public Spec aside ( String text, ButtonStyle style, Icons icon, Runnable action ) {
+		public Spec aside ( String text, ButtonStyle style, Icons icon, Consumer<String> action ) {
 			this.asideText = text; this.asideStyle = style; this.asideIcon = icon; this.aside = action;
 			return this;
 		}
@@ -105,7 +105,7 @@ public final class TabScreens {
 				if ( spec.aside != null ) {
 					Button aside = new Button(body, spec.asideText, spec.asideStyle);
 					if ( spec.asideIcon != null ) aside.setIcon(spec.asideIcon);
-					aside.onClick(spec.aside);
+					aside.onClick(() -> spec.aside.accept(ctx));
 					body.add(aside, 3, 1);
 				}
 			} catch ( AppWarning e ) {
@@ -157,12 +157,14 @@ public final class TabScreens {
 
 		private final ActionList list;
 
-		private ListTab ( UIComponent<?> parent, Supplier<String[]> rows, Function<String, String> display, java.util.function.BiConsumer<String, ListTab> onClick,
+		private String ctx;
+
+		private ListTab ( UIComponent<?> parent, Function<String, String[]> rows, Function<String, String> display, java.util.function.BiConsumer<String, ListTab> onClick,
 		                  List<RowAction> actions, String addText, Consumer<ListTab> add ) {
 
 			super(parent, new int[]{ 3, 1 }, new int[]{ 6, 1 });
 			setPadding(0, 2);
-			list = new ActionList(this, rows);
+			list = new ActionList(this, () -> rows.apply(ctx));
 			list.setNameRole(TextRole.BODY);
 			list.setDisplayName(display);
 			list.onItemClick(row -> onClick.accept(row, this));
@@ -188,7 +190,10 @@ public final class TabScreens {
 		public UIComponent<?> view () { return this; }
 
 		@Override
-		public void refresh ( String ctx ) { refresh(); }
+		public void refresh ( String ctx ) { this.ctx = ctx; refresh(); }
+
+		/** What the page is about (an audition), or null. */
+		public String ctx () { return ctx; }
 
 	}
 
@@ -245,14 +250,14 @@ public final class TabScreens {
 		return build(tabs("Schedule Center")
 			   .back(show(ADMIN_VIEW))
 			   .tab("Classes", parent -> new ListTab(parent,
-					  () -> schedules.getActiveClassIDs().toArray(String[]::new),
+					  ctx -> schedules.getActiveClassIDs().toArray(String[]::new),
 					  id -> schedules.getMapForID(id).get(DataConstants.NAME) + ": " + schedules.getMapForID(id).get(DataConstants.DAYS_OF_THE_WEEK),
 					  ( id, tab ) -> ScheduleDialogs.editClass(id, tab::refresh),
 					  List.of(new RowAction("Pause…", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.pauseClass(id, tab::refresh)),
 							 new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ( id, tab ) -> AppError.attempt(() -> schedules.endClass(id, java.time.LocalDate.now())))),
 					  "Add Classes…", tab -> ScheduleDialogs.newClass(tab::refresh)))
 			   .tab("Rehearsals", parent -> new ListTab(parent,
-					  () -> {
+					  ctx -> {
 						  try {
 							  return productions.getAllUpcomingRehearsals();
 						  } catch ( Exception e ) {
@@ -277,7 +282,7 @@ public final class TabScreens {
 
 		return build(tabs("All Productions")
 			   .back(show(ADMIN_VIEW))
-			   .aside("Add New Production\u2026", ButtonStyle.ADD, Icons.PLUS, FormDialogs::newProduction)
+			   .aside("Add New Production\u2026", ButtonStyle.ADD, Icons.PLUS, ctx -> FormDialogs.newProduction())
 			   .tab("All", parent -> list(parent, () -> productions.getProductionList(false, false), name, open))
 			   .tab("Upcoming", parent -> list(parent, () -> productions.getProductionList(true, false), name, open))
 			   .tab("Past", parent -> list(parent, () -> productions.getProductionList(false, true), name, open)));
@@ -295,12 +300,12 @@ public final class TabScreens {
 
 		return build(tabs("Booking Requests")
 			   .back(show(ADMIN_VIEW))
-			   .tab("Pending", parent -> new ListTab(parent, () -> bookings.withStatus(DataConstants.PENDING).toArray(String[]::new), row, details,
+			   .tab("Pending", parent -> new ListTab(parent, ctx -> bookings.withStatus(DataConstants.PENDING).toArray(String[]::new), row, details,
 					  List.of(new RowAction("Approve", ButtonStyle.SUCCESS, Icons.CHECK, ( id, tab ) -> approve(bookings, id, tab)),
 							 new RowAction("Deny\u2026", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.denyBooking(id, tab::refresh))),
 					  null, null))
 			   .tab("Approved", parent -> new ListTab(parent,
-					  () -> bookings.withStatus(DataConstants.APPROVED).stream().filter(id -> !bookings.date(id).isBefore(java.time.LocalDate.now())).toArray(String[]::new),
+					  ctx -> bookings.withStatus(DataConstants.APPROVED).stream().filter(id -> !bookings.date(id).isBefore(java.time.LocalDate.now())).toArray(String[]::new),
 					  row, details,
 					  List.of(new RowAction("Cancel\u2026", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.cancelBooking(id, tab::refresh))),
 					  null, null))
@@ -351,5 +356,75 @@ public final class TabScreens {
 			   .tab("Week", TabScreens::calendar));
 
 	}
+
+	private static Entities.TopLevelEntities.AuditionsRegistry auditionsRegistry () { return EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class); }
+
+	private static Entities.TopLevelEntities.AuditionScoresRegistry scoresRegistry () { return EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class); }
+
+	/** Every audition, newest first; a row opens its setup and scores. */
+	public static Page auditions () {
+
+		var auditions = auditionsRegistry();
+		var scores = scoresRegistry();
+
+		return build(tabs("Auditions")
+			   .back(show(ADMIN_VIEW))
+			   .aside("Company Ranks\u2026", ButtonStyle.NAVIGATION, null, ctx -> Main.Router.go(load(COMPANY_RANKS_VIEW)))
+			   .tab("Auditions", parent -> new ListTab(parent, ctx -> auditions.newestFirst().toArray(String[]::new),
+					  id -> auditions.label(id) + " \u00B7 " + (auditions.isPublished(id) ? "published"
+							 : scores.forAudition(id).stream().filter(scores::isComplete).count() + " of " + scores.forAudition(id).size() + " scored"),
+					  ( id, tab ) -> Main.Router.go(load(AUDITION_VIEW, id)),
+					  List.of(),
+					  "New Audition\u2026", tab -> FormDialogs.newAudition(tab::refresh))));
+
+	}
+
+	/** One audition: its participants and their scores, and its rubric. The page's context is the audition's ID. */
+	public static Page audition () {
+
+		var auditions = auditionsRegistry();
+		var scores = scoresRegistry();
+		var students = EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class);
+
+		return build(tabsTitled(id -> id == null ? "Audition" : auditions.label(id))
+			   .back(load(AUDITIONS_VIEW))
+			   .aside("Judges\u2026", ButtonStyle.NAVIGATION, null, id -> FormDialogs.editJudges(id))
+			   .tab("Scores", parent -> new ListTab(parent, id -> id == null ? new String[0] : scores.forAudition(id).toArray(String[]::new),
+					  row -> students.getDisplay(scores.getFieldValue(row, DataConstants.STUDENT)) + " \u00B7 " + (scores.isComplete(row)
+							 ? trim(scores.total(row)) + " / " + auditions.maxTotal(scores.getFieldValue(row, DataConstants.AUDITION)) : "not scored yet"),
+					  ( row, tab ) -> FormDialogs.enterScores(row, tab::refresh),
+					  List.of(new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ( row, tab ) -> AppError.attempt(() -> scores.removeParticipant(row)))),
+					  "Add Students\u2026", tab -> addParticipants(tab)))
+			   .tab("Rubric", parent -> new ListTab(parent,
+					  id -> id == null ? new String[0] : auditions.rubric(id).stream().map(c -> id + "|" + c.name()).toArray(String[]::new),
+					  key -> {
+						  String id = key.substring(0, key.indexOf('|')), name = key.substring(key.indexOf('|') + 1);
+						  var c = auditions.rubric(id).stream().filter(x -> x.name().equals(name)).findFirst().orElseThrow();
+						  return c.name() + " \u2014 out of " + c.max() + (c.bands().isEmpty() ? "" : " \u00B7 " + c.bands().stream()
+								 .map(b -> b.from() + "-" + b.to() + ": " + b.text()).collect(java.util.stream.Collectors.joining("; ")));
+					  },
+					  ( key, tab ) -> FormDialogs.editCategory(tab.ctx(), key.substring(key.indexOf('|') + 1), tab::refresh),
+					  List.of(new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH,
+							 ( key, tab ) -> AppError.attempt(() -> auditions.removeCategory(tab.ctx(), key.substring(key.indexOf('|') + 1))))),
+					  "Add Category\u2026", tab -> FormDialogs.editCategory(tab.ctx(), null, tab::refresh))));
+
+	}
+
+	/** Picks students to add to the open audition; options read "Name · ID" so two students with one name stay apart. */
+	private static void addParticipants ( ListTab tab ) {
+
+		var students = EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class);
+		var scores = scoresRegistry();
+		String[] options = students.getOrderedIDs().stream().map(id -> students.getDisplay(id) + " \u00B7 " + id).toArray(String[]::new);
+		String[] already = scores.forAudition(tab.ctx()).stream().map(row -> scores.<String>getFieldValue(row, DataConstants.STUDENT))
+			   .map(id -> students.getDisplay(id) + " \u00B7 " + id).toArray(String[]::new);
+		PickerDialogs.pickMany(Main.frame, "Who is auditioning?", options, already, picked -> {
+			AppError.attempt(() -> scores.addParticipants(tab.ctx(), java.util.Arrays.stream(picked).map(p -> p.substring(p.lastIndexOf(" \u00B7 ") + 3)).toList()));
+			tab.refresh();
+		}, "No students yet");
+
+	}
+
+	static String trim ( double value ) { return value == Math.rint(value) ? String.valueOf((long) value) : String.format("%.1f", value); }
 
 }
