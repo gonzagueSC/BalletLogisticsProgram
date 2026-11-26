@@ -42,7 +42,7 @@ public final class FormDialogs {
 	/** The save itself; values are keyed by field label. An AppWarning's message is shown to the user. */
 	public interface Save { void run ( Map<String, String> values ) throws Exception; }
 
-	record Field( String label, String placeholder, boolean required, String[] options ) { }
+	record Field( String label, String placeholder, boolean required, String[] options, boolean toggle ) { }
 
 	/** Says whether a value is already taken. */
 	public interface Check { boolean test ( String value ) throws Exception; }
@@ -72,13 +72,16 @@ public final class FormDialogs {
 		/** A required field; left blank it shows "Enter a <label>." */
 		public Spec field ( String label ) { return field(label, null); }
 
-		public Spec field ( String label, String placeholder ) { fields.add(new Field(label, placeholder, true, null)); return this; }
+		public Spec field ( String label, String placeholder ) { fields.add(new Field(label, placeholder, true, null, false)); return this; }
 
-		public Spec optional ( String label, String placeholder ) { fields.add(new Field(label, placeholder, false, null)); return this; }
+		public Spec optional ( String label, String placeholder ) { fields.add(new Field(label, placeholder, false, null, false)); return this; }
 		
 		/** A dropdown of options. */
-		public Spec choice ( String label, String... options ) { fields.add(new Field(label, null, true, options)); return this; }
+		public Spec choice ( String label, String... options ) { fields.add(new Field(label, null, true, options, false)); return this; }
 		
+		/** An on/off switch; its value is "true" or "false". */
+		public Spec toggle ( String label ) { fields.add(new Field(label, null, false, null, true)); return this; }
+
 		/** Fills a field in when the dialog opens. */
 		public Spec value ( String label, String value ) { values.put(label, value); return this; }
 
@@ -147,7 +150,7 @@ public final class FormDialogs {
 
 			for ( Field field : spec.fields ) {
 
-				EntityField input = new EntityField(field.label(), String.class);
+				EntityField input = field.toggle() ? new EntityField(field.label(), Boolean.class) : new EntityField(field.label(), String.class);
 				inputs.put(field.label(), input);
 				if ( field.options() != null ) form.setOptions(input, field.options());
 				form.addField(input);
@@ -551,6 +554,66 @@ public final class FormDialogs {
 	private static String blankAsNull ( String value, boolean lowerCase ) {
 
 		return value == null || value.isEmpty() ? null : lowerCase ? value.toLowerCase() : value;
+
+	}
+
+	// ---- admins and roles ----
+
+	public static void newAdminRole () {
+
+		build(form("New Role")
+			   .field("Role Name")
+			   .save(v -> EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class).createRole(v.get("Role Name")))
+			   .then(load(ADMIN_ROLES_VIEW)));
+
+	}
+
+	/** A role's name, permissions and "counts as teacher". The top role shows no permission switches: it has them all. */
+	public static void editAdminRole ( String roleID ) {
+
+		var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+		boolean top = roles.isTopRole(roleID);
+
+		Spec spec = form("Edit Role").field("Role Name").value("Role Name", roles.getFieldValue(roleID, NAME));
+		if ( !top )
+			for ( int i = 0; i < Permissions.length; i++ )
+				spec.toggle(PERMISSION_LABELS[i]).value(PERMISSION_LABELS[i], String.valueOf(roles.allows(roleID, Permissions[i])));
+		spec.toggle("Counts as Teacher").value("Counts as Teacher", String.valueOf(roles.countsAsTeacher(roleID)));
+
+		build(spec
+			   .save(v -> {
+				   Map<EntityField, Boolean> permissions = new HashMap<>();
+				   if ( !top ) for ( int i = 0; i < Permissions.length; i++ ) permissions.put(Permissions[i], Boolean.parseBoolean(v.get(PERMISSION_LABELS[i])));
+				   roles.editRole(roleID, v.get("Role Name"), permissions, Boolean.parseBoolean(v.get("Counts as Teacher")));
+				   var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+				   for ( String admin : admins.getOrderedIDs() ) if ( roleID.equals(admins.roleOf(admin)) ) admins.syncTeacher(admin);
+			   })
+			   .then(load(ADMIN_ROLES_VIEW)));
+
+	}
+
+	/** An admin's role, whether they're active, and the name their teacher entry uses. */
+	public static void editAdmin ( String adminID ) {
+
+		var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+		var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+		String currentRole = admins.roleOf(adminID);
+
+		build(form("Edit " + admins.getFieldValue(adminID, USERNAME))
+			   .choice("Role", roles.getAllRoles().toArray(String[]::new)).value("Role", roles.getFieldValue(currentRole, NAME))
+			   .choice("Status", "Active", "Inactive").value("Status", admins.isActive(adminID) ? "Active" : "Inactive")
+			   .optional("First Name", null).value("First Name", admins.getFieldValue(adminID, FIRST_NAME))
+			   .optional("Last Name", null).value("Last Name", admins.getFieldValue(adminID, LAST_NAME))
+			   .save(v -> {
+				   String role = roles.getRoleID(v.get("Role"));
+				   boolean active = "Active".equals(v.get("Status"));
+				   boolean touchesTop = roles.isTopRole(role) != roles.isTopRole(currentRole) || roles.isTopRole(currentRole) && !active;
+				   if ( touchesTop && !Session.allows(TOP_ROLE) )
+					   throw new AppWarning("Only an admin with the " + roles.getFieldValue(roles.topRoleID(), NAME) + " role can give or take away that role.");
+				   if ( adminID.equals(Session.adminID()) && !active ) throw new AppWarning("You can’t deactivate your own account.");
+				   admins.update(adminID, role, active, v.get("First Name"), v.get("Last Name"));
+			   })
+			   .then(load(ADMIN_MANAGER_VIEW)));
 
 	}
 

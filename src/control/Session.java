@@ -1,0 +1,80 @@
+package control;
+
+import Core.ComposedObjects.Alert;
+import Core.Databases.EntityMapper;
+import Core.Utilities.EntityField;
+import Entities.TopLevelEntities.AdminRegistry;
+import Entities.TopLevelEntities.AdminRolesRegistry;
+
+import java.util.Arrays;
+
+import static Core.Utilities.DataConstants.*;
+
+/**
+ * The admin logged in for this run of the app, and what their role allows. Kept in memory only: going back to the
+ * main menu logs out, and a restart always asks for a log-in again.
+ */
+public final class Session {
+
+	private static String adminID;
+
+	private Session () { }
+
+	public static void logIn ( String id ) { adminID = id; }
+
+	public static void logOut () { adminID = null; }
+
+	public static String adminID () { return adminID; }
+
+	/** The logged-in admin's username, for decision records; "" when nobody is logged in. */
+	public static String adminName () {
+
+		return adminID == null ? "" : EntityMapper.get(AdminRegistry.class).getFieldValue(adminID, USERNAME);
+
+	}
+
+	/** Read from the registries each time, so a role edited mid-session takes effect at once. */
+	public static boolean allows ( EntityField permission ) {
+
+		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+		if ( adminID == null || !admins.getOrderedIDs().contains(adminID) || !admins.isActive(adminID) ) return false;
+		return EntityMapper.get(AdminRolesRegistry.class).allows(admins.roleOf(adminID), permission);
+
+	}
+
+	/** True when allowed; otherwise shows an Alert naming the permission that's missing. */
+	public static boolean require ( EntityField permission ) {
+
+		if ( allows(permission) ) return true;
+
+		String title, message;
+		if ( adminID == null ) {
+			title = "Log in first";
+			message = "Log in as an admin to do this.";
+		} else if ( permission == TOP_ROLE ) {
+			title = "Needs the " + topRoleName() + " role";
+			message = "Only admins with the " + topRoleName() + " role can change roles.";
+		} else {
+			title = "Needs the " + label(permission) + " permission";
+			message = "Your role doesn't include it. An admin with the " + topRoleName() + " role can add it.";
+		}
+		Alert.message(Main.frame, Alert.Kind.WARNING, title, message).show();
+		return false;
+
+	}
+
+	public static String label ( EntityField permission ) {
+
+		int i = Arrays.asList(Permissions).indexOf(permission);
+		return i < 0 ? topRoleName() + " role" : PERMISSION_LABELS[i];
+
+	}
+
+	private static String topRoleName () {
+
+		AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
+		return roles.getFieldValue(roles.topRoleID(), NAME);
+
+	}
+
+}

@@ -59,6 +59,9 @@ public class Main {
 
 		viewFactory.setUp();
 
+		// admins from before roles existed get the top role
+		AppError.attempt(() -> EntityMapper.get(AdminRegistry.class).giveRoleWhereMissing(EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class).topRoleID()));
+
 		if (!EntityMapper.get(AdminRegistry.class).getAllAdminNames().isEmpty()) {
 
 			Router.showView(ViewConstants.MAIN_MENU);

@@ -95,7 +95,26 @@ public class DataConstants {
 	public static final String READY_FOR_SHOW = "Ready for show";
 	public static final String[] COSTUME_STATUSES = { ASSIGNED, NEEDS_ALTERATIONS, READY_FOR_SHOW };
 	
-	public static final EntityField[] Permissions = {};
+	/** What an admin role allows; each is a true/false column on AdminRolesRegistry. */
+	public static final EntityField PERM_STUDENTS = new EntityField("perm_students", true, Boolean.class);
+	public static final EntityField PERM_ATTENDANCE = new EntityField("perm_attendance", true, Boolean.class);
+	public static final EntityField PERM_FINANCES = new EntityField("perm_finances", true, Boolean.class);
+	public static final EntityField PERM_BOOKINGS = new EntityField("perm_bookings", true, Boolean.class);
+	public static final EntityField PERM_SCHEDULES = new EntityField("perm_schedules_studios", true, Boolean.class);
+	public static final EntityField PERM_PRODUCTIONS = new EntityField("perm_productions_costumes", true, Boolean.class);
+	public static final EntityField PERM_AUDITIONS = new EntityField("perm_auditions_company", true, Boolean.class);
+	public static final EntityField PERM_ADMINS = new EntityField("perm_admins_settings", true, Boolean.class);
+	public static final EntityField[] Permissions = { PERM_STUDENTS, PERM_ATTENDANCE, PERM_FINANCES, PERM_BOOKINGS,
+		   PERM_SCHEDULES, PERM_PRODUCTIONS, PERM_AUDITIONS, PERM_ADMINS };
+	public static final String[] PERMISSION_LABELS = { "Students", "Attendance", "Finances", "Bookings",
+		   "Schedules & Studios", "Productions & Costumes", "Auditions & Company", "Admins & Settings" };
+	/** Marks the one role that always has every permission and can't be deleted. Used as a "permission" for role editing. */
+	public static final EntityField TOP_ROLE = new EntityField("top_role", true, Boolean.class);
+	public static final String TOP_ROLE_NAME = "Admin";
+	/** A role whose admins also get a teacher entry, so they can be put on classes. */
+	public static final EntityField COUNTS_AS_TEACHER = new EntityField("counts_as_teacher", true, Boolean.class);
+	/** On a teacher: the admin it was made for, if any. */
+	public static final EntityField LINKED_ADMIN = new EntityField("linked_admin", true, String.class);
 	
 	
 	

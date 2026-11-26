@@ -48,6 +48,7 @@ public class ViewFactory {
 		   screen(ADMIN_MANAGER_VIEW, ManagerScreens::admins, 0, ( v, p ) -> v.refresh()),
 		   screen(TEACHER_MANAGER_VIEW, ManagerScreens::teachers, 0, ( v, p ) -> v.refresh()),
 		   screen(COSTUMES_VIEW, ManagerScreens::costumes, 0, ( v, p ) -> v.refresh()),
+		   screen(ADMIN_ROLES_VIEW, ManagerScreens::adminRoles, 0, ( v, p ) -> v.refresh()),
 		   screen(PIECE_TYPES_VIEW, ManagerScreens::pieceTypes, 0, ( v, p ) -> v.refresh()),
 		   screen(SHOW_DIRECTORY_VIEW, TabScreens::productions, 0, TabScreens.Page::refresh),
 		   screen(COSTUME_MEASUREMENTS_VIEW, FormScreens::costumeMeasurements, 1, FormScreens.Page::refresh),

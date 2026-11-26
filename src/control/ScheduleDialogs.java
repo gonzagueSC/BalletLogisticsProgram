@@ -266,7 +266,7 @@ public final class ScheduleDialogs {
 			   .text("Class Start Time - End Time", TIMES_HINT,
 					  SchedulesRegistry.displayTime(c.get(START_TIME)) + " - " + SchedulesRegistry.displayTime(c.get(END_TIME)))
 			   .choice("Studio", studios(), c.get(LOCATION))
-			   .choice("Teacher", teachers(), c.get(TEACHER))
+			   .choice("Teacher", withCurrent(teachers(), c.get(TEACHER)), c.get(TEACHER))
 			   .choice("Level", EntityMapper.get(LevelsRegistry.class).getAllLevelNames().toArray(String[]::new), c.get(LEVEL))
 			   .save(v -> {
 				   String[] times = classChecks(v);
@@ -352,6 +352,14 @@ public final class ScheduleDialogs {
 	}
 
 	private static String[] studios () { return EntityMapper.get(StudiosRegistry.class).getAllStudioNames().toArray(String[]::new); }
+
+	/** Keeps a class's current teacher choosable even after they stopped teaching, so saving doesn't swap them silently. */
+	private static String[] withCurrent ( String[] options, String current ) {
+
+		return current == null || java.util.Arrays.asList(options).contains(current) ? options
+			   : java.util.stream.Stream.concat(java.util.Arrays.stream(options), java.util.stream.Stream.of(current)).toArray(String[]::new);
+
+	}
 
 	private static String[] teachers () { return EntityMapper.get(TeachersRegistry.class).getAllTeacherNames().toArray(String[]::new); }
 

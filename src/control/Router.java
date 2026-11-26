@@ -32,6 +32,7 @@ public class Router {
 			case Payload.Show show -> showView(show.view());
 			case Payload.Load load -> showDynamicView(load.view(), load.params());
 			case Payload.Run run -> run.action().run();
+			case Payload.Guarded guarded -> { if ( Session.require(guarded.permission()) ) go(guarded.then()); }
 
 		}
 

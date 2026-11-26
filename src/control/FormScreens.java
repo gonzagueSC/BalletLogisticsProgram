@@ -16,10 +16,12 @@ import Core.Utilities.Globals;
 import Core.Utilities.InputValidator;
 import Core.Utilities.Theme.ButtonStyle;
 import Entities.TopLevelEntities.AdminRegistry;
+import Entities.TopLevelEntities.AdminRolesRegistry;
 import Entities.TopLevelEntities.LevelsRegistry;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Core.Utilities.FieldRules;
 
+import static Core.Utilities.DataConstants.TOP_ROLE;
 import static Core.Utilities.SwingConstants.FORM_MAX_AUTO_COLUMNS;
 import static control.FormDialogs.form;
 import static control.Payload.*;
@@ -87,8 +89,10 @@ public final class FormScreens {
 			   .noRequiredMarks().button("Log In", Icons.NEXT)
 			   .optional("Username", null).optional("Password", null)
 			   .save(v -> {
-				   if ( !EntityMapper.get(AdminRegistry.class).isValidAdmin(v.get("Username").strip(), v.get("Password")) )
+				   AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+				   if ( !admins.isValidAdmin(v.get("Username").strip(), v.get("Password")) )
 					   throw new AppWarning("The username or password is incorrect.");
+				   Session.logIn(admins.getAdminID(v.get("Username").strip()));
 			   })
 			   .then(show(ADMIN_VIEW)));
 
@@ -111,20 +115,41 @@ public final class FormScreens {
 
 	}
 
+	/**
+	 * A new admin. The very first admin (on a fresh install) gets the top role and is logged in; later ones get a
+	 * chosen role, and only an admin with the top role can hand that role out.
+	 */
 	public static Page newAdmin () {
 
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+		AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
 
-		return build("New Admin", p -> form("New Admin")
-			   .back(load(ADMIN_MANAGER_VIEW))
-			   .noRequiredMarks().button("Create Account", Icons.USER)
-			   .field("Username").field("Password")
-			   .unique("Username", name -> admins.checkForAdmin(name.strip()), "An admin with that username already exists.")
-			   .save(v -> {
-				   if ( v.get("Username").strip().contains(" ") ) throw new AppWarning("Usernames can’t contain spaces.");
-				   admins.createAdmin(v.get("Username").strip(), v.get("Password"));
-			   })
-			   .then(show(SYSTEM_SETTINGS_VIEW)));
+		return build("New Admin", p -> {
+
+			boolean firstRun = admins.getOrderedIDs().isEmpty();
+			FormDialogs.Spec spec = form("New Admin")
+				   .back(load(ADMIN_MANAGER_VIEW))
+				   .noRequiredMarks().button("Create Account", Icons.USER)
+				   .field("Username").field("Password");
+			if ( !firstRun ) spec.choice("Role", roles.getAllRoles().toArray(String[]::new));
+			spec.optional("First Name", null).optional("Last Name", null);
+
+			return spec
+				   .unique("Username", name -> admins.checkForAdmin(name.strip()), "An admin with that username already exists.")
+				   .save(v -> {
+					   if ( v.get("Username").strip().contains(" ") ) throw new AppWarning("Usernames can’t contain spaces.");
+					   String role = firstRun ? roles.topRoleID() : roles.getRoleID(v.get("Role"));
+					   if ( !firstRun && roles.isTopRole(role) && !Session.allows(TOP_ROLE) )
+						   throw new AppWarning("Only an admin with the " + v.get("Role") + " role can give that role.");
+					   if ( roles.countsAsTeacher(role) && (v.get("First Name").isBlank() || v.get("Last Name").isBlank()) )
+						   throw new AppWarning("This role counts as a teacher, so enter a first and last name.");
+					   String id = admins.createAdmin(v.get("Username").strip(), v.get("Password"));
+					   admins.update(id, role, true, v.get("First Name"), v.get("Last Name"));
+					   if ( firstRun ) Session.logIn(id);
+				   })
+				   .then(firstRun ? show(SYSTEM_SETTINGS_VIEW) : load(ADMIN_MANAGER_VIEW));
+
+		});
 
 	}
 

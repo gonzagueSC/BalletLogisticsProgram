@@ -14,6 +14,7 @@ import Core.Utilities.AppWarning;
 import Core.Utilities.Globals;
 import Core.Utilities.Theme.ButtonStyle;
 
+import static Core.Utilities.DataConstants.*;
 import static control.Payload.*;
 import static control.ViewConstants.*;
 
@@ -250,24 +251,25 @@ public final class MenuScreens {
 	public static Screen adminMenu () {
 
 		return build(menu("Admin",
-			   button("Schedules", ButtonStyle.MENU, Icons.CALENDAR, load(SCHEDULES_VIEW)),
-			   button("Add Students", ButtonStyle.MENU, Icons.PLUS, load(STUDENT_CREATION_VIEW)),
+			   button("Schedules", ButtonStyle.MENU, Icons.CALENDAR, needs(PERM_SCHEDULES, load(SCHEDULES_VIEW))),
+			   button("Add Students", ButtonStyle.MENU, Icons.PLUS, needs(PERM_STUDENTS, load(STUDENT_CREATION_VIEW))),
 			   button("Student Directory", ButtonStyle.MENU, Icons.SEARCH,
 				   run(() -> Main.Router.showStudentDirectoryView(0, new String[Globals.filters.length]))),
-			   button("Show Center", ButtonStyle.MENU, load(SHOW_DIRECTORY_VIEW)),
-			   button("Costumes", ButtonStyle.MENU, load(COSTUMES_VIEW)),
+			   button("Show Center", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(SHOW_DIRECTORY_VIEW))),
+			   button("Costumes", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(COSTUMES_VIEW))),
 			   button("System Settings", ButtonStyle.FEATURED, show(SYSTEM_SETTINGS_VIEW)))
-			   .menu(show(MAIN_MENU)));
+			   .menu(run(() -> { Session.logOut(); Main.Router.showView(MAIN_MENU); })));
 
 	}
 
 	public static Screen settingsMenu () {
 
 		return build(menu("System Settings",
-			   button("Manage Levels", ButtonStyle.MENU, load(LEVEL_MANAGER_VIEW)),
-			   button("Manage Studios", ButtonStyle.MENU, load(STUDIO_MANAGER_VIEW)),
-			   button("Admin Directory", ButtonStyle.MENU, load(ADMIN_MANAGER_VIEW)),
-			   button("Manage Teachers", ButtonStyle.MENU, load(TEACHER_MANAGER_VIEW)),
+			   button("Manage Levels", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(LEVEL_MANAGER_VIEW))),
+			   button("Manage Studios", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(STUDIO_MANAGER_VIEW))),
+			   button("Admin Directory", ButtonStyle.MENU, needs(PERM_ADMINS, load(ADMIN_MANAGER_VIEW))),
+			   button("Admin Roles", ButtonStyle.MENU, needs(TOP_ROLE, load(ADMIN_ROLES_VIEW))),
+			   button("Manage Teachers", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(TEACHER_MANAGER_VIEW))),
 			   button("Appearance…", ButtonStyle.MENU, run(Main::openSettings)))
 			   .back(show(ADMIN_VIEW)));
 
@@ -280,12 +282,12 @@ public final class MenuScreens {
 			String key = p.length > 0 ? p[0] : "";
 			String[] parts = key.split(" ");
 			return menu("Student",
-				   button("Student Profile", ButtonStyle.MENU, load(STUDENT_PROFILE_VIEW, key)),
-				   button("Enrollment Details", ButtonStyle.MENU, load(ENROLLMENT_DETAILS_VIEW, key)),
-				   button("Medical Information", ButtonStyle.MENU, load(MEDICAL_CONDITIONS_VIEW, key)),
-				   button("Costume Measurements", ButtonStyle.MENU, load(COSTUME_MEASUREMENTS_VIEW, key)),
-				   button("Teacher Panel", ButtonStyle.FEATURED, load(TEACHER_VIEW, key)),
-				   button("Attendance", ButtonStyle.FEATURED, load(ADMIN_ATTENDANCE_VIEW, parts[parts.length - 1])))
+				   button("Student Profile", ButtonStyle.MENU, needs(PERM_STUDENTS, load(STUDENT_PROFILE_VIEW, key))),
+				   button("Enrollment Details", ButtonStyle.MENU, needs(PERM_STUDENTS, load(ENROLLMENT_DETAILS_VIEW, key))),
+				   button("Medical Information", ButtonStyle.MENU, needs(PERM_STUDENTS, load(MEDICAL_CONDITIONS_VIEW, key))),
+				   button("Costume Measurements", ButtonStyle.MENU, needs(PERM_STUDENTS, load(COSTUME_MEASUREMENTS_VIEW, key))),
+				   button("Teacher Panel", ButtonStyle.FEATURED, needs(PERM_STUDENTS, load(TEACHER_VIEW, key))),
+				   button("Attendance", ButtonStyle.FEATURED, needs(PERM_ATTENDANCE, load(ADMIN_ATTENDANCE_VIEW, parts[parts.length - 1]))))
 				   .heading(p.length > 0 ? Core.Utilities.FieldRules.fullName(key) : "")
 				   .back(show(STUDENT_DIRECTORY_VIEW));
 		});

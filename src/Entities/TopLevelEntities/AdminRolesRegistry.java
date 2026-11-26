@@ -1,6 +1,5 @@
 package Entities.TopLevelEntities;
 
-import Core.Databases.ListRegistry;
 import Core.Databases.SimpleRegistry;
 import Core.Utilities.AppWarning;
 import Core.Utilities.EntityField;
@@ -16,59 +15,91 @@ import java.util.Map;
 
 import static Core.Utilities.DataConstants.*;
 
+/** Admin roles: a name, one true/false column per permission, the top-role mark and "counts as teacher". */
 public class AdminRolesRegistry extends SimpleRegistry {
-	
+
 	public static final String format = "ADMIN-ROLE-%04d";
-	
 	public static final File REGISTRY = FilePaths.AdminRoles;
-	
-	public static EntityField[] fields = new EntityField[Permissions.length + 1];
-	
+	public static final EntityField[] fields = fields();
+
+	private static EntityField[] fields () {
+
+		List<EntityField> all = new ArrayList<>(List.of(NAME, TOP_ROLE, COUNTS_AS_TEACHER));
+		all.addAll(List.of(Permissions));
+		return all.toArray(EntityField[]::new);
+
+	}
+
 	public AdminRolesRegistry () throws AppWarning, IllegalClassFormatException, IOException {
-		
-		fields[0] = NAME;
-		
-		for (int i = 1; i < fields.length; i++) {
-			
-			fields[i] = Permissions[i-1];
-			
-		}
-		
+
 		super(REGISTRY, fields, format);
-		
+		if ( topRoleID() == null ) {
+			Map<EntityField, String> top = new HashMap<>();
+			top.put(NAME, TOP_ROLE_NAME);
+			top.put(TOP_ROLE, "true");
+			createNewEntry(top);
+		}
+
 	}
-	
-	public List<String> getAllRoles () { return this.getAllOfField(ListRegistry.ENTRY_NAME); }
-	
-	public String getRoleID ( String roleName ) throws AppWarning {
-		
-		return this.getID(ListRegistry.ENTRY_NAME, roleName);
+
+	public List<String> getAllRoles () { return getAllOfField(NAME); }
+
+	public String getRoleID ( String roleName ) throws AppWarning { return getID(NAME, roleName); }
+
+	public String topRoleID () {
+
+		return getOrderedIDs().stream().filter(this::isTopRole).findFirst().orElse(null);
+
 	}
-	
-	public Map<String, String> getRoleData ( String roleName ) throws AppWarning { return getRawMapForID(getRoleID(roleName)); }
-	
-	public void editRoleData ( String ID, EntityField field, String newValue ) throws AppWarning, IOException { this.changeRegisterValue(ID, field, newValue, false); }
-	
-	public void deleteRole ( String roleID ) throws IOException, AppWarning { this.deleteRegister(roleID); }
-	
-	public String createNewRole ( String roleName ) throws AppWarning, IOException {
-		
-		HashMap<EntityField, String> newRole = new HashMap<>();
-		newRole.put(NAME, roleName);
-		
-		return this.createNewEntry(newRole);
-		
+
+	public boolean isTopRole ( String roleID ) { return roleID != null && is(roleID, TOP_ROLE); }
+
+	public boolean countsAsTeacher ( String roleID ) { return roleID != null && is(roleID, COUNTS_AS_TEACHER); }
+
+	/** The top role allows everything; TOP_ROLE itself asks "is this the top role?". */
+	public boolean allows ( String roleID, EntityField permission ) {
+
+		if ( !(roleID != null && getOrderedIDs().contains(roleID)) ) return false;
+		return isTopRole(roleID) || permission != TOP_ROLE && is(roleID, permission);
+
 	}
-	
-	public boolean hasPermission(String ID, EntityField permissionField) throws AppWarning {
-	
-		List<EntityField> permissions = new ArrayList<>(List.of(Permissions));
-		
-		if (!permissions.contains(permissionField)) throw new AppWarning("Can only check permission for a " +
-			   "permission field");
-		
-		return this.getFieldValue(ID, permissionField);
-	
+
+	public String createRole ( String name ) throws AppWarning, IOException {
+
+		if ( name.isBlank() ) throw new AppWarning("Enter a role name.");
+		if ( getAllRoles().stream().anyMatch(name.strip()::equalsIgnoreCase) ) throw new AppWarning("A role with that name already exists.");
+		Map<EntityField, String> role = new HashMap<>();
+		role.put(NAME, name.strip());
+		return createNewEntry(role);
+
 	}
-	
+
+	/** Saves a role's name, permissions and teacher setting. The top role keeps every permission whatever is passed. */
+	public void editRole ( String roleID, String name, Map<EntityField, Boolean> permissions, boolean countsAsTeacher ) throws AppWarning, IOException {
+
+		if ( name.isBlank() ) throw new AppWarning("Enter a role name.");
+		for ( String other : getOrderedIDs() )
+			if ( !other.equals(roleID) && name.strip().equalsIgnoreCase(getFieldValue(other, NAME)) )
+				throw new AppWarning("A role with that name already exists.");
+		changeRegisterValue(roleID, NAME, name.strip(), false);
+		changeRegisterValue(roleID, COUNTS_AS_TEACHER, String.valueOf(countsAsTeacher), false);
+		if ( isTopRole(roleID) ) return;
+		for ( var p : permissions.entrySet() ) changeRegisterValue(roleID, p.getKey(), String.valueOf(p.getValue()), false);
+
+	}
+
+	public void deleteRole ( String roleID ) throws AppWarning, IOException {
+
+		if ( isTopRole(roleID) ) throw new AppWarning("The " + getFieldValue(roleID, NAME) + " role can't be deleted.");
+		deleteRegister(roleID);
+
+	}
+
+	private boolean is ( String roleID, EntityField field ) {
+
+		Object value = getFieldValue(roleID, field);
+		return Boolean.TRUE.equals(value) || "true".equals(String.valueOf(value));
+
+	}
+
 }

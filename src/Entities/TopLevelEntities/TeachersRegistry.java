@@ -18,7 +18,7 @@ public class TeachersRegistry extends SimpleRegistry {
 	protected static final String format = "TEACHER-%04d";
 	
 	public static final EntityField[] ENTITY_FIELDS = {
-		   FIRST_NAME, LAST_NAME, EMAIL, PHONE_NUMBER, IS_ACTIVE
+		   FIRST_NAME, LAST_NAME, EMAIL, PHONE_NUMBER, IS_ACTIVE, LINKED_ADMIN
 	};
 	
 	private static final File TEACHERS_REGISTRY = FilePaths.Teachers;
@@ -54,10 +54,23 @@ public class TeachersRegistry extends SimpleRegistry {
 	
 	public Map<String, Map<String, String>> getAllTeachers () { return this.getDataMap(); }
 	
+	/** Teachers who can be put on classes; inactive ones (an admin who stopped teaching) are left out. */
 	public List<String> getAllTeacherNames () {
-		
-		return getOrderedIDs().stream().map(this::getFullName).toList();
-		
+		return getOrderedIDs().stream().filter(this::isActive).map(this::getFullName).toList();
+	}
+
+	public boolean isActive ( String teacherID ) {
+		Object active = getFieldValue(teacherID, IS_ACTIVE);
+		return active == null || Boolean.TRUE.equals(active) || "true".equals(String.valueOf(active));
+	}
+
+	public void setActive ( String teacherID, boolean active ) throws AppWarning, IOException {
+		changeRegisterValue(teacherID, IS_ACTIVE, String.valueOf(active), false);
+	}
+
+	/** The teacher entry made for this admin, or null. */
+	public String linkedTo ( String adminID ) {
+		return getOrderedIDs().stream().filter(id -> adminID.equals(getFieldValue(id, LINKED_ADMIN))).findFirst().orElse(null);
 	}
 	
 	public String getTeacherID ( String teacherSearchFirstName, String teacherSearchLastName ) throws AppWarning {

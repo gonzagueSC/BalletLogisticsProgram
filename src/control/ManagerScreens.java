@@ -13,6 +13,8 @@ import Core.Utilities.EntityField;
 import Core.Utilities.Theme.ButtonStyle;
 import Core.ComposedObjects.Alert;
 import Entities.TopLevelEntities.AdminRegistry;
+import Core.Utilities.AppWarning;
+import Entities.TopLevelEntities.AdminRolesRegistry;
 import Entities.TopLevelEntities.CostumesRegistry;
 import Entities.TopLevelEntities.PieceTypesRegistry;
 import Entities.TopLevelEntities.LevelsRegistry;
@@ -146,11 +148,46 @@ public final class ManagerScreens {
 
 	public static RegistryManagerView admins () {
 
+		AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
+
 		return build(manager("All Admins", AdminRegistry.class)
-			   .label(USERNAME)
+			   .label(( r, id ) -> r.getFieldValue(id, USERNAME) + " \u2014 " + roleName(roles, r.roleOf(id)) + (r.isActive(id) ? "" : " (inactive)"))
 			   .back(show(SYSTEM_SETTINGS_VIEW))
 			   .add("Add New Admin…", show(ADMIN_CREATION_VIEW))
-			   .remove(AdminRegistry::deleteRegister));
+			   .row("Edit…", ButtonStyle.NAVIGATION, null, ( r, id ) -> FormDialogs.editAdmin(id))
+			   .remove(( r, id ) -> {
+				   if ( id.equals(Session.adminID()) ) throw new AppWarning("You can’t remove your own account.");
+				   if ( roles.isTopRole(r.roleOf(id)) && !Session.allows(TOP_ROLE) )
+					   throw new AppWarning("Only an admin with the " + roleName(roles, roles.topRoleID()) + " role can remove one who has it.");
+				   r.deleteAdmin(id);
+			   }));
+
+	}
+
+	/** Every admin role: the top one (all permissions, can't be deleted) first. */
+	public static RegistryManagerView adminRoles () {
+
+		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+
+		return build(manager("Admin Roles", AdminRolesRegistry.class)
+			   .label(( r, id ) -> r.getFieldValue(id, NAME) + " \u2014 " + (r.isTopRole(id) ? "every permission"
+					  : java.util.Arrays.stream(Permissions).filter(p -> r.allows(id, p)).count() + " of " + Permissions.length + " permissions")
+					  + (r.countsAsTeacher(id) ? " \u00B7 counts as teacher" : ""))
+			   .back(show(SYSTEM_SETTINGS_VIEW))
+			   .hint("Only admins with the top role can change roles.")
+			   .add("New Role…", run(FormDialogs::newAdminRole))
+			   .row("Edit…", ButtonStyle.NAVIGATION, null, ( r, id ) -> FormDialogs.editAdminRole(id))
+			   .remove(( r, id ) -> {
+				   long using = admins.getOrderedIDs().stream().filter(a -> id.equals(admins.roleOf(a))).count();
+				   if ( using > 0 ) throw new AppWarning(using + (using == 1 ? " admin has" : " admins have") + " this role. Give them another role first.");
+				   r.deleteRole(id);
+			   }));
+
+	}
+
+	private static String roleName ( AdminRolesRegistry roles, String roleID ) {
+
+		return roleID == null || !roles.getOrderedIDs().contains(roleID) ? "no role" : roles.getFieldValue(roleID, NAME);
 
 	}
 

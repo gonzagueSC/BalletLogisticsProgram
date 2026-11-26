@@ -12,7 +12,12 @@ public sealed interface Payload {
 	/** Anything a screen change can't express, such as opening a dialog. */
 	record Run( Runnable action ) implements Payload { }
 
+	/** Carries out then only when the logged-in admin's role has the permission; otherwise says which one is missing. */
+	record Guarded( Core.Utilities.EntityField permission, Payload then ) implements Payload { }
+
 	static Payload show ( String view ) { return new Show(view); }
+
+	static Payload needs ( Core.Utilities.EntityField permission, Payload then ) { return new Guarded(permission, then); }
 
 	static Payload load ( String view, String... params ) { return new Load(view, params); }
 
