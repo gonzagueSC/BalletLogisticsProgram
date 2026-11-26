@@ -65,6 +65,7 @@ public final class FormDialogs {
 		Payload back, menu;
 		String cornerText;
 		Runnable corner;
+		Core.Utilities.Theme.ButtonStyle cornerStyle = Core.Utilities.Theme.ButtonStyle.NAVIGATION;
 
 		private Spec ( String title ) { this.title = title; }
 
@@ -109,6 +110,8 @@ public final class FormDialogs {
 
 		/** Pages only: a button in the header's right corner. */
 		public Spec corner ( String text, Runnable action ) { this.cornerText = text; this.corner = action; return this; }
+
+		public Spec corner ( String text, Core.Utilities.Theme.ButtonStyle style, Runnable action ) { this.cornerStyle = style; return corner(text, action); }
 
 	}
 

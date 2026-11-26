@@ -40,7 +40,7 @@ public class ViewFactory {
 		   screen(ADMIN_CREATION_VIEW, FormScreens::newAdmin, 0, FormScreens.Page::refresh),
 		   screen(ADMIN_VIEW, MenuScreens::adminMenu),
 		   screen(SYSTEM_SETTINGS_VIEW, MenuScreens::settingsMenu),
-		   screen(ATTENDANCE_VIEW, AttendanceView::new, 0, ( v, p ) -> v.Update()),
+		   screen(ATTENDANCE_VIEW, FormScreens::studentLogIn, 0, FormScreens.Page::refresh),
 		   screen(LOGIN_VIEW, FormScreens::logIn, 0, FormScreens.Page::refresh),
 		   screen(STUDENT_CREATION_VIEW, FormScreens::newStudent, 0, FormScreens.Page::refresh),
 		   screen(SCHEDULES_VIEW, TabScreens::schedules, 0, TabScreens.Page::refresh),
@@ -56,11 +56,11 @@ public class ViewFactory {
 		   }),
 		   screen(COSTUME_MEASUREMENTS_VIEW, FormScreens::costumeMeasurements, 1, FormScreens.Page::refresh),
 		   screen(ENROLLMENT_DETAILS_VIEW, FormScreens::enrollmentDetails, 1, FormScreens.Page::refresh),
-		   screen(INDIVIDUAL_STUDENT_VIEW, IndividualStudentView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(INDIVIDUAL_STUDENT_VIEW, MenuScreens::student, 1, MenuScreens.Page::refresh),
 		   screen(MEDICAL_CONDITIONS_VIEW, FormScreens::medicalConditions, 1, FormScreens.Page::refresh),
 		   screen(STUDENT_PROFILE_VIEW, FormScreens::studentProfile, 1, FormScreens.Page::refresh),
 		   screen(SHOW_VIEW, TabScreens::production, 1, TabScreens.Page::refresh),
-		   screen(STUDENT_VIEW, StudentView::new, 1, ( v, p ) -> v.Update(p[0])),
+		   screen(STUDENT_VIEW, MenuScreens::welcome, 1, MenuScreens.Page::refresh),
 		   screen(TEACHER_VIEW, TeacherPanelView::new, 1, ( v, p ) -> v.Update(p[0])),
 		   screen(ADMIN_ATTENDANCE_VIEW, AdminAttendanceDataView::new, 1, ( v, p ) -> v.Update(p[0])),
 		   // params: page, then the filters
@@ -72,7 +72,7 @@ public class ViewFactory {
 
 	public void setUp() {
 
-		Main.Router.setViewToPanel(LOADING_SCREEN, new LoadingView());
+		Main.Router.setViewToPanel(LOADING_SCREEN, loadingScreen());
 
 	}
 
@@ -115,6 +115,20 @@ public class ViewFactory {
 			}
 
 		}).start();
+
+	}
+
+	/** "Loading…" in the middle of the window, shown while a slow screen is built. */
+	public static Core.Swing.View loadingScreen () {
+
+		Core.Swing.View view = new Core.Swing.View(null, new int[]{ 1 }, new int[]{ 1, 1, 1 });
+		view.setFill(Core.Utilities.Theme::background);
+		try {
+			view.add(new Core.Swing.Label(view, "Loading\u2026", Core.Utilities.Theme.TextRole.TITLE), 1, 2);
+		} catch ( Core.Utilities.AppWarning e ) {
+			AppError.log(e);
+		}
+		return view;
 
 	}
 

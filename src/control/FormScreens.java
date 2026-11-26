@@ -52,7 +52,7 @@ public final class FormScreens {
 			// leaving or saving rebuilds the form, so nothing typed (a password, a half-filled student) stays behind
 			if ( s.back != null ) setBackButton(() -> { refresh(this.params); Main.Router.go(s.back); });
 			if ( s.menu != null ) setMenuButton(() -> { refresh(this.params); Main.Router.go(s.menu); });
-			if ( s.corner != null ) setRightButton(s.cornerText, ButtonStyle.NAVIGATION, s.corner);
+			if ( s.corner != null ) setRightButton(s.cornerText, s.cornerStyle, s.corner);
 
 			try {
 
@@ -91,6 +91,23 @@ public final class FormScreens {
 					   throw new AppWarning("The username or password is incorrect.");
 			   })
 			   .then(show(ADMIN_VIEW)));
+
+	}
+
+	/** The kiosk: a student logs in with their name and birth date. */
+	public static Page studentLogIn () {
+
+		return build("Student Log In", p -> form("Student Log In")
+			   .menu(show(MAIN_MENU))
+			   .corner("Admin", ButtonStyle.DANGER, Router.to(show(LOGIN_VIEW)))
+			   .button("Log in", Icons.NEXT)
+			   .field("Full Name").field("Birth Date")
+			   .save(v -> {
+				   String birthDate = Chronos.getStandardizedDate(v.get("Birth Date").strip()).toString();
+				   String id = EntityMapper.get(StudentsRegistryEntity.class).findID(v.get("Full Name").strip(), birthDate);
+				   if ( id == null ) throw new AppWarning("No student matches that name and birth date.");
+				   Main.Router.showDynamicView(STUDENT_VIEW, id);
+			   }));
 
 	}
 
