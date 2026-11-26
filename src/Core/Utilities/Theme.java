@@ -387,6 +387,17 @@ public final class Theme {
 
 	}
 
+
+	/**
+	 * For things drawn but not clickable (graph lines, info icons, field outlines): the mid-tone, nudged until it
+	 * shows against the background. The accent is kept for clickables only.
+	 */
+	public static Color decoration () {
+
+		return ensureContrast(ensureContrast(secondary(), cardBackground(), 3.0), backgroundBottom(), 3.0);
+
+	}
+
 	public static Color focusRing () {
 
 		return ensureContrast(ensureContrast(primary(), cardBackground(), 3.0), backgroundBottom(), 3.0);

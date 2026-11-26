@@ -205,7 +205,7 @@ public final class SplitScreens {
 		student.onClick(() -> PickerDialogs.editCasting(s.ctx(), s.selected(), studentID, castsOf(s.ctx(), studentID, s.selected()), s::refresh));
 		Label casts = new Label(row, Arrays.toString(castsOf(s.ctx(), studentID, s.selected())), TextRole.BODY);
 		casts.setAlignment(SwingConstants.RIGHT);
-		casts.setColor(ButtonStyle.ADD.foreground());
+		casts.setColor(ButtonStyle.MENU.foreground());
 		place(row, student, 1, 1);
 		place(row, casts, 1, 2);
 		return row;
@@ -228,11 +228,10 @@ public final class SplitScreens {
 
 		View row = card(list, new int[]{ 1, 1 }, new int[]{ 1 });
 		row.setPadding(1, 2);
-		Button name = new Button(row, role, ButtonStyle.ADD);
+		Label name = new Label(row, role, TextRole.HEADING);
 		name.setAlignment(SwingConstants.LEFT);
-		name.setTextRole(TextRole.HEADING);
-		name.setInteractive(false);
-		name.setRaised(false);
+		name.setColor(ButtonStyle.MENU.foreground());
+		name.getComponent().setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 30, 0, 0)); // same inset a left-aligned button has
 		DropdownMenu cast = new DropdownMenu(row, casts);
 		cast.setSelected(productions().read(production, p -> p.getCastFor(performance, role), "None"));
 		cast.onChange(() -> AppError.attempt(() -> productions().getProduction(production).setCastFor(performance, role, cast.getSelected())));
@@ -273,10 +272,10 @@ public final class SplitScreens {
 		View row = card(list, new int[]{ 3, 2 }, new int[]{ 3, 2 });
 		Label dancer = new Label(row, EntityMapper.get(StudentsRegistryEntity.class).getDisplay(studentID), TextRole.HEADING);
 		dancer.setAlignment(SwingConstants.LEFT);
-		dancer.setColor(ButtonStyle.ADD.foreground());
+		dancer.setColor(ButtonStyle.MENU.foreground());
 		Label casts = new Label(row, Arrays.toString(castsOf(production, studentID, role)), TextRole.BODY);
 		casts.setAlignment(SwingConstants.LEFT);
-		casts.setColor(ButtonStyle.ADD.foreground());
+		casts.setColor(ButtonStyle.MENU.foreground());
 		Button assign = new Button(row, "Assign Costume…", ButtonStyle.NAVIGATION);
 		assign.onClick(() -> PickerDialogs.costume(Main.frame, production, role, studentID,
 			   costumeID -> AppError.attempt(() -> FormDialogs.assignCostume(production, role, studentID, costumeID, s::refresh))));
@@ -330,7 +329,7 @@ public final class SplitScreens {
 	private static View card ( View list, int[] x, int[] y ) {
 
 		View row = new View(list, x, y);
-		row.setFill(ButtonStyle.ADD::background);
+		row.setFill(ButtonStyle.MENU::background);
 		row.setCornerRadius(40);
 		row.setPadding(2, 0);
 		return row;

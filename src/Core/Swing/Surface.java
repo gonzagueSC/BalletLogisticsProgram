@@ -121,7 +121,7 @@ public final class Surface {
 		
 		boolean outline = Theme.getLook() == Look.OUTLINE_PILL;
 		
-		g2.setColor(focused ? Theme.focusRing() : outline ? Theme.primary() : Theme.INPUT_OUTLINE);
+		g2.setColor(focused ? Theme.focusRing() : outline ? Theme.decoration() : Theme.INPUT_OUTLINE);
 		g2.setStroke(new BasicStroke(focused ? 3f : outline ? 2.5f : 1.5f));
 		g2.drawRoundRect(area.x + 1, area.y + 1, area.width - 3, area.height - 3, arc, arc);
 		

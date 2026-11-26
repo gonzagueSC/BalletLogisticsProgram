@@ -25,7 +25,7 @@ public class Alert extends Dialog {
 		ERROR(Icons.ERROR, () -> Theme.DANGER_COLOR),
 		WARNING(Icons.ALERT, () -> Theme.WARNING_COLOR),
 		SUCCESS(Icons.SUCCESS, () -> Theme.SUCCESS_COLOR),
-		INFO(Icons.INFO, Theme::primary);
+		INFO(Icons.INFO, Theme::decoration);
 
 		final Icons icon;
 		final Supplier<Color> tint;

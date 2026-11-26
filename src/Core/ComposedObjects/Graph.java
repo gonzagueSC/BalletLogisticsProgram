@@ -147,7 +147,7 @@ public class Graph extends UIComponent<JPanel> {
 		g2.drawString("0", plot.x - plot.x / 4 - fm.stringWidth("0"), plot.y + plot.height);
 		g2.drawString(upper, plot.x - plot.x / 4 - fm.stringWidth(upper), plot.y + fm.getAscent());
 		
-		g2.setColor(Theme.primary());
+		g2.setColor(Theme.decoration());
 		g2.setStroke(new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		for ( int i = 0; i < points.length - 1; i++ ) {
 			Point a = pointPosition(i), b = pointPosition(i + 1);
@@ -161,7 +161,7 @@ public class Graph extends UIComponent<JPanel> {
 		
 		for ( int i = 0; i < points.length; i++ ) {
 			Point p = pointPosition(i);
-			g2.setColor(Theme.primary());
+			g2.setColor(Theme.decoration());
 			g2.fillOval(p.x - POINT_RADIUS, p.y - POINT_RADIUS, POINT_RADIUS * 2, POINT_RADIUS * 2);
 			g2.setColor(text);
 			String label = points[i].label();
