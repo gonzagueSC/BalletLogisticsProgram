@@ -210,6 +210,19 @@ public class AuditionScoresRegistry extends SimpleRegistry {
 
 	}
 
+	/** One judge's comment on a student; blank clears it. */
+	public void setComment ( String row, String judge, String text ) throws Exception {
+
+		String auditionID = getFieldValue(row, AUDITION);
+		mustBeOpen(auditionID);
+		if ( !auditions().judges(auditionID).contains(judge) ) throw new AppWarning(judge + " isn't a judge of this audition.");
+		Map<String, String> comments = comments(row);
+		if ( text == null || text.isBlank() ) comments.remove(judge);
+		else comments.put(judge, text.strip());
+		changeRegisterValue(row, COMMENTS, JSON.writeValueAsString(comments), false);
+
+	}
+
 	// ---- helpers ----
 
 	private void mustBeOpen ( String auditionID ) throws AppWarning {

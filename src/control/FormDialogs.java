@@ -868,7 +868,10 @@ public final class FormDialogs {
 
 	}
 
-	/** The secretary's entry for one student: each category's averaged score (from paper) and each judge's comment. */
+	/**
+	 * The secretary's entry for one student: first each category's averaged score (from paper), then one page per
+	 * judge for their notes, so each note can be read in full while it's typed.
+	 */
 	public static void enterScores ( String scoreRow, Runnable after ) {
 
 		var scores = EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class);
@@ -879,20 +882,68 @@ public final class FormDialogs {
 			return;
 		}
 		Map<String, Double> current = scores.scores(scoreRow);
-		Map<String, String> said = scores.comments(scoreRow);
 
 		Spec spec = form(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores.getFieldValue(scoreRow, STUDENT)));
 		for ( var c : rubric )
 			spec.optional(c.name(), "0 to " + c.max()).value(c.name(), current.containsKey(c.name()) ? TabScreens.trim(current.get(c.name())) : null);
-		for ( String judge : auditions().judges(auditionID) ) spec.optional("Comment from " + judge, null).value("Comment from " + judge, said.get(judge));
+		if ( !auditions().judges(auditionID).isEmpty() ) spec.button("Next", Core.Swing.Icons.NEXT);
 
 		build(spec
-			   .save(v -> {
-				   Map<String, String> comments = new HashMap<>();
-				   for ( String judge : auditions().judges(auditionID) ) comments.put(judge, v.get("Comment from " + judge));
-				   scores.setScores(scoreRow, v, comments);
-			   })
-			   .then(run(after)));
+			   .save(v -> scores.setScores(scoreRow, v, scores.comments(scoreRow)))
+			   .then(run(() -> {
+				   if ( auditions().judges(auditionID).isEmpty() ) after.run();
+				   else javax.swing.SwingUtilities.invokeLater(() -> judgeNotes(scoreRow, 0, after));
+			   })));
+
+	}
+
+	/** One judge's notes on one student, in a large wrapping text area; Next saves it and moves on, Back returns. */
+	public static void judgeNotes ( String scoreRow, int index, Runnable after ) {
+
+		var scores = EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class);
+		List<String> judges = auditions().judges(scores.getFieldValue(scoreRow, AUDITION));
+		String judge = judges.get(index);
+		boolean last = index == judges.size() - 1;
+		String student = EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores.getFieldValue(scoreRow, STUDENT));
+
+		Core.Swing.View content = new Core.Swing.View(null, new int[]{ 1, 3, 3, 1 }, new int[]{ 2, 1, 9, 2 });
+		content.setPadding(2, 1.5);
+		Dialog dialog = new Dialog(Main.frame, judge + "'s notes", content, Dialog.DEFAULT_WIDTH, Dialog.DEFAULT_HEIGHT);
+
+		Core.Swing.TextArea notes = new Core.Swing.TextArea(content);
+		notes.setText(scores.comments(scoreRow).getOrDefault(judge, ""));
+
+		Runnable keep = () -> AppError.attempt(() -> scores.setComment(scoreRow, judge, notes.getText()));
+		Core.Swing.Button back = new Core.Swing.Button(content, index == 0 ? "Cancel" : "Back", Core.Utilities.Theme.ButtonStyle.NAVIGATION);
+		back.setRole(Core.Swing.Button.Role.CANCEL);
+		back.onClick(() -> {
+			if ( index > 0 ) keep.run(); // Back keeps what was typed here too
+			dialog.close();
+			if ( index > 0 ) javax.swing.SwingUtilities.invokeLater(() -> judgeNotes(scoreRow, index - 1, after));
+			else after.run();
+		});
+		Core.Swing.Button next = new Core.Swing.Button(content, last ? "Save" : "Next", Core.Utilities.Theme.ButtonStyle.NAVIGATION);
+		next.setIcon(last ? Core.Swing.Icons.CHECK : Core.Swing.Icons.NEXT);
+		next.setRole(Core.Swing.Button.Role.PRIMARY);
+		next.onClick(() -> {
+			keep.run();
+			dialog.close();
+			if ( last ) {
+				PromptsService.SuccessPrompt("Scores and notes saved for " + student + ".");
+				after.run();
+			} else javax.swing.SwingUtilities.invokeLater(() -> judgeNotes(scoreRow, index + 1, after));
+		});
+
+		try {
+			content.add(new Core.Swing.Label(content, judge + "'s notes (" + (index + 1) + " of " + judges.size() + ")", Core.Utilities.Theme.TextRole.HEADING), 1, 1, 4, 1);
+			content.add(new Core.Swing.Label(content, "For " + student, Core.Utilities.Theme.TextRole.BODY), 1, 2, 4, 1);
+			content.add(notes, 1, 3, 4, 1);
+			content.add(back, 2, 4);
+			content.add(next, 3, 4);
+		} catch ( AppWarning e ) {
+			AppError.log(e);
+		}
+		dialog.show();
 
 	}
 
