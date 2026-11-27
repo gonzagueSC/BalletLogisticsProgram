@@ -27,6 +27,7 @@ public class EntityMapper {
 		   CompanyRanksRegistry.class,
 		   AuditionsRegistry.class,
 		   AuditionScoresRegistry.class,
+		   ReportPresetsRegistry.class,
 		   AdminRegistry.class,
 		   PieceTypesRegistry.class,
 		   CostumesRegistry.class

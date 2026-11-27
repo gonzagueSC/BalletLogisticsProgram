@@ -95,6 +95,14 @@ public class DataConstants {
 	public static final String READY_FOR_SHOW = "Ready for show";
 	public static final String[] COSTUME_STATUSES = { ASSIGNED, NEEDS_ALTERATIONS, READY_FOR_SHOW };
 	
+	/** The studio's name and address, printed at the top of every report. */
+	public static final EntityField STUDIO_NAME = new EntityField("studio_name", true, String.class);
+	public static final EntityField STUDIO_ADDRESS = new EntityField("studio_address", true, String.class);
+	/** Report presets: which report, whose, and the chosen settings as JSON. */
+	public static final EntityField REPORT = new EntityField("report", true, String.class);
+	public static final EntityField OWNER = new EntityField("owner", true, String.class);
+	public static final EntityField SETTINGS = new EntityField("settings", true, String.class);
+
 	/** Auditions: each keeps its own rubric (JSON text) and judges, so past auditions keep their scale. */
 	public static final EntityField RUBRIC = new EntityField("rubric", true, String.class);
 	public static final EntityField JUDGES = new EntityField("judges", true, String.class);

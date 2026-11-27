@@ -1,0 +1,297 @@
+package Reports;
+
+import Core.Databases.EntityMapper;
+import Entities.ObjectEntities.ProductionEntity;
+import Entities.TopLevelEntities.*;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.Period;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import static Core.Utilities.DataConstants.*;
+
+/** Every printable table. A new report is one more entry here; the print screen and PDF writer handle the rest. */
+public final class ReportCatalog {
+
+	private ReportCatalog () { }
+
+	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM/dd/yyyy");
+
+	/** Choices that point at a record read "Label · ID"; this gets the ID back. */
+	public static String idOf ( String choice ) { return choice == null || !choice.contains(" · ") ? choice : choice.substring(choice.lastIndexOf(" · ") + 3); }
+
+	// ---- shared readers ----
+
+	private record Student( String id, String[] info, String rank ) { }
+
+	private static List<Student> students () {
+
+		StudentsRegistryEntity registry = EntityMapper.get(StudentsRegistryEntity.class);
+		List<Student> all = new ArrayList<>();
+		for ( String id : registry.getOrderedIDs() ) {
+			try {
+				var student = registry.getStudent(id);
+				Object rank = student.getFieldValue(COMPANY_RANK);
+				all.add(new Student(id, student.getInfo(), rank == null || String.valueOf(rank).isBlank() ? "" : String.valueOf(rank)));
+			} catch ( Exception e ) {
+				Core.Utilities.AppError.log(e); // one unreadable student shouldn't stop a report
+			}
+		}
+		return all;
+
+	}
+
+	private static String day ( String iso ) {
+
+		try {
+			return LocalDate.parse(iso).format(DAY);
+		} catch ( Exception e ) {
+			return iso == null || "-1".equals(iso) ? "" : iso;
+		}
+
+	}
+
+	private static String age ( String iso ) {
+
+		try {
+			return String.valueOf(Period.between(LocalDate.parse(iso), LocalDate.now()).getYears());
+		} catch ( Exception e ) {
+			return "";
+		}
+
+	}
+
+	private static String blank ( String value ) { return value == null || "-1".equals(value) ? "" : value; }
+
+	private static boolean any ( String filter ) { return filter == null || filter.isBlank(); }
+
+	private static LocalDate date ( Map<String, String> filters, String key, LocalDate fallback ) {
+
+		try {
+			return any(filters.get(key)) ? fallback : Core.Utilities.Chronos.getStandardizedDate(filters.get(key));
+		} catch ( Exception e ) {
+			return fallback;
+		}
+
+	}
+
+	/** "11/01/2026 to 11/30/2026", using the same defaults the rows do. */
+	private static String range ( Map<String, String> f, int defaultDays, boolean spanish ) {
+
+		LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(defaultDays));
+		return from.format(DAY) + (spanish ? " a " : " to ") + to.format(DAY);
+
+	}
+
+	private static String hours ( double hours ) { return hours == Math.rint(hours) ? String.valueOf((long) hours) : String.format("%.1f", hours); }
+
+	private static List<String> levels () { return EntityMapper.get(LevelsRegistry.class).getAllLevelNames(); }
+
+	private static List<String> studentChoices () {
+
+		StudentsRegistryEntity registry = EntityMapper.get(StudentsRegistryEntity.class);
+		return registry.getOrderedIDs().stream().map(id -> registry.getDisplay(id) + " · " + id).toList();
+
+	}
+
+	private static <T> Report<T> studentColumns ( Report<T> report, java.util.function.Function<T, Student> of ) {
+
+		return report
+			   .column("last", "Last Name", "Apellido", r -> of.apply(r).info()[1])
+			   .column("first", "First Name", "Nombre", r -> of.apply(r).info()[0])
+			   .column("level", "Level", "Nivel", r -> of.apply(r).info()[2]);
+
+	}
+
+	// ---- the reports ----
+
+	private static final String[] SPANISH_MEASUREMENTS = { "Altura", "Contorno", "Cintura", "Cadera", "Busto/Pecho", "Entrepierna",
+		   "Largo de Manga", "Cuello", "Largo de Espalda", "Talla de Zapato" };
+
+	public static final Map<String, Report<?>> REPORTS = new LinkedHashMap<>();
+
+	static {
+
+		Report<Student> students = new Report<Student>("students", "Student List", "Lista de Estudiantes", PERM_STUDENTS, f -> students().stream()
+			   .filter(s -> any(f.get("level")) || f.get("level").equals(s.info()[2]))
+			   .filter(s -> any(f.get("status")) || f.get("status").equalsIgnoreCase(s.info()[10]))
+			   .filter(s -> any(f.get("rank")) || ("No rank".equals(f.get("rank")) ? s.rank().isEmpty() : f.get("rank").equals(s.rank())))
+			   .toList())
+			   .choice("level", "Level", "Nivel", ReportCatalog::levels)
+			   .choice("status", "Status", "Estado", () -> List.of("ACTIVE", "INACTIVE", "MEDICAL LEAVE"))
+			   .choice("rank", "Company Rank", "Rango", () -> Stream.concat(Stream.of("No rank"), EntityMapper.get(CompanyRanksRegistry.class).names().stream()).toList());
+		studentColumns(students, s -> s)
+			   .column("birth", "Date of Birth", "Fecha de Nacimiento", s -> day(s.info()[6]))
+			   .column("age", "Age", "Edad", s -> age(s.info()[6]))
+			   .column("gender", "Gender", "Género", s -> blank(s.info()[7]))
+			   .column("email", "Email", "Correo", s -> blank(s.info()[3]))
+			   .column("phone", "Phone", "Teléfono", s -> blank(s.info()[4]))
+			   .column("joined", "Date Joined", "Fecha de Ingreso", s -> day(s.info()[8]))
+			   .column("status", "Status", "Estado", s -> blank(s.info()[10]))
+			   .column("rank", "Company Rank", "Rango", Student::rank)
+			   .column("address", "Address", "Dirección", s -> blank(s.info()[9]))
+			   .defaults(List.of("last", "first", "level", "age", "phone"), "last", null);
+		REPORTS.put(students.key, students);
+
+		Report<Student> medical = new Report<Student>("medical", "Medical Conditions", "Condiciones Médicas", PERM_STUDENTS, f -> students().stream()
+			   .filter(s -> !blank(s.info()[5]).isBlank() && !"none".equalsIgnoreCase(s.info()[5].strip()))
+			   .filter(s -> any(f.get("level")) || f.get("level").equals(s.info()[2]))
+			   .toList())
+			   .choice("level", "Level", "Nivel", ReportCatalog::levels);
+		studentColumns(medical, s -> s)
+			   .column("condition", "Medical Conditions", "Condiciones Médicas", s -> s.info()[5])
+			   .column("birth", "Date of Birth", "Fecha de Nacimiento", s -> day(s.info()[6]))
+			   .column("phone", "Phone", "Teléfono", s -> blank(s.info()[4]))
+			   .column("email", "Email", "Correo", s -> blank(s.info()[3]))
+			   .defaults(List.of("last", "first", "condition", "phone"), "last", "level");
+		REPORTS.put(medical.key, medical);
+
+		record Attendance( Student student, double classes, double hours, double compliance ) { }
+		Report<Attendance> attendance = new Report<Attendance>("attendance", "Attendance Report", "Reporte de Asistencia", PERM_ATTENDANCE, f -> {
+			LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(30));
+			List<Attendance> rows = new ArrayList<>();
+			for ( Student s : students() ) {
+				if ( !any(f.get("level")) && !f.get("level").equals(s.info()[2]) ) continue;
+				try {
+					long classes = AttendanceRegistry.visits(from, to, s.id()).stream().filter(v -> !"Open Practice".equals(v.className())).count();
+					rows.add(new Attendance(s, classes, AttendanceRegistry.getHoursOverRange(from, to, s.id()),
+						   AttendanceRegistry.getComplianceScoreOverRange(from, to, s.id())));
+				} catch ( Exception e ) {
+					Core.Utilities.AppError.log(e);
+				}
+			}
+			return rows;
+		})
+			   .typed("from", "From", "Desde")
+			   .typed("to", "To", "Hasta")
+			   .choice("level", "Level", "Nivel", ReportCatalog::levels)
+			   .note(( f, es ) -> range(f, 30, es));
+		studentColumns(attendance, Attendance::student)
+			   .column("classes", "Classes Attended", "Clases Asistidas", a -> hours(a.classes()))
+			   .column("hours", "Hours", "Horas", a -> hours(a.hours()))
+			   .column("compliance", "Compliance", "Cumplimiento", a -> Math.round(a.compliance()) + "%")
+			   .defaults(List.of("last", "first", "classes", "hours", "compliance"), "last", "level");
+		REPORTS.put(attendance.key, attendance);
+
+		Report<AttendanceRegistry.Visit> history = new Report<AttendanceRegistry.Visit>("history", "Attendance History", "Historial de Asistencia", PERM_ATTENDANCE, f -> {
+			if ( any(f.get("student")) ) return List.of();
+			LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(90));
+			try {
+				return AttendanceRegistry.visits(from, to, idOf(f.get("student")));
+			} catch ( Exception e ) {
+				Core.Utilities.AppError.log(e);
+				return List.of();
+			}
+		})
+			   .choice("student", "Student", "Estudiante", ReportCatalog::studentChoices)
+			   .typed("from", "From", "Desde")
+			   .typed("to", "To", "Hasta")
+			   .note(( f, es ) -> range(f, 90, es))
+			   .column("date", "Date", "Fecha", v -> v.date().format(DAY))
+			   .column("class", "Class", "Clase", AttendanceRegistry.Visit::className)
+			   .column("in", "In", "Entrada", v -> time(v.in()))
+			   .column("out", "Out", "Salida", v -> time(v.out()))
+			   .column("hours", "Hours", "Horas", v -> v.in() == null || v.out() == null ? "" : hours(java.time.Duration.between(v.in(), v.out()).toMinutes() / 60.0))
+			   .defaults(List.of("date", "class", "in", "out", "hours"), "date", null);
+		REPORTS.put(history.key, history);
+
+		CostumesRegistry costumes = EntityMapper.get(CostumesRegistry.class);
+		Report<String> inventory = new Report<String>("costumes", "Costume Inventory", "Inventario de Vestuario", PERM_PRODUCTIONS, f -> costumes.getOrderedIDs().stream()
+			   .filter(id -> any(f.get("type")) || f.get("type").equalsIgnoreCase(costumes.getFieldValue(id, TYPE)))
+			   .toList())
+			   .choice("type", "Piece Type", "Tipo de Pieza", () -> EntityMapper.get(PieceTypesRegistry.class).getTypeNames())
+			   .column("id", "Costume ID", "ID", id -> id)
+			   .column("name", "Name", "Nombre", id -> String.valueOf(blankOf(costumes.getFieldValue(id, NAME))))
+			   .column("type", "Type", "Tipo", id -> String.valueOf(blankOf(costumes.getFieldValue(id, TYPE))))
+			   .column("assigned", "Assigned To", "Asignado a", id -> String.join("; ", costumes.whereAssigned(id)))
+			   .column("notes", "Notes", "Notas", id -> String.valueOf(blankOf(costumes.getFieldValue(id, NOTES))));
+		for ( int i = 0; i < MEASUREMENT_FIELDS.length; i++ ) {
+			var field = MEASUREMENT_FIELDS[i];
+			inventory.column("m" + i, MEASUREMENT_LABELS[i], SPANISH_MEASUREMENTS[i], id -> String.valueOf(blankOf(costumes.getFieldValue(id, field))));
+		}
+		inventory.defaults(List.of("id", "name", "type", "assigned"), "id", null);
+		REPORTS.put(inventory.key, inventory);
+
+		record Assignment( String production, String id, Entities.ObjectEntities.ProductionCostumesRegistry registry ) { }
+		Report<Assignment> assigned = new Report<Assignment>("costume-assignments", "Costume Assignments", "Vestuario Asignado", PERM_PRODUCTIONS, f -> {
+			List<Assignment> rows = new ArrayList<>();
+			ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
+			for ( String production : productions.getAllProductions() ) {
+				if ( !any(f.get("production")) && !f.get("production").equals(production) ) continue;
+				var registry = productions.read(production, ProductionEntity::getCostumeAssignments, null);
+				if ( registry == null ) continue;
+				for ( String id : registry.getOrderedIDs() )
+					if ( any(f.get("status")) || f.get("status").equals(registry.getFieldValue(id, COSTUME_STATUS)) ) rows.add(new Assignment(production, id, registry));
+			}
+			return rows;
+		})
+			   .choice("production", "Production", "Producción", () -> EntityMapper.get(ProductionsRegistryEntity.class).getAllProductions())
+			   .choice("status", "Status", "Estado", () -> List.of(COSTUME_STATUSES))
+			   .column("production", "Production", "Producción", Assignment::production)
+			   .column("role", "Role", "Papel", a -> a.registry().getFieldValue(a.id(), ROLE))
+			   .column("dancer", "Dancer", "Bailarín(a)", a -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay(a.registry().getFieldValue(a.id(), STUDENT)))
+			   .column("costume", "Costume", "Vestuario", a -> {
+				   String id = a.registry().getFieldValue(a.id(), COSTUME);
+				   return costumes.idTaken(id) ? costumes.label(id) : id;
+			   })
+			   .column("status", "Status", "Estado", a -> a.registry().getFieldValue(a.id(), COSTUME_STATUS))
+			   .column("notes", "Fitting Notes", "Notas de Prueba", a -> String.valueOf(blankOf(a.registry().getFieldValue(a.id(), NOTES))))
+			   .defaults(List.of("role", "dancer", "costume", "status", "notes"), "dancer", "production");
+		REPORTS.put(assigned.key, assigned);
+
+		record Casting( String production, String role, String student ) { }
+		Report<Casting> casting = new Report<Casting>("casting", "Casting List", "Lista de Reparto", PERM_PRODUCTIONS, f -> {
+			if ( any(f.get("production")) ) return List.of();
+			String production = f.get("production");
+			List<Casting> rows = new ArrayList<>();
+			ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
+			for ( String role : productions.read(production, p -> p.getAllRoles(), List.<String>of() ) )
+				for ( String student : productions.read(production, p -> p.getStudentsByRole(role), new String[0]) ) rows.add(new Casting(production, role, student));
+			return rows;
+		})
+			   .choice("production", "Production", "Producción", () -> EntityMapper.get(ProductionsRegistryEntity.class).getAllProductions())
+			   .column("role", "Role", "Papel", Casting::role)
+			   .column("dancer", "Dancer", "Bailarín(a)", c -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay(c.student()))
+			   .column("casts", "Casts", "Elencos", c -> String.join(", ", EntityMapper.get(ProductionsRegistryEntity.class)
+					  .read(c.production(), p -> p.getCastsByStudentRole(c.student(), c.role()), new String[0])))
+			   .defaults(List.of("dancer", "casts"), "dancer", "role");
+		REPORTS.put(casting.key, casting);
+
+		AuditionsRegistry auditions = EntityMapper.get(AuditionsRegistry.class);
+		AuditionScoresRegistry scores = EntityMapper.get(AuditionScoresRegistry.class);
+		Report<String> results = new Report<String>("auditions", "Audition Results", "Resultados de Audición", PERM_AUDITIONS,
+			   f -> any(f.get("audition")) ? List.of() : scores.ranked(idOf(f.get("audition"))))
+			   .choice("audition", "Audition", "Audición", () -> auditions.newestFirst().stream().map(id -> auditions.label(id) + " · " + id).toList())
+			   .column("place", "Place", "Lugar", row -> String.valueOf(scores.place(row)))
+			   .column("dancer", "Dancer", "Bailarín(a)", row -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores.getFieldValue(row, STUDENT)))
+			   .column("total", "Total", "Total", row -> hours(scores.total(row)) + " / " + auditions.maxTotal(scores.getFieldValue(row, AUDITION)))
+			   .column("scores", "Scores", "Puntuaciones", row -> {
+				   var mine = scores.scores(row);
+				   return String.join(" · ", auditions.rubric(scores.getFieldValue(row, AUDITION)).stream()
+						  .map(c -> c.name() + " " + (mine.containsKey(c.name()) ? hours(mine.get(c.name())) : "–")).toList());
+			   })
+			   .column("rank", "Company Rank", "Rango", row -> {
+				   try {
+					   String rank = AuditionScoresRegistry.rankOf(scores.getFieldValue(row, STUDENT));
+					   return rank == null ? "" : rank;
+				   } catch ( Exception e ) {
+					   return "";
+				   }
+			   })
+			   .defaults(List.of("place", "dancer", "total", "scores"), "place", null);
+		REPORTS.put(results.key, results);
+
+	}
+
+	private static Object blankOf ( Object value ) { return value == null ? "" : value; }
+
+	private static String time ( LocalTime time ) { return time == null ? "" : time.format(SchedulesRegistry.DISPLAY_TIME); }
+
+}

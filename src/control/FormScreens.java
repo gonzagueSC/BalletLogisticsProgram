@@ -147,7 +147,8 @@ public final class FormScreens {
 					   admins.update(id, role, true, v.get("First Name"), v.get("Last Name"));
 					   if ( firstRun ) Session.logIn(id);
 				   })
-				   .then(firstRun ? show(SYSTEM_SETTINGS_VIEW) : load(ADMIN_MANAGER_VIEW));
+				   .then(firstRun ? run(() -> { Main.Router.showView(SYSTEM_SETTINGS_VIEW); javax.swing.SwingUtilities.invokeLater(FormDialogs::studioInfo); })
+						  : load(ADMIN_MANAGER_VIEW));
 
 		});
 

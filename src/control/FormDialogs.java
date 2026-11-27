@@ -980,4 +980,51 @@ public final class FormDialogs {
 
 	}
 
+	/** The studio's name and address, printed at the top of every report; asked for after the first admin is made. */
+	public static void studioInfo () {
+
+		var config = EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class);
+		build(form("Studio Info")
+			   .field("Studio Name", "e.g. Elite Ballet Academy").value("Studio Name", config.studioName())
+			   .optional("Address", "e.g. 120 Main St, Provo, UT 84601").value("Address", config.studioAddress())
+			   .save(v -> config.setStudio(v.get("Studio Name"), v.get("Address"))));
+
+	}
+
+	public static void newPreset ( String report, Runnable after ) {
+
+		build(form("New Preset")
+			   .field("Preset Name", "e.g. Front desk")
+			   .save(v -> {
+				   String name = v.get("Preset Name").strip();
+				   var presets = EntityMapper.get(Entities.TopLevelEntities.ReportPresetsRegistry.class);
+				   if ( presets.names(Session.adminID(), report).stream().anyMatch(name::equalsIgnoreCase) )
+					   throw new Core.Utilities.FieldWarning("Preset Name", "You already have a preset with that name.");
+				   presets.save(Session.adminID(), report, name, Printing.settings(report)); // starts as a copy of the open one
+				   Printing.usePreset(report, name);
+			   })
+			   .then(run(after)));
+
+	}
+
+	/** A typed report filter, such as a From date; blank goes back to the report's default. */
+	public static void reportDate ( String label, String current, java.util.function.Consumer<String> onSave, Runnable after ) {
+
+		build(form(label)
+			   .optional(label, "e.g. 11/01/2026, or blank for the default").value(label, current)
+			   .save(v -> {
+				   String value = v.get(label).strip();
+				   if ( !value.isEmpty() ) {
+					   try {
+						   value = Chronos.getStandardizedDate(value).format(Core.Utilities.DataConstants.DateFormat);
+					   } catch ( AppWarning e ) {
+						   throw new Core.Utilities.FieldWarning(label, e.getMessage());
+					   }
+				   }
+				   onSave.accept(value);
+			   })
+			   .then(run(after)));
+
+	}
+
 }

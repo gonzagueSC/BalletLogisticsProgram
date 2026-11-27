@@ -282,8 +282,9 @@ public final class MenuScreens {
 			   button("Costumes", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(COSTUMES_VIEW))),
 			   bookingRequests(),
 			   button("Auditions", ButtonStyle.MENU, needs(PERM_AUDITIONS, load(AUDITIONS_VIEW))),
+			   button("Print\u2026", ButtonStyle.MENU, load(REPORTS_VIEW)),
 			   button("System Settings", ButtonStyle.FEATURED, show(SYSTEM_SETTINGS_VIEW)))
-			   .grid(2, 4)
+			   .grid(3, 3)
 			   .menu(run(() -> { Session.logOut(); Main.Router.showView(MAIN_MENU); }))
 			   .live());
 
@@ -298,6 +299,7 @@ public final class MenuScreens {
 			   button("Admin Roles", ButtonStyle.MENU, needs(TOP_ROLE, load(ADMIN_ROLES_VIEW))),
 			   button("Manage Teachers", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(TEACHER_MANAGER_VIEW))),
 			   button("Pricing\u2026", ButtonStyle.MENU, needs(PERM_FINANCES, run(FormDialogs::pricing))),
+			   button("Studio Info\u2026", ButtonStyle.MENU, needs(PERM_ADMINS, run(FormDialogs::studioInfo))),
 			   button("Appearance…", ButtonStyle.MENU, run(Main::openSettings)))
 			   .grid(2, 4)
 			   .back(show(ADMIN_VIEW)));
@@ -614,6 +616,15 @@ public final class MenuScreens {
 						  run(() -> Main.Router.showDynamicView(PAST_AUDITIONS_VIEW, studentID, String.valueOf(page + 1))));
 
 		});
+
+	}
+
+	/** Every printable report; each asks for the permission its data needs. */
+	public static Screen reports () {
+
+		java.util.List<Item> items = new java.util.ArrayList<>();
+		for ( var r : Reports.ReportCatalog.REPORTS.values() ) items.add(button(r.english, ButtonStyle.MENU, needs(r.permission, load(PRINT_VIEW, r.key))));
+		return build(menu("Print", items.toArray(Item[]::new)).grid(2, 4).back(show(ADMIN_VIEW)));
 
 	}
 

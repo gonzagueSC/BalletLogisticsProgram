@@ -57,6 +57,8 @@ public class ViewFactory {
 		   screen(CATEGORY_VIEW, TabScreens::category, 1, TabScreens.Page::refresh),
 		   screen(COMPANY_RANKS_VIEW, ManagerScreens::companyRanks, 0, ( v, p ) -> v.refresh()),
 		   screen(PAST_AUDITIONS_VIEW, MenuScreens::pastAuditions, 1, MenuScreens.Page::refresh),
+		   screen(REPORTS_VIEW, MenuScreens::reports),
+		   screen(PRINT_VIEW, TabScreens::print, 1, TabScreens.Page::refresh),
 		   screen(INBOX_VIEW, MenuScreens::inbox, 1, MenuScreens.Page::refresh),
 		   screen(ADMIN_ROLES_VIEW, ManagerScreens::adminRoles, 0, ( v, p ) -> v.refresh()),
 		   screen(PIECE_TYPES_VIEW, ManagerScreens::pieceTypes, 0, ( v, p ) -> v.refresh()),
