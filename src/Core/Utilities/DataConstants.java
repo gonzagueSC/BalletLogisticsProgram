@@ -100,6 +100,8 @@ public class DataConstants {
 	public static final EntityField STUDIO_ADDRESS = new EntityField("studio_address", true, String.class);
 	public static final EntityField STUDIO_COLOR = new EntityField("studio_color", true, String.class);
 	public static final EntityField STUDIO_LOGO = new EntityField("studio_logo", true, String.class);
+	/** Which shape of saved data the folder holds (see Migrations); missing means data from before stamping. */
+	public static final EntityField DATA_VERSION = new EntityField("data_version", true, String.class);
 	/** The studio colors a report can use, by name; the first is the default. */
 	public static final String[][] STUDIO_COLORS = { { "Plum", "#7A4F69" }, { "Navy", "#1B2A41" }, { "Deep Teal", "#0B3B3C" }, { "Forest", "#2F4F3A" },
 		   { "Burgundy", "#7B2D3B" }, { "Petrol Blue", "#163F4D" }, { "Charcoal", "#333842" }, { "Rose", "#8C3B5A" } };

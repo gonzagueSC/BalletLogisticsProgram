@@ -2,7 +2,6 @@ package Core.Databases;
 
 import Core.Utilities.FileChecker;
 import Core.Utilities.AppWarning;
-import org.jetbrains.annotations.NotNull;
 
 import java.io.*;
 import java.lang.instrument.IllegalClassFormatException;
@@ -199,7 +198,6 @@ public abstract class DBEntity {
 		
 	}
 	
-	@NotNull
 	protected static String getIDValue ( String format, HashMap<Integer, String> IDs, int maxID ) {
 		
 		if (maxID > IDs.size()) {

@@ -1,0 +1,4 @@
+# shell scripts must keep Unix line endings to run on Windows (Git Bash)
+*.sh text eol=lf
+# the frozen sample data must stay byte-for-byte as an older version saved it
+compat/data-v1/** -text

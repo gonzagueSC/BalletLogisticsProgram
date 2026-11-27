@@ -12,7 +12,7 @@ import static Core.Utilities.DataConstants.*;
 
 public class ConfigEntity extends JSONObjectEntity {
 	
-	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO };
+	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO, DATA_VERSION };
 	
 	@Override
 	protected EntityField[] fields () { return FIELDS; }
@@ -37,6 +37,16 @@ public class ConfigEntity extends JSONObjectEntity {
 
 	public void setClassPrice ( double price ) throws IOException, AppWarning {
 		saveField(CLASS_PRICE, String.valueOf(price), false);
+	}
+
+	/** 0 for data saved before versions were stamped. */
+	public int dataVersion () {
+		String version = getFieldValue(DATA_VERSION);
+		return version == null || version.isBlank() ? 0 : Integer.parseInt(version.strip());
+	}
+
+	public void setDataVersion ( int version ) throws IOException, AppWarning {
+		saveField(DATA_VERSION, String.valueOf(version), false);
 	}
 
 	public String studioName () { String name = getFieldValue(STUDIO_NAME); return name == null ? "" : name; }

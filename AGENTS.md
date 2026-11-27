@@ -8,3 +8,20 @@
 ## Working with the user
 - Before touching the codebase, read the whole prompt and come back with any questions first. Start coding only after they're answered.
 - When something looks wrong, don't just state the problem: propose several solutions, each with its tradeoffs.
+
+## Backwards compatibility (required from app version 1.0.0 on)
+The app is sent to other studios, so data saved by any older version must open in a newer one with nothing lost.
+- Never rename or remove a saved field, file or folder. The data folder name ("Data Management App") never changes.
+- A new saved field is optional: when it's missing, use the old behavior as its default.
+- If a change has to alter how something is saved: raise `Migrations.DATA_VERSION`, add the step that upgrades data
+  from the version before to `Migrations.STEPS`, freeze a copy of the old data as `compat/data-v<N>`, and extend
+  `compat/CompatCheck.java` to check it.
+- `packaging/build.sh` runs the compatibility check before every build; it must pass. Run it after any change to saved data:
+  `java -cp "<compiled classes>:lib/*:<compiled CompatCheck>" CompatCheck compat/data-v1`.
+- Data stamped by a newer version is refused (the app asks to update) rather than changed.
+- Say in the commit message when a change touches saved data, and how old data still reads.
+
+## Building the standalone apps
+- `packaging/build.sh [version]` builds for the system it runs on: a `.dmg` on macOS; an `.exe` installer and a portable `.zip` on Windows (Git Bash, WiX for the `.exe`). Java is bundled.
+- Pushing a tag like `v1.0.1` builds all of them on GitHub Actions (`.github/workflows/build-apps.yml`) and attaches them to a Release.
+- The Windows upgrade UUID in `packaging/build.sh` must never change; it lets a new installer replace the old one.

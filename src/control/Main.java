@@ -5,6 +5,7 @@ import Entities.TopLevelEntities.AttendanceRegistry;
 import Entities.TopLevelEntities.AdminRegistry;
 import java.awt.CardLayout;
 
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
@@ -24,7 +25,7 @@ public class Main {
 	public static ViewFactory viewFactory;
 	public static Router Router;
 
-	public static final String APP_NAME = "EPBT Data Center";
+	public static final String APP_NAME = "Ballet Logistics Center"; // display name only: the data folder keeps its own name
 
 	private static SettingsWindow settingsWindow;
 
@@ -54,15 +55,20 @@ public class Main {
 		Router = new Router(cardLayout, deckPanel, viewFactory);
 
 		EntityMapper.getInstance();
+
+		boolean[] understood = { true };
+		AppError.attempt(() -> understood[0] = Core.Databases.Migrations.run());
+		if ( !understood[0] ) {
+			JOptionPane.showMessageDialog(null, "This studio's data was saved by a newer version of " + APP_NAME + " (data version "
+				   + Core.Databases.Migrations.savedVersion() + "). Install the latest version to open it; this copy won't touch it.",
+				   APP_NAME, JOptionPane.WARNING_MESSAGE);
+			System.exit(0);
+		}
 		
 		AppError.attempt(AttendanceRegistry::autoCheckOut);
 
 		viewFactory.setUp();
 
-		// typed balances from before tuition entries existed become starting entries
-		AppError.attempt(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).migrateTypedBalances());
-		// admins from before roles existed get the top role
-		AppError.attempt(() -> EntityMapper.get(AdminRegistry.class).giveRoleWhereMissing(EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class).topRoleID()));
 
 		if (!EntityMapper.get(AdminRegistry.class).getAllAdminNames().isEmpty()) {
 

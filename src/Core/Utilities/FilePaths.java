@@ -48,6 +48,8 @@ public class FilePaths {
 	
 	private static File appDataFolder ( String appName ) {
 		
+		String override = System.getProperty("ballet.dataDir"); // the compatibility check points the app at sample data this way
+		if ( override != null ) return new File(override);
 		String os = System.getProperty("os.name").toLowerCase();
 		if ( os.contains("win") ) {
 			String appData = System.getenv("APPDATA");

@@ -1,0 +1,2 @@
+TYPE:COMPJSON
+{"TEACHER-0001":{"is_active":"true","last_name":"Petrova","linked_admin":null,"phone_number":null,"first_name":"Maria","email":null},"TEACHER-0002":{"is_active":"true","last_name":"Doe","linked_admin":null,"phone_number":null,"first_name":"John","email":null}}
