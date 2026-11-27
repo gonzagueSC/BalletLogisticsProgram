@@ -99,8 +99,25 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 		
 	}
 	
-	/** Every class (running or ended) held on that date, as raw field maps. */
+	/**
+	 * Every class held on that date, with that day's one-time changes applied: moved or substituted classes carry a
+	 * CHANGE_NOTE, cancelled ones are left out, and one-off classes are included.
+	 */
 	public List<Map<EntityField, String>> getClassesOn ( LocalDate date ) throws AppWarning, IOException, IllegalClassFormatException {
+		
+		return EntityMapper.get(ClassChangesRegistry.class).apply(date, getWeeklyClassesOn(date), false);
+		
+	}
+	
+	/** The weekly classes cancelled for that one date. */
+	public List<Map<EntityField, String>> getCancelledOn ( LocalDate date ) throws AppWarning, IOException, IllegalClassFormatException {
+		
+		return EntityMapper.get(ClassChangesRegistry.class).apply(date, getWeeklyClassesOn(date), true);
+		
+	}
+	
+	/** Every weekly class (running or ended) that meets on that date, before any one-time change. */
+	public List<Map<EntityField, String>> getWeeklyClassesOn ( LocalDate date ) throws AppWarning, IOException, IllegalClassFormatException {
 		
 		List<Map<EntityField, String>> held = new ArrayList<>();
 		for ( SchedulesGeneralRegistry registry : List.of(this, auditRegistry()) ) {
@@ -116,8 +133,11 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 	/** Calendar entries for a date in the old "name, days, start time" shape the week calendar reads. */
 	public List<String> getCalendarEntriesOn ( LocalDate date ) throws AppWarning, IOException, IllegalClassFormatException {
 		
-		return getClassesOn(date).stream()
-			   .map(c -> c.get(NAME) + ", " + c.get(DAYS_OF_THE_WEEK) + ", " + displayTime(c.get(START_TIME))).toList();
+		List<String> entries = new ArrayList<>(getClassesOn(date).stream()
+			   .map(c -> c.get(NAME) + (c.get(CHANGE_NOTE) == null || c.get(CHANGE_NOTE).isBlank() ? "" : " (" + c.get(CHANGE_NOTE) + ")") + ", "
+				   + c.get(DAYS_OF_THE_WEEK) + ", " + displayTime(c.get(START_TIME))).toList());
+		for ( Map<EntityField, String> c : getCancelledOn(date) ) entries.add(c.get(NAME) + " (cancelled), " + c.get(DAYS_OF_THE_WEEK) + ", " + displayTime(c.get(START_TIME)));
+		return entries;
 		
 	}
 	

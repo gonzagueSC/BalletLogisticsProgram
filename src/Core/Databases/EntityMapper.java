@@ -23,6 +23,7 @@ public class EntityMapper {
 		   AdminRolesRegistry.class,
 		   InboxRegistry.class,
 		   BookingsRegistry.class,
+		   ClassChangesRegistry.class,
 		   TuitionEntriesRegistry.class,
 		   CompanyRanksRegistry.class,
 		   AuditionsRegistry.class,

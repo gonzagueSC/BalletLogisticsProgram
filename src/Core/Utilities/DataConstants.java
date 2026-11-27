@@ -142,6 +142,10 @@ public class DataConstants {
 	public static final EntityField MESSAGE = new EntityField("message", true, String.class);
 	public static final EntityField SEEN = new EntityField("seen", true, Boolean.class);
 	public static final String INBOX_BOOKING = "Booking";
+	public static final String INBOX_CLASS = "Class Change";
+	/** One-day class changes and one-off classes: which kind, and (only while reading a day's classes) what changed. */
+	public static final EntityField CHANGE_KIND = new EntityField("change_kind", true, String.class);
+	public static final EntityField CHANGE_NOTE = new EntityField("change_note", true, String.class);
 	public static final String INBOX_AUDITION = "Audition Results";
 	public static final String INBOX_RANK = "Company Rank";
 

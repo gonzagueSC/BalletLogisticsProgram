@@ -68,6 +68,8 @@ public final class ScheduleDialogs {
 		private final WeekCalendar.Mode mode;
 		private final List<Cell> cells = new ArrayList<>();
 		private String[] days = new String[0];
+		private LocalDate selected;
+		private final Map<String, String[]> preset = new HashMap<>();
 		private boolean events;
 		private Save save;
 		private Runnable after = () -> { };
@@ -94,6 +96,12 @@ public final class ScheduleDialogs {
 		/** Weekdays ticked when the dialog opens. */
 		public Spec days ( String... days ) { this.days = days; return this; }
 
+		/** The date picked when the dialog opens (null for none). */
+		public Spec selected ( LocalDate date ) { this.selected = date; return this; }
+
+		/** What a pick cell holds when the dialog opens. */
+		public Spec picked ( String label, String... values ) { preset.put(label, values); return this; }
+
 		/** Shows the classes and rehearsals already on each date. */
 		public Spec events () { this.events = true; return this; }
 
@@ -116,6 +124,7 @@ public final class ScheduleDialogs {
 		WeekCalendar calendar = new WeekCalendar(content, spec.mode);
 		if ( spec.events ) calendar.setEvents(ScheduleLayout::eventsOn);
 		for ( String day : spec.days ) calendar.toggleDay(day);
+		if ( spec.selected != null ) calendar.selectDate(spec.selected);
 
 		Map<String, TextField> texts = new HashMap<>();
 		Map<String, DropdownMenu> choices = new HashMap<>();
@@ -168,6 +177,8 @@ public final class ScheduleDialogs {
 			}
 
 		}
+
+		spec.preset.forEach(( label, values ) -> setPick(label, values, spec, picks, pickButtons));
 
 		Button cancel = new Button(content, "Cancel", ButtonStyle.NAVIGATION);
 		cancel.setRole(Button.Role.CANCEL);
@@ -301,6 +312,72 @@ public final class ScheduleDialogs {
 						  v.date(), v.get("Studio"), v.get("Teacher"), v.picked("Roles"), times[0], times[1]);
 			   })
 			   .after(after, null));
+
+	}
+
+	private static final String HELD = "Held as shown", CANCEL = "Cancelled this day";
+
+	/**
+	 * One date of a weekly class: pick the date on the calendar, then the times, studio and teacher for that day only,
+	 * or cancel it. changeID is a change being edited (its date and values fill the form), or null.
+	 */
+	public static Dialog changeDay ( String className, String changeID, Runnable after ) {
+
+		var changes = EntityMapper.get(Entities.TopLevelEntities.ClassChangesRegistry.class);
+		SchedulesRegistry classes = EntityMapper.get(SchedulesRegistry.class);
+		Map<EntityField, String> usual = classes.getActiveClassIDs().stream().map(classes::getMapForID).filter(c -> className.equals(c.get(NAME))).findFirst().orElse(Map.of());
+		java.util.function.Function<EntityField, String> start = f -> changeID != null && changes.text(changeID, f) != null ? changes.text(changeID, f) : usual.get(f);
+		boolean cancelled = changeID != null && Entities.TopLevelEntities.ClassChangesRegistry.CANCELLED.equals(changes.kind(changeID));
+		String times = start.apply(START_TIME) == null ? null : SchedulesRegistry.displayTime(start.apply(START_TIME)) + " - " + SchedulesRegistry.displayTime(start.apply(END_TIME));
+
+		return build(date("Change One Day", className + ": One Day")
+			   .events()
+			   .selected(changeID == null ? null : changes.date(changeID))
+			   .text("Start Time - End Time", TIMES_HINT, times)
+			   .choice("This Day", new String[]{ HELD, CANCEL }, cancelled ? CANCEL : HELD)
+			   .choice("Studio", withCurrent(studios(), start.apply(LOCATION)), start.apply(LOCATION))
+			   .choice("Teacher", withCurrent(teachers(), start.apply(TEACHER)), start.apply(TEACHER))
+			   .text("Reason (optional)", "Sent to students with the change", changeID == null ? null : changes.text(changeID, REASON))
+			   .save(v -> {
+				   need(!v.date().isBlank(), "Pick the date on the calendar.");
+				   boolean cancel = CANCEL.equals(v.get("This Day"));
+				   String[] t = cancel ? new String[2] : times(v.get("Start Time - End Time"));
+				   LocalDate day = LocalDate.parse(v.date());
+				   changes.change(className, day, cancel, t[0], t[1], v.get("Studio"), v.get("Teacher"), v.get("Reason (optional)"), Session.adminName());
+				   if ( changeID != null && !changes.date(changeID).equals(day) ) changes.remove(changeID); // moved to another date: the old one is undone once the new one is saved
+			   })
+			   .after(after, "Saved. Students in this class's levels were told."));
+
+	}
+
+	/** A class held once on the picked date. changeID is a one-off being edited, or null. */
+	public static Dialog oneOff ( String changeID, Runnable after ) {
+
+		var changes = EntityMapper.get(Entities.TopLevelEntities.ClassChangesRegistry.class);
+		java.util.function.Function<EntityField, String> was = f -> changeID == null ? null : changes.text(changeID, f);
+		Spec spec = date("One-Off Class", changeID == null ? "New One-Off Class" : "Edit One-Off Class")
+			   .events()
+			   .selected(changeID == null ? null : changes.date(changeID))
+			   .text("Class Name", null, was.apply(NAME))
+			   .text("Class Start Time - End Time", TIMES_HINT, was.apply(START_TIME) == null ? null
+					  : SchedulesRegistry.displayTime(was.apply(START_TIME)) + " - " + SchedulesRegistry.displayTime(was.apply(END_TIME)))
+			   .choice("Studio", withCurrent(studios(), was.apply(LOCATION)), was.apply(LOCATION))
+			   .choice("Teacher", withCurrent(teachers(), was.apply(TEACHER)), was.apply(TEACHER))
+			   .pick("Level", "Select Levels…", ( owner, now, picked, done ) -> PickerDialogs.levels(owner, picked, done))
+			   .text("Reason (optional)", "Sent to students with the notice", was.apply(REASON))
+			   .save(v -> {
+				   need(!v.date().isBlank(), "Pick the date on the calendar.");
+				   need(!v.get("Class Name").isBlank(), "Please Add a Name");
+				   String[] t = times(v.get("Class Start Time - End Time"));
+				   need(!v.get("Studio").isBlank(), "Please Select a Studio");
+				   need(!v.get("Teacher").isBlank(), "Please Select a Teacher");
+				   need(v.picked("Level").length > 0, "Please Select at least one Level");
+				   changes.oneOff(v.get("Class Name"), LocalDate.parse(v.date()), t[0], t[1], v.get("Studio"), v.get("Teacher"),
+						  String.join("|", v.picked("Level")), v.get("Reason (optional)"), Session.adminName(), changeID);
+			   })
+			   .after(after, "Saved. Students in its levels were told.");
+		if ( was.apply(LEVEL) != null ) spec.picked("Level", was.apply(LEVEL).split("\\|"));
+		return build(spec);
 
 	}
 

@@ -48,10 +48,16 @@ public final class PdfSchedule {
 
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MM/dd/yyyy"), SHORT = DateTimeFormatter.ofPattern("MM/dd");
 	private static final Color INK = new Color(0x1F, 0x22, 0x30), SOFT = new Color(0x6B, 0x70, 0x80), RULE = new Color(0xDD, 0xDF, 0xE4),
-		   AMBER = new Color(0xB7, 0x79, 0x1F), SLATE = new Color(0x6B, 0x70, 0x80);
+		   AMBER = new Color(0xB7, 0x79, 0x1F), SLATE = new Color(0x6B, 0x70, 0x80), RED = new Color(0xB4, 0x23, 0x18);
 
-	/** One thing on the schedule; kind is CLASSES, REHEARSALS or BOOKINGS. */
-	public record Slot( LocalDate date, LocalTime start, LocalTime end, String name, String kind, String studio, String teacher, List<String> levels ) { }
+	/** One thing on the schedule; kind is CLASSES, REHEARSALS or BOOKINGS; note marks a one-time change ("sub: John Doe", "Cancelled"). */
+	public record Slot( LocalDate date, LocalTime start, LocalTime end, String name, String kind, String studio, String teacher, List<String> levels, String note ) {
+
+		boolean cancelled () { return CANCELLED.equals(note); }
+
+	}
+
+	private static final String CANCELLED = "Cancelled";
 
 	// ---- what's on ----
 
@@ -72,24 +78,30 @@ public final class PdfSchedule {
 
 		List<Slot> slots = new ArrayList<>();
 		try {
-			for ( Map<Core.Utilities.EntityField, String> c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(date) ) {
-				String levels = c.get(LEVEL) == null ? "" : c.get(LEVEL);
-				slots.add(new Slot(date, Chronos.getStandardizedTime(c.get(START_TIME)), Chronos.getStandardizedTime(c.get(END_TIME)), c.get(NAME), CLASSES,
-					   blank(c.get(LOCATION)), blank(c.get(TEACHER)), Arrays.stream(levels.split("\\|")).filter(l -> !l.isBlank()).toList()));
-			}
+			SchedulesRegistry classes = EntityMapper.get(SchedulesRegistry.class);
+			for ( Map<Core.Utilities.EntityField, String> c : classes.getClassesOn(date) ) slots.add(classSlot(date, c, blank(c.get(CHANGE_NOTE))));
+			for ( Map<Core.Utilities.EntityField, String> c : classes.getCancelledOn(date) ) slots.add(classSlot(date, c, CANCELLED));
 			for ( String line : EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(date.toString()) ) {
 				String[] r = line.split(", "); // name, date, start, end, studio, teacher, roles
-				slots.add(new Slot(date, Chronos.getStandardizedTime(r[2]), Chronos.getStandardizedTime(r[3]), r[0], REHEARSALS, blank(r[4]), r.length > 5 ? blank(r[5]) : "", List.of()));
+				slots.add(new Slot(date, Chronos.getStandardizedTime(r[2]), Chronos.getStandardizedTime(r[3]), r[0], REHEARSALS, blank(r[4]), r.length > 5 ? blank(r[5]) : "", List.of(), ""));
 			}
 			BookingsRegistry bookings = EntityMapper.get(BookingsRegistry.class);
 			for ( String id : bookings.withStatus(APPROVED) )
 				if ( bookings.date(id).equals(date) )
 					slots.add(new Slot(date, bookings.start(id), bookings.end(id), EntityMapper.get(StudentsRegistryEntity.class).getDisplay(bookings.getFieldValue(id, STUDENT)),
-						   BOOKINGS, blank(bookings.getFieldValue(id, LOCATION)), "", List.of()));
+						   BOOKINGS, blank(bookings.getFieldValue(id, LOCATION)), "", List.of(), ""));
 		} catch ( Exception e ) {
 			AppError.log(e); // a day that can't be read prints empty rather than stopping the schedule
 		}
 		return slots;
+
+	}
+
+	private static Slot classSlot ( LocalDate date, Map<Core.Utilities.EntityField, String> c, String note ) throws Core.Utilities.AppWarning {
+
+		String levels = c.get(LEVEL) == null ? "" : c.get(LEVEL);
+		return new Slot(date, Chronos.getStandardizedTime(c.get(START_TIME)), Chronos.getStandardizedTime(c.get(END_TIME)), c.get(NAME), CLASSES,
+			   blank(c.get(LOCATION)), blank(c.get(TEACHER)), Arrays.stream(levels.split("\\|")).filter(l -> !l.isBlank()).toList(), note);
 
 	}
 
@@ -197,7 +209,8 @@ public final class PdfSchedule {
 				line.setLeading(8.5f);
 				line.add(new Chunk("• ", canvas.font(canvas.bold, 9, color(canvas, s))));
 				line.add(new Chunk(shortTime(s.start()) + " ", canvas.font(canvas.bold, 6.5f, INK)));
-				line.add(new Chunk(s.name(), canvas.font(canvas.face, 6.5f, INK)));
+				line.add(new Chunk(s.name(), canvas.font(canvas.face, 6.5f, s.cancelled() ? SOFT : INK)));
+				if ( !s.note().isBlank() ) line.add(new Chunk(" (" + note(s, canvas.spanish) + ")", canvas.font(canvas.italic, 6.5f, SOFT)));
 				cell.addElement(line);
 			}
 			if ( shown < today.size() )
@@ -242,6 +255,7 @@ public final class PdfSchedule {
 
 		// shortcut: two slots in one studio at the same time would draw on top of each other; the conflict checker refuses those when they're made
 		for ( Slot s : slots ) {
+			if ( s.cancelled() ) continue; // its replacement may be in that very spot
 			float x = left + axis + column * rooms.indexOf(s.studio()) + 2, width = column - 4;
 			float y1 = gridTop - minutes(s.start(), firstHour) / 60f * hour, y2 = gridTop - minutes(s.end(), firstHour) / 60f * hour;
 			Color color = color(canvas, s);
@@ -258,7 +272,8 @@ public final class PdfSchedule {
 			words.add(new Chunk(s.name() + "\n", canvas.font(canvas.bold, 8.5f, INK)));
 			words.add(new Chunk(span(s) + "\n", canvas.font(canvas.face, 7.5f, INK)));
 			if ( !s.levels().isEmpty() ) words.add(new Chunk(String.join(", ", s.levels()) + "\n", canvas.font(canvas.face, 7.5f, SOFT)));
-			if ( !s.teacher().isBlank() ) words.add(new Chunk(s.teacher(), canvas.font(canvas.face, 7.5f, SOFT)));
+			if ( !s.teacher().isBlank() ) words.add(new Chunk(s.teacher() + "\n", canvas.font(canvas.face, 7.5f, SOFT)));
+			if ( !s.note().isBlank() ) words.add(new Chunk(note(s, canvas.spanish), canvas.font(canvas.italic, 7.5f, INK)));
 			text.addText(words);
 			text.go(); // whatever doesn't fit a short block is left off rather than spilling over the next one
 		}
@@ -312,6 +327,7 @@ public final class PdfSchedule {
 		if ( !s.teacher().isBlank() ) details.add(s.teacher());
 		if ( !s.levels().isEmpty() ) details.add(String.join(", ", s.levels()));
 		words.add(new Chunk(String.join(" · ", details.stream().filter(d -> !d.isBlank()).toList()), canvas.font(canvas.face, 6.5f, SOFT)));
+		if ( !s.note().isBlank() ) words.add(new Chunk("\n" + note(s, canvas.spanish), canvas.font(canvas.italic, 7, s.cancelled() ? RED : INK)));
 		PdfPCell cell = new PdfPCell(words);
 		cell.setLeading(0, 1.15f);
 		cell.setBorder(Rectangle.LEFT);
@@ -372,6 +388,14 @@ public final class PdfSchedule {
 	private static String dayName ( LocalDate day, boolean es ) {
 
 		return capital(day.getDayOfWeek().getDisplayName(TextStyle.SHORT, es ? Locale.forLanguageTag("es") : Locale.ENGLISH).replace(".", ""));
+
+	}
+
+	/** The change marker in the preset's language. */
+	private static String note ( Slot s, boolean es ) {
+
+		if ( !es ) return s.note();
+		return s.cancelled() ? "Cancelada" : s.note().replace("moved from", "antes a las").replace("sub:", "suplente:").replace("one-off", "clase única").replaceAll("(^|, )in ", "$1en ");
 
 	}
 

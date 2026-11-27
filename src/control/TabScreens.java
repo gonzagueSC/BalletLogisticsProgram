@@ -253,16 +253,32 @@ public final class TabScreens {
 
 		SchedulesRegistry schedules = EntityMapper.get(SchedulesRegistry.class);
 		ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
+		var changes = EntityMapper.get(Entities.TopLevelEntities.ClassChangesRegistry.class);
+		Function<String, String> coming = name -> {
+			long n = changes.upcomingFor(name);
+			return n == 0 ? "" : " \u00B7 " + n + (n == 1 ? " change coming" : " changes coming");
+		};
 
 		return build(tabs("Schedule Center")
 			   .back(show(ADMIN_VIEW))
 			   .tab("Classes", parent -> new ListTab(parent,
 					  ctx -> schedules.getActiveClassIDs().toArray(String[]::new),
-					  id -> schedules.getMapForID(id).get(DataConstants.NAME) + ": " + schedules.getMapForID(id).get(DataConstants.DAYS_OF_THE_WEEK),
+					  id -> schedules.getMapForID(id).get(DataConstants.NAME) + ": " + schedules.getMapForID(id).get(DataConstants.DAYS_OF_THE_WEEK)
+							 + coming.apply(schedules.getMapForID(id).get(DataConstants.NAME)),
 					  ( id, tab ) -> ScheduleDialogs.editClass(id, tab::refresh),
-					  List.of(new RowAction("Pause…", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.pauseClass(id, tab::refresh)),
+					  List.of(new RowAction("Change One Day…", ButtonStyle.NEUTRAL, null, ( id, tab ) -> ScheduleDialogs.changeDay(schedules.getMapForID(id).get(DataConstants.NAME), null, tab::refresh)),
+							 new RowAction("Pause…", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.pauseClass(id, tab::refresh)),
 							 new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ( id, tab ) -> AppError.attempt(() -> schedules.endClass(id, java.time.LocalDate.now())))),
 					  "Add Classes…", tab -> ScheduleDialogs.newClass(tab::refresh)))
+			   .tab("Changes", parent -> new ListTab(parent,
+					  ctx -> changes.upcoming().toArray(String[]::new),
+					  changes::describe,
+					  ( id, tab ) -> {
+						  if ( Entities.TopLevelEntities.ClassChangesRegistry.ONE_OFF.equals(changes.kind(id)) ) ScheduleDialogs.oneOff(id, tab::refresh);
+						  else ScheduleDialogs.changeDay(changes.text(id, DataConstants.NAME), id, tab::refresh);
+					  },
+					  List.of(new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ( id, tab ) -> AppError.attempt(() -> changes.remove(id)))),
+					  "Add One-Off Class…", tab -> ScheduleDialogs.oneOff(null, tab::refresh)))
 			   .tab("Rehearsals", parent -> new ListTab(parent,
 					  ctx -> {
 						  try {
