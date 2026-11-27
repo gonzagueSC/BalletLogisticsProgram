@@ -25,14 +25,18 @@ public final class Report<T> {
 	}
 
 	/**
-	 * A filter: pick several of options (nothing picked means everyone), pick exactly one (multiple false), or type
-	 * text such as a date (options null).
+	 * How a filter is picked. MANY: several (nothing picked means everyone). ONE: exactly one. DATE and TEXT: typed.
+	 * OPTION: one of a fixed list, the first by default; it changes how the report prints, so it isn't listed under the title.
 	 */
-	public record Filter( String key, String english, String spanish, Supplier<List<String>> options, boolean multiple ) {
+	public enum Kind { MANY, ONE, DATE, TEXT, OPTION }
+
+	public record Filter( String key, String english, String spanish, Supplier<List<String>> options, Kind kind ) {
 
 		public String label ( boolean spanishLabels ) { return spanishLabels ? spanish : english; }
 
-		public boolean typed () { return options == null; }
+		public boolean typed () { return kind == Kind.DATE || kind == Kind.TEXT; }
+
+		public boolean multiple () { return kind == Kind.MANY; }
 
 	}
 
@@ -41,6 +45,15 @@ public final class Report<T> {
 
 		String value = filters.get(key);
 		return value == null || value.isBlank() ? List.of() : java.util.Arrays.stream(value.split("\n")).map(String::strip).filter(v -> !v.isEmpty()).toList();
+
+	}
+
+	/** An OPTION filter's pick, or its first option when nothing is picked. */
+	public String option ( Map<String, String> filters, String key ) {
+
+		List<String> picks = picked(filters, key);
+		if ( !picks.isEmpty() ) return picks.getFirst();
+		return this.filters.stream().filter(f -> f.key().equals(key)).findFirst().map(f -> f.options().get().getFirst()).orElse(null);
 
 	}
 
@@ -70,12 +83,22 @@ public final class Report<T> {
 	public final EntityField permission;
 	public final List<Column<T>> columns = new ArrayList<>();
 	public final List<Filter> filters = new ArrayList<>();
-	private final Function<Map<String, String>, List<T>> rows;
+	private final java.util.function.BiFunction<Map<String, String>, Boolean, List<T>> rows;
+	private Function<T, String> page;
+	private Sections<T> sections;
+	private Drawing<T> drawing;
 	private List<String> defaultColumns = List.of();
 	private String defaultSort, defaultGroup;
 	private java.util.function.BiFunction<Map<String, String>, Boolean, String> note;
 
 	public Report ( String key, String english, String spanish, EntityField permission, Function<Map<String, String>, List<T>> rows ) {
+
+		this(key, english, spanish, permission, ( filters, es ) -> rows.apply(filters));
+
+	}
+
+	/** For rows that carry printed words (a statement's "Payment"), so they need the preset's language. */
+	public Report ( String key, String english, String spanish, EntityField permission, java.util.function.BiFunction<Map<String, String>, Boolean, List<T>> rows ) {
 
 		this.key = key;
 		this.english = english;
@@ -104,7 +127,7 @@ public final class Report<T> {
 	/** Pick any number of these. */
 	public Report<T> choice ( String key, String english, String spanish, Supplier<List<String>> options ) {
 
-		filters.add(new Filter(key, english, spanish, options, true));
+		filters.add(new Filter(key, english, spanish, options, Kind.MANY));
 		return this;
 
 	}
@@ -112,17 +135,79 @@ public final class Report<T> {
 	/** Pick exactly one of these (an audition: results from two auditions don't rank together). */
 	public Report<T> one ( String key, String english, String spanish, Supplier<List<String>> options ) {
 
-		filters.add(new Filter(key, english, spanish, options, false));
+		filters.add(new Filter(key, english, spanish, options, Kind.ONE));
 		return this;
 
 	}
 
+	/** A typed date; blank means the report's default. */
 	public Report<T> typed ( String key, String english, String spanish ) {
 
-		filters.add(new Filter(key, english, spanish, null, false));
+		filters.add(new Filter(key, english, spanish, null, Kind.DATE));
 		return this;
 
 	}
+
+	/** Typed words printed on the report, such as a message at the end of a statement. */
+	public Report<T> text ( String key, String english, String spanish ) {
+
+		filters.add(new Filter(key, english, spanish, null, Kind.TEXT));
+		return this;
+
+	}
+
+	/** One of these, the first by default: a choice about how it prints (week or month), not who is on it. */
+	public Report<T> option ( String key, String english, String spanish, String... options ) {
+
+		filters.add(new Filter(key, english, spanish, () -> List.of(options), Kind.OPTION));
+		return this;
+
+	}
+
+	// ---- one section per student ----
+
+	public static final String FILES = "files", ONE_FILE = "One PDF", FILE_EACH = "One file per student";
+
+	/** What goes around one section's table: lines above it, a total under it, then notes (a judge's comments). */
+	public record Section( String heading, List<String[]> facts, String[] total, List<String[]> notes ) { }
+
+	/** A section's heading and extras, from its rows (filters, spanish). */
+	public interface Sections<T> { Section of ( List<T> rows, Map<String, String> filters, boolean spanish ); }
+
+	/** A section of the PDF: a table under its own heading. Reports without sections print as one, without a heading. */
+	public record Part( Section section, Table table ) { }
+
+	/**
+	 * Splits the rows into sections, one per page value (a student's ID), each starting a new page, and adds the
+	 * choice to save them as one PDF or one file each.
+	 */
+	public Report<T> perPage ( Function<T, String> page, Sections<T> sections ) {
+
+		this.page = page;
+		this.sections = sections;
+		return option(FILES, "Save as", "Guardar como", ONE_FILE, FILE_EACH);
+
+	}
+
+	public boolean paged () { return page != null; }
+
+	// ---- drawn instead of tabled ----
+
+	/** Draws the rows on the page itself (a schedule grid) instead of listing them in a table. */
+	public interface Drawing<T> { void draw ( PdfReport.Canvas canvas, List<T> rows, Map<String, String> filters ) throws com.lowagie.text.DocumentException; }
+
+	public Report<T> drawn ( Drawing<T> drawing ) { this.drawing = drawing; return this; }
+
+	public boolean isDrawn () { return drawing != null; }
+
+	public void draw ( PdfReport.Canvas canvas, Settings settings ) throws com.lowagie.text.DocumentException {
+
+		drawing.draw(canvas, rows.apply(settings.filters(), settings.spanish()), settings.filters());
+
+	}
+
+	/** How many rows will print (sections for paged reports). */
+	public int count ( Settings settings ) { return paged() ? parts(settings).size() : rows.apply(settings.filters(), settings.spanish()).size(); }
 
 	/** A line under the title worked out from the filters, such as the dates a report covers (filters, spanish). */
 	public Report<T> note ( java.util.function.BiFunction<Map<String, String>, Boolean, String> note ) { this.note = note; return this; }
@@ -150,7 +235,22 @@ public final class Report<T> {
 	public Column<T> column ( String key ) { return columns.stream().filter(c -> c.key().equals(key)).findFirst().orElse(null); }
 
 	/** The rows as cell text, in the chosen columns, sorted (and grouped first, when grouping). */
-	public Table table ( Settings settings ) {
+	public Table table ( Settings settings ) { return table(rows.apply(settings.filters(), settings.spanish()), settings); }
+
+	/** One part per section (in the order the rows list them), or the whole table as one part. */
+	public List<Part> parts ( Settings settings ) {
+
+		List<T> data = rows.apply(settings.filters(), settings.spanish());
+		if ( !paged() ) return List.of(new Part(null, table(data, settings)));
+		Map<String, List<T>> bySection = new LinkedHashMap<>();
+		for ( T row : data ) bySection.computeIfAbsent(page.apply(row), k -> new ArrayList<>()).add(row);
+		List<Part> parts = new ArrayList<>();
+		for ( List<T> rows : bySection.values() ) parts.add(new Part(sections.of(rows, settings.filters(), settings.spanish()), table(rows, settings)));
+		return parts;
+
+	}
+
+	private Table table ( List<T> rows, Settings settings ) {
 
 		List<Column<T>> shown = settings.columns().stream().map(this::column).filter(java.util.Objects::nonNull).toList();
 		Column<T> sortBy = settings.sort() == null ? null : column(settings.sort());
@@ -163,7 +263,7 @@ public final class Report<T> {
 			order = order.thenComparing(settings.descending() ? bySort.reversed() : bySort);
 		}
 
-		List<T> data = new ArrayList<>(rows.apply(settings.filters()));
+		List<T> data = new ArrayList<>(rows);
 		data.sort(order);
 
 		List<Table.Row> out = new ArrayList<>();

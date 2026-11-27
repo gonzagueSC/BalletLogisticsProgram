@@ -631,7 +631,8 @@ public final class MenuScreens {
 						  button("Record Payment\u2026", ButtonStyle.SUCCESS, Icons.PLUS, run(() -> FormDialogs.recordPayment(studentID, reopen))),
 						  button("Adjust Balance\u2026", ButtonStyle.CONFIRM, run(() -> FormDialogs.adjustBalance(studentID, reopen))),
 						  button(plan + ", " + discount + "\u2026", ButtonStyle.CONFIRM, run(() -> AppError.attempt(() -> FormDialogs.planAndDiscount(studentID, reopen)))),
-						  button("Suggestion\u2026", ButtonStyle.CONFIRM, run(() -> AppError.attempt(() -> FormDialogs.suggestion(studentID)))))
+						  button("Suggestion\u2026", ButtonStyle.CONFIRM, run(() -> AppError.attempt(() -> FormDialogs.suggestion(studentID)))),
+						  button("Statement\u2026", ButtonStyle.CONFIRM, run(() -> Printing.printFor("statements", "student", students.getDisplay(studentID) + " \u00B7 " + studentID))))
 				   .items(newestFirst.toArray(String[]::new), id -> entryButton(entries, id, after.get(id), reopen))
 				   .paging(shown, run(() -> Main.Router.showDynamicView(TUITION_VIEW, key, String.valueOf(shown - 1))),
 						  run(() -> Main.Router.showDynamicView(TUITION_VIEW, key, String.valueOf(shown + 1))));

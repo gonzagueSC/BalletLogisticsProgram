@@ -39,6 +39,8 @@ public class AdminAttendanceDataView extends Screen {
 		
 		super(null, "");
 		setBackButton(() -> Main.Router.showDynamicView(ViewConstants.INDIVIDUAL_STUDENT_VIEW));
+		setRightButton("Print\u2026", ButtonStyle.NAVIGATION, () -> control.Printing.printFor("history", "student",
+			   EntityMapper.get(StudentsRegistryEntity.class).getDisplay(ID) + " \u00B7 " + ID));
 		
 		View body = createBody(new int[]{ 770, 300 }, new int[]{ 1 });
 		body.setPadding(0, 1);

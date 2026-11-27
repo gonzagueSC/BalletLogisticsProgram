@@ -1027,14 +1027,14 @@ public final class FormDialogs {
 
 	}
 
-	/** A typed report filter, such as a From date; blank goes back to the report's default. */
-	public static void reportDate ( String label, String current, java.util.function.Consumer<String> onSave, Runnable after ) {
+	/** A typed report filter: a date (checked, blank means the default) or words printed as typed. */
+	public static void reportValue ( String label, String current, boolean date, java.util.function.Consumer<String> onSave, Runnable after ) {
 
 		build(form(label)
-			   .optional(label, "e.g. 11/01/2026, or blank for the default").value(label, current)
+			   .optional(label, date ? "e.g. 11/01/2026, or blank for the default" : "Printed as typed; blank for none").value(label, current)
 			   .save(v -> {
 				   String value = v.get(label).strip();
-				   if ( !value.isEmpty() ) {
+				   if ( date && !value.isEmpty() ) {
 					   try {
 						   value = Chronos.getStandardizedDate(value).format(Core.Utilities.DataConstants.DateFormat);
 					   } catch ( AppWarning e ) {

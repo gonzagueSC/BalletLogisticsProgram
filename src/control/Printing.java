@@ -130,11 +130,15 @@ public final class Printing {
 			Report.Settings s = settings(key);
 			setTitle("Print: " + report.english);
 
-			View body = new View(this, new int[]{ 3, 2 }, new int[]{ 1 });
+			boolean drawn = report.isDrawn();
+			View body = new View(this, drawn ? new int[]{ 1, 2, 1 } : new int[]{ 3, 2 }, new int[]{ 1 });
 			body.setPadding(0, 1);
 			try {
-				body.add(columnsCard(body, report, s), 1, 1);
-				body.add(optionsCard(body, report, s), 2, 1);
+				if ( drawn ) body.add(optionsCard(body, report, s), 2, 1); // a drawn schedule has no columns to pick
+				else {
+					body.add(columnsCard(body, report, s), 1, 1);
+					body.add(optionsCard(body, report, s), 2, 1);
+				}
 			} catch ( AppWarning e ) {
 				AppError.log(e);
 			}
@@ -179,7 +183,8 @@ public final class Printing {
 				groupNames.add(c.english());
 			}
 
-			int rows = 6 + report.filters.size() + 1;
+			boolean tabled = !report.paged() && !report.isDrawn(); // sections keep their own order; a drawing has no columns
+			int rows = (tabled ? 6 : 3) + report.filters.size() + 1;
 			View card = card(parent, new int[]{ 2, 3 }, ones(rows));
 			int row = 1;
 
@@ -196,21 +201,22 @@ public final class Printing {
 			row = dropdown(card, row, "Style", List.of(PdfReport.STYLES), s.styleOrDefault(), picked -> change(key, x -> x.withStyle(picked)));
 			row = dropdown(card, row, "Language", List.of("English", "Spanish"), s.spanish() ? "Spanish" : "English",
 				   picked -> change(key, x -> x.with(x.columns(), x.filters(), x.sort(), x.descending(), x.group(), "Spanish".equals(picked))));
-			row = dropdown(card, row, "Sort by", sortNames, s.sort() == null || report.column(s.sort()) == null ? "As listed" : report.column(s.sort()).english(),
+			if ( tabled ) row = dropdown(card, row, "Sort by", sortNames, s.sort() == null || report.column(s.sort()) == null ? "As listed" : report.column(s.sort()).english(),
 				   picked -> change(key, x -> x.with(x.columns(), x.filters(), columnKey(report, picked), x.descending(), x.group(), x.spanish())));
-			row = dropdown(card, row, "Order", List.of("A to Z, lowest first", "Z to A, highest first"), s.descending() ? "Z to A, highest first" : "A to Z, lowest first",
+			if ( tabled ) row = dropdown(card, row, "Order", List.of("A to Z, lowest first", "Z to A, highest first"), s.descending() ? "Z to A, highest first" : "A to Z, lowest first",
 				   picked -> change(key, x -> x.with(x.columns(), x.filters(), x.sort(), picked.startsWith("Z"), x.group(), x.spanish())));
-			row = dropdown(card, row, "Group by", groupNames, s.group() == null || report.column(s.group()) == null ? "No grouping" : report.column(s.group()).english(),
+			if ( tabled ) row = dropdown(card, row, "Group by", groupNames, s.group() == null || report.column(s.group()) == null ? "No grouping" : report.column(s.group()).english(),
 				   picked -> change(key, x -> x.with(x.columns(), x.filters(), x.sort(), x.descending(), columnKey(report, picked), x.spanish())));
 
 			for ( Report.Filter filter : report.filters ) {
-				Button pick = new Button(card, filterText(filter, s), ButtonStyle.NAVIGATION);
+				Button pick = new Button(card, filterText(report, filter, s), ButtonStyle.NAVIGATION);
 				pick.onClick(() -> chooseFilter(filter));
 				card.add(label(card, filter.english()), 1, row);
 				card.add(pick, 2, row++);
 			}
 
-			Label count = new Label(card, "Rows to print: " + report.table(s).count(), TextRole.BODY);
+			String counted = report.paged() ? "Pages to print: " : report.isDrawn() ? "On the schedule: " : "Rows to print: ";
+			Label count = new Label(card, counted + report.count(s), TextRole.BODY);
 			card.add(count, 1, row, 2, 1);
 			return card;
 
@@ -230,12 +236,13 @@ public final class Printing {
 
 		}
 
-		/** A multi-select list for choices (nothing picked means everyone), a single pick, or a date form. */
+		/** A multi-select list for choices (nothing picked means everyone), a single pick, or a typed date or message. */
 		private void chooseFilter ( Report.Filter filter ) {
 
 			Report.Settings s = settings(key);
 			if ( filter.typed() ) {
-				FormDialogs.reportDate(filter.english(), s.filters().get(filter.key()), value -> change(key, x -> withFilter(x, filter.key(), value)), this::refresh);
+				FormDialogs.reportValue(filter.english(), s.filters().get(filter.key()), filter.kind() == Report.Kind.DATE,
+					   value -> change(key, x -> withFilter(x, filter.key(), value)), this::refresh);
 				return;
 			}
 			String[] options = filter.options().get().toArray(String[]::new);
@@ -265,13 +272,15 @@ public final class Printing {
 
 	}
 
-	/** "All", "Level 1, Level 2", "Level 1 and 3 more" for choices; the date or "Default" for typed filters. */
-	private static String filterText ( Report.Filter filter, Report.Settings s ) {
+	/** "All", "Level 1, Level 2", "Level 1 and 3 more" for choices; the option picked; the date or "Default" for typed filters. */
+	private static String filterText ( Report<?> report, Report.Filter filter, Report.Settings s ) {
 
 		if ( filter.typed() ) {
 			String value = s.filters().get(filter.key());
-			return value == null || value.isBlank() ? "Default…" : value + "…";
+			if ( value == null || value.isBlank() ) return filter.kind() == Report.Kind.DATE ? "Default…" : "None…";
+			return (value.length() > 24 ? value.substring(0, 23) + "…" : value) + "…";
 		}
+		if ( filter.kind() == Report.Kind.OPTION ) return report.option(s.filters(), filter.key()) + "…";
 		List<String> picks = Report.picked(s.filters(), filter.key()).stream().map(Printing::shown).toList();
 		if ( picks.isEmpty() ) return filter.multiple() ? "All…" : "Choose…";
 		return (picks.size() <= 2 ? String.join(", ", picks) : picks.getFirst() + " and " + (picks.size() - 1) + " more") + "…";
@@ -362,14 +371,91 @@ public final class Printing {
 			return;
 		}
 
-		File file = saveDialog(report.title(settings.spanish()) + " " + LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd-yyyy")) + ".pdf");
+		String title = report.title(settings.spanish()), stamp = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd-yyyy"));
+		if ( report.paged() && Report.FILE_EACH.equals(report.option(settings.filters(), Report.FILES)) ) {
+			saveEach(report, settings, config, title, stamp);
+			return;
+		}
+		File file = saveDialog(title + " " + stamp + ".pdf");
 		if ( file == null ) return;
 
 		AppError.attempt(() -> {
-			PdfReport.write(file, studio(config), report.title(settings.spanish()), subtitle(report, settings), report.table(settings), settings.spanish(), settings.styleOrDefault());
+			if ( report.isDrawn() ) PdfReport.draw(file, studio(config), title, subtitle(report, settings), settings.spanish(), settings.styleOrDefault(), canvas -> report.draw(canvas, settings));
+			else PdfReport.write(file, studio(config), title, subtitle(report, settings), report.parts(settings), settings.spanish(), settings.styleOrDefault());
 			PromptsService.SuccessPrompt("Saved " + file.getName() + ".");
 			if ( Desktop.isDesktopSupported() ) Desktop.getDesktop().open(file);
 		});
+
+	}
+
+	/** One PDF per section ("Ana Lopez – Tuition Statement 11-27-2026.pdf") into a folder the admin picks. */
+	private static void saveEach ( Report<?> report, Report.Settings settings, ConfigEntity config, String title, String stamp ) {
+
+		List<Report.Part> parts = report.parts(settings);
+		if ( parts.isEmpty() ) {
+			Alert.message(Main.frame, Alert.Kind.INFO, "Nothing to save", "No one matches these filters.").show();
+			return;
+		}
+		File folder = chooseFolder();
+		if ( folder == null ) return;
+		AppError.attempt(() -> {
+			java.util.Set<String> used = new java.util.HashSet<>();
+			for ( Report.Part part : parts ) {
+				String name = (part.section().heading() + " \u2013 " + title + " " + stamp).replaceAll("[\\\\/:*?\"<>|]", "-");
+				for ( int n = 2; !used.add(name.toLowerCase()); n++ ) name = name.replaceAll(" \\(\\d+\\)$", "") + " (" + n + ")"; // two students with one name
+				PdfReport.write(new File(folder, name + ".pdf"), studio(config), title, subtitle(report, settings), List.of(part), settings.spanish(), settings.styleOrDefault());
+			}
+			PromptsService.SuccessPrompt("Saved " + parts.size() + " files to " + folder.getName() + ".");
+			if ( Desktop.isDesktopSupported() ) Desktop.getDesktop().open(folder);
+		});
+
+	}
+
+	/** The OS's own folder picker: the macOS Finder sheet in folder mode, Swing's chooser elsewhere; null when cancelled. */
+	public static File chooseFolder () {
+
+		if ( System.getProperty("os.name").toLowerCase().contains("mac") ) {
+			System.setProperty("apple.awt.fileDialogForDirectories", "true");
+			try {
+				FileDialog dialog = new FileDialog(Main.frame, "Choose a folder", FileDialog.LOAD);
+				dialog.setDirectory(new File(System.getProperty("user.home"), "Documents").getPath());
+				dialog.setVisible(true);
+				return dialog.getFile() == null ? null : new File(dialog.getDirectory(), dialog.getFile());
+			} finally {
+				System.setProperty("apple.awt.fileDialogForDirectories", "false");
+			}
+		}
+		javax.swing.JFileChooser chooser = new javax.swing.JFileChooser(new File(System.getProperty("user.home"), "Documents"));
+		chooser.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
+		return chooser.showSaveDialog(Main.frame) == javax.swing.JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
+
+	}
+
+	/**
+	 * A Print… button offering a few reports for one record (labels and report keys in pairs); with one report it
+	 * opens straight away.
+	 */
+	public static void printMenu ( String filter, String value, String... labelsAndKeys ) {
+
+		if ( labelsAndKeys.length == 2 ) {
+			printFor(labelsAndKeys[1], filter, value);
+			return;
+		}
+		String[] labels = new String[labelsAndKeys.length / 2];
+		for ( int i = 0; i < labels.length; i++ ) labels[i] = labelsAndKeys[i * 2];
+		Core.ComposedObjects.ChoiceDialog.single(Main.frame, "Print", labels, label -> label, picked -> {
+			String key = labelsAndKeys[java.util.Arrays.asList(labels).indexOf(picked) * 2 + 1];
+			javax.swing.SwingUtilities.invokeLater(() -> printFor(key, filter, value));
+			return true;
+		}).show();
+
+	}
+
+	/** A Print… button elsewhere (a student's tuition, a production): opens the print page with that one picked. */
+	public static void printFor ( String key, String filter, String value ) {
+
+		change(key, s -> withFilter(s, filter, value));
+		Main.Router.go(Payload.needs(report(key).permission, load(PRINT_VIEW, key)));
 
 	}
 
@@ -407,7 +493,7 @@ public final class Printing {
 
 		List<String> parts = new ArrayList<>();
 		for ( Report.Filter f : report.filters ) {
-			if ( f.typed() ) continue;
+			if ( f.typed() || f.kind() == Report.Kind.OPTION ) continue;
 			List<String> picks = Report.picked(settings.filters(), f.key()).stream().map(Printing::shown).toList();
 			if ( !picks.isEmpty() ) parts.add(f.label(settings.spanish()) + ": " + String.join(", ", picks));
 		}

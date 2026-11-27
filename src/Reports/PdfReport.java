@@ -46,33 +46,185 @@ public final class PdfReport {
 
 	public static void write ( File file, Studio studio, String title, String subtitle, Report.Table table, boolean spanish, String style ) throws IOException {
 
+		write(file, studio, title, subtitle, List.of(new Report.Part(null, table)), spanish, style);
+
+	}
+
+	/** Each part on its own page under the letterhead, with its heading, facts, table, total and notes. */
+	public static void write ( File file, Studio studio, String title, String subtitle, List<Report.Part> parts, boolean spanish, String style ) throws IOException {
+
+		boolean wide = parts.stream().anyMatch(p -> p.table().headings().size() > 6);
+		frame(file, studio, title, subtitle, spanish, style, wide, canvas -> {
+			if ( parts.isEmpty() ) {
+				canvas.header();
+				canvas.document().add(new Paragraph(spanish ? "No hay nada que mostrar." : "Nothing to show.", canvas.font(canvas.italic, 10, SOFT)));
+			}
+			for ( int i = 0; i < parts.size(); i++ ) {
+				if ( i > 0 ) canvas.newSection();
+				canvas.header();
+				Report.Part part = parts.get(i);
+				if ( part.section() != null ) sectionTop(canvas, part.section());
+				canvas.document().add(grid(part.table(), style, studio.accent(), canvas.face, canvas.bold, canvas.italic, spanish));
+				if ( part.section() != null ) sectionBottom(canvas, part.section());
+				else {
+					Paragraph count = new Paragraph("Total: " + part.table().count(), canvas.font(canvas.face, 8.5f, SOFT));
+					count.setSpacingBefore(8);
+					canvas.document().add(count);
+				}
+			}
+		});
+
+	}
+
+	/** A landscape page under the letterhead for a report that draws itself (a schedule grid). */
+	public static void draw ( File file, Studio studio, String title, String subtitle, boolean spanish, String style, Body body ) throws IOException {
+
+		frame(file, studio, title, subtitle, spanish, style, true, canvas -> {
+			canvas.header();
+			body.write(canvas);
+		});
+
+	}
+
+	/** What fills the pages; it gets the canvas with the document, fonts and colors of the chosen style. */
+	public interface Body { void write ( Canvas canvas ) throws com.lowagie.text.DocumentException; }
+
+	/** The open document and the chosen style, for whatever fills the pages. */
+	public static final class Canvas {
+
+		private final Document document;
+		private final PdfWriter writer;
+		private final Studio studio;
+		private final Pages pages;
+		private final String title, subtitle, printed;
+		public final String style, face, bold, italic;
+		public final boolean spanish;
+
+		private Canvas ( Document document, PdfWriter writer, Studio studio, Pages pages, String title, String subtitle, String printed, String style, boolean spanish ) {
+			this.document = document;
+			this.writer = writer;
+			this.studio = studio;
+			this.pages = pages;
+			this.title = title;
+			this.subtitle = subtitle;
+			this.printed = printed;
+			this.style = style;
+			this.spanish = spanish;
+			boolean classic = CLASSIC.equals(style);
+			face = classic ? FontFactory.TIMES_ROMAN : FontFactory.HELVETICA;
+			bold = classic ? FontFactory.TIMES_BOLD : FontFactory.HELVETICA_BOLD;
+			italic = classic ? FontFactory.TIMES_ITALIC : FontFactory.HELVETICA_OBLIQUE;
+		}
+
+		public Document document () { return document; }
+
+		public PdfContentByte content () { return writer.getDirectContent(); }
+
+		public Color accent () { return studio.accent(); }
+
+		/** How far down the page the next thing goes, in points from the bottom. */
+		public float y () { return writer.getVerticalPosition(true); }
+
+		public Font font ( String face, float size, Color color ) { return PdfReport.font(face, size, Font.NORMAL, color); }
+
+		/** The title block for Minimal and Classic; the studio band draws itself as the page starts. */
+		void header () throws com.lowagie.text.DocumentException {
+
+			if ( BAND.equals(style) ) return;
+			document.add(CLASSIC.equals(style) ? classicHeader(studio, title, subtitle, printed) : minimalHeader(studio, title, subtitle, printed));
+
+		}
+
+		/** A new page that starts with the letterhead again (the band needs its taller top margin back first). */
+		void newSection () {
+
+			if ( BAND.equals(style) ) {
+				document.setMargins(document.leftMargin(), document.rightMargin(), BAND_TOP, document.bottomMargin());
+				pages.bandNext = true;
+			}
+			document.newPage();
+
+		}
+
+	}
+
+	private static final float BAND_TOP = 116;
+
+	private interface Fill { void write ( Canvas canvas ) throws com.lowagie.text.DocumentException; }
+
+	private static void frame ( File file, Studio studio, String title, String subtitle, boolean spanish, String style, boolean landscape, Fill fill ) throws IOException {
+
 		boolean classic = CLASSIC.equals(style), band = BAND.equals(style);
-		String face = classic ? FontFactory.TIMES_ROMAN : FontFactory.HELVETICA, bold = classic ? FontFactory.TIMES_BOLD : FontFactory.HELVETICA_BOLD;
-		String italic = classic ? FontFactory.TIMES_ITALIC : FontFactory.HELVETICA_OBLIQUE;
-		Rectangle paper = table.headings().size() > 6 ? PageSize.LETTER.rotate() : PageSize.LETTER;
-		Document document = new Document(paper, classic ? 64 : 54, classic ? 64 : 54, band ? 116 : 50, 54);
+		Document document = new Document(landscape ? PageSize.LETTER.rotate() : PageSize.LETTER, classic ? 64 : 54, classic ? 64 : 54, band ? BAND_TOP : 50, 54);
 		String printed = (spanish ? "Impreso " : "Printed ") + LocalDate.now().format(DateTimeFormatter.ofPattern("MM/dd/yyyy"));
 
 		try ( FileOutputStream out = new FileOutputStream(file) ) {
 
 			PdfWriter writer = PdfWriter.getInstance(document, out);
-			writer.setPageEvent(new Pages(spanish, face, band ? studio : null, title, printed, subtitle));
+			Pages pages = new Pages(spanish, classic ? FontFactory.TIMES_ROMAN : FontFactory.HELVETICA, band ? studio : null, title, printed, subtitle);
+			writer.setPageEvent(pages);
 			document.addTitle(title);
 			document.open();
-
-			if ( !band ) document.add(classic ? classicHeader(studio, title, subtitle, printed) : minimalHeader(studio, title, subtitle, printed));
-
-			document.add(grid(table, style, studio.accent(), face, bold, italic, spanish));
-
-			Paragraph count = new Paragraph("Total: " + table.count(), font(face, 8.5f, Font.NORMAL, SOFT));
-			count.setSpacingBefore(8);
-			document.add(count);
+			Canvas canvas = new Canvas(document, writer, studio, pages, title, subtitle, printed, style, spanish);
+			fill.write(canvas);
 			document.close(); // before the file stream closes, or the end of the PDF is never written
 
 		} catch ( com.lowagie.text.DocumentException e ) {
 			throw new IOException(e);
 		} finally {
 			if ( document.isOpen() ) document.close();
+		}
+
+	}
+
+	/** The section's heading (a student's name) and its facts on one line under it. */
+	private static void sectionTop ( Canvas canvas, Report.Section section ) throws com.lowagie.text.DocumentException {
+
+		Paragraph heading = new Paragraph(section.heading(), canvas.font(canvas.bold, 16, INK));
+		heading.setSpacingBefore(CLASSIC.equals(canvas.style) ? 10 : 14);
+		if ( BAND.equals(canvas.style) ) heading.setSpacingAfter(10); // the band's table has no space of its own above it
+		canvas.document().add(heading);
+		if ( section.facts().isEmpty() ) return;
+		heading.setSpacingAfter(0);
+		Paragraph facts = new Paragraph();
+		for ( int i = 0; i < section.facts().size(); i++ ) {
+			String[] fact = section.facts().get(i);
+			if ( i > 0 ) facts.add(new com.lowagie.text.Chunk("     ", canvas.font(canvas.face, 9.5f, SOFT)));
+			facts.add(new com.lowagie.text.Chunk(fact[0] + ": ", canvas.font(canvas.face, 9.5f, SOFT)));
+			facts.add(new com.lowagie.text.Chunk(fact[1], canvas.font(canvas.face, 9.5f, INK)));
+		}
+		facts.setSpacingBefore(3);
+		if ( BAND.equals(canvas.style) ) facts.setSpacingAfter(10);
+		canvas.document().add(facts);
+
+	}
+
+	/** The total, right-aligned and large, then each note under its label. */
+	private static void sectionBottom ( Canvas canvas, Report.Section section ) throws com.lowagie.text.DocumentException {
+
+		if ( section.total() != null ) {
+			PdfPTable total = new PdfPTable(1);
+			total.setWidthPercentage(100);
+			total.setSpacingBefore(10);
+			Phrase phrase = new Phrase();
+			phrase.add(new com.lowagie.text.Chunk(section.total()[0] + "   ", canvas.font(canvas.face, 10, SOFT)));
+			phrase.add(new com.lowagie.text.Chunk(section.total()[1], canvas.font(canvas.bold, 15, BAND.equals(canvas.style) ? canvas.accent() : INK)));
+			PdfPCell cell = new PdfPCell(phrase);
+			cell.setBorder(Rectangle.NO_BORDER);
+			cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+			total.addCell(cell);
+			canvas.document().add(total);
+		}
+		for ( String[] note : section.notes() ) {
+			if ( !note[0].isBlank() ) {
+				Paragraph label = new Paragraph(note[0], canvas.font(canvas.bold, 10.5f, INK));
+				label.setSpacingBefore(14);
+				canvas.document().add(label);
+			}
+			Paragraph text = new Paragraph(note[1], canvas.font(canvas.face, 10, INK));
+			text.setLeading(14);
+			text.setSpacingBefore(note[0].isBlank() ? 16 : 3);
+			canvas.document().add(text);
 		}
 
 	}
@@ -142,6 +294,9 @@ public final class PdfReport {
 
 		PdfPTable grid = new PdfPTable(columns);
 		grid.setWidthPercentage(100);
+		try {
+			grid.setWidths(widths(table, columns));
+		} catch ( com.lowagie.text.DocumentException impossible ) { } // the widths always match the column count
 		grid.setSpacingBefore(classic ? 14 : band ? 0 : 16);
 		grid.setHeaderRows(1);
 
@@ -201,6 +356,18 @@ public final class PdfReport {
 			grid.addCell(end);
 		}
 		return grid;
+
+	}
+
+	/** Columns as wide as their longest text (within limits), so a long Item doesn't wrap beside a short Date. */
+	private static float[] widths ( Report.Table table, int columns ) {
+
+		float[] widths = new float[columns];
+		for ( int i = 0; i < columns; i++ ) widths[i] = i < table.headings().size() ? table.headings().get(i).length() : 1;
+		for ( Report.Table.Row row : table.rows() )
+			if ( row.cells() != null ) for ( int i = 0; i < row.cells().size() && i < columns; i++ ) widths[i] = Math.max(widths[i], row.cells().get(i).length());
+		for ( int i = 0; i < columns; i++ ) widths[i] = Math.clamp(widths[i], 6, 40);
+		return widths;
 
 	}
 
@@ -268,13 +435,14 @@ public final class PdfReport {
 
 	}
 
-	/** Page numbers on every page; the studio band across the top of the first page in that style. */
+	/** Page numbers on every page; the studio band across the top of the first page of each section in that style. */
 	private static final class Pages extends PdfPageEventHelper {
 
 		private final boolean spanish;
 		private final String face, title, printed, subtitle;
 		private final Studio band;
 		private PdfTemplate total;
+		private boolean bandNext;
 
 		Pages ( boolean spanish, String face, Studio band, String title, String printed, String subtitle ) {
 			this.spanish = spanish;
@@ -283,6 +451,7 @@ public final class PdfReport {
 			this.title = title;
 			this.printed = printed;
 			this.subtitle = subtitle;
+			this.bandNext = band != null;
 		}
 
 		@Override
@@ -291,8 +460,9 @@ public final class PdfReport {
 		@Override
 		public void onStartPage ( PdfWriter writer, Document document ) {
 
-			if ( band == null || writer.getPageNumber() != 1 ) return;
-			document.setMargins(document.leftMargin(), document.rightMargin(), 50, document.bottomMargin()); // the band is on page 1 only
+			if ( !bandNext ) return;
+			bandNext = false;
+			document.setMargins(document.leftMargin(), document.rightMargin(), 50, document.bottomMargin()); // pages continuing a section have no band
 			float width = document.getPageSize().getWidth(), top = document.getPageSize().getHeight(), height = 92;
 			PdfContentByte under = writer.getDirectContentUnder();
 			under.setColorFill(band.accent());

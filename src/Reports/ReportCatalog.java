@@ -128,6 +128,12 @@ public final class ReportCatalog {
 
 	public static final Map<String, Report<?>> REPORTS = new LinkedHashMap<>();
 
+	public static final String HIDE_PLACE = "Hide place", SHOW_PLACE = "Show place", EVERYONE = "Everyone", OWING = "Only students who owe";
+
+	private static final Map<String, String> SPANISH_ENTRIES = Map.of(STARTING, "Saldo inicial", PAYMENT, "Pago", CLASS_CHARGE, "Clase", STUDIO_CHARGE, "Reserva de estudio",
+		   VOID, "Pago anulado", ADJUSTMENT, "Ajuste", REFUND, "Reembolso de estudio", "Cash", "efectivo", "Check", "cheque", "Card", "tarjeta");
+
+
 	static {
 
 		Report<Student> students = new Report<Student>("students", "Student List", "Lista de Estudiantes", PERM_STUDENTS, f -> students().stream()
@@ -309,6 +315,123 @@ public final class ReportCatalog {
 			   })
 			   .defaults(List.of("place", "dancer", "total", "scores"), "place", null);
 		REPORTS.put(results.key, results);
+
+		// one page per published result, for families: scores with what they mean, and each judge's notes as Judge A, B…
+		record Mark( String row, String category, String score, String meaning ) { }
+		Report<Mark> resultPages = new Report<Mark>("audition-pages", "Audition Feedback", "Comentarios de Audición", PERM_AUDITIONS, f -> {
+			if ( any(f.get("audition")) ) return List.of();
+			String audition = idOf(Report.picked(f, "audition").getFirst());
+			if ( !auditions.isPublished(audition) ) return List.of();
+			List<Mark> rows = new ArrayList<>();
+			for ( String row : scores.ranked(audition) ) {
+				if ( !pickedStudent(f, scores.getFieldValue(row, STUDENT)) ) continue;
+				Map<String, Double> mine = scores.scores(row);
+				for ( AuditionsRegistry.Category c : auditions.rubric(audition) ) {
+					Double score = mine.get(c.name());
+					AuditionsRegistry.Band band = score == null ? null : c.bandFor(score);
+					rows.add(new Mark(row, c.name(), (score == null ? "–" : hours(score)) + " / " + c.max(), band == null ? "" : band.text()));
+				}
+			}
+			return rows;
+		})
+			   .one("audition", "Audition", "Audición", () -> auditions.newestFirst().stream().filter(auditions::isPublished).map(id -> auditions.label(id) + " · " + id).toList())
+			   .choice("student", "Student", "Estudiante", ReportCatalog::studentChoices)
+			   .option("place", "Place", "Lugar", HIDE_PLACE, SHOW_PLACE)
+			   .column("category", "Category", "Categoría", Mark::category)
+			   .column("score", "Score", "Puntuación", Mark::score)
+			   .column("meaning", "What It Means", "Significado", Mark::meaning)
+			   .defaults(List.of("category", "score", "meaning"), null, null)
+			   .perPage(Mark::row, ( rows, f, es ) -> {
+				   String row = rows.getFirst().row(), audition = scores.getFieldValue(row, AUDITION);
+				   List<String[]> facts = new ArrayList<>(); // the audition itself is already under the title
+				   if ( Report.picked(f, "place").contains(SHOW_PLACE) )
+					   facts.add(new String[]{ es ? "Lugar" : "Place", scores.place(row) + (es ? " de " : " of ") + scores.ranked(audition).size() });
+				   List<String[]> notes = new ArrayList<>();
+				   List<String> judges = auditions.judges(audition);
+				   for ( int i = 0; i < judges.size(); i++ ) {
+					   String note = scores.comments(row).get(judges.get(i));
+					   if ( note != null && !note.isBlank() ) notes.add(new String[]{ (es ? "Juez " : "Judge ") + (char) ('A' + i), note.strip() });
+				   }
+				   return new Report.Section(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores.getFieldValue(row, STUDENT)), facts,
+						  new String[]{ "Total", hours(scores.total(row)) + " / " + auditions.maxTotal(audition) }, notes);
+			   });
+		REPORTS.put(resultPages.key, resultPages);
+
+		// a statement per student: the balance carried in, every entry in the dates picked, and what's due
+		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
+		record Line( String student, LocalDate date, String item, double amount, double after ) { }
+		Report<Line> statements = new Report<Line>("statements", "Tuition Statement", "Estado de Cuenta", PERM_FINANCES, ( f, es ) -> {
+			LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(30));
+			boolean owingOnly = Report.picked(f, "who").contains(OWING);
+			List<Line> rows = new ArrayList<>();
+			for ( Student s : students() ) {
+				if ( !pickedStudent(f, s.id()) || !Report.allows(f, "level", s.info()[2]) ) continue;
+				double carried = 0;
+				List<String> inRange = new ArrayList<>();
+				for ( String id : entries.forStudent(s.id()) ) {
+					if ( entries.date(id).isBefore(from) ) carried += entries.amount(id);
+					else if ( !entries.date(id).isAfter(to) ) inRange.add(id);
+				}
+				double closing = carried + inRange.stream().mapToDouble(entries::amount).sum();
+				if ( Math.abs(carried) < 0.005 && inRange.isEmpty() || owingOnly && closing > -0.005 ) continue;
+				double running = carried;
+				rows.add(new Line(s.id(), from, es ? "Saldo anterior" : "Previous balance", 0, carried));
+				for ( String id : inRange ) rows.add(new Line(s.id(), entries.date(id), entryText(entries, id, es), entries.amount(id), running += entries.amount(id)));
+			}
+			return rows;
+		})
+			   .choice("student", "Student", "Estudiante", ReportCatalog::studentChoices)
+			   .choice("level", "Level", "Nivel", ReportCatalog::levels)
+			   .option("who", "Who", "Quién", EVERYONE, OWING)
+			   .typed("from", "From", "Desde")
+			   .typed("to", "To", "Hasta")
+			   .text("message", "Message", "Mensaje")
+			   .note(( f, es ) -> range(f, 30, es))
+			   .column("date", "Date", "Fecha", l -> l.date().format(DAY))
+			   .column("item", "Item", "Concepto", Line::item)
+			   .column("charge", "Charge", "Cargo", l -> l.amount() < 0 ? TuitionEntriesRegistry.money(-l.amount()) : "")
+			   .column("payment", "Payment", "Pago", l -> l.amount() > 0 ? TuitionEntriesRegistry.money(l.amount()) : "")
+			   .column("balance", "Balance", "Saldo", l -> TuitionEntriesRegistry.money(Math.abs(l.after()) < 0.005 ? 0 : -l.after())) // owed prints positive, as statements do
+			   .defaults(List.of("date", "item", "charge", "payment", "balance"), null, null)
+			   .perPage(Line::student, ( rows, f, es ) -> {
+				   double closing = rows.getLast().after();
+				   String total = closing > 0.005 ? (es ? "Saldo a favor" : "Credit") : (es ? "Saldo pendiente" : "Balance due");
+				   String message = f.get("message");
+				   return new Report.Section(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(rows.getFirst().student()),
+						  List.of(), // the dates are already under the title
+						  new String[]{ total, TuitionEntriesRegistry.money(Math.abs(closing) < 0.005 ? 0 : Math.abs(closing)) },
+						  message == null || message.isBlank() ? List.of() : List.<String[]>of(new String[]{ "", message.strip() }));
+			   });
+		REPORTS.put(statements.key, statements);
+
+		Report<PdfSchedule.Slot> schedule = new Report<PdfSchedule.Slot>("schedule", "Schedule", "Horario", PERM_SCHEDULES, PdfSchedule::slots)
+			   .option("view", "View", "Vista", PdfSchedule.WEEK, PdfSchedule.MONTH, PdfSchedule.DAY)
+			   .typed("date", "Date", "Fecha")
+			   .choice("room", "Studio", "Estudio", () -> EntityMapper.get(StudiosRegistry.class).getAllStudioNames())
+			   .choice("level", "Level", "Nivel", ReportCatalog::levels)
+			   .choice("teacher", "Teacher", "Maestro(a)", () -> EntityMapper.get(TeachersRegistry.class).getAllTeacherNames())
+			   .choice("show", "Show", "Mostrar", () -> List.of(PdfSchedule.KINDS))
+			   .note(PdfSchedule::span)
+			   .drawn(PdfSchedule::draw);
+		REPORTS.put(schedule.key, schedule);
+
+	}
+
+	/** Nobody picked under Student means everyone. */
+	private static boolean pickedStudent ( Map<String, String> f, String studentID ) {
+
+		List<String> picks = Report.picked(f, "student");
+		return picks.isEmpty() || picks.stream().anyMatch(p -> studentID.equals(idOf(p)));
+
+	}
+
+	/** "Payment (cash)", "Class: Ballet II", "Adjustment: sibling discount", in the preset's language. */
+	private static String entryText ( TuitionEntriesRegistry entries, String id, boolean es ) {
+
+		String kind = entries.kind(id), method = entries.getFieldValue(id, METHOD), note = entries.getFieldValue(id, NOTES);
+		String text = es ? SPANISH_ENTRIES.getOrDefault(kind, kind) : kind;
+		if ( method != null && !method.isBlank() ) text += " (" + (es ? SPANISH_ENTRIES.getOrDefault(method, "otro") : method.toLowerCase()) + ")";
+		return note == null || note.isBlank() ? text : text + ": " + note;
 
 	}
 

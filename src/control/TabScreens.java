@@ -52,8 +52,13 @@ public final class TabScreens {
 		private ButtonStyle asideStyle;
 		private Icons asideIcon;
 		private Consumer<String> aside;
+		private String topText;
+		private Consumer<String> top;
 
 		private Spec ( Function<String, String> title ) { this.title = title; }
+
+		/** A button at the top right (Print…), given the page's context. */
+		public Spec top ( String text, Consumer<String> action ) { this.topText = text; this.top = action; return this; }
 
 		public Spec back ( Payload back ) { this.back = back; return this; }
 
@@ -91,6 +96,7 @@ public final class TabScreens {
 			this.spec = spec;
 			this.built = new Tab[spec.tabs.size()];
 			if ( spec.back != null ) setBackButton(() -> Main.Router.go(spec.back));
+			if ( spec.top != null ) setRightButton(spec.topText, ButtonStyle.NAVIGATION, () -> spec.top.accept(ctx));
 
 			body = spec.aside == null ? createBody(new int[]{ 3, 2 }, new int[]{ 1, 6 }) : createBody(new int[]{ 3, 1, 2 }, new int[]{ 1, 5 });
 			body.setPadding(0, 2);
@@ -236,6 +242,7 @@ public final class TabScreens {
 
 		return build(tabsTitled(name -> name)
 			   .back(show(SHOW_DIRECTORY_VIEW))
+			   .top("Print\u2026", name -> Printing.printMenu("production", name, "Casting List", "casting", "Costume Assignments", "costume-assignments"))
 			   .tab("Roles & Casting", SplitScreens::rolesAndCasting)
 			   .tab("Performances", SplitScreens::performances)
 			   .tab("Costumes", SplitScreens::costumes));
@@ -411,6 +418,10 @@ public final class TabScreens {
 
 		return build(tabsTitled(id -> id == null ? "Audition" : auditions.label(id))
 			   .back(load(AUDITIONS_VIEW))
+			   .top("Print\u2026", id -> {
+				   if ( auditions.isPublished(id) ) Printing.printMenu("audition", auditions.label(id) + " \u00B7 " + id, "Audition Results", "auditions", "Audition Feedback for Families", "audition-pages");
+				   else Printing.printMenu("audition", auditions.label(id) + " \u00B7 " + id, "Audition Results", "auditions"); // pages go home only once results are published
+			   })
 			   .aside("Judges\u2026", ButtonStyle.NAVIGATION, null, id -> FormDialogs.editJudges(id))
 			   .tab("Scores", parent -> new ListTab(parent, id -> id == null ? new String[0] : scores.forAudition(id).toArray(String[]::new),
 					  row -> students.getDisplay(scores.getFieldValue(row, DataConstants.STUDENT)) + " \u00B7 " + (scores.isComplete(row)
