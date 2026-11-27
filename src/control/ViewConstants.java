@@ -20,7 +20,6 @@ public class ViewConstants {
 	public final static String STUDENT_DIRECTORY_VIEW = "STUDENT_DIRECTORY_VIEW";
 	public final static String SHOW_DIRECTORY_VIEW = "SHOW_DIRECTORY_VIEW";
 	public final static String SHOW_VIEW = "SHOW_VIEW";
-	public final static String SYSTEM_SETTINGS_VIEW = "SYSTEM_SETTINGS_VIEW";
 	public final static String LEVEL_MANAGER_VIEW = "LEVEL_MANAGER_VIEW";
 	public final static String STUDIO_MANAGER_VIEW = "STUDIO_MANAGER_VIEW";
 	public final static String TEACHER_MANAGER_VIEW = "TEACHER_MANAGER_VIEW";
@@ -43,6 +42,5 @@ public class ViewConstants {
 	public final static String COMPANY_RANKS_VIEW = "COMPANY_RANKS_VIEW";
 	public final static String PAST_AUDITIONS_VIEW = "PAST_AUDITIONS_VIEW";
 	public final static String CATEGORY_VIEW = "CATEGORY_VIEW";
-	public final static String REPORTS_VIEW = "REPORTS_VIEW";
 	public final static String PRINT_VIEW = "PRINT_VIEW";
 }

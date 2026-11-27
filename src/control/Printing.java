@@ -1,17 +1,29 @@
 package control;
 
+import Core.ComposedObjects.ActionList;
 import Core.ComposedObjects.Alert;
+import Core.ComposedObjects.Screen;
 import Core.Databases.EntityMapper;
+import Core.Swing.Button;
+import Core.Swing.Dialog;
+import Core.Swing.DropdownMenu;
+import Core.Swing.Icons;
+import Core.Swing.Label;
+import Core.Swing.View;
 import Core.Utilities.AppError;
+import Core.Utilities.AppWarning;
+import Core.Utilities.Theme;
+import Core.Utilities.Theme.ButtonStyle;
+import Core.Utilities.Theme.TextRole;
 import Entities.TopLevelEntities.ConfigEntity;
 import Entities.TopLevelEntities.ReportPresetsRegistry;
 import Reports.PdfReport;
 import Reports.Report;
 import Reports.ReportCatalog;
 
-import javax.swing.JFileChooser;
-import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.SwingConstants;
 import java.awt.Desktop;
+import java.awt.FileDialog;
 import java.io.File;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -22,10 +34,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
-/** The print page's state: which of the logged-in admin's presets is open per report, changing it, and saving PDFs. */
+import static control.Payload.*;
+import static control.ViewConstants.*;
+
+/**
+ * Printing: the print page (one screen per report: column chips on the left, dropdowns and filter buttons on the
+ * right, Save PDF… on top), which of the logged-in admin's presets is open, and saving through the OS's own dialogs.
+ */
 public final class Printing {
 
 	private Printing () { }
+
+	private static final String NEW_PRESET = "New preset…", DELETE_PRESET = "Delete this preset";
 
 	/** The preset each admin has open per report, for this run of the app. */
 	private static final Map<String, String> open = new HashMap<>();
@@ -87,7 +107,245 @@ public final class Printing {
 
 	}
 
-	/** Asks where to save, writes the PDF and opens it. Needs the studio's name for the header first. */
+	// ---- the print page ----
+
+	/** The print page for one report; refresh(key) shows that report with the admin's open preset. */
+	public static final class Page extends Screen {
+
+		private String key;
+
+		private Page () {
+
+			super(null, "Print");
+			setBackButton(() -> Main.Router.go(load(ADMIN_VIEW, "Print")));
+			setRightButton("Save PDF…", ButtonStyle.SUCCESS, () -> { if ( key != null ) savePdf(key); }).setIcon(Icons.CHECK);
+
+		}
+
+		public void refresh ( String... params ) {
+
+			if ( params.length > 0 ) key = params[0];
+			if ( key == null ) return;
+			Report<?> report = report(key);
+			Report.Settings s = settings(key);
+			setTitle("Print: " + report.english);
+
+			View body = new View(this, new int[]{ 3, 2 }, new int[]{ 1 });
+			body.setPadding(0, 1);
+			try {
+				body.add(columnsCard(body, report, s), 1, 1);
+				body.add(optionsCard(body, report, s), 2, 1);
+			} catch ( AppWarning e ) {
+				AppError.log(e);
+			}
+			setBody(body);
+
+		}
+
+		/** Every column as a chip: ticked ones print, in the order Column Order… sets. */
+		private View columnsCard ( View parent, Report<?> report, Report.Settings s ) throws AppWarning {
+
+			int rows = Math.max(5, (report.columns.size() + 2) / 3);
+			View card = card(parent, new int[]{ 1 }, new int[]{ 1, rows, 1 });
+			View chips = new View(card, new int[]{ 1, 1, 1 }, ones(rows));
+			chips.setPadding(4, 4);
+			int i = 0;
+			for ( var column : report.columns ) {
+				boolean on = s.columns().contains(column.key());
+				Button chip = new Button(chips, (on ? "✓ " : "") + column.english(), on ? ButtonStyle.FEATURED : ButtonStyle.MENU);
+				chip.onClick(() -> {
+					change(key, x -> withColumns(x, toggled(x.columns(), column.key())));
+					refresh();
+				});
+				chips.add(chip, i % 3 + 1, i / 3 + 1);
+				i++;
+			}
+			Button order = new Button(card, "Column Order…", ButtonStyle.NAVIGATION);
+			order.onClick(() -> columnOrder(key, this::refresh));
+			card.add(heading(card, "Columns"), 1, 1);
+			card.add(chips, 1, 2);
+			card.add(order, 1, 3);
+			return card;
+
+		}
+
+		/** Preset, style, language, sort, order and grouping as dropdowns; each filter as a button showing its pick. */
+		private View optionsCard ( View parent, Report<?> report, Report.Settings s ) throws AppWarning {
+
+			List<String> sortNames = new ArrayList<>(List.of("As listed"));
+			List<String> groupNames = new ArrayList<>(List.of("No grouping"));
+			for ( var c : report.columns ) {
+				sortNames.add(c.english());
+				groupNames.add(c.english());
+			}
+
+			int rows = 6 + report.filters.size() + 1;
+			View card = card(parent, new int[]{ 2, 3 }, ones(rows));
+			int row = 1;
+
+			List<String> presetNames = new ArrayList<>(presets().names(Session.adminID(), key));
+			presetNames.add(NEW_PRESET);
+			if ( !ReportPresetsRegistry.DEFAULT_PRESET.equals(preset(key)) ) presetNames.add(DELETE_PRESET);
+			row = dropdown(card, row, "Preset", presetNames, preset(key), picked -> {
+				if ( NEW_PRESET.equals(picked) ) javax.swing.SwingUtilities.invokeLater(() -> FormDialogs.newPreset(key, this::refresh));
+				else if ( DELETE_PRESET.equals(picked) ) {
+					AppError.attempt(() -> presets().delete(Session.adminID(), key, preset(key)));
+					usePreset(key, ReportPresetsRegistry.DEFAULT_PRESET);
+				} else usePreset(key, picked);
+			});
+			row = dropdown(card, row, "Style", List.of(PdfReport.STYLES), s.styleOrDefault(), picked -> change(key, x -> x.withStyle(picked)));
+			row = dropdown(card, row, "Language", List.of("English", "Spanish"), s.spanish() ? "Spanish" : "English",
+				   picked -> change(key, x -> x.with(x.columns(), x.filters(), x.sort(), x.descending(), x.group(), "Spanish".equals(picked))));
+			row = dropdown(card, row, "Sort by", sortNames, s.sort() == null || report.column(s.sort()) == null ? "As listed" : report.column(s.sort()).english(),
+				   picked -> change(key, x -> x.with(x.columns(), x.filters(), columnKey(report, picked), x.descending(), x.group(), x.spanish())));
+			row = dropdown(card, row, "Order", List.of("A to Z, lowest first", "Z to A, highest first"), s.descending() ? "Z to A, highest first" : "A to Z, lowest first",
+				   picked -> change(key, x -> x.with(x.columns(), x.filters(), x.sort(), picked.startsWith("Z"), x.group(), x.spanish())));
+			row = dropdown(card, row, "Group by", groupNames, s.group() == null || report.column(s.group()) == null ? "No grouping" : report.column(s.group()).english(),
+				   picked -> change(key, x -> x.with(x.columns(), x.filters(), x.sort(), x.descending(), columnKey(report, picked), x.spanish())));
+
+			for ( Report.Filter filter : report.filters ) {
+				Button pick = new Button(card, filterText(filter, s), ButtonStyle.NAVIGATION);
+				pick.onClick(() -> chooseFilter(filter));
+				card.add(label(card, filter.english()), 1, row);
+				card.add(pick, 2, row++);
+			}
+
+			Label count = new Label(card, "Rows to print: " + report.table(s).count(), TextRole.BODY);
+			card.add(count, 1, row, 2, 1);
+			return card;
+
+		}
+
+		private int dropdown ( View card, int row, String name, List<String> options, String selected, java.util.function.Consumer<String> onPick ) throws AppWarning {
+
+			DropdownMenu menu = new DropdownMenu(card, options.toArray(String[]::new));
+			menu.setSelected(selected);
+			menu.onChange(() -> {
+				onPick.accept(menu.getSelected());
+				javax.swing.SwingUtilities.invokeLater(this::refresh);
+			});
+			card.add(label(card, name), 1, row);
+			card.add(menu, 2, row);
+			return row + 1;
+
+		}
+
+		/** A multi-select list for choices (nothing picked means everyone), a single pick, or a date form. */
+		private void chooseFilter ( Report.Filter filter ) {
+
+			Report.Settings s = settings(key);
+			if ( filter.typed() ) {
+				FormDialogs.reportDate(filter.english(), s.filters().get(filter.key()), value -> change(key, x -> withFilter(x, filter.key(), value)), this::refresh);
+				return;
+			}
+			String[] options = filter.options().get().toArray(String[]::new);
+			if ( !filter.multiple() ) {
+				Core.ComposedObjects.ChoiceDialog.single(Main.frame, filter.english(), options, Printing::shown, picked -> {
+					change(key, x -> withFilter(x, filter.key(), picked));
+					javax.swing.SwingUtilities.invokeLater(this::refresh);
+					return true;
+				}).show();
+				return;
+			}
+			PickerDialogs.pickMany(Main.frame, filter.english() + " (none picked means all)", options, Report.picked(s.filters(), filter.key()).toArray(String[]::new),
+				   picked -> {
+					   change(key, x -> withFilter(x, filter.key(), String.join("\n", picked)));
+					   javax.swing.SwingUtilities.invokeLater(this::refresh);
+				   }, "Nothing to choose from yet");
+
+		}
+
+	}
+
+	public static Page page () { return new Page(); }
+
+	private static String columnKey ( Report<?> report, String english ) {
+
+		return report.columns.stream().filter(c -> c.english().equals(english)).map(c -> c.key()).findFirst().orElse(null);
+
+	}
+
+	/** "All", "Level 1, Level 2", "Level 1 and 3 more" for choices; the date or "Default" for typed filters. */
+	private static String filterText ( Report.Filter filter, Report.Settings s ) {
+
+		if ( filter.typed() ) {
+			String value = s.filters().get(filter.key());
+			return value == null || value.isBlank() ? "Default…" : value + "…";
+		}
+		List<String> picks = Report.picked(s.filters(), filter.key()).stream().map(Printing::shown).toList();
+		if ( picks.isEmpty() ) return filter.multiple() ? "All…" : "Choose…";
+		return (picks.size() <= 2 ? String.join(", ", picks) : picks.getFirst() + " and " + (picks.size() - 1) + " more") + "…";
+
+	}
+
+	/** A choice "Name · ID" shows as just the name. */
+	private static String shown ( String choice ) { return choice.contains(" · ") ? choice.substring(0, choice.lastIndexOf(" · ")) : choice; }
+
+	/** Up and down for the printed columns, in a small dialog, so the page itself needs no scrolling list. */
+	private static void columnOrder ( String key, Runnable after ) {
+
+		View content = new View(null, new int[]{ 1, 2, 1 }, new int[]{ 2, 9, 2 });
+		content.setPadding(2, 1.5);
+		Dialog dialog = new Dialog(Main.frame, "Column Order", content, Dialog.DEFAULT_WIDTH, Dialog.DEFAULT_HEIGHT);
+		ActionList list = new ActionList(content, () -> settings(key).columns().toArray(String[]::new));
+		list.setDisplayName(column -> report(key).column(column).english());
+		list.setMoveActions(column -> change(key, x -> withColumns(x, moved(x.columns(), column, -1))),
+			   column -> change(key, x -> withColumns(x, moved(x.columns(), column, 1))));
+		Button done = new Button(content, "Done", ButtonStyle.NAVIGATION);
+		done.setRole(Button.Role.PRIMARY);
+		done.onClick(() -> {
+			dialog.close();
+			after.run();
+		});
+		try {
+			content.add(new Label(content, "Column Order", TextRole.HEADING), 1, 1, 3, 1);
+			content.add(list, 1, 2, 3, 1);
+			content.add(done, 2, 3);
+		} catch ( AppWarning e ) {
+			AppError.log(e);
+		}
+		list.refresh();
+		dialog.show();
+
+	}
+
+	private static View card ( View parent, int[] x, int[] y ) {
+
+		View card = new View(parent, x, y);
+		card.setFill(Theme::cardBackground);
+		card.setCornerRadius(Theme.CARD_ARC);
+		card.setPadding(3, 2);
+		return card;
+
+	}
+
+	private static Label heading ( View parent, String text ) {
+
+		Label label = new Label(parent, text, TextRole.HEADING);
+		label.setAlignment(SwingConstants.LEFT);
+		return label;
+
+	}
+
+	private static Label label ( View parent, String text ) {
+
+		Label label = new Label(parent, text, TextRole.BODY);
+		label.setAlignment(SwingConstants.LEFT);
+		return label;
+
+	}
+
+	private static int[] ones ( int n ) {
+
+		int[] weights = new int[n];
+		java.util.Arrays.fill(weights, 1);
+		return weights;
+
+	}
+
+	// ---- saving ----
+
+	/** Asks where to save in the OS's own dialog, writes the PDF and opens it. Needs the studio's name first. */
 	public static void savePdf ( String key ) {
 
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
@@ -104,38 +362,58 @@ public final class Printing {
 			return;
 		}
 
-		JFileChooser chooser = new JFileChooser(new File(System.getProperty("user.home"), "Documents"));
-		chooser.setFileFilter(new FileNameExtensionFilter("PDF", "pdf"));
-		chooser.setSelectedFile(new File(report.title(settings.spanish()) + " " + LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd-yyyy")) + ".pdf"));
-		if ( chooser.showSaveDialog(Main.frame) != JFileChooser.APPROVE_OPTION ) return;
-		File file = chooser.getSelectedFile().getName().toLowerCase().endsWith(".pdf") ? chooser.getSelectedFile()
-			   : new File(chooser.getSelectedFile().getPath() + ".pdf");
+		File file = saveDialog(report.title(settings.spanish()) + " " + LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd-yyyy")) + ".pdf");
+		if ( file == null ) return;
 
 		AppError.attempt(() -> {
-			PdfReport.write(file, config.studioName(), config.studioAddress(), report.title(settings.spanish()), subtitle(report, settings),
-				   report.table(settings), settings.spanish());
+			PdfReport.write(file, studio(config), report.title(settings.spanish()), subtitle(report, settings), report.table(settings), settings.spanish(), settings.styleOrDefault());
 			PromptsService.SuccessPrompt("Saved " + file.getName() + ".");
 			if ( Desktop.isDesktopSupported() ) Desktop.getDesktop().open(file);
 		});
 
 	}
 
-	/** "Level: Level 2 · From: 11/01/2026" under the title, so a printout says what it was filtered to. */
+	public static PdfReport.Studio studio ( ConfigEntity config ) {
+
+		return new PdfReport.Studio(config.studioName(), config.studioAddress(), config.studioAccent(), config.studioLogo());
+
+	}
+
+	/** The OS's own Save dialog (the real macOS sheet), suggesting a file name in Documents; null when cancelled. */
+	public static File saveDialog ( String suggested ) {
+
+		FileDialog dialog = new FileDialog(Main.frame, "Save PDF", FileDialog.SAVE);
+		dialog.setDirectory(new File(System.getProperty("user.home"), "Documents").getPath());
+		dialog.setFile(suggested);
+		dialog.setVisible(true);
+		if ( dialog.getFile() == null ) return null;
+		File file = new File(dialog.getDirectory(), dialog.getFile());
+		return file.getName().toLowerCase().endsWith(".pdf") ? file : new File(file.getPath() + ".pdf");
+
+	}
+
+	/** The OS's own Open dialog for an image; null when cancelled. */
+	public static File openImageDialog ( String title ) {
+
+		FileDialog dialog = new FileDialog(Main.frame, title, FileDialog.LOAD);
+		dialog.setFilenameFilter(( dir, name ) -> name.toLowerCase().matches(".*\\.(png|jpe?g|gif)$"));
+		dialog.setVisible(true);
+		return dialog.getFile() == null ? null : new File(dialog.getDirectory(), dialog.getFile());
+
+	}
+
+	/** "Level: Level 2 · 08/28/2026 to 11/26/2026" under the title, so a printout says what it was filtered to. */
 	public static String subtitle ( Report<?> report, Report.Settings settings ) {
 
 		List<String> parts = new ArrayList<>();
 		for ( Report.Filter f : report.filters ) {
-			String value = settings.filters().get(f.key());
-			if ( value != null && !value.isBlank() ) parts.add(f.label(settings.spanish()) + ": " + (value.contains(" · ") ? value.substring(0, value.lastIndexOf(" · ")) : value));
+			if ( f.typed() ) continue;
+			List<String> picks = Report.picked(settings.filters(), f.key()).stream().map(Printing::shown).toList();
+			if ( !picks.isEmpty() ) parts.add(f.label(settings.spanish()) + ": " + String.join(", ", picks));
 		}
 		String note = report.note(settings.filters(), settings.spanish());
-		if ( note != null ) { // the dates the rows actually cover replace the typed From / To
-			java.util.Set<String> typed = new java.util.HashSet<>();
-			for ( Report.Filter f : report.filters ) if ( f.typed() ) typed.add(f.label(settings.spanish()) + ": ");
-			parts.removeIf(p -> typed.stream().anyMatch(p::startsWith));
-			parts.add(0, note);
-		}
-		return String.join(" \u00B7 ", parts);
+		if ( note != null ) parts.add(0, note);
+		return String.join("  ·  ", parts);
 
 	}
 

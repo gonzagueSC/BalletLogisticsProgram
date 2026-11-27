@@ -98,6 +98,11 @@ public class DataConstants {
 	/** The studio's name and address, printed at the top of every report. */
 	public static final EntityField STUDIO_NAME = new EntityField("studio_name", true, String.class);
 	public static final EntityField STUDIO_ADDRESS = new EntityField("studio_address", true, String.class);
+	public static final EntityField STUDIO_COLOR = new EntityField("studio_color", true, String.class);
+	public static final EntityField STUDIO_LOGO = new EntityField("studio_logo", true, String.class);
+	/** The studio colors a report can use, by name; the first is the default. */
+	public static final String[][] STUDIO_COLORS = { { "Plum", "#7A4F69" }, { "Navy", "#1B2A41" }, { "Deep Teal", "#0B3B3C" }, { "Forest", "#2F4F3A" },
+		   { "Burgundy", "#7B2D3B" }, { "Petrol Blue", "#163F4D" }, { "Charcoal", "#333842" }, { "Rose", "#8C3B5A" } };
 	/** Report presets: which report, whose, and the chosen settings as JSON. */
 	public static final EntityField REPORT = new EntityField("report", true, String.class);
 	public static final EntityField OWNER = new EntityField("owner", true, String.class);

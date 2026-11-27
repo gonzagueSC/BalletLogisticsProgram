@@ -12,7 +12,7 @@ import static Core.Utilities.DataConstants.*;
 
 public class ConfigEntity extends JSONObjectEntity {
 	
-	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS };
+	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO };
 	
 	@Override
 	protected EntityField[] fields () { return FIELDS; }
@@ -42,6 +42,26 @@ public class ConfigEntity extends JSONObjectEntity {
 	public String studioName () { String name = getFieldValue(STUDIO_NAME); return name == null ? "" : name; }
 
 	public String studioAddress () { String address = getFieldValue(STUDIO_ADDRESS); return address == null ? "" : address; }
+
+	/** The studio's color name, Plum until one is picked. */
+	public String studioColor () { String color = getFieldValue(STUDIO_COLOR); return color == null ? STUDIO_COLORS[0][0] : color; }
+
+	public java.awt.Color studioAccent () {
+		for ( String[] c : STUDIO_COLORS ) if ( c[0].equals(studioColor()) ) return java.awt.Color.decode(c[1]);
+		return java.awt.Color.decode(STUDIO_COLORS[0][1]);
+	}
+
+	/** The logo copied into the app's data folder, or null. */
+	public File studioLogo () {
+		String path = getFieldValue(STUDIO_LOGO);
+		return path == null || path.isBlank() || !new File(path).exists() ? null : new File(path);
+	}
+
+	public void setStudioLook ( String color, File logo ) throws IOException, AppWarning {
+		saveField(STUDIO_COLOR, color, true);
+		saveField(STUDIO_LOGO, logo == null ? "" : logo.getPath(), true);
+		save();
+	}
 
 	public void setStudio ( String name, String address ) throws IOException, AppWarning {
 		saveField(STUDIO_NAME, name.strip(), true);

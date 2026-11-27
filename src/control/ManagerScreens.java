@@ -119,7 +119,7 @@ public final class ManagerScreens {
 	public static RegistryManagerView levels () {
 
 		return build(manager("All Levels", LevelsRegistry.class)
-			   .back(show(SYSTEM_SETTINGS_VIEW))
+			   .back(load(ADMIN_VIEW, "Settings"))
 			   .hint("Higher in the list means a more advanced level.")
 			   .add("Add New Level…", run(FormDialogs::newLevel))
 			   .movable()
@@ -134,7 +134,7 @@ public final class ManagerScreens {
 				   Object rate = r.getFieldValue(id, PRICE);
 				   return r.getFieldValue(id, NAME) + (rate == null ? " \u2014 no hourly rate" : String.format(" \u2014 $%.2f an hour", Double.parseDouble(String.valueOf(rate))));
 			   })
-			   .back(show(SYSTEM_SETTINGS_VIEW))
+			   .back(load(ADMIN_VIEW, "Settings"))
 			   .add("Add New Studio…", run(FormDialogs::newStudio))
 			   .row("Rate\u2026", ButtonStyle.NAVIGATION, null, ( r, id ) -> FormDialogs.studioRate(id))
 			   .remove(StudiosRegistry::deleteStudio));
@@ -145,7 +145,7 @@ public final class ManagerScreens {
 
 		return build(manager("All Teachers", TeachersRegistry.class)
 			   .label(TeachersRegistry::getFullName)
-			   .back(show(SYSTEM_SETTINGS_VIEW))
+			   .back(load(ADMIN_VIEW, "Settings"))
 			   .add("Add New Teacher…", run(FormDialogs::newTeacher))
 			   .remove(TeachersRegistry::deleteTeacher));
 
@@ -157,7 +157,7 @@ public final class ManagerScreens {
 
 		return build(manager("All Admins", AdminRegistry.class)
 			   .label(( r, id ) -> r.getFieldValue(id, USERNAME) + " \u2014 " + roleName(roles, r.roleOf(id)) + (r.isActive(id) ? "" : " (inactive)"))
-			   .back(show(SYSTEM_SETTINGS_VIEW))
+			   .back(load(ADMIN_VIEW, "Settings"))
 			   .add("Add New Admin…", show(ADMIN_CREATION_VIEW))
 			   .row("Edit…", ButtonStyle.NAVIGATION, null, ( r, id ) -> FormDialogs.editAdmin(id))
 			   .remove(( r, id ) -> {
@@ -178,7 +178,7 @@ public final class ManagerScreens {
 			   .label(( r, id ) -> r.getFieldValue(id, NAME) + " \u2014 " + (r.isTopRole(id) ? "every permission"
 					  : java.util.Arrays.stream(Permissions).filter(p -> r.allows(id, p)).count() + " of " + Permissions.length + " permissions")
 					  + (r.countsAsTeacher(id) ? " \u00B7 counts as teacher" : ""))
-			   .back(show(SYSTEM_SETTINGS_VIEW))
+			   .back(load(ADMIN_VIEW, "Settings"))
 			   .hint("Only admins with the top role can change roles.")
 			   .add("New Role…", run(FormDialogs::newAdminRole))
 			   .row("Edit…", ButtonStyle.NAVIGATION, null, ( r, id ) -> FormDialogs.editAdminRole(id))

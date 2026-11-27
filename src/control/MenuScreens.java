@@ -23,6 +23,8 @@ public final class MenuScreens {
 
 	public record Item( String text, ButtonStyle style, Icons icon, Payload payload ) { }
 
+	private record Section( String label, List<Item> buttons ) { }
+
 	public static Item button ( String text, ButtonStyle style, Icons icon, Payload payload ) {
 
 		return new Item(text, style, icon, payload);
@@ -51,6 +53,7 @@ public final class MenuScreens {
 		private Item tool;
 		private String toolLabel;
 		private Item[] toggles = new Item[0];
+		private final java.util.LinkedHashMap<String, Section> sections = new java.util.LinkedHashMap<>();
 		private boolean live;
 
 		private Spec ( String title, Item[] buttons ) {
@@ -84,6 +87,12 @@ public final class MenuScreens {
 		/** A row above the grid: an action button, a label, then toggle buttons (their style shows which is on). */
 		public Spec toolbar ( Item tool, String label, Item... toggles ) { this.tool = tool; this.toolLabel = label; this.toggles = toggles; return this; }
 
+		/**
+		 * A sidebar section: picking it in the sidebar shows its buttons on the right. key is what links pass to open
+		 * the page on that section; label is what the sidebar shows (it can carry a count).
+		 */
+		public Spec section ( String key, String label, Item... buttons ) { sections.put(key, new Section(label, List.of(buttons))); return this; }
+
 		/** Rebuilds the page every time it's shown, so counts on it (unread messages, pending requests) are always current. */
 		public Spec live () { this.live = true; return this; }
 
@@ -113,6 +122,7 @@ public final class MenuScreens {
 
 		private String[] params = new String[0];
 		private boolean live;
+		private String section;
 
 		private Page ( java.util.function.Function<String[], Spec> spec ) {
 
@@ -132,7 +142,17 @@ public final class MenuScreens {
 			this.params = params;
 			Spec built = spec.apply(params);
 			live = built.live;
+			if ( params.length > 0 && built.sections.containsKey(params[0]) ) section = params[0];
+			if ( !built.sections.isEmpty() && !built.sections.containsKey(section) ) section = built.sections.keySet().iterator().next();
 			fill(this, built);
+
+		}
+
+		/** Shows another sidebar section, and remembers it for when the page is shown again. */
+		private void select ( String key ) {
+
+			params = new String[]{ key };
+			refresh(params);
 
 		}
 
@@ -142,6 +162,10 @@ public final class MenuScreens {
 
 	private static void fill ( Screen screen, Spec spec ) {
 
+		if ( !spec.sections.isEmpty() && screen instanceof Page page ) {
+			fillSections(page, spec);
+			return;
+		}
 		if ( spec.items != null ) {
 			fillPaged(screen, spec);
 			return;
@@ -176,6 +200,50 @@ public final class MenuScreens {
 		}
 
 		screen.setBody(body == null ? grid : body);
+
+	}
+
+	/** The sidebar layout: every section down the left (the open one highlighted), its buttons on the right. */
+	private static void fillSections ( Page page, Spec spec ) {
+
+		page.setTitle(spec.title);
+		if ( spec.back != null ) page.setBackButton(Router.to(spec.back));
+		if ( spec.menu != null ) page.setMenuButton(Router.to(spec.menu));
+
+		View body = new View(page, new int[]{ 1, 3 }, new int[]{ 1 });
+		body.setPadding(0, 1);
+		int[] rows = new int[Math.max(5, spec.sections.size())];
+		java.util.Arrays.fill(rows, 1);
+		View sidebar = new View(body, new int[]{ 1 }, rows);
+		sidebar.setPadding(4, 4);
+		sidebar.setFill(Core.Utilities.Theme::cardBackground);
+		sidebar.setCornerRadius(Core.Utilities.Theme.CARD_ARC);
+
+		Section open = spec.sections.get(page.section);
+		MenuGrid grid = new MenuGrid(body, 2, Math.max(3, (open.buttons().size() + 1) / 2));
+
+		try {
+
+			int row = 1;
+			for ( var entry : spec.sections.entrySet() ) {
+				boolean selected = entry.getKey().equals(page.section);
+				Button tab = new Button(sidebar, entry.getValue().label(), selected ? ButtonStyle.FEATURED : ButtonStyle.MENU);
+				tab.onClick(() -> page.select(entry.getKey()));
+				sidebar.add(tab, 1, row++);
+			}
+			for ( Item item : open.buttons() )
+				grid.addButton(item.text(), item.style(), Router.to(item.payload())).setIcon(item.icon());
+
+			body.add(sidebar, 1, 1);
+			body.add(grid, 2, 1);
+
+		} catch ( AppWarning e ) {
+
+			AppError.log(e);
+
+		}
+
+		page.setBody(body);
 
 	}
 
@@ -271,38 +339,43 @@ public final class MenuScreens {
 
 	}
 
+	/**
+	 * The Admin page: five sections in a sidebar (Students, Schedules & Bookings, Productions, Print, System
+	 * Settings). It's live, so the pending-requests count on "Schedules & Bookings" is current whenever it's shown.
+	 */
 	public static Page adminMenu () {
 
-		return page(p -> menu("Admin",
-			   button("Schedules", ButtonStyle.MENU, Icons.CALENDAR, needs(PERM_SCHEDULES, load(SCHEDULES_VIEW))),
-			   button("Add Students", ButtonStyle.MENU, Icons.PLUS, needs(PERM_STUDENTS, load(STUDENT_CREATION_VIEW))),
-			   button("Student Directory", ButtonStyle.MENU, Icons.SEARCH,
-				   run(() -> Main.Router.showStudentDirectoryView(0, new String[Globals.filters.length]))),
-			   button("Show Center", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(SHOW_DIRECTORY_VIEW))),
-			   button("Costumes", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(COSTUMES_VIEW))),
-			   bookingRequests(),
-			   button("Auditions", ButtonStyle.MENU, needs(PERM_AUDITIONS, load(AUDITIONS_VIEW))),
-			   button("Print\u2026", ButtonStyle.MENU, load(REPORTS_VIEW)),
-			   button("System Settings", ButtonStyle.FEATURED, show(SYSTEM_SETTINGS_VIEW)))
-			   .grid(3, 3)
-			   .menu(run(() -> { Session.logOut(); Main.Router.showView(MAIN_MENU); }))
-			   .live());
+		return page(p -> {
 
-	}
+			long pending = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).pendingCount();
+			java.util.List<Item> reports = new java.util.ArrayList<>();
+			for ( var r : Reports.ReportCatalog.REPORTS.values() ) reports.add(button(r.english, ButtonStyle.MENU, needs(r.permission, load(PRINT_VIEW, r.key))));
 
-	public static Screen settingsMenu () {
+			return menu("Admin")
+				   .section("Students", "Students",
+						  button("Add Students", ButtonStyle.MENU, Icons.PLUS, needs(PERM_STUDENTS, load(STUDENT_CREATION_VIEW))),
+						  button("Student Directory", ButtonStyle.MENU, Icons.SEARCH, run(() -> Main.Router.showStudentDirectoryView(0, new String[Globals.filters.length]))))
+				   .section("Schedules", pending == 0 ? "Schedules & Bookings" : "Schedules & Bookings (" + pending + ")",
+						  button("Schedules", ButtonStyle.MENU, Icons.CALENDAR, needs(PERM_SCHEDULES, load(SCHEDULES_VIEW))),
+						  bookingRequests())
+				   .section("Productions", "Productions",
+						  button("Show Center", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(SHOW_DIRECTORY_VIEW))),
+						  button("Costumes", ButtonStyle.MENU, needs(PERM_PRODUCTIONS, load(COSTUMES_VIEW))),
+						  button("Auditions", ButtonStyle.MENU, needs(PERM_AUDITIONS, load(AUDITIONS_VIEW))))
+				   .section("Print", "Print", reports.toArray(Item[]::new))
+				   .section("Settings", "System Settings",
+						  button("Manage Levels", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(LEVEL_MANAGER_VIEW))),
+						  button("Manage Studios", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(STUDIO_MANAGER_VIEW))),
+						  button("Admin Directory", ButtonStyle.MENU, needs(PERM_ADMINS, load(ADMIN_MANAGER_VIEW))),
+						  button("Admin Roles", ButtonStyle.MENU, needs(TOP_ROLE, load(ADMIN_ROLES_VIEW))),
+						  button("Manage Teachers", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(TEACHER_MANAGER_VIEW))),
+						  button("Pricing\u2026", ButtonStyle.MENU, needs(PERM_FINANCES, run(FormDialogs::pricing))),
+						  button("Studio Info\u2026", ButtonStyle.MENU, needs(PERM_ADMINS, run(FormDialogs::studioInfo))),
+						  button("Appearance\u2026", ButtonStyle.MENU, run(Main::openSettings)))
+				   .menu(run(() -> { Session.logOut(); Main.Router.showView(MAIN_MENU); }))
+				   .live();
 
-		return build(menu("System Settings",
-			   button("Manage Levels", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(LEVEL_MANAGER_VIEW))),
-			   button("Manage Studios", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(STUDIO_MANAGER_VIEW))),
-			   button("Admin Directory", ButtonStyle.MENU, needs(PERM_ADMINS, load(ADMIN_MANAGER_VIEW))),
-			   button("Admin Roles", ButtonStyle.MENU, needs(TOP_ROLE, load(ADMIN_ROLES_VIEW))),
-			   button("Manage Teachers", ButtonStyle.MENU, needs(PERM_SCHEDULES, load(TEACHER_MANAGER_VIEW))),
-			   button("Pricing\u2026", ButtonStyle.MENU, needs(PERM_FINANCES, run(FormDialogs::pricing))),
-			   button("Studio Info\u2026", ButtonStyle.MENU, needs(PERM_ADMINS, run(FormDialogs::studioInfo))),
-			   button("Appearance…", ButtonStyle.MENU, run(Main::openSettings)))
-			   .grid(2, 4)
-			   .back(show(ADMIN_VIEW)));
+		});
 
 	}
 
@@ -619,13 +692,5 @@ public final class MenuScreens {
 
 	}
 
-	/** Every printable report; each asks for the permission its data needs. */
-	public static Screen reports () {
-
-		java.util.List<Item> items = new java.util.ArrayList<>();
-		for ( var r : Reports.ReportCatalog.REPORTS.values() ) items.add(button(r.english, ButtonStyle.MENU, needs(r.permission, load(PRINT_VIEW, r.key))));
-		return build(menu("Print", items.toArray(Item[]::new)).grid(2, 4).back(show(ADMIN_VIEW)));
-
-	}
 
 }

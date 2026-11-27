@@ -980,14 +980,34 @@ public final class FormDialogs {
 
 	}
 
-	/** The studio's name and address, printed at the top of every report; asked for after the first admin is made. */
+	/** The studio's name, address, color and logo, at the top of every report; asked for after the first admin is made. */
 	public static void studioInfo () {
 
 		var config = EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class);
+		String[] colors = java.util.Arrays.stream(STUDIO_COLORS).map(c -> c[0]).toArray(String[]::new);
+		boolean hasLogo = config.studioLogo() != null;
+		String[] logo = hasLogo ? new String[]{ "Keep current logo", "Choose a file\u2026", "No logo" } : new String[]{ "No logo", "Choose a file\u2026" };
+
 		build(form("Studio Info")
 			   .field("Studio Name", "e.g. Elite Ballet Academy").value("Studio Name", config.studioName())
 			   .optional("Address", "e.g. 120 Main St, Provo, UT 84601").value("Address", config.studioAddress())
-			   .save(v -> config.setStudio(v.get("Studio Name"), v.get("Address"))));
+			   .choice("Report Color", colors).value("Report Color", config.studioColor())
+			   .choice("Logo", logo)
+			   .save(v -> {
+				   config.setStudio(v.get("Studio Name"), v.get("Address"));
+				   java.io.File kept = config.studioLogo();
+				   if ( "No logo".equals(v.get("Logo")) ) kept = null;
+				   config.setStudioLook(v.get("Report Color"), kept);
+				   if ( v.get("Logo").startsWith("Choose") ) javax.swing.SwingUtilities.invokeLater(() -> AppError.attempt(() -> {
+					   java.io.File picked = Printing.openImageDialog("Choose the studio logo");
+					   if ( picked == null ) return;
+					   String name = picked.getName(), ext = name.substring(name.lastIndexOf('.'));
+					   java.io.File copy = new java.io.File(Core.Utilities.FilePaths.AdminFolder, "studio-logo" + ext.toLowerCase()); // kept with the app's data
+					   java.nio.file.Files.copy(picked.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+					   config.setStudioLook(v.get("Report Color"), copy);
+					   PromptsService.SuccessPrompt("Logo saved.");
+				   }));
+			   }));
 
 	}
 
