@@ -110,4 +110,11 @@ Each phase ends with something working, and the desktop app keeps working throug
 5. **Kiosk:** works on any hardware and system (see Target design).
 6. **Studios by subdomain** rather than an add-on to each studio's own website.
 
-Still open: the new name and domain, needed before Phase 2.
+7. **Name: PointeHQ**, at `pointehq.com` (studios at `<studio>.pointehq.com`). On 2026-11-29 the registries showed
+   pointehq.com and pointehq.app unregistered, and a web search found no company, app or trademark named PointeHQ. Other
+   "Pointe" marks in dance cover studios, classes and bags, not software. Before buying: a direct USPTO search in the
+   software classes (9 and 42), then buy the domain at cost (Cloudflare Registrar) and claim the matching social handles.
+
+Renaming the desktop app is safe at any time: only the displayed name and installer name change. These stay fixed for
+backwards compatibility: the data folder ("Data Management App"), the Mac bundle id (`com.balletlogistics.center`) and the
+Windows upgrade UUID, so updates keep replacing the old app instead of installing beside it.
