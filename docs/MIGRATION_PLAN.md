@@ -59,6 +59,17 @@ What assumes a single local studio today, and has to change:
 
 ## Phases
 
+Each phase has its own detailed plan (done-when checks, slices, design, security checklist, risks):
+[0 ship the desktop](migration/phase-0-ship-desktop.md) ·
+[1 untangle](migration/phase-1-untangle.md) ·
+[2 server](migration/phase-2-server.md) ·
+[3 web admin](migration/phase-3-web-admin.md) ·
+[4 kiosk](migration/phase-4-kiosk.md) ·
+[5 cutover](migration/phase-5-cutover.md) ·
+[6 grow](migration/phase-6-grow.md)
+
+Rough effort, in working sessions: 0 about 1 · 1 about 3–5 · 2 about 6–10 · 3 about 10–20 · 4 about 4–6 · 5 about 1–2 · 6 ongoing.
+
 Each phase ends with something working, and the desktop app keeps working throughout.
 
 **Phase 0: freeze and prepare (now, during the guesting period)**
