@@ -40,6 +40,7 @@ public final class CompatCheck {
 
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
 		check(admins.isValidAdmin("director", "pw"), "a saved admin can still log in");
+		check(String.valueOf((Object) admins.getFieldValue(admins.getAdminID("director"), PASSWORD)).startsWith("pbkdf2$600000$"), "an older password hash is upgraded on login");
 		control.Session.logIn(admins.getAdminID("director"));
 
 		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);

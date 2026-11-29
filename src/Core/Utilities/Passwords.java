@@ -17,7 +17,9 @@ import java.util.HexFormat;
 public final class Passwords {
 	
 	private static final String PREFIX = "pbkdf2$";
-	private static final int ITERATIONS = 210_000;
+	// OWASP's figure for PBKDF2-HMAC-SHA256; hashes saved with fewer rounds still verify (each records its own count)
+	// and needsUpgrade() has them re-saved at this count on the next successful login
+	private static final int ITERATIONS = 600_000;
 	private static final SecureRandom RANDOM = new SecureRandom();
 	
 	private Passwords () { }

@@ -25,7 +25,7 @@ public class Main {
 	public static ViewFactory viewFactory;
 	public static Router Router;
 
-	public static final String APP_NAME = "Ballet Logistics Center"; // display name only: the data folder keeps its own name
+	public static final String APP_NAME = "PointeHQ"; // display name only: the data folder keeps its own name
 
 	private static SettingsWindow settingsWindow;
 

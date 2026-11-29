@@ -9,6 +9,12 @@
 - Before touching the codebase, read the whole prompt and come back with any questions first. Start coding only after they're answered.
 - When something looks wrong, don't just state the problem: propose several solutions, each with its tradeoffs.
 
+## Security (required on every change)
+Follow `security-guidelines.md`; its section 1 rules apply to every change, and `docs/SECURITY_REVIEW.md` tracks where the
+app stands against it. In short: no secrets in code or the app; every rule enforced where the data lives (the server, once
+there is one), never only in the screens; validate input; generic errors; name any new dependency before adding it; a test
+for every access rule; point out any security concern noticed, even outside the task.
+
 ## Backwards compatibility (required from app version 1.0.0 on)
 The app is sent to other studios, so data saved by any older version must open in a newer one with nothing lost.
 - Never rename or remove a saved field, file or folder. The data folder name ("Data Management App") never changes.

@@ -83,6 +83,10 @@ public final class FormScreens {
 
 	// ---- variants ----
 
+	/** Wrong admin passwords in a row, and when the login form opens again; kept while the app runs (the kiosk computer). */
+	private static int failedLogins;
+	private static java.time.Instant lockedUntil = java.time.Instant.EPOCH;
+
 	public static Page logIn () {
 
 		return build("Log In", p -> form("Log In")
@@ -91,8 +95,14 @@ public final class FormScreens {
 			   .optional("Username", null).optional("Password", null)
 			   .save(v -> {
 				   AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
-				   if ( !admins.isValidAdmin(v.get("Username").strip(), v.get("Password")) )
+				   long wait = java.time.Duration.between(java.time.Instant.now(), lockedUntil).toSeconds();
+				   if ( wait > 0 ) throw new AppWarning("Too many wrong attempts. Try again in " + (wait + 1) + " seconds.");
+				   if ( !admins.isValidAdmin(v.get("Username").strip(), v.get("Password")) ) {
+					   // after 5 misses, each further one locks the form longer: 30 s, 1 min, 2 min… up to 15 min
+					   if ( ++failedLogins >= 5 ) lockedUntil = java.time.Instant.now().plusSeconds(Math.min(900, 30L << Math.min(5, failedLogins - 5)));
 					   throw new AppWarning("The username or password is incorrect.");
+				   }
+				   failedLogins = 0;
 				   Session.logIn(admins.getAdminID(v.get("Username").strip()));
 			   })
 			   .then(show(ADMIN_VIEW)));

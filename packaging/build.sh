@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Builds the standalone app for the system it runs on (jpackage can't build for another one), with Java inside, so the
 # person you send it to installs nothing else:
-#   macOS   -> build/dist/Ballet Logistics Center-<version>.dmg
-#   Windows -> build/dist/Ballet Logistics Center-<version>.exe, an installer (run from Git Bash, with the WiX toolset)
+#   macOS   -> build/dist/PointeHQ-<version>.dmg
+#   Windows -> build/dist/PointeHQ-<version>.exe, an installer (run from Git Bash, with the WiX toolset)
 # Old saved data must still open, so the compatibility check runs first and stops the build if it fails.
 # Usage: packaging/build.sh [version]        (needs JDK 26)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="${1:-1.0.0}"
-NAME="Ballet Logistics Center"
+NAME="PointeHQ"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) OS=windows; SEP=";" ;; Darwin) OS=mac; SEP=":" ;; *) OS=linux; SEP=":" ;; esac
 
 rm -rf build && mkdir -p build/classes build/compat build/input build/dist
@@ -17,13 +17,13 @@ javac -nowarn -encoding UTF-8 -d build/classes -cp "lib/*" @build/sources.txt
 javac -nowarn -encoding UTF-8 -d build/compat -cp "build/classes${SEP}lib/*" compat/CompatCheck.java
 java -cp "build/compat${SEP}build/classes${SEP}lib/*" CompatCheck compat/data-v1
 
-jar --create --file build/input/BalletLogistics.jar --main-class control.Main -C build/classes .
+jar --create --file build/input/PointeHQ.jar --main-class control.Main -C build/classes .
 cp lib/*.jar build/input/
 jars=$(ls build/input/*.jar | tr '\n' "$SEP")
 # only the parts of Java the app uses, plus Spanish dates (localedata) and screen-reader support (accessibility)
-modules="$(jdeps --print-module-deps --ignore-missing-deps --multi-release 26 --class-path "$jars" build/input/BalletLogistics.jar),jdk.localedata,jdk.accessibility"
+modules="$(jdeps --print-module-deps --ignore-missing-deps --multi-release 26 --class-path "$jars" build/input/PointeHQ.jar),jdk.localedata,jdk.accessibility"
 
-common=(--name "$NAME" --app-version "$VERSION" --input build/input --main-jar BalletLogistics.jar --main-class control.Main
+common=(--name "$NAME" --app-version "$VERSION" --input build/input --main-jar PointeHQ.jar --main-class control.Main
 	--add-modules "$modules" --description "Studio management for ballet schools" --dest build/dist)
 if [ "$OS" = mac ]; then
 	jpackage "${common[@]}" --type dmg --icon packaging/icon.icns --mac-package-identifier com.balletlogistics.center
