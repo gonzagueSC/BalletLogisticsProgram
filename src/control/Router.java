@@ -17,11 +17,20 @@ public class Router {
 	private final java.util.Map<String, Component> cards = new java.util.HashMap<>();
 	private String pending;
 
+	/** One screen as it was opened: params null means it was shown as it was left. */
+	private record Step( String view, String[] params ) { }
+
+	/** The screens behind this one, most recent first; the main menu is always at the bottom. */
+	private final java.util.Deque<Step> stack = new java.util.ArrayDeque<>();
+	private boolean restoring, replace;
+	private static final int MOST_STEPS = 50; // shortcut: the oldest steps fall off past this, which only matters after very long wanders
+
 	public Router(CardLayout cardLayout, JPanel deckPanel, ViewFactory viewFactory) {
 
 		this.cardLayout = cardLayout;
 		this.deckPanel = deckPanel;
 		this.viewFactory = viewFactory;
+		Core.ComposedObjects.Screen.stepBack = this::back; // every Back button tries the stack before its own target
 
 	}
 
@@ -47,13 +56,66 @@ public class Router {
 
 	public void showView(String viewName) {
 
+		record(new Step(viewName, null));
 		viewFactory.load(viewName, false);
 
 	}
 
 	public void showDynamicView(String viewName, String... params) {
 
+		record(new Step(viewName, params));
 		viewFactory.load(viewName, true, params);
+
+	}
+
+	/**
+	 * Remembers the screen just opened. The main menu starts the stack over (logging out lands there); opening the
+	 * screen already on top (another sidebar section, the next page) replaces it rather than adding a step.
+	 */
+	private void record ( Step step ) {
+
+		if ( restoring ) return;
+		if ( ViewConstants.MAIN_MENU.equals(step.view()) ) stack.clear();
+		else if ( replace && !stack.isEmpty() ) stack.pop();
+		if ( !stack.isEmpty() && stack.peek().view().equals(step.view()) ) stack.pop();
+		stack.push(step);
+		while ( stack.size() > MOST_STEPS ) stack.removeLast();
+
+	}
+
+	/** The screen on top changed what it shows without navigating (a sidebar section); Back should return to that. */
+	public void rememberParams ( String... params ) {
+
+		if ( !stack.isEmpty() ) stack.push(new Step(stack.pop().view(), params));
+
+	}
+
+	/** Runs work (a form's save) so that any screen it opens takes the current screen's place instead of going on top. */
+	public boolean replacing ( java.util.function.BooleanSupplier work ) {
+
+		replace = true;
+		try {
+			return work.getAsBoolean();
+		} finally {
+			replace = false;
+		}
+
+	}
+
+	/** Returns to the previous screen as it was opened (same student, same page); false when nothing is behind this one. */
+	public boolean back () {
+
+		if ( stack.size() < 2 ) return false;
+		stack.pop();
+		Step previous = stack.peek();
+		restoring = true;
+		try {
+			if ( previous.params() == null ) viewFactory.load(previous.view(), false);
+			else viewFactory.load(previous.view(), true, previous.params());
+		} finally {
+			restoring = false;
+		}
+		return true;
 
 	}
 

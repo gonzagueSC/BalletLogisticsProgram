@@ -29,13 +29,19 @@ public class AppMenuBar {
 		boolean systemAppMenu = SystemAppearance.isMac() && Desktop.isDesktopSupported()
 				&& Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES);
 
+		Runnable about = () -> javax.swing.JOptionPane.showMessageDialog(null, Main.APP_NAME + "\n" + Main.versionText(),
+				"About " + Main.APP_NAME, javax.swing.JOptionPane.INFORMATION_MESSAGE);
+
 		if (systemAppMenu) {
 
 			Desktop.getDesktop().setPreferencesHandler(e -> openSettings.run());
+			if (Desktop.getDesktop().isSupported(Desktop.Action.APP_ABOUT)) Desktop.getDesktop().setAboutHandler(e -> about.run());
 
 		} else {
 
 			JMenu file = new JMenu("File");
+
+			file.add(item("About " + Main.APP_NAME, 0, 0, about));
 
 			file.add(item("Settings…", KeyEvent.VK_COMMA, 0, openSettings));
 			file.addSeparator();

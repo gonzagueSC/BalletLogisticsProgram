@@ -14,7 +14,8 @@ public class SettingsWindow {
 
 	private final JDialog window;
 
-	public SettingsWindow ( Window owner, String appName, UIComponent<?> content ) {
+	/** footer is a small line at the bottom, such as the app's version. */
+	public SettingsWindow ( Window owner, String appName, UIComponent<?> content, String footer ) {
 
 		window = new JDialog(owner, appName + " Settings", Dialog.ModalityType.MODELESS);
 
@@ -39,6 +40,11 @@ public class SettingsWindow {
 		};
 
 		background.add(body, BorderLayout.CENTER);
+		JLabel version = new JLabel(footer, SwingConstants.CENTER);
+		version.setForeground(Theme.onBackground());
+		version.setFont(Theme.font(Theme.TextRole.BODY, 13));
+		version.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+		background.add(version, BorderLayout.SOUTH);
 
 		window.setContentPane(background);
 		window.pack();

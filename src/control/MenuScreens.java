@@ -55,6 +55,7 @@ public final class MenuScreens {
 		private Item[] toggles = new Item[0];
 		private final java.util.LinkedHashMap<String, Section> sections = new java.util.LinkedHashMap<>();
 		private boolean live;
+		private String footnote;
 
 		private Spec ( String title, Item[] buttons ) {
 
@@ -98,6 +99,9 @@ public final class MenuScreens {
 
 		/** A line above the grid (the student's name). */
 		public Spec heading ( String heading ) { this.heading = heading; return this; }
+
+		/** A small line under the buttons (the app's version on the main menu). */
+		public Spec footnote ( String footnote ) { this.footnote = footnote; return this; }
 
 	}
 
@@ -153,6 +157,7 @@ public final class MenuScreens {
 
 			params = new String[]{ key };
 			refresh(params);
+			Main.Router.rememberParams(params); // so Back to this page lands on the same section
 
 		}
 
@@ -179,7 +184,8 @@ public final class MenuScreens {
 			screen.setRightButton(spec.corner.text(), spec.corner.style(), Router.to(spec.corner.payload()))
 				   .setIcon(spec.corner.icon());
 
-		View body = spec.heading == null ? null : new View(screen, new int[]{ 1 }, new int[]{ 1, 6 });
+		View body = spec.heading == null && spec.footnote == null ? null
+			   : new View(screen, new int[]{ 1 }, spec.heading != null ? new int[]{ 1, 6 } : new int[]{ 12, 1 });
 		MenuGrid grid = new MenuGrid(body == null ? screen : body, spec.columns, spec.rows);
 
 		try {
@@ -189,8 +195,13 @@ public final class MenuScreens {
 
 			if ( body != null ) {
 				body.setPadding(0, 1);
-				body.add(new Label(body, spec.heading, TextRole.HEADING), 1, 1);
-				body.add(grid, 1, 2);
+				if ( spec.heading != null ) {
+					body.add(new Label(body, spec.heading, TextRole.HEADING), 1, 1);
+					body.add(grid, 1, 2);
+				} else {
+					body.add(grid, 1, 1);
+					body.add(new Label(body, spec.footnote, TextRole.BODY), 1, 2);
+				}
 			}
 
 		} catch ( AppWarning e ) {
@@ -335,6 +346,7 @@ public final class MenuScreens {
 			   button("Student", ButtonStyle.SUCCESS, Icons.USER, load(ATTENDANCE_VIEW)),
 			   button("Admin", ButtonStyle.DANGER, load(LOGIN_VIEW)))
 			   .grid(1, 3)
+			   .footnote(Main.versionText())
 			   .corner(button("Settings…", ButtonStyle.NAVIGATION, Icons.SETTINGS, run(Main::openSettings))));
 
 	}

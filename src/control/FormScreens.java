@@ -52,7 +52,7 @@ public final class FormScreens {
 			FormDialogs.Spec s = spec.apply(params);
 
 			// leaving or saving rebuilds the form, so nothing typed (a password, a half-filled student) stays behind
-			if ( s.back != null ) setBackButton(() -> { refresh(this.params); Main.Router.go(s.back); });
+			if ( s.back != null ) setBackButton(() -> refresh(this.params), () -> Main.Router.go(s.back));
 			if ( s.menu != null ) setMenuButton(() -> { refresh(this.params); Main.Router.go(s.menu); });
 			if ( s.corner != null ) setRightButton(s.cornerText, s.cornerStyle, s.corner);
 
@@ -61,7 +61,8 @@ public final class FormScreens {
 				int count = s.fields.size();
 				Form form = new Form(this, "", count, count <= 3 ? 1 : FORM_MAX_AUTO_COLUMNS);
 				Map<String, EntityField> inputs = FormDialogs.fill(form, s);
-				form.onSubmit(entered -> { if ( FormDialogs.save(s, form, inputs, entered) ) refresh(this.params); });
+				// a form that saves and moves on is replaced by where it goes, so Back skips the finished form
+				form.onSubmit(entered -> { if ( Main.Router.replacing(() -> FormDialogs.save(s, form, inputs, entered)) ) refresh(this.params); });
 				setBody(form);
 
 			} catch ( AppWarning e ) {

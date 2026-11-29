@@ -22,6 +22,7 @@ The app is sent to other studios, so data saved by any older version must open i
 - Say in the commit message when a change touches saved data, and how old data still reads.
 
 ## Building the standalone apps
-- `packaging/build.sh [version]` builds for the system it runs on: a `.dmg` on macOS; an `.exe` installer and a portable `.zip` on Windows (Git Bash, WiX for the `.exe`). Java is bundled.
+- `packaging/build.sh [version]` builds for the system it runs on: a `.dmg` on macOS; an `.exe` installer on Windows (Git Bash, WiX). Java is bundled.
+- The in-app updater (`control/Updates.java`) picks release files by name ending: `-mac-apple-silicon.dmg`, `-mac-intel.dmg`, `.exe`. Keep those names.
 - Pushing a tag like `v1.0.1` builds all of them on GitHub Actions (`.github/workflows/build-apps.yml`) and attaches them to a Release.
 - The Windows upgrade UUID in `packaging/build.sh` must never change; it lets a new installer replace the old one.

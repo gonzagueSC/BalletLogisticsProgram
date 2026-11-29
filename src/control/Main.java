@@ -29,6 +29,12 @@ public class Main {
 
 	private static SettingsWindow settingsWindow;
 
+	/** The installed version ("1.0.0"), set by the packaged app's launcher from the release tag; null when run from the IDE. */
+	public static String version () { return System.getProperty("jpackage.app-version"); }
+
+	/** "Version 1.0.0", or "Development build" when not run from an installed copy. */
+	public static String versionText () { return version() == null ? "Development build" : "Version " + version(); }
+
 	public static void main(String[] args) {
 
 		System.setProperty("apple.laf.useScreenMenuBar", "true");
@@ -84,6 +90,7 @@ public class Main {
 		frame.setTitle(APP_NAME);
 		frame.setContent(deckPanel);
 		frame.setJMenuBar(AppMenuBar.build(Main::openSettings));
+		Updates.checkInBackground();
 
 		frame.setVisible(true);
 
@@ -91,7 +98,7 @@ public class Main {
 
 	public static void openSettings() {
 
-		if (settingsWindow == null) settingsWindow = new SettingsWindow(frame, APP_NAME, new ThemeSettings(null));
+		if (settingsWindow == null) settingsWindow = new SettingsWindow(frame, APP_NAME, new ThemeSettings(null), APP_NAME + " \u00B7 " + versionText());
 
 		settingsWindow.show();
 

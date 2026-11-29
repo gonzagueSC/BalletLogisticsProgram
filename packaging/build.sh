@@ -2,7 +2,7 @@
 # Builds the standalone app for the system it runs on (jpackage can't build for another one), with Java inside, so the
 # person you send it to installs nothing else:
 #   macOS   -> build/dist/Ballet Logistics Center-<version>.dmg
-#   Windows -> an .exe installer and a portable .zip (run from Git Bash; the .exe needs the WiX toolset)
+#   Windows -> build/dist/Ballet Logistics Center-<version>.exe, an installer (run from Git Bash, with the WiX toolset)
 # Old saved data must still open, so the compatibility check runs first and stops the build if it fails.
 # Usage: packaging/build.sh [version]        (needs JDK 26)
 set -euo pipefail
@@ -28,12 +28,9 @@ common=(--name "$NAME" --app-version "$VERSION" --input build/input --main-jar B
 if [ "$OS" = mac ]; then
 	jpackage "${common[@]}" --type dmg --icon packaging/icon.icns --mac-package-identifier com.balletlogistics.center
 elif [ "$OS" = windows ]; then
-	jpackage "${common[@]}" --type app-image --icon packaging/icon.ico
-	(cd build/dist && powershell -NoProfile -Command "Compress-Archive -Path '$NAME' -DestinationPath '$NAME-$VERSION-windows-portable.zip'")
 	# the upgrade UUID must never change: it's how a new installer replaces the old version instead of installing beside it
 	jpackage "${common[@]}" --type exe --icon packaging/icon.ico --win-per-user-install --win-menu --win-shortcut \
-		--win-upgrade-uuid 4B19E475-64CE-4AE8-8891-9053F1D7EDC5 \
-		|| echo "::warning::The .exe installer couldn't be built (is WiX installed?); the portable .zip is still there."
+		--win-upgrade-uuid 4B19E475-64CE-4AE8-8891-9053F1D7EDC5
 else
 	jpackage "${common[@]}" --type app-image
 fi

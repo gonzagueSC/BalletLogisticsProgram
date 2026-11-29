@@ -20,6 +20,9 @@ public class Screen extends View {
 
 	public static final String BACK_ACTION = "Screen.backAction";
 
+	/** Back first asks this to return to the previous screen (the router's stack); false means there's none behind. */
+	public static java.util.function.BooleanSupplier stepBack = () -> false;
+
 	private final View header;
 
 	private final Label titleLabel;
@@ -94,8 +97,16 @@ public class Screen extends View {
 
 	}
 
-	public Button setBackButton ( Runnable action ) {
+	/** Back to the previous screen; fallback is where it goes when nothing is behind this one (just after launch). */
+	public Button setBackButton ( Runnable fallback ) { return setBackButton(() -> { }, fallback); }
 
+	/** As above, running leaving first either way (a form clearing what was typed). */
+	public Button setBackButton ( Runnable leaving, Runnable fallback ) {
+
+		Runnable action = () -> {
+			leaving.run();
+			if ( !stepBack.getAsBoolean() ) fallback.run();
+		};
 		Button back = setLeftButton("Back", ButtonStyle.NAVIGATION, action);
 		back.setIcon(Icons.BACK);
 
