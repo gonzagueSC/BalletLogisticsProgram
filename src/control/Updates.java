@@ -61,7 +61,7 @@ public final class Updates {
 
 	private static HttpRequest.Builder request ( String url ) {
 
-		return HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "Ballet-Logistics-Center").timeout(Duration.ofMinutes(5));
+		return HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "PointeHQ").timeout(Duration.ofMinutes(5));
 
 	}
 
@@ -139,8 +139,13 @@ public final class Updates {
 
 		String app = ProcessHandle.current().info().command().orElse(null); // the installed launcher this copy runs from
 		if ( System.getProperty("os.name").toLowerCase().contains("win") ) {
+			// the installer is named "<app name>-<version>.exe"; a per-user install puts the app in %LOCALAPPDATA%\<app name>,
+			// so after a rename the new copy is in a new folder: open it there, or the old path if that's where it still is
+			String file = installer.getFileName().toString(), name = file.substring(0, Math.max(1, file.lastIndexOf('-')));
+			String fresh = "%LOCALAPPDATA%\\" + name + "\\" + name + ".exe";
 			Path script = installer.resolveSibling("update.cmd");
-			Files.writeString(script, "@echo off\r\nstart \"\" /wait \"" + installer + "\"\r\n" + (app == null ? "" : "start \"\" \"" + app + "\"\r\n"));
+			Files.writeString(script, "@echo off\r\nstart \"\" /wait \"" + installer + "\"\r\n"
+				   + "if exist \"" + fresh + "\" (start \"\" \"" + fresh + "\") else if exist \"" + app + "\" (start \"\" \"" + app + "\")\r\n");
 			new ProcessBuilder("cmd", "/c", "start", "Updating", "/min", script.toString()).start(); // start's first quoted argument is a window title
 			System.exit(0);
 		}
@@ -167,18 +172,30 @@ public final class Updates {
 
 	}
 
-	/** Waits for the old app to quit, puts the new one in its place (keeping the old one if anything fails), then opens it. */
+	/**
+	 * Waits for the old app to quit, puts the new one beside where it was under the new app's own name (so a renamed
+	 * app arrives as PointeHQ.app), removes the old one, then opens the new one. If anything fails the old app is put
+	 * back. It refuses to touch anything unless both paths are real .app bundles, since it deletes folders.
+	 */
 	private static final String MAC_SWAP = """
 		   #!/bin/sh
 		   while kill -0 "$1" 2>/dev/null; do sleep 0.5; done
 		   DMG="$2"; APP="$3"; MNT=$(mktemp -d)
 		   hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG" || { open "$DMG"; exit 1; }
-		   NEW=$(ls -d "$MNT"/*.app | head -1)
+		   NEW=$(ls -d "$MNT"/*.app 2>/dev/null | head -1)
+		   TARGET="$(dirname "$APP")/$(basename "$NEW")"
+		   case "$APP" in *.app) ;; *) NEW="";; esac
+		   case "$NEW" in *.app) ;; *) hdiutil detach "$MNT" -quiet; open "$DMG"; exit 1;; esac
 		   rm -rf "$APP.old"
-		   if mv "$APP" "$APP.old" && cp -R "$NEW" "$APP"; then rm -rf "$APP.old"; else rm -rf "$APP"; mv "$APP.old" "$APP"; fi
+		   if mv "$APP" "$APP.old"; then
+		     [ "$TARGET" != "$APP" ] && rm -rf "$TARGET"
+		     if cp -R "$NEW" "$TARGET"; then rm -rf "$APP.old"; else rm -rf "$TARGET"; mv "$APP.old" "$APP"; TARGET="$APP"; fi
+		   else
+		     TARGET="$APP"
+		   fi
 		   hdiutil detach "$MNT" -quiet
-		   xattr -dr com.apple.quarantine "$APP" 2>/dev/null
-		   [ "$4" = open ] && open "$APP"
+		   xattr -dr com.apple.quarantine "$TARGET" 2>/dev/null
+		   [ "$4" = open ] && open "$TARGET"
 		   exit 0
 		   """;
 
