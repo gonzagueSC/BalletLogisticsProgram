@@ -32,9 +32,15 @@ What assumes a single local studio today, and has to change:
   context* (which studio, which admin, their role) instead of the globals. Data lives in PostgreSQL, one database with a
   studio id on every row.
 - **Web admin panel:** pages served by the server with light JavaScript (decision 2 below).
-- **Kiosk:** the desktop app's kiosk part (check-in, a student's schedule and inbox), full-screen, talking to the server
-  with a device key the admin can revoke. Check-ins made while offline wait on the computer and are sent when it's back
-  online. OS lockdown: Windows "Assigned Access" (Windows Pro) runs only this app.
+- **Studios by subdomain:** each studio gets `<studio>.<domain>`; the server reads the subdomain to pick the studio's
+  data. One wildcard DNS entry and wildcard HTTPS certificate cover them all. Later, as a premium option, a studio's own
+  address can point at it. Embeddable pieces for studios' own websites (public schedule, trial-class form) come in Phase 6.
+- **Kiosk, on any hardware and system:** two forms of the same kiosk, both talking to the server with a device key the
+  admin can revoke, both keeping check-ins made offline and sending them when the connection is back:
+  - the desktop app's kiosk part, full-screen, on Windows, macOS and Linux (installers for all three);
+  - a kiosk web page for tablets and Chromebooks (iPad, Android, ChromeOS), which can't run the desktop app.
+  Lockdown uses each system's own feature: Windows Assigned Access, a dedicated macOS user, Linux auto-login into the app,
+  iPad Guided Access, Android screen pinning, ChromeOS kiosk mode. A setup guide covers each.
 - **Updates:** the server itself hands out kiosk updates, only to studios and devices with a valid key. No separate
   update service, and the repo can go private.
 - **Hosting:** a managed platform plus a managed PostgreSQL with daily backups (decision 4), HTTPS through Cloudflare.
@@ -84,7 +90,9 @@ Each phase ends with something working, and the desktop app keeps working throug
 7. Printing (the PDFs are made on the server with the same code)
 
 **Phase 4: the kiosk talks to the server**
-- Device key, offline queue, lockdown setup guide.
+- Device key and offline queue for both kiosk forms (desktop app and tablet web page).
+- A Linux installer joins the Mac and Windows builds.
+- A lockdown setup guide for each system.
 
 **Phase 5: cutover (decision 3)**
 - Final import of their data, a short training session, and the desktop admin screens switch to read-only.
@@ -93,15 +101,13 @@ Each phase ends with something working, and the desktop app keeps working throug
 **Phase 6: grow**
 - Subscriptions (Stripe), card payments for tuition, a public website with sign-up, more studios.
 
-## Decisions to make
+## Decisions made (2026-11-29)
 
-1. **Server language:** Java (reuse today's rules) or JavaScript/PHP (rewrite them). Recommended: Java.
-2. **Web pages:** pages built by the server with light JavaScript (faster to build, fewer moving parts) or a single-page
-   React app (richer, more work). Recommended: server-built pages for the first version.
-3. **Cutover:** A, one switch once the web covers what the studio uses daily (simpler, safer, they wait longer), or B,
-   feature by feature with the desktop app reading the server's data in between (they get web pages sooner, but it needs
-   extra bridge work and the roles are only enforced by the client during that time). Recommended: A.
-4. **Hosting:** a managed platform (Render, Railway or Fly) with managed PostgreSQL (less upkeep, a few dollars more), or a
-   plain server (Hetzner, DigitalOcean: cheapest, but you maintain it). Recommended: managed.
-5. **Kiosk computer:** which computer and operating system will the studio use as the kiosk?
-6. **Name and domain:** decide before Phase 2, since the name goes into the server's address and emails.
+1. **Server language:** Java, reusing today's rules.
+2. **Web pages:** built by the server with light JavaScript for the first version.
+3. **Cutover:** one switch, once the web covers what the studio uses daily.
+4. **Hosting:** a managed platform with managed PostgreSQL.
+5. **Kiosk:** works on any hardware and system (see Target design).
+6. **Studios by subdomain** rather than an add-on to each studio's own website.
+
+Still open: the new name and domain, needed before Phase 2.
