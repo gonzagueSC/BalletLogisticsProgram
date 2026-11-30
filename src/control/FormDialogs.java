@@ -127,7 +127,95 @@ public final class FormDialogs {
 
 	}
 
+	// ---- the same forms on the web ----
+
+	private static final ScopedValue<Spec[]> CAPTURE = ScopedValue.newInstance();
+
+	/**
+	 * Runs a form method (newStudio, recordPayment…) and returns its form instead of opening a window, so the web server
+	 * shows and saves the very same form; null when the method didn't build one.
+	 */
+	public static Spec capture ( Runnable opener ) {
+
+		Spec[] box = new Spec[1];
+		ScopedValue.where(CAPTURE, box).run(opener);
+		return box[0];
+
+	}
+
+	/** A field as the web shows it. */
+	public record WebField( String label, String placeholder, boolean required, List<String> options, boolean toggle, String value ) {
+
+		public boolean password () { return label.toLowerCase().contains("password"); }
+
+	}
+
+	/** The form's title, save button text and fields, with the values it starts with. */
+	public static List<WebField> fields ( Spec spec ) {
+
+		List<WebField> out = new ArrayList<>();
+		for ( Field f : spec.fields )
+			out.add(new WebField(f.label(), f.placeholder(), f.required(), f.options() == null ? null : List.of(f.options()), f.toggle(), spec.values.get(f.label())));
+		return out;
+
+	}
+
+	public static String title ( Spec spec ) { return spec.title; }
+
+	public static String buttonText ( Spec spec ) { return spec.buttonText == null ? "Save" : spec.buttonText; }
+
+	/**
+	 * What a save came to: nothing wrong, errors under fields (by label), or one message for the whole form. refused is
+	 * true when the save itself turned the values down (not just a blank or duplicate field).
+	 */
+	public record Outcome( Map<String, String> fieldErrors, String error, boolean refused ) {
+
+		public boolean saved () { return fieldErrors.isEmpty() && error == null; }
+
+	}
+
+	/** Checks required fields and duplicates, then saves; the desktop and the web both go through this. */
+	public static Outcome submit ( Spec spec, Map<String, String> values ) {
+
+		Map<String, String> errors = new LinkedHashMap<>();
+		for ( Field field : spec.fields ) {
+			String value = values.get(field.label());
+			if ( field.required() && (value == null || value.isBlank()) ) {
+				errors.put(field.label(), "Enter a " + field.label().toLowerCase() + ".");
+				return new Outcome(errors, null, false);
+			}
+		}
+		try {
+			for ( Unique unique : spec.uniques ) {
+				if ( unique.exists().test(values.get(unique.label())) ) {
+					errors.put(unique.label(), unique.message());
+					return new Outcome(errors, null, false);
+				}
+			}
+			spec.save.run(values);
+			return new Outcome(errors, null, false);
+		} catch ( Exception e ) {
+			if ( e instanceof Core.Utilities.FieldWarning field && spec.fields.stream().anyMatch(f -> f.label().equals(field.field)) )
+				errors.put(field.field, field.getMessage());
+			else if ( spec.failMessage != null && spec.failLabel != null ) errors.put(spec.failLabel, spec.failMessage);
+			else if ( spec.failLabel != null && e instanceof AppWarning ) errors.put(spec.failLabel, e.getMessage());
+			else if ( spec.failMessage != null ) return new Outcome(errors, spec.failMessage, true);
+			else if ( e instanceof AppWarning ) return new Outcome(errors, e.getMessage(), true);
+			else {
+				AppError.log(e);
+				return new Outcome(errors, "Something went wrong while saving. Try again.", true);
+			}
+			return new Outcome(errors, null, true);
+		}
+
+	}
+
 	public static FormDialog build ( Spec spec ) {
+
+		if ( CAPTURE.isBound() ) { // the web server asked for the form itself
+			CAPTURE.get()[0] = spec;
+			return null;
+		}
 
 		int height = spec.fields.size() > 2 ? Dialog.DEFAULT_HEIGHT : FormDialog.SMALL_HEIGHT;
 		int columns = spec.fields.size() > 5 ? 2 : 1;
@@ -180,53 +268,14 @@ public final class FormDialogs {
 		Map<String, String> values = new HashMap<>();
 		inputs.forEach(( label, input ) -> values.put(label, entered.get(input)));
 
-		for ( Field field : spec.fields ) {
-
-			if ( field.required() && values.get(field.label()).isBlank() ) {
-
-				form.showError(inputs.get(field.label()), "Enter a " + field.label().toLowerCase() + ".");
-				return false;
-
-			}
-
-		}
-
-		try {
-
-			for ( Unique unique : spec.uniques ) {
-
-				if ( unique.exists().test(values.get(unique.label())) ) {
-
-					form.showError(inputs.get(unique.label()), unique.message());
-					return false;
-
-				}
-
-			}
-
-			spec.save.run(values);
-
-		} catch ( Exception e ) {
-
-			for ( EntityField input : inputs.values() )
-				if ( form.getInput(input) instanceof Core.Swing.PasswordBox password ) password.setValue(""); // never leave a refused password typed in
-
-			if ( e instanceof Core.Utilities.FieldWarning field && inputs.containsKey(field.field) )
-				form.showError(inputs.get(field.field), field.getMessage());
-			else if ( spec.failMessage != null && spec.failLabel != null )
-				form.showError(inputs.get(spec.failLabel), spec.failMessage);
-			else if ( spec.failLabel != null && e instanceof AppWarning ) form.showError(inputs.get(spec.failLabel), e.getMessage());
-			else if ( spec.failMessage != null ) Prompt.error(form, spec.failMessage);
-			else if ( e instanceof AppWarning ) Prompt.error(form, e.getMessage());
-			else {
-
-				AppError.log(e);
-				Prompt.error(form, "Something went wrong while saving. Try again.");
-
-			}
-
+		Outcome outcome = submit(spec, values);
+		if ( !outcome.saved() ) {
+			if ( outcome.refused() )
+				for ( EntityField input : inputs.values() )
+					if ( form.getInput(input) instanceof Core.Swing.PasswordBox password ) password.setValue(""); // never leave a refused password typed in
+			outcome.fieldErrors().forEach(( label, message ) -> form.showError(inputs.get(label), message));
+			if ( outcome.error() != null ) Prompt.error(form, outcome.error());
 			return false;
-
 		}
 
 		if ( spec.then != null ) Main.Router.go(spec.then);
