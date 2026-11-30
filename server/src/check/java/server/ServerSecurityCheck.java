@@ -41,7 +41,30 @@ public final class ServerSecurityCheck {
 		Path root = Files.createTempDirectory("pointehq-server");
 		copy(sample, root.resolve("alpha"));
 		copy(sample, root.resolve("beta"));
-		StudioDirectory studios = new StudioDirectory(root.toFile());
+		System.out.println("-- studios as folders");
+		serve(StudioDirectory.inFolder(root.toFile()));
+
+		String url = System.getenv("TEST_DATABASE_URL"); // the same checks against studios kept in PostgreSQL, when one is configured
+		if ( url != null && !url.isBlank() ) {
+			System.out.println("-- studios in the database");
+			String schema = "check_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+			javax.sql.DataSource database = Database.connect(url, System.getenv("TEST_DATABASE_USER"), System.getenv("TEST_DATABASE_PASSWORD"), schema);
+			try {
+				Importer.importStudio(sample, "alpha", database);
+				Importer.importStudio(sample, "beta", database);
+				serve(StudioDirectory.inDatabase(database));
+			} finally {
+				try ( var c = database.getConnection() ) { c.createStatement().execute("drop schema " + schema + " cascade"); }
+				((AutoCloseable) database).close();
+			}
+		}
+		System.out.println(failures == 0 ? "Server security check passed." : failures + " server security check(s) failed.");
+		System.exit(failures == 0 ? 0 : 1);
+
+	}
+
+	private static void serve ( StudioDirectory studios ) throws Exception {
+
 		Javalin server = ServerMain.create(studios, "localhost", true).start(0);
 		port = server.port();
 		try {
@@ -49,8 +72,6 @@ public final class ServerSecurityCheck {
 		} finally {
 			server.stop();
 		}
-		System.out.println(failures == 0 ? "Server security check passed." : failures + " server security check(s) failed.");
-		System.exit(failures == 0 ? 0 : 1);
 
 	}
 

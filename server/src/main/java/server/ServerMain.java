@@ -31,7 +31,8 @@ import java.util.logging.Logger;
  *
  * Settings come from environment variables:
  * PORT (default 7070); BASE_DOMAIN (default pointehq.com; "localhost" for development);
- * DATA_DIR (the folder holding one data folder per studio); SECURE (default true: HTTPS-only cookies and HSTS;
+ * DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD (studios in PostgreSQL); without DATABASE_URL, studios are folders under
+ * DATA_DIR (development only); SECURE (default true: HTTPS-only cookies and HSTS;
  * "false" only for local development over plain HTTP).
  */
 public final class ServerMain {
@@ -50,7 +51,9 @@ public final class ServerMain {
 		System.setProperty("pointehq.server", "true"); // before any studio data is touched: no desktop default on the server
 		System.setProperty("java.awt.headless", "true");
 		int port = Integer.parseInt(env("PORT", "7070"));
-		create(new StudioDirectory(new File(env("DATA_DIR", "server-data"))), env("BASE_DOMAIN", "pointehq.com"), !"false".equals(env("SECURE", "true"))).start(port);
+		StudioDirectory studios = System.getenv("DATABASE_URL") != null ? StudioDirectory.inDatabase(Database.fromEnvironment())
+			   : StudioDirectory.inFolder(new File(env("DATA_DIR", "server-data")));
+		create(studios, env("BASE_DOMAIN", "pointehq.com"), !"false".equals(env("SECURE", "true"))).start(port);
 
 	}
 

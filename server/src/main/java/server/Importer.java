@@ -8,18 +8,32 @@ import Entities.TopLevelEntities.SchedulesRegistry;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.TuitionEntriesRegistry;
 
+import javax.sql.DataSource;
+import java.io.File;
 import java.io.IOException;
+import java.io.Writer;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
 /**
  * Brings a studio's desktop data folder onto the server, unchanged. Run by hand, never a public upload:
  *   Importer <desktop data folder> <studio subdomain> [DATA_DIR]
- * It checks the folder is PointeHQ data and not suspiciously large, refuses links and anything that would overwrite an
- * existing studio, copies the files, runs the migrations, and prints a summary to compare with the desktop app.
+ * With DATABASE_URL (and DATABASE_USER, DATABASE_PASSWORD) set it imports into the database; otherwise into a folder
+ * under DATA_DIR (development). It checks the folder is PointeHQ data and not suspiciously large, refuses links and
+ * anything that would overwrite an existing studio, copies the files, runs the migrations, and prints a summary to
+ * compare with the desktop app. A studio isn't served until its import has finished.
  */
 public final class Importer {
 
@@ -36,20 +50,18 @@ public final class Importer {
 			System.err.println("Usage: Importer <desktop data folder> <studio subdomain> [DATA_DIR]");
 			System.exit(2);
 		}
-		Path dataDir = Path.of(args.length > 2 ? args[2] : System.getenv().getOrDefault("DATA_DIR", "server-data"));
-		System.out.println(importStudio(Path.of(args[0]), args[1], dataDir));
+		Path source = Path.of(args[0]);
+		if ( System.getenv("DATABASE_URL") != null ) System.out.println(importStudio(source, args[1], Database.fromEnvironment()));
+		else System.out.println(importStudio(source, args[1], Path.of(args.length > 2 ? args[2] : System.getenv().getOrDefault("DATA_DIR", "server-data"))));
 
 	}
 
-	/** Copies source into dataDir/key as a new studio and returns its summary; throws with the reason if it can't. */
-	static String importStudio ( Path source, String key, Path dataDir ) throws Exception {
+	/** The files of a desktop data folder, after checking it's safe and sensible to import. */
+	private static List<Path> checkedFiles ( Path source, String key ) throws IOException {
 
 		if ( !StudioDirectory.validKey(key) ) throw new IllegalArgumentException("\"" + key + "\" isn't a usable subdomain: lowercase letters, digits and hyphens.");
 		if ( !Files.isRegularFile(source.resolve("config")) || !Files.isDirectory(source.resolve("Data")) )
 			throw new IllegalArgumentException(source + " doesn't look like PointeHQ data (no config file and Data folder).");
-		Path target = dataDir.resolve(key);
-		if ( Files.exists(target) ) throw new IllegalStateException("The studio \"" + key + "\" already exists; nothing was changed.");
-
 		List<Path> files;
 		try ( Stream<Path> all = Files.walk(source) ) { files = all.toList(); }
 		long bytes = 0;
@@ -58,7 +70,16 @@ public final class Importer {
 			if ( Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ) bytes += Files.size(file);
 		}
 		if ( files.size() > MOST_FILES || bytes > MOST_BYTES ) throw new IllegalArgumentException("The data folder is far larger than a studio's data; check it's the right folder.");
+		return files;
 
+	}
+
+	/** Development: copies source into dataDir/key as a new studio and returns its summary. */
+	static String importStudio ( Path source, String key, Path dataDir ) throws Exception {
+
+		List<Path> files = checkedFiles(source, key);
+		Path target = dataDir.resolve(key);
+		if ( Files.exists(target) ) throw new IllegalStateException("The studio \"" + key + "\" already exists; nothing was changed.");
 		Files.createDirectories(dataDir);
 		Path staging = Files.createTempDirectory(dataDir, "." + key + "-importing-"); // only renamed into place once complete
 		try {
@@ -72,16 +93,80 @@ public final class Importer {
 			deleteTree(staging);
 			throw e;
 		}
+		return summary(key, new Studio(target.toFile()), List.of());
 
-		Studio studio = new Studio(target.toFile());
+	}
+
+	/** Production: loads source into the database as a new studio, served only once complete; returns its summary. */
+	static String importStudio ( Path source, String key, DataSource database ) throws Exception {
+
+		List<Path> files = checkedFiles(source, key);
+		long id;
+		try ( Connection c = database.getConnection();
+		      PreparedStatement q = c.prepareStatement("insert into studios (subdomain) values (?) on conflict (subdomain) do nothing returning id") ) {
+			q.setString(1, key);
+			try ( ResultSet r = q.executeQuery() ) {
+				if ( !r.next() ) throw new IllegalStateException("The studio \"" + key + "\" already exists; nothing was changed.");
+				id = r.getLong(1);
+			}
+		}
+		File root = new File("/pointehq-studios", key);
+		PostgresStore store = new PostgresStore(database, id, root);
+		List<String> skipped = new ArrayList<>();
+		try {
+			for ( Path file : files ) {
+				if ( !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ) continue;
+				String relative = source.relativize(file).toString(), text = utf8(Files.readAllBytes(file));
+				if ( text == null ) { // pictures (the studio logo): not data, uploaded again in the web admin
+					skipped.add(relative);
+					continue;
+				}
+				try ( Writer out = store.writer(new File(root, relative), false) ) { out.write(text); }
+			}
+			String result = summary(key, new Studio(root, store), skipped);
+			run(database, "update studios set status = 'active' where id = ?", id);
+			return result;
+		} catch ( Exception e ) {
+			run(database, "delete from documents where studio_id = ?", id); // a failed import leaves nothing behind
+			run(database, "delete from studios where id = ?", id);
+			throw e;
+		}
+
+	}
+
+	/** Runs the migrations inside the studio and describes what was imported. */
+	private static String summary ( String key, Studio studio, List<String> skipped ) throws Exception {
+
 		return studio.run(() -> {
 			if ( !Migrations.run() ) throw new IllegalStateException("This data was saved by a newer version of PointeHQ than the server; update the server first.");
 			return "Imported \"" + key + "\": "
 				   + EntityMapper.get(StudentsRegistryEntity.class).getOrderedIDs().size() + " students, "
 				   + EntityMapper.get(AdminRegistry.class).getAllAdminNames().size() + " admins, "
 				   + EntityMapper.get(SchedulesRegistry.class).getActiveClassIDs().size() + " running classes, "
-				   + EntityMapper.get(TuitionEntriesRegistry.class).getOrderedIDs().size() + " tuition entries.";
+				   + EntityMapper.get(TuitionEntriesRegistry.class).getOrderedIDs().size() + " tuition entries."
+				   + (skipped.isEmpty() ? "" : " Not imported (pictures, to upload again): " + String.join(", ", skipped) + ".");
 		});
+
+	}
+
+	/** The text in bytes, or null when they aren't valid UTF-8 text (a picture). */
+	private static String utf8 ( byte[] bytes ) {
+
+		try {
+			return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
+				   .decode(ByteBuffer.wrap(bytes)).toString();
+		} catch ( CharacterCodingException e ) {
+			return null;
+		}
+
+	}
+
+	private static void run ( DataSource database, String sql, long id ) throws SQLException {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement(sql) ) {
+			q.setLong(1, id);
+			q.executeUpdate();
+		}
 
 	}
 

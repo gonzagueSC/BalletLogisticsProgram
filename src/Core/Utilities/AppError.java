@@ -24,6 +24,7 @@ public class AppError extends Exception {
 	public static void report ( Throwable cause ) {
 		
 		log(cause);
+		if ( Core.Databases.Studio.onServer() ) return; // the server answers the request itself; no windows to show
 		String text = cause instanceof AppWarning ? cause.getMessage()
 			   : "Something went wrong. Try again. The details were saved to the log.";
 		
@@ -54,6 +55,10 @@ public class AppError extends Exception {
 	/** An internal problem the user can't act on: log it only. */
 	public static synchronized void log ( Throwable cause ) {
 		
+		if ( Core.Databases.Studio.onServer() ) { // the server's log, never a file inside a studio's data
+			java.util.logging.Logger.getLogger("pointehq").log(java.util.logging.Level.WARNING, String.valueOf(cause), cause);
+			return;
+		}
 		cause.printStackTrace(); // still visible in the IDE console
 		File logFile = new File(FilePaths.configFolder(), "app.log");
 		logFile.getParentFile().mkdirs();

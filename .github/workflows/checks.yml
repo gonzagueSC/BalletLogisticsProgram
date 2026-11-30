@@ -1,4 +1,5 @@
-# On every push and pull request: old data still opens, studios stay apart, and the server passes its security check.
+# On every push and pull request: old data still opens, studios stay apart, the database store works, and the server
+# passes its security check (with studios as folders and in PostgreSQL).
 name: Checks
 
 on:
@@ -12,6 +13,21 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # a throwaway database that exists only for this run; its password isn't a secret of anything real
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pointehq
+          POSTGRES_PASSWORD: checks-only
+          POSTGRES_DB: pointehq_test
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U pointehq" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/pointehq_test
+      TEST_DATABASE_USER: pointehq
+      TEST_DATABASE_PASSWORD: checks-only
     steps:
       - uses: actions/checkout@v4
 
@@ -23,5 +39,5 @@ jobs:
           distribution: temurin
           java-version: '26'
 
-      - name: Compatibility, studio isolation and server security checks
+      - name: Compatibility, studio isolation, database and server security checks
         run: ./gradlew --no-daemon check

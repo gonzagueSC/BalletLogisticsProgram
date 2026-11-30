@@ -1,17 +1,30 @@
 # Phase 2: the server foundation
 
-**Progress (2026-11-29):**
+**Progress (2026-11-30):**
 - ✅ Gradle build with locked versions, Dependabot and a checks workflow (`gradle check` on every push).
 - ✅ Server skeleton: the studio comes from the subdomain, and studio data is unreachable outside a request (fail closed).
 - ✅ Secure sign-in: session cookie flags, a new session at sign-in, CSRF tokens, the login limit, security headers,
   escaped templates, and a 19-point security check run by `gradle check`.
 - ✅ Importer: a desktop data folder becomes a studio, with checks, refusals and a summary.
-- ⏳ PostgreSQL store and schema (waiting for PostgreSQL on the development Mac).
+- ✅ PostgreSQL: schema managed by Flyway (`studios`, `documents`), `PostgresStore` (one row per file of today's layout,
+  every query scoped to its studio), studios found by subdomain, the importer loads into the database and hides a studio
+  until its import is complete. A 13-point database check runs with `gradle check`, and the server security check runs
+  a second time against database studios. The cloud checks use a throwaway PostgreSQL.
 - ⏳ Hosting, domain, backups and the kiosk update endpoint (need the hosting account and the database).
 - ❓ A logging bridge so the web server's own messages reach the log: `org.slf4j:slf4j-jdk14` (one small package, to approve).
 
 **Goal:** a secure server, reachable at `<studio>.pointehq.com`, that holds studios' data and lets their admins sign in,
 with the studio's current data imported unchanged. **Effort:** about 6–10 sessions.
+
+## Running it locally
+```bash
+# studios as folders (quickest): copy a desktop data folder to server-data/<studio>, then
+SECURE=false BASE_DOMAIN=localhost DATA_DIR=server-data ./gradlew :server:run
+# open http://<studio>.localhost:7070 (most browsers send *.localhost to this computer)
+
+# with PostgreSQL: set DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD (see server/.env.example), import a studio, run
+./gradlew :server:installDist && server/build/install/server/bin/server   # the importer: java -cp "server/build/install/server/lib/*" server.Importer <data folder> <studio>
+```
 
 ## Done when
 - A staging server runs with a test studio imported from the compatibility sample. An admin signs in at

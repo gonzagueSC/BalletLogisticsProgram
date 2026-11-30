@@ -10,3 +10,5 @@ graphify-out/
 # Gradle
 /.gradle/
 /server/build/
+.env
+/server-data/

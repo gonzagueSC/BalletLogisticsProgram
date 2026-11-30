@@ -2,35 +2,83 @@ package server;
 
 import Core.Databases.Studio;
 
+import javax.sql.DataSource;
 import java.io.File;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * Finds a studio by its subdomain. For now each studio is a folder under one data root (today's file store); the
- * database version replaces this once PostgreSQL is set up. A studio is opened once and reused, so its registries
- * load once.
+ * Finds a studio by its subdomain: in the database (production), or as a folder under a data root (development).
+ * A studio is opened once and reused, so its registries load once.
  */
 public final class StudioDirectory {
 
 	/** A subdomain label: lowercase letters, digits and inner hyphens, at most 40 characters. */
 	private static final Pattern KEY = Pattern.compile("[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?");
 
-	private final File root;
-	private final Map<String, Studio> open = new ConcurrentHashMap<>();
+	private final Function<String, Studio> open;
+	private final Map<String, Studio> opened = new ConcurrentHashMap<>();
 
-	public StudioDirectory ( File root ) { this.root = root; }
+	private StudioDirectory ( Function<String, Studio> open ) { this.open = open; }
 
-	/** The studio for this key, or null when there's no such studio (or the key isn't a valid subdomain). */
-	public Studio find ( String key ) {
+	/** Studios as data folders under root, one per subdomain. */
+	public static StudioDirectory inFolder ( File root ) {
 
-		if ( key == null || !KEY.matcher(key).matches() ) return null;
-		File folder = new File(root, key);
-		if ( !folder.isDirectory() ) return null;
-		return open.computeIfAbsent(key, k -> new Studio(folder));
+		return new StudioDirectory(key -> {
+			File folder = new File(root, key);
+			return folder.isDirectory() ? new Studio(folder) : null;
+		});
 
 	}
+
+	/** Active studios in the database; each one's data is kept as documents. */
+	public static StudioDirectory inDatabase ( DataSource database ) {
+
+		return new StudioDirectory(key -> {
+			Long id = activeStudio(database, key);
+			File root = new File("/pointehq-studios", key); // only a name for paths: nothing is read from or written to disk
+			return id == null ? null : new Studio(root, new PostgresStore(database, id, root));
+		});
+
+	}
+
+	private static Long activeStudio ( DataSource database, String key ) {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select id from studios where subdomain = ? and status = 'active'") ) {
+			q.setString(1, key);
+			try ( ResultSet r = q.executeQuery() ) {
+				return r.next() ? r.getLong(1) : null;
+			}
+		} catch ( SQLException e ) {
+			throw new IllegalStateException("Couldn't look up the studio", e);
+		}
+
+	}
+
+	/**
+	 * The studio for this key, or null when there's no such active studio (or the key isn't a valid subdomain).
+	 * shortcut: an opened studio stays open until forget(key) or a restart, so suspending one must also call forget.
+	 */
+	public Studio find ( String key ) {
+
+		if ( !validKey(key) ) return null;
+		Studio found = opened.get(key);
+		if ( found != null ) return found;
+		Studio fresh = open.apply(key);
+		if ( fresh == null ) return null;
+		Studio first = opened.putIfAbsent(key, fresh); // two requests at once: both use whichever was stored first
+		return first != null ? first : fresh;
+
+	}
+
+	/** Stops serving an opened studio (after suspending it), so the next request looks it up again. */
+	public void forget ( String key ) { opened.remove(key); }
 
 	/** True for a usable studio subdomain. */
 	public static boolean validKey ( String key ) { return key != null && KEY.matcher(key).matches(); }

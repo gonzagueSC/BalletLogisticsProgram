@@ -49,6 +49,8 @@ public final class Studio {
 	/** True in the web server, which sets -Dpointehq.server=true (or the property) before anything reads studio data. */
 	static final boolean SERVER = Boolean.getBoolean("pointehq.server");
 
+	public static boolean onServer () { return SERVER; }
+
 	private static synchronized Studio local () {
 
 		if ( local == null ) local = new Studio(FilePaths.localDataFolder());

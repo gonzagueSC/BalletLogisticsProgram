@@ -49,3 +49,14 @@ val securityCheck = tasks.register<JavaExec>("securityCheck") {
     jvmArgs("-Djdk.httpclient.allowRestrictedHeaders=host", "-Dpointehq.server=true", "-Djava.awt.headless=true")
 }
 tasks.named("check") { dependsOn(securityCheck) }
+
+// The database check: needs TEST_DATABASE_URL, TEST_DATABASE_USER and TEST_DATABASE_PASSWORD (a throwaway schema is
+// created and dropped); without them it says it was skipped. Runs with `gradle check`.
+val databaseCheck = tasks.register<JavaExec>("databaseCheck") {
+    group = "verification"
+    classpath = sourceSets["securityCheck"].runtimeClasspath
+    mainClass = "server.DatabaseCheck"
+    args(rootProject.file("compat/data-v1").path)
+    jvmArgs("-Dpointehq.server=true", "-Djava.awt.headless=true")
+}
+tasks.named("check") { dependsOn(databaseCheck) }
