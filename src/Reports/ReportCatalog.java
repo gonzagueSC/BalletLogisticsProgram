@@ -223,19 +223,18 @@ public final class ReportCatalog {
 			   .defaults(List.of("date", "class", "in", "out", "hours"), "date", null);
 		REPORTS.put(history.key, history);
 
-		CostumesRegistry costumes = EntityMapper.get(CostumesRegistry.class);
-		Report<String> inventory = new Report<String>("costumes", "Costume Inventory", "Inventario de Vestuario", PERM_PRODUCTIONS, f -> costumes.getOrderedIDs().stream()
-			   .filter(id -> Report.allows(f, "type", costumes.getFieldValue(id, TYPE)))
+		Report<String> inventory = new Report<String>("costumes", "Costume Inventory", "Inventario de Vestuario", PERM_PRODUCTIONS, f -> costumes().getOrderedIDs().stream()
+			   .filter(id -> Report.allows(f, "type", costumes().getFieldValue(id, TYPE)))
 			   .toList())
 			   .choice("type", "Piece Type", "Tipo de Pieza", () -> EntityMapper.get(PieceTypesRegistry.class).getTypeNames())
 			   .column("id", "Costume ID", "ID", id -> id)
-			   .column("name", "Name", "Nombre", id -> String.valueOf(blankOf(costumes.getFieldValue(id, NAME))))
-			   .column("type", "Type", "Tipo", id -> String.valueOf(blankOf(costumes.getFieldValue(id, TYPE))))
-			   .column("assigned", "Assigned To", "Asignado a", id -> String.join("; ", costumes.whereAssigned(id)))
-			   .column("notes", "Notes", "Notas", id -> String.valueOf(blankOf(costumes.getFieldValue(id, NOTES))));
+			   .column("name", "Name", "Nombre", id -> String.valueOf(blankOf(costumes().getFieldValue(id, NAME))))
+			   .column("type", "Type", "Tipo", id -> String.valueOf(blankOf(costumes().getFieldValue(id, TYPE))))
+			   .column("assigned", "Assigned To", "Asignado a", id -> String.join("; ", costumes().whereAssigned(id)))
+			   .column("notes", "Notes", "Notas", id -> String.valueOf(blankOf(costumes().getFieldValue(id, NOTES))));
 		for ( int i = 0; i < MEASUREMENT_FIELDS.length; i++ ) {
 			var field = MEASUREMENT_FIELDS[i];
-			inventory.column("m" + i, MEASUREMENT_LABELS[i], SPANISH_MEASUREMENTS[i], id -> String.valueOf(blankOf(costumes.getFieldValue(id, field))));
+			inventory.column("m" + i, MEASUREMENT_LABELS[i], SPANISH_MEASUREMENTS[i], id -> String.valueOf(blankOf(costumes().getFieldValue(id, field))));
 		}
 		inventory.defaults(List.of("id", "name", "type", "assigned"), "id", null);
 		REPORTS.put(inventory.key, inventory);
@@ -262,7 +261,7 @@ public final class ReportCatalog {
 			   .column("dancer", "Dancer", "Bailarín(a)", a -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay(a.registry().getFieldValue(a.id(), STUDENT)))
 			   .column("costume", "Costume", "Vestuario", a -> {
 				   String id = a.registry().getFieldValue(a.id(), COSTUME);
-				   return costumes.idTaken(id) ? costumes.label(id) : id;
+				   return costumes().idTaken(id) ? costumes().label(id) : id;
 			   })
 			   .column("status", "Status", "Estado", a -> a.registry().getFieldValue(a.id(), COSTUME_STATUS))
 			   .column("notes", "Fitting Notes", "Notas de Prueba", a -> String.valueOf(blankOf(a.registry().getFieldValue(a.id(), NOTES))))
@@ -292,22 +291,20 @@ public final class ReportCatalog {
 			   .defaults(List.of("dancer", "casts"), "dancer", "role");
 		REPORTS.put(casting.key, casting);
 
-		AuditionsRegistry auditions = EntityMapper.get(AuditionsRegistry.class);
-		AuditionScoresRegistry scores = EntityMapper.get(AuditionScoresRegistry.class);
 		Report<String> results = new Report<String>("auditions", "Audition Results", "Resultados de Audición", PERM_AUDITIONS,
-			   f -> any(f.get("audition")) ? List.of() : scores.ranked(idOf(Report.picked(f, "audition").getFirst())))
-			   .one("audition", "Audition", "Audición", () -> auditions.newestFirst().stream().map(id -> auditions.label(id) + " · " + id).toList())
-			   .column("place", "Place", "Lugar", row -> String.valueOf(scores.place(row)))
-			   .column("dancer", "Dancer", "Bailarín(a)", row -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores.getFieldValue(row, STUDENT)))
-			   .column("total", "Total", "Total", row -> hours(scores.total(row)) + " / " + auditions.maxTotal(scores.getFieldValue(row, AUDITION)))
+			   f -> any(f.get("audition")) ? List.of() : scores().ranked(idOf(Report.picked(f, "audition").getFirst())))
+			   .one("audition", "Audition", "Audición", () -> auditions().newestFirst().stream().map(id -> auditions().label(id) + " · " + id).toList())
+			   .column("place", "Place", "Lugar", row -> String.valueOf(scores().place(row)))
+			   .column("dancer", "Dancer", "Bailarín(a)", row -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores().getFieldValue(row, STUDENT)))
+			   .column("total", "Total", "Total", row -> hours(scores().total(row)) + " / " + auditions().maxTotal(scores().getFieldValue(row, AUDITION)))
 			   .column("scores", "Scores", "Puntuaciones", row -> {
-				   var mine = scores.scores(row);
-				   return String.join(" · ", auditions.rubric(scores.getFieldValue(row, AUDITION)).stream()
+				   var mine = scores().scores(row);
+				   return String.join(" · ", auditions().rubric(scores().getFieldValue(row, AUDITION)).stream()
 						  .map(c -> c.name() + " " + (mine.containsKey(c.name()) ? hours(mine.get(c.name())) : "–")).toList());
 			   })
 			   .column("rank", "Company Rank", "Rango", row -> {
 				   try {
-					   String rank = AuditionScoresRegistry.rankOf(scores.getFieldValue(row, STUDENT));
+					   String rank = AuditionScoresRegistry.rankOf(scores().getFieldValue(row, STUDENT));
 					   return rank == null ? "" : rank;
 				   } catch ( Exception e ) {
 					   return "";
@@ -321,12 +318,12 @@ public final class ReportCatalog {
 		Report<Mark> resultPages = new Report<Mark>("audition-pages", "Audition Feedback", "Comentarios de Audición", PERM_AUDITIONS, f -> {
 			if ( any(f.get("audition")) ) return List.of();
 			String audition = idOf(Report.picked(f, "audition").getFirst());
-			if ( !auditions.isPublished(audition) ) return List.of();
+			if ( !auditions().isPublished(audition) ) return List.of();
 			List<Mark> rows = new ArrayList<>();
-			for ( String row : scores.ranked(audition) ) {
-				if ( !pickedStudent(f, scores.getFieldValue(row, STUDENT)) ) continue;
-				Map<String, Double> mine = scores.scores(row);
-				for ( AuditionsRegistry.Category c : auditions.rubric(audition) ) {
+			for ( String row : scores().ranked(audition) ) {
+				if ( !pickedStudent(f, scores().getFieldValue(row, STUDENT)) ) continue;
+				Map<String, Double> mine = scores().scores(row);
+				for ( AuditionsRegistry.Category c : auditions().rubric(audition) ) {
 					Double score = mine.get(c.name());
 					AuditionsRegistry.Band band = score == null ? null : c.bandFor(score);
 					rows.add(new Mark(row, c.name(), (score == null ? "–" : hours(score)) + " / " + c.max(), band == null ? "" : band.text()));
@@ -334,7 +331,7 @@ public final class ReportCatalog {
 			}
 			return rows;
 		})
-			   .one("audition", "Audition", "Audición", () -> auditions.newestFirst().stream().filter(auditions::isPublished).map(id -> auditions.label(id) + " · " + id).toList())
+			   .one("audition", "Audition", "Audición", () -> auditions().newestFirst().stream().filter(auditions()::isPublished).map(id -> auditions().label(id) + " · " + id).toList())
 			   .choice("student", "Student", "Estudiante", ReportCatalog::studentChoices)
 			   .option("place", "Place", "Lugar", HIDE_PLACE, SHOW_PLACE)
 			   .column("category", "Category", "Categoría", Mark::category)
@@ -342,23 +339,22 @@ public final class ReportCatalog {
 			   .column("meaning", "What It Means", "Significado", Mark::meaning)
 			   .defaults(List.of("category", "score", "meaning"), null, null)
 			   .perPage(Mark::row, ( rows, f, es ) -> {
-				   String row = rows.getFirst().row(), audition = scores.getFieldValue(row, AUDITION);
+				   String row = rows.getFirst().row(), audition = scores().getFieldValue(row, AUDITION);
 				   List<String[]> facts = new ArrayList<>(); // the audition itself is already under the title
 				   if ( Report.picked(f, "place").contains(SHOW_PLACE) )
-					   facts.add(new String[]{ es ? "Lugar" : "Place", scores.place(row) + (es ? " de " : " of ") + scores.ranked(audition).size() });
+					   facts.add(new String[]{ es ? "Lugar" : "Place", scores().place(row) + (es ? " de " : " of ") + scores().ranked(audition).size() });
 				   List<String[]> notes = new ArrayList<>();
-				   List<String> judges = auditions.judges(audition);
+				   List<String> judges = auditions().judges(audition);
 				   for ( int i = 0; i < judges.size(); i++ ) {
-					   String note = scores.comments(row).get(judges.get(i));
+					   String note = scores().comments(row).get(judges.get(i));
 					   if ( note != null && !note.isBlank() ) notes.add(new String[]{ (es ? "Juez " : "Judge ") + (char) ('A' + i), note.strip() });
 				   }
-				   return new Report.Section(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores.getFieldValue(row, STUDENT)), facts,
-						  new String[]{ "Total", hours(scores.total(row)) + " / " + auditions.maxTotal(audition) }, notes);
+				   return new Report.Section(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(scores().getFieldValue(row, STUDENT)), facts,
+						  new String[]{ "Total", hours(scores().total(row)) + " / " + auditions().maxTotal(audition) }, notes);
 			   });
 		REPORTS.put(resultPages.key, resultPages);
 
 		// a statement per student: the balance carried in, every entry in the dates picked, and what's due
-		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
 		record Line( String student, LocalDate date, String item, double amount, double after ) { }
 		Report<Line> statements = new Report<Line>("statements", "Tuition Statement", "Estado de Cuenta", PERM_FINANCES, ( f, es ) -> {
 			LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(30));
@@ -368,15 +364,15 @@ public final class ReportCatalog {
 				if ( !pickedStudent(f, s.id()) || !Report.allows(f, "level", s.info()[2]) ) continue;
 				double carried = 0;
 				List<String> inRange = new ArrayList<>();
-				for ( String id : entries.forStudent(s.id()) ) {
-					if ( entries.date(id).isBefore(from) ) carried += entries.amount(id);
-					else if ( !entries.date(id).isAfter(to) ) inRange.add(id);
+				for ( String id : entries().forStudent(s.id()) ) {
+					if ( entries().date(id).isBefore(from) ) carried += entries().amount(id);
+					else if ( !entries().date(id).isAfter(to) ) inRange.add(id);
 				}
-				double closing = carried + inRange.stream().mapToDouble(entries::amount).sum();
+				double closing = carried + inRange.stream().mapToDouble(entries()::amount).sum();
 				if ( Math.abs(carried) < 0.005 && inRange.isEmpty() || owingOnly && closing > -0.005 ) continue;
 				double running = carried;
 				rows.add(new Line(s.id(), from, es ? "Saldo anterior" : "Previous balance", 0, carried));
-				for ( String id : inRange ) rows.add(new Line(s.id(), entries.date(id), entryText(entries, id, es), entries.amount(id), running += entries.amount(id)));
+				for ( String id : inRange ) rows.add(new Line(s.id(), entries().date(id), entryText(entries(), id, es), entries().amount(id), running += entries().amount(id)));
 			}
 			return rows;
 		})
@@ -416,6 +412,15 @@ public final class ReportCatalog {
 		REPORTS.put(schedule.key, schedule);
 
 	}
+
+	// Looked up each time a report runs, never kept, so on the server every report reads the current studio's data.
+	private static CostumesRegistry costumes () { return EntityMapper.get(CostumesRegistry.class); }
+
+	private static AuditionsRegistry auditions () { return EntityMapper.get(AuditionsRegistry.class); }
+
+	private static AuditionScoresRegistry scores () { return EntityMapper.get(AuditionScoresRegistry.class); }
+
+	private static TuitionEntriesRegistry entries () { return EntityMapper.get(TuitionEntriesRegistry.class); }
 
 	/** Nobody picked under Student means everyone. */
 	private static boolean pickedStudent ( Map<String, String> f, String studentID ) {

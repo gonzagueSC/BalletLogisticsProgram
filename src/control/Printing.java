@@ -54,9 +54,12 @@ public final class Printing {
 
 	private static ReportPresetsRegistry presets () { return EntityMapper.get(ReportPresetsRegistry.class); }
 
-	public static String preset ( String key ) { return open.getOrDefault(Session.adminID() + "|" + key, ReportPresetsRegistry.DEFAULT_PRESET); }
+	public static String preset ( String key ) { return open.getOrDefault(openKey(key), ReportPresetsRegistry.DEFAULT_PRESET); }
 
-	public static void usePreset ( String key, String name ) { open.put(Session.adminID() + "|" + key, name); }
+	public static void usePreset ( String key, String name ) { open.put(openKey(key), name); }
+
+	/** Studio, admin and report: admin IDs repeat between studios (each has an ADMIN-0001). */
+	private static String openKey ( String key ) { return Core.Databases.Studio.current().folder() + "|" + Session.adminID() + "|" + key; }
 
 	/** The open preset's choices, or the report's defaults when it hasn't been saved yet. */
 	public static Report.Settings settings ( String key ) {
