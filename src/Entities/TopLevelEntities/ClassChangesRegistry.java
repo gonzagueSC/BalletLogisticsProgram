@@ -44,7 +44,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 
 	public ClassChangesRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(FilePaths.ClassChanges, ENTITY_FIELDS, "CHANGE-%05d");
+		super(FilePaths.classChanges(), ENTITY_FIELDS, "CHANGE-%05d");
 
 	}
 

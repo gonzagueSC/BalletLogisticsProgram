@@ -10,7 +10,6 @@ import java.lang.instrument.IllegalClassFormatException;
 
 public class EntityMapper {
 	
-	private static EntityMapper INSTANCE;
 	@SuppressWarnings("unchecked")
 	public Class<? extends DBEntity>[] EntitiesClasses = new Class[]{
 		   StudentsRegistryEntity.class,
@@ -111,23 +110,15 @@ public class EntityMapper {
 		
 	}
 	
+	/** The current studio's registries (the desktop's own studio when no other is current). */
 	public static EntityMapper getInstance() {
 		
-		if (INSTANCE == null) {
-			
-			try {
-				
-				INSTANCE = new EntityMapper();
-				
-			} catch (NoSuchMethodException e) {
-				
-				System.err.println("At least 1 entity has not been correctly set up");
-				
-			}
-		
+		try {
+			return Studio.current().registries();
+		} catch (NoSuchMethodException e) {
+			System.err.println("At least 1 entity has not been correctly set up");
+			return null;
 		}
-		
-		return INSTANCE;
 		
 	}
 	

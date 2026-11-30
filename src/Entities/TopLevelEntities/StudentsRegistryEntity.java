@@ -30,9 +30,9 @@ public class StudentsRegistryEntity extends ComplexRegistry {
 	
 	public StudentsRegistryEntity () throws IllegalClassFormatException, IOException, AppWarning {
 		
-		DB.fileStartup(FilePaths.RegisteredStudents, FileType);
+		DB.fileStartup(FilePaths.registeredStudents(), FileType);
 		
-		super(FilePaths.RegisteredStudents, ENTITY_FIELDS, format, ObjectType);
+		super(FilePaths.registeredStudents(), ENTITY_FIELDS, format, ObjectType);
 		
 		initializeComponents();
 		

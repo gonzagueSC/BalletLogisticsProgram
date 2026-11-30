@@ -118,7 +118,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 	public static List<LocalDate> savedDays () {
 
 		List<LocalDate> days = new ArrayList<>();
-		File[] months = FilePaths.AttendanceFolder.listFiles(File::isDirectory);
+		File[] months = FilePaths.attendanceFolder().listFiles(File::isDirectory);
 		if ( months == null ) return days;
 
 		for ( File month : months ) {

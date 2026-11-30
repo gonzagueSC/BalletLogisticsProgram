@@ -48,7 +48,7 @@ public class AuditionsRegistry extends SimpleRegistry {
 
 	public AuditionsRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(FilePaths.Auditions, ENTITY_FIELDS, "AUDITION-%04d");
+		super(FilePaths.auditions(), ENTITY_FIELDS, "AUDITION-%04d");
 
 	}
 

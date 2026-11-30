@@ -21,11 +21,10 @@ public class LevelsRegistry extends SimpleRegistry {
 		   NAME, ATTENDANCE_HOURS, REQUIRED_CLASSES, COLOR, PRICE, LOCATION
 	};
 	
-	private static final File LEVELS_REGISTRY = FilePaths.Levels;
 	
 	public LevelsRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 		
-		super(LEVELS_REGISTRY, ENTITY_FIELDS, format);
+		super(FilePaths.levels(), ENTITY_FIELDS, format);
 		
 	}
 	

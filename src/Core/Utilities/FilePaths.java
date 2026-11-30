@@ -11,37 +11,42 @@ public class FilePaths {
 	
 	public static final String userHome = System.getProperty("user.home");
 	// Per-OS app data folder: Application Support on macOS, %APPDATA% on Windows, XDG data dir elsewhere.
-	public static final File configFolder = appDataFolder("Data Management App");
-	public static final File storageFolder = new File(configFolder, "Data");
-	public static final File AttendanceFolder = new File(storageFolder, "Attendance");
-	public static final File StudentsFolder = new File(storageFolder, "StudentData");
-	public static final File AdminFolder = new File(storageFolder, ".AdminDetails");
-	public static final File AdminUsersAndPassword = new File(AdminFolder, "util");
-	public static final File AdminRoles = new File(AdminFolder, "adminRoles");
-	public static final File Inbox = new File(AdminFolder, "inbox");
-	public static final File Bookings = new File(AdminFolder, "bookings");
-	public static final File ClassChanges = new File(AdminFolder, "classChanges");
-	public static final File TuitionEntries = new File(AdminFolder, "tuition");
-	public static final File CompanyRanks = new File(AdminFolder, "companyRanks");
-	public static final File Auditions = new File(AdminFolder, "auditions");
-	public static final File AuditionScores = new File(AdminFolder, "auditionScores");
-	public static final File ReportPresets = new File(AdminFolder, "reportPresets");
-	public static final File Levels = new File(AdminFolder, "levels");
-	public static final File Studios = new File(AdminFolder, "studios");
-	public static final File Teachers = new File(AdminFolder, "teachers");
-	public static final File ClassSchedules = new File(AdminFolder, "active_schedules");
-	public static final File AuditSchedules = new File(AdminFolder, "audit_schedules");
-	public static final File Costumes = new File(AdminFolder, "costumes");
-	public static final File PieceTypes = new File(AdminFolder, "costume_types");
-	public static final File ProductionsFolder = new File(storageFolder, "Productions");
-	public static final File ProductionsFile = new File(ProductionsFolder, "AllProductions");
-	public static final File RegisteredStudents = new File(StudentsFolder, "RegisteredStudents");
+	// Each studio's data has this layout under its folder. The desktop's folder is the per-OS app data folder; on the
+	// server each studio has its own. Worked out on every call, from whichever studio is current.
+	public static File configFolder () { return Core.Databases.Studio.current().folder(); }
+	public static File storageFolder () { return new File(configFolder(), "Data"); }
+	public static File attendanceFolder () { return new File(storageFolder(), "Attendance"); }
+	public static File studentsFolder () { return new File(storageFolder(), "StudentData"); }
+	public static File adminFolder () { return new File(storageFolder(), ".AdminDetails"); }
+	public static File adminUsersAndPassword () { return new File(adminFolder(), "util"); }
+	public static File adminRoles () { return new File(adminFolder(), "adminRoles"); }
+	public static File inbox () { return new File(adminFolder(), "inbox"); }
+	public static File bookings () { return new File(adminFolder(), "bookings"); }
+	public static File classChanges () { return new File(adminFolder(), "classChanges"); }
+	public static File tuitionEntries () { return new File(adminFolder(), "tuition"); }
+	public static File companyRanks () { return new File(adminFolder(), "companyRanks"); }
+	public static File auditions () { return new File(adminFolder(), "auditions"); }
+	public static File auditionScores () { return new File(adminFolder(), "auditionScores"); }
+	public static File reportPresets () { return new File(adminFolder(), "reportPresets"); }
+	public static File levels () { return new File(adminFolder(), "levels"); }
+	public static File studios () { return new File(adminFolder(), "studios"); }
+	public static File teachers () { return new File(adminFolder(), "teachers"); }
+	public static File classSchedules () { return new File(adminFolder(), "active_schedules"); }
+	public static File auditSchedules () { return new File(adminFolder(), "audit_schedules"); }
+	public static File costumes () { return new File(adminFolder(), "costumes"); }
+	public static File pieceTypes () { return new File(adminFolder(), "costume_types"); }
+	public static File productionsFolder () { return new File(storageFolder(), "Productions"); }
+	public static File productionsFile () { return new File(productionsFolder(), "AllProductions"); }
+	public static File registeredStudents () { return new File(studentsFolder(), "RegisteredStudents"); }
+
+	/** The desktop's data folder (the name never changes, for backwards compatibility). */
+	public static File localDataFolder () { return appDataFolder("Data Management App"); }
 	public static final String ATTENDANCE_PREFIX = "Attendance_";
 	
 	// Worked out from the date on every call, so a session running past midnight (or into a new month) uses the right file.
 	public static File attendanceFile ( LocalDate date ) {
 		
-		File month = new File(AttendanceFolder, Months[date.getMonthValue() - 1] + " " + date.getYear());
+		File month = new File(attendanceFolder(), Months[date.getMonthValue() - 1] + " " + date.getYear());
 		return new File(month, ATTENDANCE_PREFIX + date);
 		
 	}

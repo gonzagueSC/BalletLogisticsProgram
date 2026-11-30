@@ -28,11 +28,10 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 	
 	private SchedulesAuditRegistry auditRegistry;
 	
-	private static final File SCHEDULES_REGISTRY = FilePaths.ClassSchedules;
 	
 	public SchedulesRegistry () throws IllegalClassFormatException, IOException, AppWarning {
 		
-		super(SCHEDULES_REGISTRY);
+		super(FilePaths.classSchedules());
 		cleanUp();
 		
 	}

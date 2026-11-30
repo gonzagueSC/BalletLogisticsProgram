@@ -32,7 +32,7 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 
 	public TuitionEntriesRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(FilePaths.TuitionEntries, ENTITY_FIELDS, "ENTRY-%06d");
+		super(FilePaths.tuitionEntries(), ENTITY_FIELDS, "ENTRY-%06d");
 
 	}
 

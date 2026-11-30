@@ -20,7 +20,7 @@ public class CompanyRanksRegistry extends SimpleRegistry {
 
 	public CompanyRanksRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(FilePaths.CompanyRanks, new EntityField[]{ NAME }, format);
+		super(FilePaths.companyRanks(), new EntityField[]{ NAME }, format);
 
 	}
 

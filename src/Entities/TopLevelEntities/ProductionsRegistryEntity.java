@@ -43,9 +43,9 @@ public class ProductionsRegistryEntity extends SimpleRegistry {
 	// The earlier registry wrote an empty header file where the Productions folder belongs; clear it so the folder can exist.
 	private static File prepareFolder () throws IOException {
 		
-		File folder = FilePaths.ProductionsFolder;
+		File folder = FilePaths.productionsFolder();
 		if ( folder.isFile() && Files.readAllLines(folder.toPath()).size() <= 1 ) Files.delete(folder.toPath());
-		return FilePaths.ProductionsFile;
+		return FilePaths.productionsFile();
 		
 	}
 	
@@ -72,7 +72,7 @@ public class ProductionsRegistryEntity extends SimpleRegistry {
 		if ( ID == null ) throw new AppWarning("Production does not exist: " + productionName);
 		ProductionEntity production = loaded.get(ID);
 		if ( production == null ) {
-			production = new ProductionEntity(ID, FilePaths.ProductionsFolder);
+			production = new ProductionEntity(ID, FilePaths.productionsFolder());
 			loaded.put(ID, production);
 		}
 		return production;

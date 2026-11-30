@@ -26,7 +26,7 @@ public class InboxRegistry extends SimpleRegistry {
 
 	public InboxRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(FilePaths.Inbox, ENTITY_FIELDS, "MESSAGE-%05d");
+		super(FilePaths.inbox(), ENTITY_FIELDS, "MESSAGE-%05d");
 
 	}
 

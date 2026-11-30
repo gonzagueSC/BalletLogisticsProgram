@@ -19,11 +19,10 @@ public class StudiosRegistry extends SimpleRegistry {
 
 	public static final EntityField[] ENTITY_FIELDS = { NAME, PRICE };
 	
-	private static final File STUDIOS_REGISTRY = FilePaths.Studios;
 	
 	public StudiosRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 		
-		super(STUDIOS_REGISTRY, ENTITY_FIELDS, format);
+		super(FilePaths.studios(), ENTITY_FIELDS, format);
 		
 	}
 	

@@ -18,11 +18,10 @@ public class ConfigEntity extends JSONObjectEntity {
 	protected EntityField[] fields () { return FIELDS; }
 	
 	public static final String filePath = "config";
-	public static final File folder = FilePaths.configFolder;
 	
 	public ConfigEntity () throws IOException, IllegalClassFormatException, AppWarning {
 		
-		super(filePath, folder);
+		super(filePath, FilePaths.configFolder());
 		
 		
 		initializeComponents();

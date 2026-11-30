@@ -19,7 +19,6 @@ import static Core.Utilities.DataConstants.*;
 public class AdminRolesRegistry extends SimpleRegistry {
 
 	public static final String format = "ADMIN-ROLE-%04d";
-	public static final File REGISTRY = FilePaths.AdminRoles;
 	public static final EntityField[] fields = fields();
 
 	private static EntityField[] fields () {
@@ -32,7 +31,7 @@ public class AdminRolesRegistry extends SimpleRegistry {
 
 	public AdminRolesRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(REGISTRY, fields, format);
+		super(FilePaths.adminRoles(), fields, format);
 		if ( topRoleID() == null ) {
 			Map<EntityField, String> top = new HashMap<>();
 			top.put(NAME, TOP_ROLE_NAME);

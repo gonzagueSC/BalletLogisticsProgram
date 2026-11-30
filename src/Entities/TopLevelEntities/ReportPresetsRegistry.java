@@ -27,7 +27,7 @@ public class ReportPresetsRegistry extends SimpleRegistry {
 
 	public ReportPresetsRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(FilePaths.ReportPresets, new EntityField[]{ OWNER, REPORT, NAME, SETTINGS }, "PRESET-%05d");
+		super(FilePaths.reportPresets(), new EntityField[]{ OWNER, REPORT, NAME, SETTINGS }, "PRESET-%05d");
 
 	}
 

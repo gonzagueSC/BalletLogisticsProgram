@@ -9,11 +9,10 @@ import java.lang.instrument.IllegalClassFormatException;
 
 public class SchedulesAuditRegistry extends SchedulesGeneralRegistry{
 	
-	private static final File SCHEDULES_REGISTRY = FilePaths.AuditSchedules;
 	
 	public SchedulesAuditRegistry () throws IllegalClassFormatException, IOException, AppWarning {
 		
-		super(SCHEDULES_REGISTRY);
+		super(FilePaths.auditSchedules());
 		
 	}
 	

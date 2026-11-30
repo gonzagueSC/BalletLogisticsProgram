@@ -1002,7 +1002,7 @@ public final class FormDialogs {
 					   java.io.File picked = Printing.openImageDialog("Choose the studio logo");
 					   if ( picked == null ) return;
 					   String name = picked.getName(), ext = name.substring(name.lastIndexOf('.'));
-					   java.io.File copy = new java.io.File(Core.Utilities.FilePaths.AdminFolder, "studio-logo" + ext.toLowerCase()); // kept with the app's data
+					   java.io.File copy = new java.io.File(Core.Utilities.FilePaths.adminFolder(), "studio-logo" + ext.toLowerCase()); // kept with the app's data
 					   java.nio.file.Files.copy(picked.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 					   config.setStudioLook(v.get("Report Color"), copy);
 					   PromptsService.SuccessPrompt("Logo saved.");

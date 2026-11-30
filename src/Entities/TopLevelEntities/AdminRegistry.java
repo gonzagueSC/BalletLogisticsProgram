@@ -26,11 +26,10 @@ public class AdminRegistry extends SimpleRegistry {
 		   USERNAME, PASSWORD, IS_ACTIVE, ADMIN_ROLE, EMAIL, DATE_JOINED, FIRST_NAME, LAST_NAME
 	};
 	
-	private static final File ADMINS_REGISTRY = FilePaths.AdminUsersAndPassword;
 	
 	public AdminRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 		
-		super(ADMINS_REGISTRY, ENTITY_FIELDS, format);
+		super(FilePaths.adminUsersAndPassword(), ENTITY_FIELDS, format);
 		
 	}
 	

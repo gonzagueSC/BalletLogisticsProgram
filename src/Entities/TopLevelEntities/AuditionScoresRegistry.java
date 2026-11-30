@@ -31,7 +31,7 @@ public class AuditionScoresRegistry extends SimpleRegistry {
 
 	public AuditionScoresRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(FilePaths.AuditionScores, ENTITY_FIELDS, "SCORE-%05d");
+		super(FilePaths.auditionScores(), ENTITY_FIELDS, "SCORE-%05d");
 
 	}
 

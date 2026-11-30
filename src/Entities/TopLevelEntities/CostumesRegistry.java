@@ -25,11 +25,10 @@ public class CostumesRegistry extends SimpleRegistry {
 		   NAME, TYPE, HEIGHT, GIRTH, WAIST, HIPS, BUST_CHEST, INSEAM, SLEEVE_LENGTH, NECK, BACK_LENGTH, SHOE_SIZE, NOTES
 	};
 
-	private static final File COSTUMES_REGISTRY = FilePaths.Costumes;
 
 	public CostumesRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(COSTUMES_REGISTRY, ENTITY_FIELDS, format);
+		super(FilePaths.costumes(), ENTITY_FIELDS, format);
 
 	}
 

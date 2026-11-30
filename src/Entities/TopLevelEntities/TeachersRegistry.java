@@ -21,11 +21,10 @@ public class TeachersRegistry extends SimpleRegistry {
 		   FIRST_NAME, LAST_NAME, EMAIL, PHONE_NUMBER, IS_ACTIVE, LINKED_ADMIN
 	};
 	
-	private static final File TEACHERS_REGISTRY = FilePaths.Teachers;
 	
 	public TeachersRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 		
-		super(TEACHERS_REGISTRY, ENTITY_FIELDS, format);
+		super(FilePaths.teachers(), ENTITY_FIELDS, format);
 		
 	}
 	

@@ -44,7 +44,7 @@ public class BookingsRegistry extends SimpleRegistry {
 
 	public BookingsRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		super(FilePaths.Bookings, ENTITY_FIELDS, "BOOKING-%05d");
+		super(FilePaths.bookings(), ENTITY_FIELDS, "BOOKING-%05d");
 
 	}
 

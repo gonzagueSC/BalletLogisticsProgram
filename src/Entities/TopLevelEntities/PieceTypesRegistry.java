@@ -23,13 +23,12 @@ public class PieceTypesRegistry extends SimpleRegistry {
 
 	public static final EntityField[] ENTITY_FIELDS = { NAME, MEASUREMENTS };
 
-	private static final File PIECE_TYPES = FilePaths.PieceTypes;
 
 	public PieceTypesRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		boolean firstRun = !PIECE_TYPES.exists();
+		boolean firstRun = !FilePaths.pieceTypes().exists();
 
-		super(PIECE_TYPES, ENTITY_FIELDS, format);
+		super(FilePaths.pieceTypes(), ENTITY_FIELDS, format);
 
 		if ( firstRun ) seed();
 

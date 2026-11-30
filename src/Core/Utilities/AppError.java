@@ -55,7 +55,7 @@ public class AppError extends Exception {
 	public static synchronized void log ( Throwable cause ) {
 		
 		cause.printStackTrace(); // still visible in the IDE console
-		File logFile = new File(FilePaths.configFolder, "app.log");
+		File logFile = new File(FilePaths.configFolder(), "app.log");
 		logFile.getParentFile().mkdirs();
 		
 		// shortcut: the log is never rotated, add rotation if it grows past a few MB

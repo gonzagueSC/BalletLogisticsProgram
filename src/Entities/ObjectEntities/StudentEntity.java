@@ -40,7 +40,6 @@ public class StudentEntity extends JSONObjectEntity {
 	public static final String INACTIVE = "INACTIVE";
 	public static final String MEDICAL_LEAVE = "MEDICAL LEAVE";
 	
-	public static final File folder = FilePaths.StudentsFolder;
 	
 	private static final EntityField[] FIELDS = {
 		   FIRST_NAME, LAST_NAME, DATE_OF_BIRTH, LEVEL, EMAIL, PHONE_NUMBER, MEDICAL_CONDITIONS, GENDER,
@@ -79,7 +78,7 @@ public class StudentEntity extends JSONObjectEntity {
 	
 	public StudentEntity ( String studentID ) throws IOException, IllegalClassFormatException, AppWarning {
 		
-		super(studentID, folder);
+		super(studentID, FilePaths.studentsFolder());
 		
 		
 	}
