@@ -81,6 +81,7 @@ final class SettingsPages {
 		List<View.Action> studio = new ArrayList<>();
 		if ( Session.allows(PERM_FINANCES) ) studio.add(View.Action.link("Pricing", "/settings/pricing"));
 		if ( Session.allows(PERM_ADMINS) ) studio.add(View.Action.link("Studio info", "/settings/studio-info"));
+		if ( Session.allows(PERM_ADMINS) ) studio.add(View.Action.link("Kiosks", "/settings/kiosks"));
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
 		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Report color", config.studioColor())), studio));
 		Web.render(ctx, view);

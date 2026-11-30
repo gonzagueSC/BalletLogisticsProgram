@@ -1,0 +1,252 @@
+package server;
+
+import Core.Databases.EntityMapper;
+import Core.Databases.SignedIn;
+import Core.Databases.Studio;
+import Entities.TopLevelEntities.AttendanceRegistry;
+import Entities.TopLevelEntities.InboxRegistry;
+import Entities.TopLevelEntities.KioskRegistry;
+import Entities.TopLevelEntities.SchedulesRegistry;
+import Entities.TopLevelEntities.StudentPinsRegistry;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Reports.PdfSchedule;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.javalin.http.Context;
+import io.javalin.http.HttpStatus;
+
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static Core.Utilities.DataConstants.*;
+
+/**
+ * The kiosk's API, at /kiosk/api/…, for paired kiosks only. A kiosk proves itself with its device key in the
+ * Authorization header (never cookies, so an admin's session can't be borrowed through it). Students sign in with their
+ * name and PIN and get a token good for five minutes on that kiosk. Check-ins a kiosk saved while offline arrive later
+ * with their real time and the student's name and PIN, and each one counts once even if it's sent again.
+ * shortcut: tokens and already-counted check-ins are kept in this server's memory; move them to the database before
+ * running more than one server instance.
+ */
+final class KioskApi {
+
+	private static final ObjectMapper JSON = new ObjectMapper();
+	private static final SecureRandom RANDOM = new SecureRandom();
+
+	private record Signed( Studio studio, String student, String kiosk, LocalDateTime expires ) { }
+
+	// one set per server: attempt limits, sign-in tokens and check-ins already counted
+	private final LoginLimiter LIMITER = new LoginLimiter();
+	private final Map<String, Signed> TOKENS = new ConcurrentHashMap<>();
+	private final Set<String> COUNTED = ConcurrentHashMap.newKeySet(); // studio|check-in id
+
+	private KioskApi () { }
+
+	interface Call { void handle ( Context ctx, JsonNode body, String kiosk ) throws Exception; }
+
+	static void register ( Web.Site site ) { new KioskApi().routes(site); }
+
+	private void routes ( Web.Site site ) {
+
+		site.config().routes.post("/kiosk/api/pair", inStudio(site, ( ctx, body, kiosk ) -> {
+			String address = "pair@" + ctx.ip();
+			if ( LIMITER.waitSeconds(address) > 0 ) {
+				fail(ctx, HttpStatus.TOO_MANY_REQUESTS, "Too many wrong codes. Wait a few minutes and try again.");
+				return;
+			}
+			String key = EntityMapper.get(KioskRegistry.class).pair(text(body, "code", 20));
+			if ( key == null ) {
+				LIMITER.failed(address);
+				fail(ctx, HttpStatus.UNAUTHORIZED, "That code didn't work. Ask an admin for a new one.");
+				return;
+			}
+			ServerMain.LOG.info("Kiosk paired: " + key.substring(0, key.indexOf('.')));
+			ok(ctx, Map.of("key", key, "studio", EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).studioName()));
+		}, false));
+
+		site.config().routes.get("/kiosk/api/today", inStudio(site, ( ctx, body, kiosk ) -> {
+			List<String> names = new ArrayList<>();
+			for ( var c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(LocalDate.now()) ) if ( !names.contains(c.get(NAME)) ) names.add(c.get(NAME));
+			names.add(AttendanceRegistry.OPEN_PRACTICE);
+			ok(ctx, Map.of("classes", names));
+		}, true));
+
+		site.config().routes.post("/kiosk/api/signin", inStudio(site, ( ctx, body, kiosk ) -> {
+			String student = student(ctx, body, kiosk);
+			if ( student == null ) return;
+			byte[] bytes = new byte[24];
+			RANDOM.nextBytes(bytes);
+			String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+			TOKENS.put(token, new Signed(Studio.current(), student, kiosk, LocalDateTime.now().plusMinutes(5)));
+			TOKENS.values().removeIf(s -> s.expires().isBefore(LocalDateTime.now()));
+			String[] info = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo();
+			Map<String, Object> reply = new LinkedHashMap<>();
+			reply.put("token", token);
+			reply.put("firstName", info[0]);
+			reply.put("checkedIn", AttendanceRegistry.isStudentIn(student));
+			List<String> classes = new ArrayList<>(EntityMapper.get(SchedulesRegistry.class).getUpcomingClassNamesToday(info[2]));
+			classes.add(AttendanceRegistry.OPEN_PRACTICE);
+			reply.put("classes", classes);
+			ok(ctx, reply);
+		}, true));
+
+		site.config().routes.post("/kiosk/api/checkin", inStudio(site, ( ctx, body, kiosk ) -> attend(ctx, body, kiosk, true), true));
+		site.config().routes.post("/kiosk/api/checkout", inStudio(site, ( ctx, body, kiosk ) -> attend(ctx, body, kiosk, false), true));
+
+		site.config().routes.post("/kiosk/api/me", inStudio(site, ( ctx, body, kiosk ) -> {
+			String student = fromToken(ctx, body, kiosk);
+			if ( student == null ) return;
+			String level = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo()[2];
+			List<Map<String, String>> schedule = new ArrayList<>();
+			for ( PdfSchedule.Slot s : PdfSchedule.slots(Map.of("date", LocalDate.now().format(StudentPages.DAY), "view", PdfSchedule.WEEK, "level", level, "show", PdfSchedule.CLASSES)) )
+				if ( !s.date().isBefore(LocalDate.now()) )
+					schedule.add(Map.of("day", s.date().format(java.time.format.DateTimeFormatter.ofPattern("EEE MM/dd", java.util.Locale.ENGLISH)),
+						   "time", StudentPages.time(s.start()) + " – " + StudentPages.time(s.end()), "name", s.name(), "note", s.note()));
+			InboxRegistry inbox = EntityMapper.get(InboxRegistry.class);
+			List<Map<String, String>> messages = new ArrayList<>();
+			for ( String id : inbox.forStudent(student).stream().limit(20).toList() )
+				messages.add(Map.of("date", String.valueOf((Object) inbox.getFieldValue(id, DATE)), "kind", String.valueOf((Object) inbox.getFieldValue(id, INBOX_KIND)),
+					   "text", String.valueOf((Object) inbox.getFieldValue(id, MESSAGE))));
+			ok(ctx, Map.of("schedule", schedule, "messages", messages));
+		}, true));
+
+	}
+
+	/** Runs call inside the request's studio, with nobody signed in; paired is true when it needs a valid device key. */
+	private static io.javalin.http.Handler inStudio ( Web.Site site, Call call, boolean paired ) {
+
+		return ctx -> {
+			Studio studio = site.studios().find(StudioDirectory.keyFromHost(ctx.host(), site.baseDomain()));
+			if ( studio == null ) {
+				ServerMain.notFound(ctx);
+				return;
+			}
+			ctx.header("Cache-Control", "no-store");
+			studio.run(() -> SignedIn.run(null, () -> {
+				JsonNode body = ctx.body().isBlank() ? JSON.createObjectNode() : JSON.readTree(ctx.body());
+				String kiosk = null;
+				if ( paired ) {
+					String auth = ctx.header("Authorization");
+					kiosk = auth != null && auth.startsWith("Kiosk ") ? EntityMapper.get(KioskRegistry.class).kioskFor(auth.substring(6).strip()) : null;
+					if ( kiosk == null ) {
+						fail(ctx, HttpStatus.UNAUTHORIZED, "This kiosk isn't paired. Ask an admin to pair it again.");
+						return null;
+					}
+					EntityMapper.get(KioskRegistry.class).seen(kiosk);
+				}
+				call.handle(ctx, body, kiosk);
+				return null;
+			}));
+		};
+
+	}
+
+	/** The student from name + PIN, with attempts limited per student and per kiosk; answers the request itself on failure. */
+	private String student ( Context ctx, JsonNode body, String kiosk ) {
+
+		String name = text(body, "name", 100), pin = text(body, "pin", 10);
+		if ( name == null || pin == null ) {
+			fail(ctx, HttpStatus.BAD_REQUEST, "Type your name and PIN.");
+			return null;
+		}
+		String studio = Studio.current().folder().getName(), byName = "pin|" + studio + "|" + name.strip().toLowerCase(), byKiosk = "pin|" + studio + "|" + kiosk;
+		if ( LIMITER.waitSeconds(byName, byKiosk) > 0 ) {
+			fail(ctx, HttpStatus.TOO_MANY_REQUESTS, "Too many wrong PINs. Wait a few minutes or ask at the front desk.");
+			return null;
+		}
+		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+		StudentPinsRegistry pins = EntityMapper.get(StudentPinsRegistry.class);
+		for ( String id : students.getOrderedIDs() )
+			if ( students.getDisplay(id).equalsIgnoreCase(name.strip()) && pins.matches(id, pin) ) {
+				LIMITER.succeeded(byName);
+				return id;
+			}
+		LIMITER.failed(byName, byKiosk);
+		fail(ctx, HttpStatus.UNAUTHORIZED, "That name and PIN don't match. Ask at the front desk if you need a PIN.");
+		return null;
+
+	}
+
+	/** The student from a sign-in token (on this kiosk, not expired), or from name + PIN for check-ins saved offline. */
+	private String fromToken ( Context ctx, JsonNode body, String kiosk ) {
+
+		String token = text(body, "token", 100);
+		if ( token == null ) return student(ctx, body, kiosk);
+		Signed signed = TOKENS.get(token);
+		if ( signed == null || signed.studio() != Studio.current() || !signed.kiosk().equals(kiosk) || signed.expires().isBefore(LocalDateTime.now()) ) {
+			fail(ctx, HttpStatus.UNAUTHORIZED, "Please sign in again.");
+			return null;
+		}
+		return signed.student();
+
+	}
+
+	private void attend ( Context ctx, JsonNode body, String kiosk, boolean in ) throws Exception {
+
+		String student = fromToken(ctx, body, kiosk);
+		if ( student == null ) return;
+		String id = text(body, "id", 64);
+		LocalDateTime at = LocalDateTime.now();
+		String sent = text(body, "at", 40);
+		if ( sent != null ) {
+			try {
+				at = LocalDateTime.parse(sent);
+			} catch ( Exception e ) {
+				fail(ctx, HttpStatus.BAD_REQUEST, "That time isn't readable.");
+				return;
+			}
+			if ( at.isAfter(LocalDateTime.now().plusMinutes(5)) || at.isBefore(LocalDateTime.now().minusDays(7)) ) {
+				fail(ctx, HttpStatus.BAD_REQUEST, "That check-in is too old or in the future.");
+				return;
+			}
+		}
+		if ( id != null && !COUNTED.add(Studio.current().folder().getName() + "|" + id) ) {
+			ok(ctx, Map.of("ok", true, "already", true)); // sent again after a dropped answer: counted once
+			return;
+		}
+		if ( in ) {
+			String className = text(body, "className", 100);
+			String level = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo()[2];
+			boolean held = AttendanceRegistry.OPEN_PRACTICE.equals(className) || EntityMapper.get(SchedulesRegistry.class).getClassesOn(at.toLocalDate()).stream()
+				   .anyMatch(c -> c.get(NAME).equals(className));
+			if ( className == null || !held ) {
+				fail(ctx, HttpStatus.BAD_REQUEST, "Choose one of today's classes or Open Practice.");
+				return;
+			}
+			AttendanceRegistry.checkIn(student, className, at);
+			ServerMain.LOG.info("Kiosk check-in: kiosk=" + kiosk + " student=" + student + " level=" + level);
+		} else AttendanceRegistry.checkOut(student, at);
+		ok(ctx, Map.of("ok", true));
+
+	}
+
+	private static String text ( JsonNode body, String field, int most ) {
+
+		JsonNode value = body.get(field);
+		if ( value == null || !value.isTextual() ) return null;
+		String text = value.asText();
+		return text.isBlank() || text.length() > most ? null : text;
+
+	}
+
+	private static void ok ( Context ctx, Object reply ) throws Exception { ctx.contentType("application/json").result(JSON.writeValueAsString(reply)); }
+
+	private static void fail ( Context ctx, HttpStatus status, String message ) {
+
+		try {
+			ctx.status(status).contentType("application/json").result(JSON.writeValueAsString(Map.of("error", message)));
+		} catch ( Exception e ) {
+			ctx.status(status);
+		}
+
+	}
+
+}

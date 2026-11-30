@@ -148,6 +148,13 @@ public class DataConstants {
 	/** One-day class changes and one-off classes: which kind, and (only while reading a day's classes) what changed. */
 	public static final EntityField CHANGE_KIND = new EntityField("change_kind", true, String.class);
 	public static final EntityField CHANGE_NOTE = new EntityField("change_note", true, String.class);
+	/** Kiosks paired with the studio (key and pairing code kept only as hashes), and students' kiosk PINs (hashed). */
+	public static final EntityField KEY_HASH = new EntityField("key_hash", true, String.class);
+	public static final EntityField KIOSK_STATUS = new EntityField("kiosk_status", true, String.class);
+	public static final EntityField CODE_HASH = new EntityField("code_hash", true, String.class);
+	public static final EntityField CODE_EXPIRES = new EntityField("code_expires", true, String.class);
+	public static final EntityField LAST_SEEN = new EntityField("last_seen", true, String.class);
+	public static final EntityField PIN_HASH = new EntityField("pin_hash", true, String.class);
 	public static final String INBOX_AUDITION = "Audition Results";
 	public static final String INBOX_RANK = "Company Rank";
 

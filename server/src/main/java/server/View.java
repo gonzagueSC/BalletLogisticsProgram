@@ -43,15 +43,20 @@ public record View( String title, String back, List<Block> blocks ) {
 	/** A filter in a GET form above a table: a text box, or a dropdown when options are given. */
 	public record Filter( String name, String label, String value, List<String> options ) { }
 
-	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table ) {
+	/** A small POST form inside a block (with the form token): text boxes and one button. */
+	public record Inline( String action, List<Filter> fields, String button ) { }
 
-		public static Block facts ( String heading, List<Fact> facts, List<Action> actions ) { return new Block(heading, null, facts, actions, List.of(), null); }
+	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline ) {
 
-		public static Block table ( String heading, Table table, List<Action> actions ) { return new Block(heading, null, List.of(), actions, List.of(), table); }
+		public static Block facts ( String heading, List<Fact> facts, List<Action> actions ) { return new Block(heading, null, facts, actions, List.of(), null, null); }
 
-		public static Block filtered ( String heading, List<Filter> filters, Table table, List<Action> actions ) { return new Block(heading, null, List.of(), actions, filters, table); }
+		public static Block table ( String heading, Table table, List<Action> actions ) { return new Block(heading, null, List.of(), actions, List.of(), table, null); }
 
-		public static Block note ( String heading, String note, List<Action> actions ) { return new Block(heading, note, List.of(), actions, List.of(), null); }
+		public static Block filtered ( String heading, List<Filter> filters, Table table, List<Action> actions ) { return new Block(heading, null, List.of(), actions, filters, table, null); }
+
+		public static Block note ( String heading, String note, List<Action> actions ) { return new Block(heading, note, List.of(), actions, List.of(), null, null); }
+
+		public static Block form ( String heading, String note, Inline form ) { return new Block(heading, note, List.of(), List.of(), List.of(), null, form); }
 
 	}
 

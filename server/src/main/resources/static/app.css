@@ -58,3 +58,9 @@ input[type=checkbox] { width: auto; }
 .error { color: var(--danger); margin: .25rem 0 0; }
 .login { max-width: 24rem; margin: 10vh auto; }
 @media (max-width: 40rem) { .facts { grid-template-columns: 1fr; } .facts dt { margin-top: .4rem; } }
+/* The kiosk: big, simple targets for students. */
+body.kiosk main { max-width: 40rem; text-align: center; }
+body.kiosk .form { margin: 0 auto; text-align: left; }
+body.kiosk button { font-size: 1.15rem; padding: .8rem 1.2rem; }
+body.kiosk .actions { justify-content: center; }
+body.kiosk ul { text-align: left; }

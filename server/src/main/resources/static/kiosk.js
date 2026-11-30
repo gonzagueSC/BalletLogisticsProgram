@@ -1,0 +1,164 @@
+// The PointeHQ kiosk. A paired kiosk keeps its device key; students sign in with their name and PIN to check in or out,
+// see their week and their messages. Without a connection, check-ins are saved here and sent once it's back.
+// Everything shown is set as text (never HTML), and it returns to the start screen after 45 idle seconds.
+const KEY = "pointehq.kiosk.key", QUEUE = "pointehq.kiosk.queue", TODAY = "pointehq.kiosk.today";
+const app = document.getElementById("app");
+const studio = app.dataset.studio;
+let idle;
+
+function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+        if (k === "onclick") node.addEventListener("click", v);
+        else if (k === "onsubmit") node.addEventListener("submit", v);
+        else node.setAttribute(k, v);
+    }
+    for (const child of children) node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    return node;
+}
+
+function show(...nodes) {
+    app.replaceChildren(el("h1", {}, studio), ...nodes);
+    clearTimeout(idle);
+    idle = setTimeout(home, 45000);
+}
+
+function localTime() {
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+async function api(path, body) {
+    const headers = { "Content-Type": "application/json" };
+    if (localStorage.getItem(KEY)) headers["Authorization"] = "Kiosk " + localStorage.getItem(KEY);
+    const reply = await fetch(path, { method: body === undefined ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const data = await reply.json().catch(() => ({}));
+    if (!reply.ok) {
+        const error = new Error(data.error || "Something went wrong. Please try again.");
+        error.status = reply.status; // no status means the network is down
+        if (reply.status === 401 && path !== "/kiosk/api/pair" && /isn't paired/.test(error.message)) localStorage.removeItem(KEY);
+        throw error;
+    }
+    return data;
+}
+
+function queued() { try { return JSON.parse(localStorage.getItem(QUEUE)) || []; } catch { return []; } }
+
+function pairScreen(message) {
+    const code = el("input", { id: "code", autocomplete: "off", maxlength: "8", required: "", autocapitalize: "characters" });
+    const name = el("input", { id: "kname", maxlength: "60", placeholder: "Front desk" });
+    show(el("h2", {}, "Pair this kiosk"),
+        el("p", { class: "note" }, "An admin gets a code under Settings → Kiosks."),
+        message ? el("p", { class: "error", role: "alert" }, message) : "",
+        el("form", { class: "form", onsubmit: async (e) => {
+            e.preventDefault();
+            try {
+                const data = await api("/kiosk/api/pair", { code: code.value.trim(), name: name.value.trim() });
+                localStorage.setItem(KEY, data.key);
+                home();
+            } catch (error) { pairScreen(error.message); }
+        } },
+            el("div", { class: "field" }, el("label", { for: "code" }, "Pairing code"), code),
+            el("div", { class: "field" }, el("label", { for: "kname" }, "Name for this kiosk"), name),
+            el("button", { type: "submit", class: "primary" }, "Pair")));
+}
+
+function home(message) {
+    if (!localStorage.getItem(KEY)) return pairScreen();
+    const name = el("input", { id: "sname", autocomplete: "off", maxlength: "100", required: "" });
+    const pin = el("input", { id: "pin", type: "password", inputmode: "numeric", maxlength: "4", autocomplete: "off", required: "" });
+    const waiting = queued().length;
+    show(el("h2", {}, "Welcome! Sign in to check in."),
+        message ? el("p", { class: message.error ? "error" : "note", role: "alert" }, message.text) : "",
+        el("form", { class: "form", onsubmit: (e) => { e.preventDefault(); signIn(name.value.trim(), pin.value.trim()); } },
+            el("div", { class: "field" }, el("label", { for: "sname" }, "Your full name"), name),
+            el("div", { class: "field" }, el("label", { for: "pin" }, "Your 4-digit PIN"), pin),
+            el("button", { type: "submit", class: "primary" }, "Sign in")),
+        waiting ? el("p", { class: "note" }, `${waiting} check-in${waiting === 1 ? "" : "s"} waiting to be sent.`) : "");
+    name.focus();
+}
+
+async function signIn(name, pin) {
+    try {
+        const data = await api("/kiosk/api/signin", { name, pin });
+        signedIn(data, name, pin);
+    } catch (error) {
+        if (error.status) home({ text: error.message, error: true });
+        else offline(name, pin);
+    }
+}
+
+function signedIn(data, name, pin) {
+    const buttons = data.classes.map((c) => el("button", { type: "button", class: "primary", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c));
+    show(el("h2", {}, `Hi, ${data.firstName}!`),
+        data.checkedIn ? el("div", { class: "actions" }, el("button", { type: "button", class: "primary", onclick: () => attend("checkout", { token: data.token }, name, pin) }, "Check out")) : "",
+        el("p", {}, data.checkedIn ? "Or check in to another class:" : "Which class are you here for?"),
+        el("div", { class: "actions" }, ...buttons),
+        el("div", { class: "actions" },
+            el("button", { type: "button", onclick: () => mine(data.token) }, "My week and messages"),
+            el("button", { type: "button", class: "quiet", onclick: () => home() }, "Done")));
+}
+
+/** Check in or out now; offline, it's saved with this moment's time and the student's name and PIN, and sent later. */
+async function attend(kind, body, name, pin) {
+    const item = { ...body, id: crypto.randomUUID(), at: localTime() };
+    try {
+        await api(`/kiosk/api/${kind}`, item);
+        home({ text: kind === "checkin" ? "Checked in. Have a great class!" : "Checked out. See you next time!" });
+    } catch (error) {
+        if (error.status) return home({ text: error.message, error: true });
+        const saved = queued();
+        saved.push({ kind, name, pin, className: body.className, id: item.id, at: item.at });
+        localStorage.setItem(QUEUE, JSON.stringify(saved));
+        home({ text: "Saved. It will be sent as soon as the kiosk is back online." });
+    }
+}
+
+function offline(name, pin) {
+    let classes = [];
+    try { const t = JSON.parse(localStorage.getItem(TODAY)); if (t && t.day === localTime().slice(0, 10)) classes = t.classes; } catch {}
+    if (!classes.length) classes = ["Open Practice"];
+    show(el("h2", {}, "The kiosk is offline"),
+        el("p", { class: "note" }, "Your check-in will be saved here and sent as soon as the connection is back."),
+        el("div", { class: "actions" }, ...classes.map((c) => el("button", { type: "button", class: "primary", onclick: () => attend("checkin", { className: c }, name, pin) }, c))),
+        el("div", { class: "actions" },
+            el("button", { type: "button", onclick: () => attend("checkout", {}, name, pin) }, "Check out"),
+            el("button", { type: "button", class: "quiet", onclick: () => home() }, "Cancel")));
+}
+
+async function mine(token) {
+    try {
+        const data = await api("/kiosk/api/me", { token });
+        const week = data.schedule.length ? el("ul", {}, ...data.schedule.map((s) => el("li", {}, `${s.day} · ${s.time} · ${s.name}${s.note ? " (" + s.note + ")" : ""}`)))
+            : el("p", { class: "note" }, "No classes this week.");
+        const inbox = data.messages.length ? el("ul", {}, ...data.messages.map((m) => el("li", {}, `${m.date} · ${m.kind}: ${m.text}`)))
+            : el("p", { class: "note" }, "No messages.");
+        show(el("h2", {}, "This week"), week, el("h2", {}, "Messages"), inbox,
+            el("div", { class: "actions" }, el("button", { type: "button", class: "quiet", onclick: () => home() }, "Done")));
+    } catch (error) { home({ text: error.message, error: true }); }
+}
+
+/** Sends saved check-ins in order; one the server refuses (wrong PIN, wrong day) is dropped, a dropped connection stops the run. */
+async function sync() {
+    const items = queued();
+    while (items.length && localStorage.getItem(KEY)) {
+        const { kind, ...body } = items[0];
+        try { await api(`/kiosk/api/${kind}`, body); }
+        catch (error) { if (!error.status) break; }
+        items.shift();
+        localStorage.setItem(QUEUE, JSON.stringify(items));
+    }
+}
+
+async function refreshToday() {
+    if (!localStorage.getItem(KEY)) return;
+    try { const data = await api("/kiosk/api/today"); localStorage.setItem(TODAY, JSON.stringify({ day: localTime().slice(0, 10), classes: data.classes })); } catch {}
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/kiosk-sw.js", { scope: "/kiosk" }).catch(() => {});
+window.addEventListener("online", sync);
+setInterval(sync, 30000);
+setInterval(refreshToday, 600000);
+refreshToday();
+sync();
+home();

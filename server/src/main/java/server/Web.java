@@ -118,6 +118,8 @@ public final class Web {
 			java.awt.Color accent = EntityMapper.get(ConfigEntity.class).studioAccent();
 			ctx.result(":root { --accent: " + String.format("#%02X%02X%02X", accent.getRed(), accent.getGreen(), accent.getBlue()) + "; }");
 		}));
+		KioskApi.register(site);
+		KioskPages.register(site); // before StudentPages: /students/pins must not be taken for a student ID
 		StudentPages.register(site);
 		SchedulePages.register(site);
 		TuitionPages.register(site);

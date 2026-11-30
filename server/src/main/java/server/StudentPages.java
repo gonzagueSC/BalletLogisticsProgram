@@ -91,7 +91,7 @@ final class StudentPages {
 
 		List<String> levels = new ArrayList<>(List.of(""));
 		levels.addAll(EntityMapper.get(LevelsRegistry.class).getAllLevelNames());
-		List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Add a student", "/students/new")));
+		List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Add a student", "/students/new"), View.Action.link("Kiosk PINs", "/students/pins")));
 		String filters = "&q=" + enc(q) + "&level=" + enc(level) + "&status=" + enc(status);
 		if ( page > 0 ) actions.add(View.Action.link("← Previous", "/students?page=" + (page - 1) + filters));
 		if ( (long) (page + 1) * PAGE < rows.size() ) actions.add(View.Action.link("Next →", "/students?page=" + (page + 1) + filters));
@@ -126,6 +126,7 @@ final class StudentPages {
 		}
 		if ( Session.allows(PERM_FINANCES) ) actions.add(View.Action.link("Tuition", "/students/" + id + "/tuition"));
 		if ( Session.allows(PERM_ATTENDANCE) ) actions.add(View.Action.link("Attendance", "/students/" + id + "/attendance"));
+		if ( Session.allows(PERM_STUDENTS) ) actions.add(View.Action.link("Kiosk PIN", "/students/" + id + "/pin"));
 
 		View view = new View(info[0] + " " + info[1], "/students").add(View.Block.facts(null, facts, actions));
 		if ( Session.allows(PERM_STUDENTS) ) { // medical notes only for roles that manage students

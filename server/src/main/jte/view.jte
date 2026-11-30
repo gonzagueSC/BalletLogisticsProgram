@@ -53,6 +53,15 @@
                     </table></div>
                 @endif
             @endif
+            @if(block.inline() != null)
+                <form method="post" action="${block.inline().action()}" class="filters">
+                    <input type="hidden" name="csrf" value="${frame.csrf()}">
+                    @for(var f : block.inline().fields())
+                        <label>${f.label()} <input name="${f.name()}" value="${f.value()}" maxlength="100"></label>
+                    @endfor
+                    <button type="submit">${block.inline().button()}</button>
+                </form>
+            @endif
             @if(!block.actions().isEmpty())
                 <div class="actions">@template.actions(actions = block.actions(), csrf = frame.csrf())</div>
             @endif

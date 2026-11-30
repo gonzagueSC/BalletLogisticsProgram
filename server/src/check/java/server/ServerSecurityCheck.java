@@ -71,6 +71,7 @@ public final class ServerSecurityCheck {
 		port = server.port();
 		try {
 			pages(studios); // before run(), whose login-limit test locks sign-in at alpha from this address
+			kiosk(studios);
 			run(studios);
 		} finally {
 			server.stop();
@@ -216,6 +217,89 @@ public final class ServerSecurityCheck {
 		// a record only alpha has is a 404 at beta
 		Reply betaLogin = signIn("beta", "director", "pw");
 		check(betaLogin.status() == 302 && get("beta", "/students/" + mia, betaLogin.cookie()).status() == 404, "a student added at alpha doesn't exist at beta");
+
+	}
+
+	/** The kiosk: pairing, PINs, check-ins (online, resent and saved offline), and who may use the kiosk API. */
+	private static void kiosk ( StudioDirectory studios ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie();
+		check(get("alpha", "/kiosk", null).status() == 200 && get("alpha", "/kiosk", null).body().contains("/static/kiosk.js")
+			   && get("alpha", "/kiosk-sw.js", null).status() == 200, "the kiosk page and its offline helper are served");
+		String code = pairingCode(admin, "Front desk");
+		check(api("alpha", "/kiosk/api/pair", null, "{\"code\":\"WRONG123\"}").status() == 401, "a wrong pairing code is refused");
+		Reply paired = api("alpha", "/kiosk/api/pair", null, "{\"code\":\"" + code + "\"}");
+		String key = field(paired.body(), "key");
+		check(paired.status() == 200 && key != null, "a pairing code gives the kiosk its key");
+		check(api("alpha", "/kiosk/api/pair", null, "{\"code\":\"" + code + "\"}").status() == 401, "a pairing code works only once");
+
+		check(submit("alpha", "/students/STUDENT-0001/pin", admin, Map.of("PIN", "12a4")).status() == 422, "a PIN must be 4 digits");
+		check(submit("alpha", "/students/STUDENT-0001/pin", admin, Map.of("PIN", "1234")).status() == 302, "an admin sets a student's PIN");
+
+		check(api("alpha", "/kiosk/api/signin", null, "{\"name\":\"Ana Lopez\",\"pin\":\"1234\"}").status() == 401, "the kiosk API needs a device key");
+		check(apiWithCookie("alpha", "/kiosk/api/signin", admin, "{\"name\":\"Ana Lopez\",\"pin\":\"1234\"}").status() == 401, "an admin's session cookie can't stand in for a device key");
+		check(api("alpha", "/kiosk/api/signin", key, "{\"name\":\"Ana Lopez\",\"pin\":\"9999\"}").status() == 401, "a wrong PIN is refused");
+		Reply signed = api("alpha", "/kiosk/api/signin", key, "{\"name\":\"ana lopez\",\"pin\":\"1234\"}");
+		String token = field(signed.body(), "token");
+		check(signed.status() == 200 && token != null && signed.body().contains("Open Practice"), "a student signs in with name and PIN and sees today's classes");
+
+		String checkIn = "{\"token\":\"" + token + "\",\"className\":\"Open Practice\",\"id\":\"visit-1\"}";
+		check(api("alpha", "/kiosk/api/checkin", key, checkIn).status() == 200, "a student checks in");
+		check(api("alpha", "/kiosk/api/checkin", key, checkIn).body().contains("already"), "the same check-in sent again counts once");
+		check(get("alpha", "/students/STUDENT-0001/attendance", admin).body().contains("Open Practice"), "the check-in shows in the student's attendance");
+		String earlier = java.time.LocalDateTime.now().minusMinutes(30).withNano(0).toString(), later = java.time.LocalDateTime.now().plusDays(1).withNano(0).toString();
+		check(api("alpha", "/kiosk/api/checkout", key, "{\"name\":\"Ana Lopez\",\"pin\":\"1234\",\"id\":\"visit-2\",\"at\":\"" + earlier + "\"}").status() == 200,
+			   "a check-out saved offline is accepted later with its real time");
+		check(api("alpha", "/kiosk/api/checkin", key, "{\"token\":\"" + token + "\",\"className\":\"Open Practice\",\"id\":\"visit-3\",\"at\":\"" + later + "\"}").status() == 400,
+			   "a check-in from the future is refused");
+		check(api("alpha", "/kiosk/api/me", key, "{\"token\":\"" + token + "\"}").status() == 200, "a student sees their week and messages");
+
+		String other = field(api("alpha", "/kiosk/api/pair", null, "{\"code\":\"" + pairingCode(admin, "Hall") + "\"}").body(), "key");
+		check(api("alpha", "/kiosk/api/me", other, "{\"token\":\"" + token + "\"}").status() == 401, "a student's sign-in can't be used from another kiosk");
+		check(api("beta", "/kiosk/api/today", key).status() == 401, "alpha's kiosk key means nothing at beta");
+		String kioskID = key.substring(0, key.indexOf('.'));
+		post("alpha", "/settings/kiosks/" + kioskID + "/revoke", admin, "csrf=" + enc(token(get("alpha", "/settings/kiosks", admin).body())));
+		check(api("alpha", "/kiosk/api/today", key).status() == 401, "a revoked kiosk stops working at once");
+
+		for ( int i = 0; i < 5; i++ ) api("alpha", "/kiosk/api/signin", other, "{\"name\":\"Ana Lopez\",\"pin\":\"000" + i + "\"}");
+		check(api("alpha", "/kiosk/api/signin", other, "{\"name\":\"Ana Lopez\",\"pin\":\"1234\"}").status() == 429, "after 5 wrong PINs even the right one waits");
+
+	}
+
+	private static String pairingCode ( String admin, String name ) throws Exception {
+
+		Reply page = post("alpha", "/settings/kiosks/pair", admin, "csrf=" + enc(token(get("alpha", "/settings/kiosks", admin).body())) + "&name=" + enc(name));
+		Matcher m = Pattern.compile("Pairing code</dt><dd>([A-Z0-9]{8})").matcher(page.body());
+		return m.find() ? m.group(1) : "MISSING1";
+
+	}
+
+	private static String field ( String json, String name ) {
+
+		Matcher m = Pattern.compile("\"" + name + "\":\"([^\"]+)\"").matcher(json);
+		return m.find() ? m.group(1) : null;
+
+	}
+
+	private static Reply api ( String studio, String path, String key ) throws Exception {
+
+		HttpRequest.Builder request = HttpRequest.newBuilder().GET();
+		if ( key != null ) request.header("Authorization", "Kiosk " + key);
+		return send(studio, path, null, request);
+
+	}
+
+	private static Reply api ( String studio, String path, String key, String json ) throws Exception {
+
+		HttpRequest.Builder request = HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(json)).header("Content-Type", "application/json");
+		if ( key != null ) request.header("Authorization", "Kiosk " + key);
+		return send(studio, path, null, request);
+
+	}
+
+	private static Reply apiWithCookie ( String studio, String path, String session, String json ) throws Exception {
+
+		return send(studio, path, session, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(json)).header("Content-Type", "application/json"));
 
 	}
 

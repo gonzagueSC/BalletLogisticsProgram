@@ -37,7 +37,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 	public static final EntityField[] ENTITY_FIELDS = { ID, NAME, START_TIME, END_TIME };
 
 	public static final int AUTO_CHECKOUT_MINUTES = 90;
-	private static final String OPEN_PRACTICE = "Open Practice";
+	public static final String OPEN_PRACTICE = "Open Practice";
 
 	public AttendanceRegistry ( LocalDate date ) throws AppWarning, IllegalClassFormatException, IOException {
 
@@ -54,22 +54,27 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	// ---------- writes ----------
 
-	public static void checkIn ( String studentID, String className ) throws Exception {
+	public static void checkIn ( String studentID, String className ) throws Exception { checkIn(studentID, className, java.time.LocalDateTime.now()); }
+
+	/** A check-in at a given moment: a kiosk that was offline sends its check-ins with the time they really happened. */
+	public static void checkIn ( String studentID, String className, java.time.LocalDateTime at ) throws Exception {
 
 		Map<EntityField, String> visit = new HashMap<>();
 		visit.put(ID, studentID);
 		visit.put(NAME, className);
-		visit.put(START_TIME, Chronos.standardizeTime(LocalTime.now()));
-		new AttendanceRegistry(LocalDate.now()).createNewEntry(visit);
+		visit.put(START_TIME, Chronos.standardizeTime(at.toLocalTime()));
+		new AttendanceRegistry(at.toLocalDate()).createNewEntry(visit);
 		if ( !OPEN_PRACTICE.equals(className) ) EntityMapper.get(TuitionEntriesRegistry.class).chargeClass(studentID, className);
 
 	}
 
-	public static void checkOut ( String studentID ) throws Exception {
+	public static void checkOut ( String studentID ) throws Exception { checkOut(studentID, java.time.LocalDateTime.now()); }
 
-		AttendanceRegistry today = new AttendanceRegistry(LocalDate.now());
-		for ( String key : today.openVisitIDs(studentID) )
-			today.changeRegisterValue(key, END_TIME, Chronos.standardizeTime(LocalTime.now()), false);
+	public static void checkOut ( String studentID, java.time.LocalDateTime at ) throws Exception {
+
+		AttendanceRegistry day = new AttendanceRegistry(at.toLocalDate());
+		for ( String key : day.openVisitIDs(studentID) )
+			day.changeRegisterValue(key, END_TIME, Chronos.standardizeTime(at.toLocalTime()), false);
 
 	}
 
