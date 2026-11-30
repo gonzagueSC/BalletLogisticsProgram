@@ -49,3 +49,19 @@ Reviewed 2026-11-29 for the desktop app (v1.0.1) and the web plan in `MIGRATION_
   studio collects their data and PointeHQ processes it for them, which the agreement should say (and COPPA applies where
   children under 13 use the kiosk themselves; get it reviewed).
 - **Pre-launch audit (15):** the whole checklist runs as the gate before cutover (Phase 5).
+
+## Phase 6 (2026-11-30): subscriptions, sign-up, embeds, card payments, parents
+
+| Section | Status | Notes |
+|---|---|---|
+| 4 Parent sign-in | ✅ | Parents sign in with email and password (PBKDF2, at least 10 characters), limited like admins: 5 misses lock for 30 s, doubling to 15 min, per account and per address. A wrong password and an unknown email get the same message. Sign-up links are 256-bit random, kept only as hashes, single use, 7 days. |
+| 4 Sign-up limits | ✅ | Every sign-up counts toward a per-address limit (5, then a growing wait). |
+| 5 Parent invitations | ✅ | Making a parent link needs both Students and Finances (parents see tuition, and a new link replaces a parent's password); every link made is logged. |
+| 5 Parent access | ✅ | Each parent page checks the child is linked to the signed-in parent; anything else is a 404. A parent's session opens no admin page and means nothing at another studio. Parents edit only contact details and medical notes; every change is logged with the parent's name and date. Tested. |
+| 5 Read-only when unpaid | ✅ | Enforced in the one place every studio request passes (and the kiosk API), not in the pages. Sign-in, sign-out and fixing billing stay open. Tested. |
+| 6 Input | ✅ | Every public form checks types and lengths; email and phone use the desktop's rules. Database queries take parameters only. |
+| 7 Uploads | ✅ | Sign-up's .zip: up to 50 MB, at most 50 MB unpacked (10 MB per file, as each is read whole) and 50,000 files, one upload unpacked at a time, entries leaving the folder refused (tested), unpacked into a temporary folder that's always deleted, then checked by the importer (PointeHQ data, no links). Never served back. |
+| 8 Webhooks | ✅ | Stripe signatures checked (HMAC-SHA256, constant-time, 5-minute window against replays); unsigned or old events refused and logged. Each subscription event applies the status Stripe reports at that moment, so repeats and late arrivals change nothing; a bank debit still clearing doesn't open a studio; a paid Checkout for a missing studio answers 500 and is logged, so Stripe retries. The page security policy lets forms redirect only to Stripe's own pages. A card payment is recorded once (its Checkout ID is kept on the entry) and only when it comes from the studio's own connected account. Access is granted only from these events. Tested with a stand-in Stripe. |
+| 8 Card data | ✅ | Never on our server: parents pay on Stripe's own page, into the studio's own account. |
+| 9 Framing | ✅ | Only the two embeds (turned on by the studio) may be framed by other sites; they set no cookie and show no student data. Everything else keeps `frame-ancestors 'none'`. |
+| 13 Privacy | ❗ | The privacy policy and terms on the public site are drafts; have them reviewed before launch (`docs/LAUNCH_CHECKLIST.md` section 7). Parents see their children's medical notes, as decided. |

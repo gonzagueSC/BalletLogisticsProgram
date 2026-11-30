@@ -1,14 +1,16 @@
 # Launch checklist: what you do before PointeHQ goes live
 
-The code for Phases 2–5 is written and checked (`gradle check`). What's left needs your accounts, money, signatures or
-hands on real devices. Work top to bottom; each section needs the ones above it.
+The code for Phases 2–6 is written and checked (`gradle check`, with Stripe played by a stand-in). What's left needs your
+accounts, money, signatures or hands on real devices. Work top to bottom; each section needs the ones above it. Phase 6
+added no new libraries: Stripe is called over its plain web API.
 
 ## 1. Decisions and approvals (no money yet)
 - [ ] Approve the server's base image `eclipse-temurin:26-jre` / `26-jdk` (in `Dockerfile`; the same Java the checks use).
 - [ ] Approve or decline `org.slf4j:slf4j-jdk14` (sends the web server's own messages to the log; without it, Javalin's
       startup and error messages are dropped and only PointeHQ's own log lines show).
-- [ ] Push `master` and `Migration`, and tag `v1.0.1` (builds the installers). Then install 1.0.0 on a Windows PC and
-      check that it offers 1.0.1 and upgrades without losing data.
+- [x] Push `master` and `Migration`, and tag `v1.0.1` (builds the installers).
+- [ ] Check the v1.0.1 build finished on GitHub (Actions tab) and the Release has the three files. Then install 1.0.0 on
+      a Windows PC and check that it offers 1.0.1 and upgrades without losing data.
 - [ ] Check the name: search "PointeHQ" on the USPTO trademark search (tmsearch.uspto.gov), class 9 and 42.
 
 ## 2. Accounts to open
@@ -19,7 +21,9 @@ hands on real devices. Work top to bottom; each section needs the ones above it.
 - [ ] **Spending alerts** on the hosting account (and on Cloudflare if you add paid features), at a number that would
       surprise you.
 - [ ] **GitHub:** turn on secret scanning and push protection for the repository (Settings > Code security).
-- [ ] **2-step sign-in** on Cloudflare, the hosting account and GitHub.
+- [ ] **Stripe:** open the account (business details, bank account for payouts). Turn on Connect (Settings > Connect):
+      the studios connect their own Standard accounts; set the platform name and logo they'll see.
+- [ ] **2-step sign-in** on Cloudflare, the hosting account, GitHub and Stripe.
 
 ## 3. Database (in each environment)
 - [ ] Create the database, then an app user that can only use it (not the admin user):
@@ -41,19 +45,40 @@ Copy from `server/.env.example`:
 | `PORT` | what the platform gives (the image defaults to 8080) |
 | `DATABASE_URL` | `jdbc:postgresql://<private host>:5432/pointehq` |
 | `DATABASE_USER` / `DATABASE_PASSWORD` | the app user from step 3 |
+| `STRIPE_SECRET_KEY` | Stripe's secret key (`sk_test_…` on staging, `sk_live_…` in production); see section 4b |
+| `STRIPE_PRICE` | the monthly plan's Price ID (`price_…`) |
+| `PLAN_PRICE` | the price as the public site shows it, e.g. `$49 a month` (must match the Stripe price) |
+| `STRIPE_WEBHOOK_SECRET` / `STRIPE_CONNECT_WEBHOOK_SECRET` | the two webhook endpoints' signing secrets (`whsec_…`) |
 | `TZ` | the studio's time zone, e.g. `America/Denver`: "today" and online check-in times use the server's clock (offline ones keep the kiosk's). One server serves studios in one time zone until studios get their own zone setting. |
 
 - [ ] Deploy from the repository with the `Dockerfile`. Health check path: `/health`.
 - [ ] First start creates the tables (Flyway). Check the log says the server started and shows no errors.
 
+## 4b. Stripe (test mode on staging first, then the same in live mode for production)
+- [ ] Product "PointeHQ" with one monthly Price; its ID is `STRIPE_PRICE`.
+- [ ] Customer portal (Settings > Billing > Customer portal): allow updating the card, seeing invoices and cancelling.
+- [ ] Failed payments (Settings > Billing > Revenue recovery): keep retrying; after the last retry either cancel the
+      subscription or mark it unpaid (PointeHQ treats both as unpaid: banner, then read-only after 14 days).
+- [ ] Webhook endpoint for **your account**: `https://pointehq.com/stripe/webhook` (staging:
+      `https://staging.pointehq.com/stripe/webhook`), events `checkout.session.completed`,
+      `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`,
+      `customer.subscription.deleted`. Its signing
+      secret is `STRIPE_WEBHOOK_SECRET`.
+- [ ] Webhook endpoint for **connected accounts** (tuition card payments): the same URL, event
+      `checkout.session.completed`. Its signing secret is `STRIPE_CONNECT_WEBHOOK_SECRET`.
+- [ ] The key: the secret key works; a restricted key is safer if it can write Checkout Sessions, Customer portal
+      sessions, Accounts and Account links, and read Subscriptions and Accounts.
+- [ ] Stripe's dashboard > Webhooks > "Send test event" with a made-up signature is refused (400) and shows in the log.
+
 ## 5. DNS and HTTPS
 - [ ] In Cloudflare DNS: `*.pointehq.com` → the platform's address (CNAME), as the platform's custom-domain page says;
-      add `*.staging.pointehq.com` the same way for staging, but set to **DNS only** (grey cloud): Cloudflare's free
+      add `*.staging.pointehq.com` and `staging.pointehq.com` the same way for staging, but set to **DNS only** (grey cloud): Cloudflare's free
       certificate covers one level (`*.pointehq.com`), so the platform issues the staging certificate itself.
 - [ ] Add the wildcard domain in the platform so it issues the HTTPS certificate. Open `https://anything.pointehq.com/health`
       and see `ok`.
 - [ ] Cloudflare SSL mode "Full (strict)". Don't use studio names `www`, `api`, `admin`, `mail` or `staging`.
-- [ ] `pointehq.com` itself shows nothing yet (the public site is Phase 6); a one-page "coming soon" is fine.
+- [ ] `pointehq.com` and `www.pointehq.com` → the platform too (Cloudflare flattens the bare-domain CNAME): they show
+      the public site. Open `https://pointehq.com/` and `/pricing`.
 
 ## 6. Staging rehearsal (with a copy of the studio's data)
 - [ ] On the studio's computer, copy the data folder (the original is never changed):
@@ -75,6 +100,19 @@ DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/
 - [ ] Sign in at `https://test.staging.pointehq.com` with an admin account from the desktop (same passwords).
 - [ ] The studio tries every feature they use on staging and signs off on the list (Phase 3's gate).
 - [ ] Practice the way back once: export and open it in the desktop app (see section 9).
+- [ ] Sign-up end to end on staging, with Stripe test cards: `https://staging.pointehq.com/signup`, start fresh, pay with
+      `4242 4242 4242 4242`; the welcome page turns into "Your studio is ready" and the admin signs in. Then once more
+      with a .zip of the desktop data.
+- [ ] A failed payment: make that test subscription's next payment fail in Stripe's test mode (Stripe's guide
+      "Test subscriptions": the card `4000 0000 0000 0341` declines charges, and a test clock moves time to the renewal).
+      The admin pages show the yellow banner with the date. To see read-only without waiting 14 days, on staging only:
+      `update studios set unpaid_since = now() - interval '15 days' where subdomain = 'test-signup';` then try to save
+      something (refused) and update the card in Settings > Billing (saving works again once Stripe confirms).
+- [ ] Card payments: Settings > Card payments > Connect Stripe (test mode), finish Stripe's test setup, Turn on; give a
+      test student a balance, invite yourself as a parent (section 8b), pay with `4242…`; the payment appears in the
+      student's tuition once.
+- [ ] In a real browser, sign-up, Subscribe, Manage, Connect and Pay each land on Stripe's page (the browser's security
+      policy allows only Stripe's own addresses; the checks can't see a browser's refusal).
 
 ## 7. Before switch day
 - [ ] Security audit (`security-guidelines.md` section 15): search the repo for secrets, try another studio's pages
@@ -82,7 +120,9 @@ DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/
       Dependabot alerts.
 - [ ] A restore test: restore last night's staging backup into a new database, point a staging copy at it, sign in.
 - [ ] Customer agreement and privacy policy written, reviewed and signed by the studio (what data you hold, where,
-      who can see it, how they get it back or deleted).
+      who can see it, how they get it back or deleted). The site has plain-language drafts marked "Draft" at `/privacy`
+      and `/terms` (text in `server/src/main/jte/public.jte`): have them reviewed, replace the text, and remove the
+      "Draft" lines before production.
 - [ ] The desktop release with the "moved" stop (this branch, `Main.movedTo`) is built, released, and installed on the
       studio's computer.
 - [ ] Kiosk devices chosen and tested against staging (section 8).
@@ -101,6 +141,22 @@ DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/
     opens it at login.
 - [ ] Unplug the network, check a student in, plug it back; the check-in appears in attendance with its real time.
 
+## 8b. Parents, embeds and card payments (each studio, when it wants them)
+- [ ] **Parents** (admins whose role has both Students and Finances, since parents see tuition): a student's page >
+      Parents > type the parent's email > Make a link > Email it (opens your own mail
+      with the link filled in). The link works once, for 7 days. A parent who forgot their password gets a new link the
+      same way ("New sign-in link"). Parents sign in at `https://<studio>.pointehq.com/parent/login`.
+- [ ] **Embeds:** Settings > Website embeds > Turn on, then paste the code shown into the studio's website (Wix: Add >
+      Embed code > Embed HTML; Squarespace: an Embed or Code block; WordPress: a Custom HTML block). Trial requests show
+      under Students > Trial requests and on the home page.
+- [ ] **Card payments:** Settings > Card payments > Connect Stripe; the studio finishes Stripe's setup (its own bank
+      account), then Turn on (refused until Stripe says the account can take charges). Parents then see "Pay … by card"
+      when they owe. Turning it off keeps the account, so payments already made still count.
+- [ ] **Their own address** (premium): the studio adds a CNAME `portal.theirstudio.com` → the platform's address at
+      their DNS host; you add the domain in the platform; then in the database
+      `update studios set custom_domain = 'portal.theirstudio.com' where subdomain = '<studio>';` and open
+      `https://portal.theirstudio.com/login`.
+
 ## 9. Switch day
 - [ ] A quiet day (no classes, or after the last one).
 - [ ] On the studio's computer, stop the desktop app from saving: create the `movedTo` file in the data folder.
@@ -114,7 +170,9 @@ Set-Content "$env:APPDATA\Data Management App\movedTo" "elite.pointehq.com"
 ```
 - [ ] Copy the data folder, import into production (as in section 6, studio name = the subdomain), compare the numbers.
 - [ ] Pair the kiosks and give out PINs (section 8). Each admin signs in once.
-- [ ] A short training: the five sections, printing, the kiosk.
+- [ ] A short training: the five sections, printing, the kiosk, parents and embeds (section 8b).
+- [ ] The first studio was imported by hand, so it shows "No subscription on file" under Settings > Billing. When it's
+      time to bill them, they press Subscribe there (or keep billing them by arrangement).
 - [ ] Watch the logs closely for the first week.
 
 **The way back** (first two weeks): delete the `movedTo` file and the desktop works on its untouched folder again. To
@@ -128,7 +186,8 @@ DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/
 The studio logo isn't on the server; add it again in the desktop's settings.
 
 ## 10. Later
-- [ ] Stripe for the monthly fee (Phase 6.1), then the public site at `pointehq.com`.
-- [ ] Parent login (Phase 6.9), once the web admin is in use.
+- [ ] An email service (Postmark, SES or similar), if studios want PointeHQ to send parent links itself instead of
+      from their own mail.
+- [ ] Per-studio time zone and currency, before taking a studio outside the server's zone or outside the US.
 - [ ] Code signing (Apple developer program, a Windows certificate) if the desktop app is still sent out.
 - [ ] Desktop kiosk mode and `/updates/latest`, only if a studio needs kiosks without a browser.
