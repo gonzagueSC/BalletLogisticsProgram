@@ -167,7 +167,14 @@ public final class FormScreens {
 
 	public static Page newStudent () {
 
-		return build("New Student", p -> form("New Student")
+		return build("New Student", FormScreens::newStudentForm);
+
+	}
+
+	/** The Add Students form; the web shows the same form. */
+	public static FormDialogs.Spec newStudentForm ( String... p ) {
+
+		return form("New Student")
 			   .back(show(ADMIN_VIEW))
 			   .button("Save", Icons.CHECK)
 			   .field("First Name").field("Last Name")
@@ -200,13 +207,18 @@ public final class FormScreens {
 				   students.addStudent(student);
 				   PromptsService.SuccessPrompt("Student added to the directory.");
 			   })
-			   .then(show(ADMIN_VIEW)));
+			   .then(show(ADMIN_VIEW));
 
 	}
 
 	public static Page studentProfile () {
 
-		return build("Student Profile", p -> {
+		return build("Student Profile", FormScreens::studentProfileForm);
+
+	}
+
+	/** The student profile form for a student key ("First Last BirthDate ID"); the web shows the same form. */
+	public static FormDialogs.Spec studentProfileForm ( String... p ) {
 
 			FormDialogs.Spec spec = form("Student Profile").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
 			Student s = Student.of(p);
@@ -231,16 +243,20 @@ public final class FormScreens {
 					   s.info[9] = v.get("Address").isBlank() ? "-1" : v.get("Address").strip();
 					   s.save();
 					   String[] key = p[0].split(" ");
-					   Main.Router.showDynamicView(INDIVIDUAL_STUDENT_VIEW, s.info[0] + " " + s.info[1] + " " + key[2] + " " + key[3]);
+					   if ( Main.Router != null ) Main.Router.showDynamicView(INDIVIDUAL_STUDENT_VIEW, s.info[0] + " " + s.info[1] + " " + key[2] + " " + key[3]); // desktop only
 				   });
 
-		});
 
 	}
 
 	public static Page enrollmentDetails () {
 
-		return build("Enrollment Details", p -> {
+		return build("Enrollment Details", FormScreens::enrollmentDetailsForm);
+
+	}
+
+	/** The enrollment details form for a student key ("First Last BirthDate ID"); the web shows the same form. */
+	public static FormDialogs.Spec enrollmentDetailsForm ( String... p ) {
 
 			FormDialogs.Spec spec = form("Enrollment Details").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
 			Student s = Student.of(p);
@@ -260,13 +276,17 @@ public final class FormScreens {
 				   })
 				   .then(show(INDIVIDUAL_STUDENT_VIEW));
 
-		});
 
 	}
 
 	public static Page medicalConditions () {
 
-		return build("Medical Conditions", p -> {
+		return build("Medical Conditions", FormScreens::medicalConditionsForm);
+
+	}
+
+	/** The medical conditions form for a student key ("First Last BirthDate ID"); the web shows the same form. */
+	public static FormDialogs.Spec medicalConditionsForm ( String... p ) {
 
 			FormDialogs.Spec spec = form("Medical Conditions").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
 			Student s = Student.of(p);
@@ -277,13 +297,17 @@ public final class FormScreens {
 				   .save(v -> { s.info[5] = v.get("Medical Conditions"); s.save(); })
 				   .then(show(INDIVIDUAL_STUDENT_VIEW));
 
-		});
 
 	}
 
 	public static Page costumeMeasurements () {
 
-		return build("Costume Measurements", p -> {
+		return build("Costume Measurements", FormScreens::costumeMeasurementsForm);
+
+	}
+
+	/** The costume measurements form for a student key ("First Last BirthDate ID"); the web shows the same form. */
+	public static FormDialogs.Spec costumeMeasurementsForm ( String... p ) {
 
 			FormDialogs.Spec spec = form("Costume Measurements").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
 			Student s = Student.of(p);
@@ -307,7 +331,6 @@ public final class FormScreens {
 				   })
 				   .then(show(INDIVIDUAL_STUDENT_VIEW));
 
-		});
 
 	}
 

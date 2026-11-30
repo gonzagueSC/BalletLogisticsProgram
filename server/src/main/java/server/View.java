@@ -1,0 +1,58 @@
+package server;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * An admin page described in parts, all rendered by one template (view.jte), so every page looks and behaves the same
+ * and everything shown is escaped. A page is a title, where Back goes when there's no history, and blocks.
+ */
+public record View( String title, String back, List<Block> blocks ) {
+
+	public View ( String title, String back ) { this(title, back, new ArrayList<>()); }
+
+	public View add ( Block block ) { blocks.add(block); return this; }
+
+	/** A button: a plain link, or a POST form (with the CSRF token) for anything that changes data. */
+	public record Action( String label, String href, boolean post, boolean danger, String confirm ) {
+
+		public static Action link ( String label, String href ) { return new Action(label, href, false, false, null); }
+
+		public static Action post ( String label, String href ) { return new Action(label, href, true, false, null); }
+
+		/** A POST that removes or undoes something, asking first. */
+		public static Action danger ( String label, String href, String confirm ) { return new Action(label, href, true, true, confirm); }
+
+	}
+
+	/** A table cell: text, optionally a link, optionally flagged (shown in red, like low compliance). */
+	public record Cell( String text, String href, boolean flagged ) {
+
+		public static Cell of ( String text ) { return new Cell(text == null ? "" : text, null, false); }
+
+		public static Cell link ( String text, String href ) { return new Cell(text == null ? "" : text, href, false); }
+
+	}
+
+	public record Row( List<Cell> cells, List<Action> actions ) { }
+
+	public record Table( List<String> columns, List<Row> rows, String empty ) { }
+
+	public record Fact( String label, String value ) { }
+
+	/** A filter in a GET form above a table: a text box, or a dropdown when options are given. */
+	public record Filter( String name, String label, String value, List<String> options ) { }
+
+	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table ) {
+
+		public static Block facts ( String heading, List<Fact> facts, List<Action> actions ) { return new Block(heading, null, facts, actions, List.of(), null); }
+
+		public static Block table ( String heading, Table table, List<Action> actions ) { return new Block(heading, null, List.of(), actions, List.of(), table); }
+
+		public static Block filtered ( String heading, List<Filter> filters, Table table, List<Action> actions ) { return new Block(heading, null, List.of(), actions, filters, table); }
+
+		public static Block note ( String heading, String note, List<Action> actions ) { return new Block(heading, note, List.of(), actions, List.of(), null); }
+
+	}
+
+}

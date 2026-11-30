@@ -85,13 +85,12 @@ public final class ServerMain {
 			config.routes.before(ctx -> securityHeaders(ctx, secure));
 			config.routes.get("/health", ctx -> ctx.result("ok"));
 
-			config.routes.get("/", inStudio(directory, baseDomain, ctx -> {
-				if ( SignedIn.adminID() == null ) {
-					ctx.redirect("/login");
-					return;
-				}
-				page(ctx, "home.jte", Map.of("studioName", studioName(), "adminName", control.Session.adminName(), "csrf", csrf(ctx)));
-			}));
+			config.staticFiles.add(files -> {
+				files.hostedPath = "/static";
+				files.directory = "/static";
+				files.location = io.javalin.http.staticfiles.Location.CLASSPATH;
+			});
+			Web.register(new Web.Site(config, directory, baseDomain));
 
 			config.routes.get("/login", inStudio(directory, baseDomain, ctx -> loginPage(ctx, null)));
 
@@ -176,6 +175,8 @@ public final class ServerMain {
 
 	private static String studioKey ( Context ctx, String baseDomain ) { return StudioDirectory.keyFromHost(ctx.host(), baseDomain); }
 
+	static String studioKeyOf ( Context ctx, String baseDomain ) { return studioKey(ctx, baseDomain); }
+
 	private static String studioName () { return EntityMapper.get(ConfigEntity.class).studioName(); }
 
 	private static void loginPage ( Context ctx, String error ) {
@@ -209,7 +210,7 @@ public final class ServerMain {
 	}
 
 	/** This session's form token, made the first time it's needed. */
-	private static String csrf ( Context ctx ) {
+	static String csrf ( Context ctx ) {
 
 		HttpSession session = ctx.req().getSession(true);
 		Object token = session.getAttribute(CSRF);
@@ -219,7 +220,7 @@ public final class ServerMain {
 	}
 
 	/** True when the form's token matches this session's; otherwise answers 403 and the handler stops. */
-	private static boolean csrfMatches ( Context ctx ) {
+	static boolean csrfMatches ( Context ctx ) {
 
 		String sent = ctx.formParam(CSRF), expected = sessionValue(ctx, CSRF, null);
 		if ( sent != null && expected != null && MessageDigest.isEqual(sent.getBytes(), expected.getBytes()) ) return true;

@@ -1,0 +1,61 @@
+@import server.View
+@import server.Web.Frame
+@param Frame frame
+@param View view
+@template.layout(frame = frame, title = view.title(), content = @`
+    <div class="pagehead">
+        @if(view.back() != null)<a class="back" href="${view.back()}" data-back>← Back</a>@endif
+        <h1>${view.title()}</h1>
+    </div>
+    @for(var block : view.blocks())
+        <section class="block">
+            @if(block.heading() != null)<h2>${block.heading()}</h2>@endif
+            @if(block.note() != null)<p class="note">${block.note()}</p>@endif
+            @if(!block.filters().isEmpty())
+                <form method="get" class="filters">
+                    @for(var f : block.filters())
+                        <label>${f.label()}
+                            @if(f.options() == null)
+                                <input name="${f.name()}" value="${f.value()}">
+                            @else
+                                <select name="${f.name()}">
+                                    @for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o.isEmpty() ? "All" : o}</option>@endfor
+                                </select>
+                            @endif
+                        </label>
+                    @endfor
+                    <button type="submit">Show</button>
+                </form>
+            @endif
+            @if(!block.facts().isEmpty())
+                <dl class="facts">
+                    @for(var fact : block.facts())<dt>${fact.label()}</dt><dd>${fact.value()}</dd>@endfor
+                </dl>
+            @endif
+            @if(block.table() != null)
+                @if(block.table().rows().isEmpty())
+                    <p class="note">${block.table().empty()}</p>
+                @else
+                    <div class="tablewrap"><table>
+                        <thead><tr>@for(var c : block.table().columns())<th scope="col">${c}</th>@endfor</tr></thead>
+                        <tbody>
+                        @for(var row : block.table().rows())
+                            <tr>
+                                @for(var cell : row.cells())
+                                    <td class="${cell.flagged() ? "flagged" : ""}">@if(cell.href() != null)<a href="${cell.href()}">${cell.text()}</a>@else${cell.text()}@endif</td>
+                                @endfor
+                                @if(!row.actions().isEmpty())
+                                    <td class="rowactions">@template.actions(actions = row.actions(), csrf = frame.csrf())</td>
+                                @endif
+                            </tr>
+                        @endfor
+                        </tbody>
+                    </table></div>
+                @endif
+            @endif
+            @if(!block.actions().isEmpty())
+                <div class="actions">@template.actions(actions = block.actions(), csrf = frame.csrf())</div>
+            @endif
+        </section>
+    @endfor
+`)

@@ -25,6 +25,8 @@ public final class Prompt {
 
 	public static void show ( Window owner, String text, String type ) {
 
+		if ( Core.Databases.Studio.onServer() ) return; // the web shows its own messages; there's no screen on a server
+
 		if ( SUCCESS.equals(type) ) {
 
 			Toast.show(owner, Kind.SUCCESS, text);

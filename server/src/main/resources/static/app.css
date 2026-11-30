@@ -1,0 +1,60 @@
+/* PointeHQ web admin. The studio's color arrives as --accent from /theme.css; everything else is here. */
+:root {
+    --accent: #7A4F69;
+    --ink: #1F2230;
+    --soft: #5B6070;
+    --line: #DDDFE4;
+    --paper: #FFFFFF;
+    --wash: #F6F4F6;
+    --danger: #B42318;
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: var(--wash);
+}
+@media (prefers-color-scheme: dark) {
+    :root { --ink: #ECEAF0; --soft: #B3AFBC; --line: #3A3844; --paper: #24222B; --wash: #1A1920; --danger: #FF8A80; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.45; }
+a { color: var(--accent); }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: .75rem 1rem; background: var(--paper); border-bottom: 1px solid var(--line); }
+.top .studio { font-weight: 700; color: var(--ink); text-decoration: none; font-size: 1.1rem; }
+.top nav { display: flex; flex-wrap: wrap; gap: .25rem; flex: 1; }
+.top nav a { padding: .35rem .6rem; border-radius: .4rem; text-decoration: none; color: var(--soft); }
+.top nav a.current, .top nav a:hover { color: var(--paper); background: var(--accent); }
+.signout { margin: 0; }
+main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+.pagehead { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+h1 { font-size: 1.6rem; margin: .5rem 0 1rem; }
+h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+.block { background: var(--paper); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; }
+.note { color: var(--soft); margin: .25rem 0 .75rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .75rem; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
+td.flagged { color: var(--danger); font-weight: 600; }
+.rowactions { white-space: nowrap; text-align: right; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+button, .button { font: inherit; display: inline-block; padding: .45rem .85rem; border-radius: .5rem; border: 1px solid var(--accent); background: var(--paper); color: var(--accent); cursor: pointer; text-decoration: none; }
+button.primary { background: var(--accent); color: var(--paper); }
+button.danger { border-color: var(--danger); color: var(--danger); }
+button.quiet { border-color: var(--line); color: var(--soft); }
+button:focus-visible, .button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+form.inline { display: inline; margin: 0 .25rem 0 0; }
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: .75rem; }
+.filters label { display: flex; flex-direction: column; font-size: .9rem; color: var(--soft); }
+.form { background: var(--paper); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; max-width: 36rem; }
+.field { margin-bottom: .9rem; }
+.field label { display: block; font-weight: 600; margin-bottom: .25rem; }
+.field label.check { font-weight: 400; }
+input, select { font: inherit; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--paper); color: var(--ink); width: 100%; max-width: 32rem; }
+.filters input, .filters select { width: auto; }
+input[type=checkbox] { width: auto; }
+.req { color: var(--danger); }
+.error { color: var(--danger); margin: .25rem 0 0; }
+.login { max-width: 24rem; margin: 10vh auto; }
+@media (max-width: 40rem) { .facts { grid-template-columns: 1fr; } .facts dt { margin-top: .4rem; } }

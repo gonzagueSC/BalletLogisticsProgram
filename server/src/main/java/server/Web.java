@@ -1,0 +1,212 @@
+package server;
+
+import Core.Databases.EntityMapper;
+import Core.Databases.SignedIn;
+import Core.Utilities.EntityField;
+import Entities.TopLevelEntities.ConfigEntity;
+import control.FormDialogs;
+import control.Session;
+import gg.jte.ContentType;
+import gg.jte.TemplateEngine;
+import gg.jte.output.StringOutput;
+import io.javalin.config.JavalinConfig;
+import io.javalin.http.Context;
+import io.javalin.http.HttpStatus;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+/**
+ * What every admin page shares: it runs inside its studio with a signed-in admin (others are sent to sign in), forms
+ * need the CSRF token, permissions are checked here on the server with the desktop's own rules, and pages are rendered
+ * from View descriptions or from the desktop's own forms (FormDialogs.capture), so both apps share one set of rules.
+ */
+public final class Web {
+
+	private Web () { }
+
+	static final TemplateEngine PAGES = TemplateEngine.createPrecompiled(ContentType.Html); // escapes HTML by default
+
+	/** Around every page: the studio, who's signed in, the form token, and which section is open. */
+	public record Frame( String studioName, String adminName, String csrf, String section ) {
+
+		public static final String[][] SECTIONS = { { "Home", "/" }, { "Students", "/students" }, { "Schedules", "/schedules" }, { "Bookings", "/bookings" },
+			   { "Productions", "/productions" }, { "Auditions", "/auditions" }, { "Costumes", "/costumes" }, { "Print", "/print" }, { "Settings", "/settings" } };
+
+	}
+
+	/** A form field as the template draws it; name is f0, f1… so labels never become HTML names. */
+	public record FormField( String name, String label, String value, String placeholder, boolean required, List<String> options, boolean toggle, boolean password, String error ) { }
+
+	interface Page { void handle ( Context ctx ) throws Exception; }
+
+	/** Where the pages are registered (the router config), and how to find studios. */
+	record Site( JavalinConfig config, StudioDirectory studios, String baseDomain ) {
+
+		/** An admin page: inside its studio, signed in (otherwise sent to sign in). */
+		void get ( String path, Page page ) {
+
+			config.routes.get(path, ServerMain.inStudio(studios, baseDomain, ctx -> {
+				if ( SignedIn.adminID() == null ) ctx.redirect("/login");
+				else page.handle(ctx);
+			}));
+
+		}
+
+		/** An admin action: inside its studio, signed in, and only with this session's form token. */
+		void post ( String path, Page page ) {
+
+			config.routes.post(path, ServerMain.inStudio(studios, baseDomain, ctx -> {
+				if ( SignedIn.adminID() == null ) {
+					ctx.status(HttpStatus.FORBIDDEN).result("Sign in first.");
+					return;
+				}
+				if ( ServerMain.csrfMatches(ctx) ) page.handle(ctx);
+			}));
+
+		}
+
+		/** A desktop form at path, for admins whose role has permission (null: any signed-in admin). */
+		void form ( String path, EntityField permission, Function<Context, FormDialogs.Spec> spec, Function<Context, String> back, Function<Context, String> after ) {
+
+			get(path, ctx -> {
+				if ( !allowed(ctx, permission) ) return;
+				FormDialogs.Spec form = spec.apply(ctx);
+				if ( form == null ) {
+					notFound(ctx);
+					return;
+				}
+				renderForm(ctx, form, back.apply(ctx), Map.of(), null, null);
+			});
+			post(path, ctx -> {
+				if ( !allowed(ctx, permission) ) return;
+				FormDialogs.Spec form = spec.apply(ctx);
+				if ( form == null ) {
+					notFound(ctx);
+					return;
+				}
+				Map<String, String> values = new HashMap<>();
+				List<FormDialogs.WebField> fields = FormDialogs.fields(form);
+				for ( int i = 0; i < fields.size(); i++ ) {
+					String sent = ctx.formParam("f" + i);
+					values.put(fields.get(i).label(), fields.get(i).toggle() ? String.valueOf("true".equals(sent)) : sent == null ? "" : sent.length() > 2000 ? sent.substring(0, 2000) : sent);
+				}
+				FormDialogs.Outcome outcome = FormDialogs.submit(form, values);
+				if ( outcome.saved() ) {
+					ServerMain.LOG.info("Saved \"" + FormDialogs.title(form) + "\": studio=" + ServerMain.studioKeyOf(ctx, baseDomain) + " admin=" + SignedIn.adminID());
+					ctx.redirect(after.apply(ctx));
+					return;
+				}
+				ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
+				renderForm(ctx, form, back.apply(ctx), outcome.fieldErrors(), outcome.error(), values);
+			});
+
+		}
+
+	}
+
+	/** Registers every admin page. */
+	static void register ( Site site ) {
+
+		site.get("/", Web::home);
+		site.config().routes.get("/theme.css", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
+			ctx.contentType("text/css");
+			java.awt.Color accent = EntityMapper.get(ConfigEntity.class).studioAccent();
+			ctx.result(":root { --accent: " + String.format("#%02X%02X%02X", accent.getRed(), accent.getGreen(), accent.getBlue()) + "; }");
+		}));
+		StudentPages.register(site);
+		SchedulePages.register(site);
+		TuitionPages.register(site);
+		BookingPages.register(site);
+		ProductionPages.register(site);
+		PrintPages.register(site);
+		SettingsPages.register(site);
+
+	}
+
+	/** The admin home: the same five areas as the desktop's sidebar, with what needs attention. */
+	private static void home ( Context ctx ) {
+
+		long pending = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).pendingCount();
+		render(ctx, new View("Welcome, " + Session.adminName(), null)
+			   .add(View.Block.note("Students", "The directory, profiles, attendance and tuition.", List.of(View.Action.link("Student directory", "/students"), View.Action.link("Add a student", "/students/new"))))
+			   .add(View.Block.note("Schedules & Bookings", pending == 0 ? "Classes, rehearsals and one-day changes." : pending + (pending == 1 ? " booking request is" : " booking requests are") + " waiting.",
+				   List.of(View.Action.link("Schedules", "/schedules"), View.Action.link("Bookings", "/bookings"))))
+			   .add(View.Block.note("Productions", "Shows, casting, costumes and auditions.", List.of(View.Action.link("Productions", "/productions"), View.Action.link("Costumes", "/costumes"), View.Action.link("Auditions", "/auditions"))))
+			   .add(View.Block.note("Print", "Reports and statements as PDFs.", List.of(View.Action.link("Print", "/print"))))
+			   .add(View.Block.note("System Settings", "Levels, studios, teachers, admins, pricing and studio info.", List.of(View.Action.link("Settings", "/settings")))));
+
+	}
+
+	// ---- rendering ----
+
+	static Frame frame ( Context ctx ) {
+
+		String path = ctx.path(), section = "/";
+		for ( String[] s : Frame.SECTIONS ) if ( !s[1].equals("/") && (path.equals(s[1]) || path.startsWith(s[1] + "/")) ) section = s[1];
+		return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), Session.adminName(), ServerMain.csrf(ctx), section);
+
+	}
+
+	static void render ( Context ctx, View view ) {
+
+		Map<String, Object> values = new HashMap<>();
+		values.put("frame", frame(ctx));
+		values.put("view", view);
+		html(ctx, "view.jte", values);
+
+	}
+
+	private static void renderForm ( Context ctx, FormDialogs.Spec form, String back, Map<String, String> errors, String error, Map<String, String> sent ) {
+
+		List<FormField> fields = new ArrayList<>();
+		List<FormDialogs.WebField> spec = FormDialogs.fields(form);
+		for ( int i = 0; i < spec.size(); i++ ) {
+			FormDialogs.WebField f = spec.get(i);
+			String value = sent != null && !f.password() ? sent.get(f.label()) : f.value(); // a refused password is never sent back
+			fields.add(new FormField("f" + i, f.label(), value == null ? "" : value, f.placeholder() == null ? "" : f.placeholder(), f.required(),
+				   f.options(), f.toggle(), f.password(), errors.get(f.label())));
+		}
+		Map<String, Object> values = new LinkedHashMap<>();
+		values.put("frame", frame(ctx));
+		values.put("title", FormDialogs.title(form));
+		values.put("back", back);
+		values.put("action", ctx.path() + (ctx.queryString() == null ? "" : "?" + ctx.queryString()));
+		values.put("fields", fields);
+		values.put("error", error);
+		values.put("button", FormDialogs.buttonText(form));
+		html(ctx, "form.jte", values);
+
+	}
+
+	static void html ( Context ctx, String template, Map<String, Object> values ) {
+
+		StringOutput out = new StringOutput();
+		PAGES.render(template, values, out);
+		ctx.html(out.toString());
+
+	}
+
+	/** True when the signed-in admin's role has permission (null: any admin); otherwise answers with a 403 page. */
+	static boolean allowed ( Context ctx, EntityField permission ) {
+
+		if ( permission == null || Session.allows(permission) ) return true;
+		ctx.status(HttpStatus.FORBIDDEN);
+		render(ctx, new View("Not allowed", "/").add(View.Block.note(null, "Your role doesn't include " + Session.label(permission)
+			   + ". An admin with the top role can add it.", List.of())));
+		return false;
+
+	}
+
+	static void notFound ( Context ctx ) { ServerMain.notFound(ctx); }
+
+	/** A path or query value that must be one of ours ("STUDENT-0001"): letters, digits and hyphens only. */
+	static String id ( String value ) { return value != null && value.matches("[A-Za-z0-9-]{1,40}") ? value : null; }
+
+	static String money ( double amount ) { return Entities.TopLevelEntities.TuitionEntriesRegistry.money(amount); }
+
+}

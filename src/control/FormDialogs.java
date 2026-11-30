@@ -453,7 +453,8 @@ public final class FormDialogs {
 	}
 	
 	/** New costume when editID is null; otherwise edits that costume (its ID and type stay). */
-	private static void costumeForm ( String type, String editID ) {
+	/** The costume form for a piece type; the web opens it directly with the type picked. */
+	public static void costumeForm ( String type, String editID ) {
 		
 		CostumesRegistry costumes = EntityMapper.get(CostumesRegistry.class);
 		EntityField[] measured = EntityMapper.get(PieceTypesRegistry.class).measurementsOf(type);

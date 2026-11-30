@@ -1,0 +1,108 @@
+package server;
+
+import Core.Databases.EntityMapper;
+import Entities.TopLevelEntities.AdminRegistry;
+import Entities.TopLevelEntities.AdminRolesRegistry;
+import Entities.TopLevelEntities.ConfigEntity;
+import Entities.TopLevelEntities.LevelsRegistry;
+import Entities.TopLevelEntities.StudiosRegistry;
+import Entities.TopLevelEntities.TeachersRegistry;
+import control.FormDialogs;
+import control.Session;
+import io.javalin.http.Context;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import static Core.Utilities.DataConstants.*;
+
+/** System settings: levels, studios (and their rates), teachers, admins, roles, pricing and studio info. */
+final class SettingsPages {
+
+	private SettingsPages () { }
+
+	static void register ( Web.Site site ) {
+
+		site.get("/settings", SettingsPages::settings);
+		site.form("/settings/new-level", PERM_SCHEDULES, ctx -> FormDialogs.capture(FormDialogs::newLevel), ctx -> "/settings", ctx -> "/settings");
+		site.form("/settings/new-studio", PERM_SCHEDULES, ctx -> FormDialogs.capture(FormDialogs::newStudio), ctx -> "/settings", ctx -> "/settings");
+		site.form("/settings/new-teacher", PERM_SCHEDULES, ctx -> FormDialogs.capture(FormDialogs::newTeacher), ctx -> "/settings", ctx -> "/settings");
+		site.form("/settings/studios/{id}/rate", PERM_SCHEDULES, ctx -> {
+			String id = Web.id(ctx.pathParam("id"));
+			return id != null && EntityMapper.get(StudiosRegistry.class).getOrderedIDs().contains(id) ? FormDialogs.capture(() -> FormDialogs.studioRate(id)) : null;
+		}, ctx -> "/settings", ctx -> "/settings");
+		site.form("/settings/admins/{id}", PERM_ADMINS, ctx -> {
+			String id = Web.id(ctx.pathParam("id"));
+			return id != null && EntityMapper.get(AdminRegistry.class).getOrderedIDs().contains(id) ? FormDialogs.capture(() -> FormDialogs.editAdmin(id)) : null;
+		}, ctx -> "/settings", ctx -> "/settings");
+		site.form("/settings/new-role", TOP_ROLE, ctx -> FormDialogs.capture(FormDialogs::newAdminRole), ctx -> "/settings", ctx -> "/settings");
+		site.form("/settings/roles/{id}", TOP_ROLE, ctx -> {
+			String id = Web.id(ctx.pathParam("id"));
+			return id != null && EntityMapper.get(AdminRolesRegistry.class).getOrderedIDs().contains(id) ? FormDialogs.capture(() -> FormDialogs.editAdminRole(id)) : null;
+		}, ctx -> "/settings", ctx -> "/settings");
+		site.form("/settings/pricing", PERM_FINANCES, ctx -> FormDialogs.capture(FormDialogs::pricing), ctx -> "/settings", ctx -> "/settings");
+		site.form("/settings/studio-info", PERM_ADMINS, ctx -> studioInfo(), ctx -> "/settings", ctx -> "/settings");
+
+	}
+
+	private static void settings ( Context ctx ) {
+
+		View view = new View("System Settings", "/");
+		boolean schedules = Session.allows(PERM_SCHEDULES);
+		view.add(View.Block.facts("Levels", List.of(new View.Fact("Levels", join(EntityMapper.get(LevelsRegistry.class).getAllLevelNames()))),
+			   schedules ? List.of(View.Action.link("Add a level", "/settings/new-level")) : List.of()));
+
+		StudiosRegistry studios = EntityMapper.get(StudiosRegistry.class);
+		List<View.Row> studioRows = new ArrayList<>();
+		for ( String id : studios.getOrderedIDs() )
+			studioRows.add(new View.Row(List.of(View.Cell.of(studios.getFieldValue(id, NAME))), schedules ? List.of(View.Action.link("Hourly rate…", "/settings/studios/" + id + "/rate")) : List.of()));
+		view.add(View.Block.table("Studios", new View.Table(List.of("Studio"), studioRows, "No studios yet."), schedules ? List.of(View.Action.link("Add a studio", "/settings/new-studio")) : List.of()));
+		view.add(View.Block.facts("Teachers", List.of(new View.Fact("Teachers", join(EntityMapper.get(TeachersRegistry.class).getAllTeacherNames()))),
+			   schedules ? List.of(View.Action.link("Add a teacher", "/settings/new-teacher")) : List.of()));
+
+		if ( Session.allows(PERM_ADMINS) ) {
+			AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+			AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
+			List<View.Row> adminRows = new ArrayList<>();
+			for ( String id : admins.getOrderedIDs() ) {
+				String role = admins.roleOf(id);
+				adminRows.add(new View.Row(List.of(View.Cell.of(admins.getFieldValue(id, USERNAME)), View.Cell.of(role == null ? "" : roles.getFieldValue(role, NAME)),
+					   View.Cell.of(admins.isActive(id) ? "Active" : "Inactive")), List.of(View.Action.link("Edit…", "/settings/admins/" + id))));
+			}
+			view.add(View.Block.table("Admins", new View.Table(List.of("Username", "Role", "Status"), adminRows, "No admins."), List.of()));
+		}
+		if ( Session.allows(TOP_ROLE) ) {
+			AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
+			List<View.Row> roleRows = new ArrayList<>();
+			for ( String id : roles.getOrderedIDs() ) roleRows.add(new View.Row(List.of(View.Cell.of(roles.getFieldValue(id, NAME))), List.of(View.Action.link("Edit…", "/settings/roles/" + id))));
+			view.add(View.Block.table("Roles", new View.Table(List.of("Role"), roleRows, "No roles."), List.of(View.Action.link("Add a role", "/settings/new-role"))));
+		}
+		List<View.Action> studio = new ArrayList<>();
+		if ( Session.allows(PERM_FINANCES) ) studio.add(View.Action.link("Pricing", "/settings/pricing"));
+		if ( Session.allows(PERM_ADMINS) ) studio.add(View.Action.link("Studio info", "/settings/studio-info"));
+		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
+		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Report color", config.studioColor())), studio));
+		Web.render(ctx, view);
+
+	}
+
+	/** Name, address and report color; the logo is uploaded separately (pictures don't travel through forms). */
+	private static FormDialogs.Spec studioInfo () {
+
+		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
+		String[] colors = Arrays.stream(STUDIO_COLORS).map(c -> c[0]).toArray(String[]::new);
+		return FormDialogs.form("Studio Info")
+			   .field("Studio Name").value("Studio Name", config.studioName())
+			   .optional("Address", null).value("Address", config.studioAddress())
+			   .choice("Report Color", colors).value("Report Color", config.studioColor())
+			   .save(v -> {
+				   config.setStudio(v.get("Studio Name"), v.get("Address"));
+				   config.setStudioLook(v.get("Report Color"), config.studioLogo());
+			   });
+
+	}
+
+	private static String join ( List<String> names ) { return names.isEmpty() ? "None yet" : String.join(", ", names); }
+
+}

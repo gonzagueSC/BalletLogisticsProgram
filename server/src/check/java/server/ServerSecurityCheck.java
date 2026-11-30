@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -68,6 +70,7 @@ public final class ServerSecurityCheck {
 		Javalin server = ServerMain.create(studios, "localhost", true).start(0);
 		port = server.port();
 		try {
+			pages(studios); // before run(), whose login-limit test locks sign-in at alpha from this address
 			run(studios);
 		} finally {
 			server.stop();
@@ -106,7 +109,7 @@ public final class ServerSecurityCheck {
 		String alphaSession = signedIn.cookie();
 		check(signedIn.status() == 302 && alphaSession != null && !alphaSession.equals(session), "signing in works and issues a new session ID");
 		Reply alphaHome = get("alpha", "/", alphaSession);
-		check(alphaHome.status() == 200 && alphaHome.body().contains("Signed in as director"), "signed in, the home page shows the admin");
+		check(alphaHome.status() == 200 && alphaHome.body().contains("Welcome, director"), "signed in, the home page shows the admin");
 
 		// studio separation: alpha's session means nothing at beta
 		Reply crossed = get("beta", "/", alphaSession);
@@ -130,7 +133,7 @@ public final class ServerSecurityCheck {
 			return null;
 		});
 		Reply again = signIn("beta", "frontdesk", "pw2");
-		check(get("beta", "/", again.cookie()).body().contains("Signed in as frontdesk"), "a second admin signs in");
+		check(get("beta", "/", again.cookie()).body().contains("Welcome, frontdesk"), "a second admin signs in");
 		studios.find("beta").run(() -> {
 			AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
 			String id = admins.getAdminID("frontdesk");
@@ -152,6 +155,87 @@ public final class ServerSecurityCheck {
 		} catch ( IllegalStateException refused ) {
 			check(true, "outside a request no studio is reachable");
 		}
+
+	}
+
+	/** The web admin: every page opens, forms save through the desktop's rules, roles and studios are kept apart. */
+	private static void pages ( StudioDirectory studios ) throws Exception {
+
+		studios.find("alpha").run(() -> { EntityMapper.get(ConfigEntity.class).setStudio("Alpha Ballet", "1 A St"); return null; });
+		String session = signIn("alpha", "director", "pw").cookie();
+		String classID = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class).getActiveClassIDs().getFirst());
+		String audition = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class).newestFirst().getFirst());
+		String booking = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).withStatus(Core.Utilities.DataConstants.APPROVED).getFirst());
+		String studioID = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudiosRegistry.class).getOrderedIDs().getFirst());
+		String roleID = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class).topRoleID());
+		String adminID = studios.find("alpha").run(() -> EntityMapper.get(AdminRegistry.class).getAdminID("director"));
+		List<String> paths = List.of("/", "/students", "/students?q=ana&level=Level%201", "/students/STUDENT-0001", "/students/STUDENT-0001/attendance",
+			   "/students/STUDENT-0001/tuition", "/students/new", "/students/STUDENT-0001/profile", "/students/STUDENT-0001/enrollment",
+			   "/students/STUDENT-0001/medical", "/students/STUDENT-0001/measurements", "/students/STUDENT-0001/payment", "/students/STUDENT-0001/adjust",
+			   "/students/STUDENT-0001/plan", "/schedules", "/schedules?week=12/07/2026", "/schedules/new-class", "/schedules/one-off", "/schedules/new-rehearsal",
+			   "/schedules/classes/" + classID + "/change", "/schedules/classes/" + classID + "/pause", "/bookings", "/bookings/" + booking + "/cancel",
+			   "/productions", "/productions/Nutcracker", "/productions/Nutcracker/cast", "/productions/Nutcracker/role", "/productions/Nutcracker/performance",
+			   "/productions/Nutcracker/casting", "/costumes", "/costumes/new-type", "/auditions", "/auditions/" + audition, "/auditions/new", "/productions/new",
+			   "/print", "/print/students", "/print/statements", "/print/schedule", "/settings", "/settings/new-level", "/settings/new-studio",
+			   "/settings/new-teacher", "/settings/pricing", "/settings/studio-info", "/settings/new-role", "/settings/studios/" + studioID + "/rate",
+			   "/settings/admins/" + adminID, "/settings/roles/" + roleID, "/theme.css", "/static/app.css", "/static/app.js");
+		List<String> broken = new java.util.ArrayList<>();
+		for ( String path : paths ) if ( get("alpha", path, session).status() != 200 ) broken.add(path + " " + get("alpha", path, session).status());
+		check(broken.isEmpty(), "every admin page and form opens (" + paths.size() + "): " + broken);
+		Reply pdf = get("alpha", "/print/students/pdf", session), drawn = get("alpha", "/print/schedule/pdf", session);
+		check(pdf.status() == 200 && "application/pdf".equals(pdf.headers().firstValue("Content-Type").orElse("")) && pdf.body().startsWith("%PDF")
+			   && drawn.status() == 200 && drawn.body().startsWith("%PDF"), "reports download as PDFs");
+
+		// saving through the web uses the desktop's rules
+		Reply added = submit("alpha", "/students/new", session, Map.of("First Name", "Mia", "Last Name", "Reyes", "Level", "Level 1", "Email", "mia@example.com",
+			   "Phone No.", "801-555-0101", "Date Of Birth", "04/05/2014", "Gender", "Female"));
+		check(added.status() == 302 && get("alpha", "/students?q=reyes", session).body().contains("Reyes, Mia"), "a student added on the web shows in the directory");
+		String mia = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).findID("Mia Reyes", "2014-04-05"));
+		Reply blank = submit("alpha", "/students/new", session, Map.of("First Name", ""));
+		check(blank.status() == 422 && blank.body().contains("Enter a first name."), "a blank required field is refused under that field");
+		check(post("alpha", "/settings/new-level", session, "f0=Level+9").status() == 403, "a form without its token is refused");
+		Reply paid = submit("alpha", "/students/STUDENT-0001/payment", session, Map.of("Amount", "40", "Date", "11/30/2026", "Method", "Cash"));
+		check(paid.status() == 302 && get("alpha", "/students/STUDENT-0001/tuition", session).body().contains("$15.00 credit"), "a payment recorded on the web updates the balance");
+		Reply changed = submit("alpha", "/schedules/classes/" + classID + "/change", session, Map.of("Date", "12/07/2026", "This Day", "Cancelled this day"));
+		check(changed.status() == 302 || changed.body().contains("doesn't meet"), "a one-day class change goes through the desktop's rules");
+		check(submit("alpha", "/settings/new-level", session, Map.of("Level Name", "Level 9", "Recommended Hours to be Promoted", "40", "Required Classes Per Week", "2")).status() == 302
+			   && get("alpha", "/settings", session).body().contains("Level 9"), "settings forms save");
+
+		// a role without permissions is refused on the server, and doesn't see medical notes
+		studios.find("alpha").run(() -> {
+			AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+			String role = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class).createRole("Front Desk");
+			admins.update(admins.createAdmin("desk", "pw3"), role, true, "", "");
+			return null;
+		});
+		String desk = signIn("alpha", "desk", "pw3").cookie();
+		check(get("alpha", "/students/STUDENT-0001/tuition", desk).status() == 403 && get("alpha", "/settings/pricing", desk).status() == 403
+			   && submit("alpha", "/settings/new-level", desk, Map.of("Level Name", "Sneaky")).status() == 403, "a role without permission is refused tuition, pricing and settings forms");
+		check(get("alpha", "/students/STUDENT-0001", desk).status() == 200 && !get("alpha", "/students/STUDENT-0001", desk).body().contains("Medical conditions"), "medical notes are hidden from roles that don't manage students");
+
+		// a record only alpha has is a 404 at beta
+		Reply betaLogin = signIn("beta", "director", "pw");
+		check(betaLogin.status() == 302 && get("beta", "/students/" + mia, betaLogin.cookie()).status() == 404, "a student added at alpha doesn't exist at beta");
+
+	}
+
+	/** Opens the form at path, fills its fields by label (the rest stay as shown), and submits it. */
+	private static Reply submit ( String studio, String path, String session, Map<String, String> values ) throws Exception {
+
+		Reply page = get(studio, path, session);
+		if ( page.status() != 200 ) return page;
+		StringBuilder body = new StringBuilder("csrf=" + enc(token(page.body())));
+		Matcher labels = Pattern.compile("<label for=\"(f\\d+)\">([^<]+)").matcher(page.body());
+		while ( labels.find() ) {
+			String name = labels.group(1), label = labels.group(2).strip(), value = values.get(label);
+			if ( value == null ) {
+				Matcher shown = Pattern.compile("name=\"" + name + "\" value=\"([^\"]*)\"").matcher(page.body());
+				Matcher chosen = Pattern.compile("name=\"" + name + "\"[^>]*>\\s*<option value=\"([^\"]*)\"").matcher(page.body());
+				value = shown.find() ? shown.group(1).replace("&amp;", "&") : chosen.find() ? chosen.group(1) : "";
+			}
+			body.append("&").append(name).append("=").append(enc(value));
+		}
+		return post(studio, path, session, body.toString());
 
 	}
 
