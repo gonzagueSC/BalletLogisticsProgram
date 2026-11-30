@@ -14,7 +14,6 @@ import Entities.ObjectEntities.StudentEntity;
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.IllegalClassFormatException;
-import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -44,7 +43,12 @@ public class ProductionsRegistryEntity extends SimpleRegistry {
 	private static File prepareFolder () throws IOException {
 		
 		File folder = FilePaths.productionsFolder();
-		if ( folder.isFile() && Files.readAllLines(folder.toPath()).size() <= 1 ) Files.delete(folder.toPath());
+		var data = Core.Databases.Studio.data();
+		if ( data.exists(folder) && !data.isFolder(folder) ) {
+			try ( var lines = new java.io.BufferedReader(data.reader(folder)) ) {
+				if ( lines.lines().count() <= 1 ) data.delete(folder);
+			}
+		}
 		return FilePaths.productionsFile();
 		
 	}

@@ -75,7 +75,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	public static boolean isStudentIn ( String studentID ) throws Exception {
 
-		return FilePaths.attendanceFile(LocalDate.now()).exists()
+		return Core.Databases.Studio.data().exists(FilePaths.attendanceFile(LocalDate.now()))
 			   && !new AttendanceRegistry(LocalDate.now()).openVisitIDs(studentID).isEmpty();
 
 	}
@@ -118,13 +118,10 @@ public class AttendanceRegistry extends SimpleRegistry {
 	public static List<LocalDate> savedDays () {
 
 		List<LocalDate> days = new ArrayList<>();
-		File[] months = FilePaths.attendanceFolder().listFiles(File::isDirectory);
-		if ( months == null ) return days;
-
-		for ( File month : months ) {
-			File[] files = month.listFiles();
-			if ( files == null ) continue;
-			for ( File file : files ) {
+		var data = Core.Databases.Studio.data();
+		for ( File month : data.children(FilePaths.attendanceFolder()) ) {
+			if ( !data.isFolder(month) ) continue;
+			for ( File file : data.children(month) ) {
 				String name = file.getName();
 				if ( !name.startsWith(FilePaths.ATTENDANCE_PREFIX) ) continue;
 				try {

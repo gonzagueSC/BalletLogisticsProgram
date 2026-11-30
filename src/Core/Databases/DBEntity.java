@@ -164,7 +164,11 @@ public abstract class DBEntity {
 	@SuppressWarnings({"ResultOfMethodCallIgnored", "unused"})
 	public void killFile() {
 		
-		file.delete();
+		try {
+			Studio.data().delete(file);
+		} catch ( IOException e ) {
+			Core.Utilities.AppError.log(e);
+		}
 		
 	}
 	

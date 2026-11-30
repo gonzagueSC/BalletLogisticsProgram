@@ -6,8 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.*;
 import java.lang.instrument.IllegalClassFormatException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 
 import static Core.Utilities.DataConstants.*;
@@ -24,7 +22,7 @@ public class DB {
 		this.file = file;
 		
 		if ( fileExists(this.file) ) {
-			FileReader baseDataReader = new FileReader(file);
+			java.io.Reader baseDataReader = Studio.data().reader(file);
 			fileReader = new BufferedReader(baseDataReader);
 			
 			try {
@@ -74,22 +72,19 @@ public class DB {
 	
 	public BufferedReader openReader () throws IOException {
 		
-		FileReader baseDataReader = new FileReader(file);
-		return new BufferedReader(baseDataReader);
+		return new BufferedReader(Studio.data().reader(file));
 		
 	}
 	
 	public BufferedWriter openAppendWriter () throws IOException {
 		
-		FileWriter baseDataWriter = new FileWriter(file, true);
-		return new BufferedWriter(baseDataWriter);
+		return new BufferedWriter(Studio.data().writer(file, true));
 		
 	}
 	
 	public BufferedWriter openOverWriter () throws IOException {
 		
-		FileWriter baseDataWriter = new FileWriter(file);
-		BufferedWriter dataWriter = new BufferedWriter(baseDataWriter);
+		BufferedWriter dataWriter = new BufferedWriter(Studio.data().writer(file, false));
 		dataWriter.write(IDENTIFIER + fileType + "\n");
 		return dataWriter;
 		
@@ -333,19 +328,14 @@ public class DB {
 	
 	public static boolean fileExists ( File file ) {
 		
-		return file.exists();
+		return Studio.data().exists(file);
 		
 	}
 	
 	public static void createFile ( File file, String dataType ) throws IOException {
 		
-		Path path = Paths.get(file.getPath());
-		
-		boolean fileExists = !(new File(path.getParent().toString())).mkdirs() && !file.createNewFile();
-		
-		if ( !fileExists ) {
-			FileWriter fileWriter = new FileWriter(file);
-			try ( BufferedWriter bufferedWriter = new BufferedWriter(fileWriter) ) {
+		if ( !Studio.data().exists(file) ) {
+			try ( BufferedWriter bufferedWriter = new BufferedWriter(Studio.data().writer(file, false)) ) {
 				bufferedWriter.write(IDENTIFIER + dataType + "\n");
 			}
 		}

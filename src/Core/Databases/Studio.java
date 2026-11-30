@@ -15,12 +15,24 @@ public final class Studio {
 	private static Studio local;
 
 	private final File folder;
+	private final Store store;
 	private EntityMapper registries;
 
-	/** A studio whose data lives in folder (the same layout as the desktop's data folder). */
-	public Studio ( File folder ) { this.folder = folder; }
+	/** A studio whose data lives as files in folder (the desktop's data folder layout). */
+	public Studio ( File folder ) { this(folder, new FileStore(folder)); }
+
+	/** A studio whose data is kept in store, under folder's layout (the server passes its database store). */
+	public Studio ( File folder, Store store ) {
+		this.folder = folder;
+		this.store = store;
+	}
 
 	public File folder () { return folder; }
+
+	public Store store () { return store; }
+
+	/** The current studio's store. */
+	public static Store data () { return current().store(); }
 
 	/** The studio this request (or this desktop app) works with. */
 	public static Studio current () { return CURRENT.isBound() ? CURRENT.get() : local(); }

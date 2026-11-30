@@ -26,7 +26,7 @@ public class PieceTypesRegistry extends SimpleRegistry {
 
 	public PieceTypesRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
-		boolean firstRun = !FilePaths.pieceTypes().exists();
+		boolean firstRun = !Core.Databases.Studio.data().exists(FilePaths.pieceTypes());
 
 		super(FilePaths.pieceTypes(), ENTITY_FIELDS, format);
 

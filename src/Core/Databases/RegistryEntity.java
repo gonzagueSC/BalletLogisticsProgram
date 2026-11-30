@@ -104,7 +104,7 @@ public abstract class RegistryEntity extends DBEntity {
 		
 		DBEntity Entity = this.loadedEntitiesList.get(filePath);
 		
-		Entity.file.delete();
+		Studio.data().delete(Entity.file);
 		
 		this.loadedEntitiesList.remove(filePath);
 		
