@@ -1,0 +1,127 @@
+package server;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
+/**
+ * What PointeHQ keeps about each studio outside its data (the studios table): subscription standing, Stripe IDs and its
+ * own web address. Only with a database; studios kept as folders (development) are always in good standing.
+ */
+final class Accounts {
+
+	private Accounts () { }
+
+	static final int GRACE_DAYS = 14;
+	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH);
+
+	/** Whether the studio may save changes; notice is the line admins see while a payment is missing (null when none). */
+	record Standing( boolean readOnly, String notice ) {
+
+		static final Standing OK = new Standing(false, null);
+
+	}
+
+	/**
+	 * One studio's row: its ID, status, billing state, and Stripe IDs (null until set): customer and subscription
+	 * (the monthly fee), the Checkout page a sign-up was sent to, and the studio's own account for tuition cards.
+	 */
+	record Account( long id, String status, String billing, Instant unpaidSince, String email, String customer, String subscription, String checkout,
+	                String connected, boolean cardPayments ) { }
+
+	static Account account ( DataSource database, String key ) {
+
+		if ( database == null ) return null;
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("""
+			   select id, status, billing, unpaid_since, email, stripe_customer, stripe_subscription, checkout_session, stripe_account, card_payments
+			   from studios where subdomain = ?""") ) {
+			q.setString(1, key);
+			try ( ResultSet r = q.executeQuery() ) {
+				if ( !r.next() ) return null;
+				Timestamp since = r.getTimestamp(4);
+				return new Account(r.getLong(1), r.getString(2), r.getString(3), since == null ? null : since.toInstant(), r.getString(5), r.getString(6),
+					   r.getString(7), r.getString(8), r.getString(9), r.getBoolean(10));
+			}
+		} catch ( SQLException e ) {
+			throw new IllegalStateException("Couldn't read the studio's account", e);
+		}
+
+	}
+
+	static Standing standing ( DataSource database, String key, Instant now ) {
+
+		Account account = account(database, key);
+		if ( account == null || !"unpaid".equals(account.billing()) || account.unpaidSince() == null ) return Standing.OK;
+		Instant until = account.unpaidSince().plusSeconds(GRACE_DAYS * 86_400L);
+		if ( now.isAfter(until) )
+			return new Standing(true, "This studio is read-only until the PointeHQ subscription is paid: everything can be seen and printed, but changes aren't saved. Fix it under Settings > Billing.");
+		return new Standing(false, "A PointeHQ payment didn't go through. Update the card under Settings > Billing by "
+			   + DAY.format(until.atZone(ZoneId.systemDefault())) + ", or the studio becomes read-only (nothing is deleted).");
+
+	}
+
+	/** The studio whose own address is host ("portal.eliteballet.com"), or null. */
+	static String keyForDomain ( DataSource database, String host ) {
+
+		if ( database == null || host == null ) return null;
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select subdomain from studios where custom_domain = ?") ) {
+			q.setString(1, host.toLowerCase().replaceFirst(":\\d+$", ""));
+			try ( ResultSet r = q.executeQuery() ) {
+				return r.next() ? r.getString(1) : null;
+			}
+		} catch ( SQLException e ) {
+			throw new IllegalStateException("Couldn't look up the address", e);
+		}
+
+	}
+
+	/**
+	 * Checkout finished and paid: remember the Stripe customer and subscription, and serve a studio that was waiting for
+	 * its first payment. Returns how many studios that matched (0: none, which the caller treats as an error).
+	 */
+	static int subscribed ( DataSource database, long studio, String customer, String subscription ) throws SQLException {
+
+		return update(database, "update studios set status = case when status = 'pending' then 'active' else status end, stripe_customer = ?, stripe_subscription = ? where id = ?",
+			   customer, subscription, studio);
+
+	}
+
+	/**
+	 * The subscription's current status, as just read from Stripe (active, trialing, past_due, unpaid, canceled…), so
+	 * events arriving late or twice can't leave an old state behind. Ignored for a subscription the studio replaced.
+	 */
+	static void subscriptionStatus ( DataSource database, long studio, String subscription, String status ) throws SQLException {
+
+		boolean paid = "active".equals(status) || "trialing".equals(status);
+		update(database, """
+			   update studios set billing = ?, unpaid_since = case when ? then null else coalesce(unpaid_since, now()) end
+			   where id = ? and (stripe_subscription is null or stripe_subscription = ?)""", paid ? "ok" : "unpaid", paid, studio, subscription);
+
+	}
+
+	static boolean exists ( DataSource database, String sql, Object... values ) throws SQLException {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement(sql) ) {
+			for ( int i = 0; i < values.length; i++ ) q.setObject(i + 1, values[i]);
+			try ( ResultSet r = q.executeQuery() ) { return r.next(); }
+		}
+
+	}
+
+	static int update ( DataSource database, String sql, Object... values ) throws SQLException {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement(sql) ) {
+			for ( int i = 0; i < values.length; i++ ) q.setObject(i + 1, values[i]);
+			return q.executeUpdate();
+		}
+
+	}
+
+}

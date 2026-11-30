@@ -1,0 +1,157 @@
+package Entities.TopLevelEntities;
+
+import Core.Databases.SimpleRegistry;
+import Core.Utilities.AppWarning;
+import Core.Utilities.EntityField;
+import Core.Utilities.FieldWarning;
+import Core.Utilities.FilePaths;
+import Core.Utilities.Passwords;
+
+import java.io.IOException;
+import java.lang.instrument.IllegalClassFormatException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import static Core.Utilities.DataConstants.*;
+
+/**
+ * Parents' accounts: one per email, linked to any number of their children (and a child can have several parents).
+ * The studio invites a parent with a one-time link; following it, the parent sets their name and password. A new link
+ * for the same email is also how a forgotten password is replaced. Passwords and links are kept only as hashes.
+ */
+public class ParentsRegistry extends SimpleRegistry {
+
+	public static final EntityField[] ENTITY_FIELDS = { NAME, EMAIL, PASSWORD, CHILDREN, INVITE_HASH, INVITE_EXPIRES, IS_ACTIVE };
+	public static final int INVITE_DAYS = 7;
+	private static final SecureRandom RANDOM = new SecureRandom();
+
+	public ParentsRegistry () throws AppWarning, IllegalClassFormatException, IOException {
+
+		super(FilePaths.parents(), ENTITY_FIELDS, "PARENT-%05d");
+
+	}
+
+	private static String normal ( String email ) { return email == null ? "" : email.strip().toLowerCase(Locale.ROOT); }
+
+	/** The parent with this email, or null. */
+	public String find ( String email ) {
+
+		String wanted = normal(email);
+		return getOrderedIDs().stream().filter(id -> wanted.equals(getFieldValue(id, EMAIL))).findFirst().orElse(null);
+
+	}
+
+	/**
+	 * Links the child to the parent with this email (made if new) and returns a new one-time link token, good for
+	 * INVITE_DAYS days. Any earlier link for this parent stops working.
+	 */
+	public String invite ( String email, String studentID ) throws Exception {
+
+		String address = normal(email);
+		if ( !address.matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") || address.length() > 200 ) throw new FieldWarning("Email", "Enter the parent's email address.");
+		String id = find(address);
+		if ( id == null ) {
+			Map<EntityField, String> parent = new HashMap<>();
+			parent.put(EMAIL, address);
+			parent.put(CHILDREN, studentID);
+			parent.put(IS_ACTIVE, "false");
+			id = createNewEntry(parent);
+		} else if ( !children(id).contains(studentID) ) {
+			List<String> children = new ArrayList<>(children(id));
+			children.add(studentID);
+			changeRegisterValue(id, CHILDREN, String.join(",", children), false);
+		}
+		byte[] bytes = new byte[32];
+		RANDOM.nextBytes(bytes);
+		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		changeRegisterValue(id, INVITE_HASH, sha256(token), true);
+		changeRegisterValue(id, INVITE_EXPIRES, LocalDateTime.now().plusDays(INVITE_DAYS).toString(), true);
+		save();
+		return token;
+
+	}
+
+	/** The parent a still-valid link token belongs to, or null. */
+	public String byInvite ( String token ) {
+
+		if ( token == null || token.length() > 100 ) return null;
+		byte[] sent = sha256(token).getBytes(StandardCharsets.UTF_8);
+		for ( String id : getOrderedIDs() ) {
+			String hash = getFieldValue(id, INVITE_HASH), expires = getFieldValue(id, INVITE_EXPIRES);
+			if ( hash == null || hash.isBlank() || expires == null || expires.isBlank() ) continue;
+			if ( MessageDigest.isEqual(sent, hash.getBytes(StandardCharsets.UTF_8)) && LocalDateTime.now().isBefore(LocalDateTime.parse(expires)) ) return id;
+		}
+		return null;
+
+	}
+
+	/** Following a link: sets the parent's name and password, turns the account on, and uses the link up. */
+	public void accept ( String id, String name, String password ) throws Exception {
+
+		if ( name == null || name.isBlank() || name.strip().length() > 80 ) throw new FieldWarning("Your name", "Enter your name.");
+		if ( password == null || password.length() < 10 || password.length() > 200 ) throw new FieldWarning("Password", "Choose a password of at least 10 characters.");
+		changeRegisterValue(id, NAME, name.strip(), true);
+		changeRegisterValue(id, PASSWORD, Passwords.hash(password), true);
+		changeRegisterValue(id, IS_ACTIVE, "true", true);
+		changeRegisterValue(id, INVITE_HASH, "", true);
+		changeRegisterValue(id, INVITE_EXPIRES, "", true);
+		save();
+
+	}
+
+	/** The active parent with this email and password, or null. */
+	public String signIn ( String email, String password ) {
+
+		String id = find(email);
+		return id != null && isActive(id) && password != null && Passwords.verify(password, getFieldValue(id, PASSWORD)) ? id : null;
+
+	}
+
+	public boolean isActive ( String id ) {
+
+		Object active = getFieldValue(id, IS_ACTIVE);
+		return Boolean.TRUE.equals(active) || "true".equals(String.valueOf(active));
+
+	}
+
+	public String name ( String id ) { String name = getFieldValue(id, NAME); return name == null || name.isBlank() ? getFieldValue(id, EMAIL) : name; }
+
+	public List<String> children ( String id ) {
+
+		String children = getFieldValue(id, CHILDREN);
+		return children == null || children.isBlank() ? List.of() : Arrays.asList(children.split(","));
+
+	}
+
+	public List<String> parentsOf ( String studentID ) { return getOrderedIDs().stream().filter(id -> children(id).contains(studentID)).toList(); }
+
+	/** Unlinks the child; the parent keeps any other children. */
+	public void unlink ( String id, String studentID ) throws AppWarning, IOException {
+
+		List<String> children = new ArrayList<>(children(id));
+		children.remove(studentID);
+		changeRegisterValue(id, CHILDREN, String.join(",", children), false);
+
+	}
+
+	private static String sha256 ( String text ) {
+
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+		} catch ( java.security.GeneralSecurityException e ) {
+			throw new IllegalStateException(e);
+		}
+
+	}
+
+}

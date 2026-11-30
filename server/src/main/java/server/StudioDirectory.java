@@ -23,9 +23,16 @@ public final class StudioDirectory {
 	private static final Pattern KEY = Pattern.compile("[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?");
 
 	private final Function<String, Studio> open;
+	private final DataSource database;
 	private final Map<String, Studio> opened = new ConcurrentHashMap<>();
 
-	private StudioDirectory ( Function<String, Studio> open ) { this.open = open; }
+	private StudioDirectory ( Function<String, Studio> open, DataSource database ) {
+		this.open = open;
+		this.database = database;
+	}
+
+	/** The database holding the studios, or null when they're folders (development). */
+	DataSource database () { return database; }
 
 	/** Studios as data folders under root, one per subdomain. */
 	public static StudioDirectory inFolder ( File root ) {
@@ -33,7 +40,7 @@ public final class StudioDirectory {
 		return new StudioDirectory(key -> {
 			File folder = new File(root, key);
 			return folder.isDirectory() ? new Studio(folder) : null;
-		});
+		}, null);
 
 	}
 
@@ -44,7 +51,7 @@ public final class StudioDirectory {
 			Long id = activeStudio(database, key);
 			File root = new File("/pointehq-studios", key); // only a name for paths: nothing is read from or written to disk
 			return id == null ? null : new Studio(root, new PostgresStore(database, id, root));
-		});
+		}, database);
 
 	}
 

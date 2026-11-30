@@ -32,7 +32,9 @@ public class EntityMapper {
 		   ReportPresetsRegistry.class,
 		   AdminRegistry.class,
 		   PieceTypesRegistry.class,
-		   CostumesRegistry.class
+		   CostumesRegistry.class,
+		   TrialRequestsRegistry.class,
+		   ParentsRegistry.class
 	};
 	
 	public Object[] EntitiesList = new Object[EntitiesClasses.length];

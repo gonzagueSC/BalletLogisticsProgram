@@ -25,6 +25,8 @@ public class FilePaths {
 	public static File classChanges () { return new File(adminFolder(), "classChanges"); }
 	public static File kioskDevices () { return new File(adminFolder(), "kioskDevices"); }
 	public static File studentPins () { return new File(adminFolder(), "studentPins"); }
+	public static File trialRequests () { return new File(adminFolder(), "trialRequests"); }
+	public static File parents () { return new File(adminFolder(), "parents"); }
 	public static File tuitionEntries () { return new File(adminFolder(), "tuition"); }
 	public static File companyRanks () { return new File(adminFolder(), "companyRanks"); }
 	public static File auditions () { return new File(adminFolder(), "auditions"); }

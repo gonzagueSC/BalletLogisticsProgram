@@ -48,6 +48,8 @@ final class KioskApi {
 	private final Map<String, Signed> TOKENS = new ConcurrentHashMap<>();
 	private final Set<String> COUNTED = ConcurrentHashMap.newKeySet(); // studio|check-in id
 
+	private static final Set<String> SAVES = Set.of("/kiosk/api/pair", "/kiosk/api/checkin", "/kiosk/api/checkout"); // refused while the studio is read-only
+
 	private KioskApi () { }
 
 	interface Call { void handle ( Context ctx, JsonNode body, String kiosk ) throws Exception; }
@@ -104,12 +106,7 @@ final class KioskApi {
 		site.config().routes.post("/kiosk/api/me", inStudio(site, ( ctx, body, kiosk ) -> {
 			String student = fromToken(ctx, body, kiosk);
 			if ( student == null ) return;
-			String level = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo()[2];
-			List<Map<String, String>> schedule = new ArrayList<>();
-			for ( PdfSchedule.Slot s : PdfSchedule.slots(Map.of("date", LocalDate.now().format(StudentPages.DAY), "view", PdfSchedule.WEEK, "level", level, "show", PdfSchedule.CLASSES)) )
-				if ( !s.date().isBefore(LocalDate.now()) )
-					schedule.add(Map.of("day", s.date().format(java.time.format.DateTimeFormatter.ofPattern("EEE MM/dd", java.util.Locale.ENGLISH)),
-						   "time", StudentPages.time(s.start()) + " – " + StudentPages.time(s.end()), "name", s.name(), "note", s.note()));
+			List<Map<String, String>> schedule = week(student);
 			InboxRegistry inbox = EntityMapper.get(InboxRegistry.class);
 			List<Map<String, String>> messages = new ArrayList<>();
 			for ( String id : inbox.forStudent(student).stream().limit(20).toList() )
@@ -120,16 +117,34 @@ final class KioskApi {
 
 	}
 
+	/** The rest of this week's classes for the student's level (day, time, name, note: a one-day change). */
+	static List<Map<String, String>> week ( String student ) throws Exception {
+
+		String level = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo()[2];
+		List<Map<String, String>> schedule = new ArrayList<>();
+		for ( PdfSchedule.Slot s : PdfSchedule.slots(Map.of("date", LocalDate.now().format(StudentPages.DAY), "view", PdfSchedule.WEEK, "level", level, "show", PdfSchedule.CLASSES)) )
+			if ( !s.date().isBefore(LocalDate.now()) )
+				schedule.add(Map.of("day", s.date().format(java.time.format.DateTimeFormatter.ofPattern("EEE MM/dd", java.util.Locale.ENGLISH)),
+					   "time", StudentPages.time(s.start()) + " – " + StudentPages.time(s.end()), "name", s.name(), "note", s.note()));
+		return schedule;
+
+	}
+
 	/** Runs call inside the request's studio, with nobody signed in; paired is true when it needs a valid device key. */
 	private static io.javalin.http.Handler inStudio ( Web.Site site, Call call, boolean paired ) {
 
 		return ctx -> {
-			Studio studio = site.studios().find(StudioDirectory.keyFromHost(ctx.host(), site.baseDomain()));
+			String key = ServerMain.resolveKey(ctx, site.studios(), site.baseDomain());
+			Studio studio = site.studios().find(key);
 			if ( studio == null ) {
 				ServerMain.notFound(ctx);
 				return;
 			}
 			ctx.header("Cache-Control", "no-store");
+			if ( SAVES.contains(ctx.path()) && Accounts.standing(site.studios().database(), key, java.time.Instant.now()).readOnly() ) {
+				fail(ctx, HttpStatus.PAYMENT_REQUIRED, "Check-ins are paused: this studio's PointeHQ subscription needs attention. Please tell the front desk.");
+				return;
+			}
 			synchronized ( studio ) { studio.run(() -> SignedIn.run(null, () -> { // one request at a time per studio (ServerMain.inStudio)
 				JsonNode body = ctx.body().isBlank() ? JSON.createObjectNode() : JSON.readTree(ctx.body());
 				String kiosk = null;

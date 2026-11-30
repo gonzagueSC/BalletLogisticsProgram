@@ -7,12 +7,13 @@
     --paper: #FFFFFF;
     --wash: #F6F4F6;
     --danger: #B42318;
+    --warn-bg: #FFF4D6; --warn-ink: #5C4400;
     font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
     color: var(--ink);
     background: var(--wash);
 }
 @media (prefers-color-scheme: dark) {
-    :root { --ink: #ECEAF0; --soft: #B3AFBC; --line: #3A3844; --paper: #24222B; --wash: #1A1920; --danger: #FF8A80; }
+    :root { --ink: #ECEAF0; --soft: #B3AFBC; --line: #3A3844; --paper: #24222B; --wash: #1A1920; --danger: #FF8A80; --warn-bg: #3D3214; --warn-ink: #F5DFA0; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.45; }
@@ -53,7 +54,7 @@ form.inline { display: inline; margin: 0 .25rem 0 0; }
 .field label.check { font-weight: 400; }
 input, select { font: inherit; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--paper); color: var(--ink); width: 100%; max-width: 32rem; }
 .filters input, .filters select { width: auto; }
-input[type=checkbox] { width: auto; }
+input[type=checkbox], input[type=radio] { width: auto; }
 .req { color: var(--danger); }
 .error { color: var(--danger); margin: .25rem 0 0; }
 .login { max-width: 24rem; margin: 10vh auto; }
@@ -64,3 +65,19 @@ body.kiosk .form { margin: 0 auto; text-align: left; }
 body.kiosk button { font-size: 1.15rem; padding: .8rem 1.2rem; }
 body.kiosk .actions { justify-content: center; }
 body.kiosk ul { text-align: left; }
+.notice { margin: 0; padding: .6rem 1rem; background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid var(--line); }
+/* The public site at the bare domain. */
+.hero { padding: 2rem 0 1rem; max-width: 44rem; }
+.hero h1 { font-size: 2.2rem; }
+.lead { font-size: 1.15rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.prose { max-width: 44rem; }
+.prose h2 { margin-top: 1.25rem; }
+.button.primary { background: var(--accent); color: var(--paper); }
+fieldset.field { border: 0; padding: 0; }
+fieldset.field legend { font-weight: 600; margin-bottom: .25rem; }
+fieldset.field label.check { display: block; }
+/* Embeds shown inside a studio's own website. */
+body.embed { background: var(--paper); }
+body.embed main { padding: .5rem; }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

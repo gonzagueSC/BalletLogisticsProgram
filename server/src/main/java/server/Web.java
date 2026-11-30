@@ -31,8 +31,11 @@ public final class Web {
 
 	static final TemplateEngine PAGES = TemplateEngine.createPrecompiled(ContentType.Html); // escapes HTML by default
 
-	/** Around every page: the studio, who's signed in, the form token, and which section is open. */
-	public record Frame( String studioName, String adminName, String csrf, String section ) {
+	/**
+	 * Around every page: the studio, who's signed in (null: nobody, so no menu), the form token, the menu and which part
+	 * of it is open, where Sign out posts, and a warning to show on every page (null: none).
+	 */
+	public record Frame( String studioName, String who, String csrf, String section, String[][] sections, String signOut, String notice ) {
 
 		public static final String[][] SECTIONS = { { "Home", "/" }, { "Students", "/students" }, { "Schedules", "/schedules" }, { "Bookings", "/bookings" },
 			   { "Productions", "/productions" }, { "Auditions", "/auditions" }, { "Costumes", "/costumes" }, { "Print", "/print" }, { "Settings", "/settings" } };
@@ -44,16 +47,21 @@ public final class Web {
 
 	interface Page { void handle ( Context ctx ) throws Exception; }
 
-	/** Where the pages are registered (the router config), and how to find studios. */
-	record Site( JavalinConfig config, StudioDirectory studios, String baseDomain ) {
+	/** Where the pages are registered (the router config), how to find studios, whether it's HTTPS, and Stripe (null: not set up). */
+	record Site( JavalinConfig config, StudioDirectory studios, String baseDomain, boolean secure, Stripe stripe ) {
+
+		/** This request's own address, for links Stripe or an email sends people back to. */
+		String origin ( Context ctx ) { return (secure ? "https://" : "http://") + ctx.host(); }
 
 		/** An admin page: inside its studio, signed in (otherwise sent to sign in). */
-		void get ( String path, Page page ) {
+		void get ( String path, Page page ) { config.routes.get(path, adminPage(page)); }
 
-			config.routes.get(path, ServerMain.inStudio(studios, baseDomain, ctx -> {
+		io.javalin.http.Handler adminPage ( Page page ) {
+
+			return ServerMain.inStudio(studios, baseDomain, ctx -> {
 				if ( SignedIn.adminID() == null ) ctx.redirect("/login");
 				else page.handle(ctx);
-			}));
+			});
 
 		}
 
@@ -74,45 +82,61 @@ public final class Web {
 		void form ( String path, EntityField permission, Function<Context, FormDialogs.Spec> spec, Function<Context, String> back, Function<Context, String> after ) {
 
 			get(path, ctx -> {
-				if ( !allowed(ctx, permission) ) return;
-				FormDialogs.Spec form = spec.apply(ctx);
-				if ( form == null ) {
-					notFound(ctx);
-					return;
-				}
-				renderForm(ctx, form, back.apply(ctx), Map.of(), null, null);
+				if ( allowed(ctx, permission) ) showForm(ctx, spec.apply(ctx), back.apply(ctx));
 			});
 			post(path, ctx -> {
-				if ( !allowed(ctx, permission) ) return;
-				FormDialogs.Spec form = spec.apply(ctx);
-				if ( form == null ) {
-					notFound(ctx);
-					return;
-				}
-				Map<String, String> values = new HashMap<>();
-				List<FormDialogs.WebField> fields = FormDialogs.fields(form);
-				for ( int i = 0; i < fields.size(); i++ ) {
-					String sent = ctx.formParam("f" + i);
-					values.put(fields.get(i).label(), fields.get(i).toggle() ? String.valueOf("true".equals(sent)) : sent == null ? "" : sent.length() > 2000 ? sent.substring(0, 2000) : sent);
-				}
-				FormDialogs.Outcome outcome = FormDialogs.submit(form, values);
-				if ( outcome.saved() ) {
-					ServerMain.LOG.info("Saved \"" + FormDialogs.title(form) + "\": studio=" + ServerMain.studioKeyOf(ctx, baseDomain) + " admin=" + SignedIn.adminID());
-					ctx.redirect(after.apply(ctx));
-					return;
-				}
-				ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
-				renderForm(ctx, form, back.apply(ctx), outcome.fieldErrors(), outcome.error(), values);
+				if ( allowed(ctx, permission) ) submitForm(ctx, spec.apply(ctx), back.apply(ctx), after);
 			});
 
 		}
 
 	}
 
+	/** Shows a form (null: the thing it edits doesn't exist, so a 404). */
+	static void showForm ( Context ctx, FormDialogs.Spec form, String back ) {
+
+		if ( form == null ) notFound(ctx);
+		else renderForm(ctx, form, back, Map.of(), null, null);
+
+	}
+
+	/** Saves a posted form with its own rules and goes to after; shows it again with what to fix when refused. */
+	static void submitForm ( Context ctx, FormDialogs.Spec form, String back, Function<Context, String> after ) {
+
+		if ( form == null ) {
+			notFound(ctx);
+			return;
+		}
+		Map<String, String> values = new HashMap<>();
+		List<FormDialogs.WebField> fields = FormDialogs.fields(form);
+		for ( int i = 0; i < fields.size(); i++ ) {
+			String sent = ctx.formParam("f" + i);
+			values.put(fields.get(i).label(), fields.get(i).toggle() ? String.valueOf("true".equals(sent)) : sent == null ? "" : sent.length() > 2000 ? sent.substring(0, 2000) : sent);
+		}
+		FormDialogs.Outcome outcome = FormDialogs.submit(form, values);
+		if ( outcome.saved() ) {
+			ServerMain.LOG.info("Saved \"" + FormDialogs.title(form) + "\": studio=" + ServerMain.studioKey(ctx) + " admin=" + SignedIn.adminID());
+			ctx.redirect(after.apply(ctx));
+			return;
+		}
+		ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
+		renderForm(ctx, form, back, outcome.fieldErrors(), outcome.error(), values);
+
+	}
+
 	/** Registers every admin page. */
 	static void register ( Site site ) {
 
-		site.get("/", Web::home);
+		io.javalin.http.Handler home = site.adminPage(Web::home); // "/" is the public site on the bare domain, the admin home on a studio's
+		site.config().routes.get("/", ctx -> {
+			if ( PublicSite.isPublicHost(ctx, site.baseDomain()) ) PublicSite.home(site, ctx);
+			else home.handle(ctx);
+		});
+		PublicSite.register(site);
+		BillingPages.register(site);
+		CardPayments.register(site);
+		EmbedPages.register(site); // before StudentPages: /students/trials must not be taken for a student ID
+		ParentPages.register(site);
 		site.config().routes.get("/theme.css", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			ctx.contentType("text/css");
 			java.awt.Color accent = EntityMapper.get(ConfigEntity.class).studioAccent();
@@ -134,8 +158,10 @@ public final class Web {
 	private static void home ( Context ctx ) {
 
 		long pending = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).pendingCount();
+		long trials = EntityMapper.get(Entities.TopLevelEntities.TrialRequestsRegistry.class).newCount();
 		render(ctx, new View("Welcome, " + Session.adminName(), null)
-			   .add(View.Block.note("Students", "The directory, profiles, attendance and tuition.", List.of(View.Action.link("Student directory", "/students"), View.Action.link("Add a student", "/students/new"))))
+			   .add(View.Block.note("Students", trials == 0 ? "The directory, profiles, attendance and tuition." : trials + (trials == 1 ? " trial-class request is" : " trial-class requests are") + " waiting.",
+				   List.of(View.Action.link("Student directory", "/students"), View.Action.link("Add a student", "/students/new"), View.Action.link("Trial requests", "/students/trials"))))
 			   .add(View.Block.note("Schedules & Bookings", pending == 0 ? "Classes, rehearsals and one-day changes." : pending + (pending == 1 ? " booking request is" : " booking requests are") + " waiting.",
 				   List.of(View.Action.link("Schedules", "/schedules"), View.Action.link("Bookings", "/bookings"))))
 			   .add(View.Block.note("Productions", "Shows, casting, costumes and auditions.", List.of(View.Action.link("Productions", "/productions"), View.Action.link("Costumes", "/costumes"), View.Action.link("Auditions", "/auditions"))))
@@ -150,18 +176,22 @@ public final class Web {
 
 		String path = ctx.path(), section = "/";
 		for ( String[] s : Frame.SECTIONS ) if ( !s[1].equals("/") && (path.equals(s[1]) || path.startsWith(s[1] + "/")) ) section = s[1];
-		return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), Session.adminName(), ServerMain.csrf(ctx), section);
+		String who = SignedIn.adminID() == null ? null : Session.adminName();
+		return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), who, ServerMain.csrf(ctx), section, Frame.SECTIONS, "/logout", who == null ? null : ServerMain.notice(ctx));
 
 	}
 
 	static void render ( Context ctx, View view ) {
 
 		Map<String, Object> values = new HashMap<>();
-		values.put("frame", frame(ctx));
+		values.put("frame", ctx.attribute(FRAME) instanceof Frame f ? f : frame(ctx));
 		values.put("view", view);
 		html(ctx, "view.jte", values);
 
 	}
+
+	/** Where a page's frame comes from when it isn't an admin page (parents' pages set their own). */
+	static final String FRAME = "pointehq.frame";
 
 	private static void renderForm ( Context ctx, FormDialogs.Spec form, String back, Map<String, String> errors, String error, Map<String, String> sent ) {
 
@@ -174,7 +204,7 @@ public final class Web {
 				   f.options(), f.toggle(), f.password(), errors.get(f.label())));
 		}
 		Map<String, Object> values = new LinkedHashMap<>();
-		values.put("frame", frame(ctx));
+		values.put("frame", ctx.attribute(FRAME) instanceof Frame f ? f : frame(ctx));
 		values.put("title", FormDialogs.title(form));
 		values.put("back", back);
 		values.put("action", ctx.path() + (ctx.queryString() == null ? "" : "?" + ctx.queryString()));

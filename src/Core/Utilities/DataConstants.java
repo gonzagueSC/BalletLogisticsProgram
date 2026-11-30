@@ -155,6 +155,13 @@ public class DataConstants {
 	public static final EntityField CODE_EXPIRES = new EntityField("code_expires", true, String.class);
 	public static final EntityField LAST_SEEN = new EntityField("last_seen", true, String.class);
 	public static final EntityField PIN_HASH = new EntityField("pin_hash", true, String.class);
+	/** Which website embeds the studio turned on ("schedule", "trial", comma-separated; missing: none), and trial-class requests sent through one. */
+	public static final EntityField EMBEDS = new EntityField("embeds", true, String.class);
+	public static final EntityField TRIAL_STATUS = new EntityField("trial_status", true, String.class);
+	/** Parent accounts: their children (student IDs, comma-separated) and a one-time invitation (kept only as a hash). */
+	public static final EntityField CHILDREN = new EntityField("children", true, String.class);
+	public static final EntityField INVITE_HASH = new EntityField("invite_hash", true, String.class);
+	public static final EntityField INVITE_EXPIRES = new EntityField("invite_expires", true, String.class);
 	public static final String INBOX_AUDITION = "Audition Results";
 	public static final String INBOX_RANK = "Company Rank";
 

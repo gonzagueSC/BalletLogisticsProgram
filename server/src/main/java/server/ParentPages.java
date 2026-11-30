@@ -1,0 +1,383 @@
+package server;
+
+import Core.Databases.EntityMapper;
+import Core.Utilities.FieldWarning;
+import Core.Utilities.Passwords;
+import Entities.ObjectEntities.StudentEntity;
+import Entities.TopLevelEntities.ConfigEntity;
+import Entities.TopLevelEntities.InboxRegistry;
+import Entities.TopLevelEntities.ParentsRegistry;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Entities.TopLevelEntities.TuitionEntriesRegistry;
+import control.FormDialogs;
+import control.Session;
+import io.javalin.http.Context;
+import io.javalin.http.Handler;
+import io.javalin.http.HttpStatus;
+import jakarta.servlet.http.HttpSession;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static Core.Utilities.DataConstants.*;
+
+/**
+ * Parents: the studio invites a parent from a student's page (a one-time link it emails itself); the parent sets a name
+ * and password, then sees their own children only: this week's classes and changes, messages, balance and payments.
+ * They may change contact details and medical notes (each change logged with who and when) and pay by card.
+ * Every parent page checks the child is theirs; anything else is a plain 404, the same as a page that doesn't exist.
+ */
+final class ParentPages {
+
+	private ParentPages () { }
+
+	private static final String WRONG = "The email or password is incorrect.";
+	private static final String[][] SECTIONS = { { "My children", "/parent" } };
+
+	static ParentsRegistry parents () { return EntityMapper.get(ParentsRegistry.class); }
+
+	static void register ( Web.Site site ) {
+
+		LoginLimiter limiter = new LoginLimiter();
+		String unknown = Passwords.hash(ServerMain.randomToken()); // checked when the email has no account, so timing doesn't tell
+
+		// ---- the studio's side, from a student's page ----
+		site.get("/students/{id}/parents", ctx -> {
+			if ( !inviter(ctx) ) return;
+			String student = StudentPages.student(ctx);
+			if ( student == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			List<View.Row> rows = new ArrayList<>();
+			for ( String parent : parents().parentsOf(student) )
+				rows.add(new View.Row(List.of(View.Cell.of(parents().name(parent)), View.Cell.of(parents().getFieldValue(parent, EMAIL)),
+					   View.Cell.of(parents().isActive(parent) ? "Signed up" : "Invited")),
+					   List.of(View.Action.post("New sign-in link", "/students/" + student + "/parents/" + parent + "/link"),
+						   View.Action.danger("Remove", "/students/" + student + "/parents/" + parent + "/remove", "Remove this parent's access to this student?"))));
+			String email = StudentPages.blank(StudentPages.info(student)[3]);
+			Web.render(ctx, new View("Parents of " + students().getDisplay(student), "/students/" + student)
+				   .add(View.Block.table(null, new View.Table(List.of("Name", "Email", "Status"), rows, "No parents yet."), List.of()))
+				   .add(View.Block.form("Invite a parent", "Makes a one-time link (good for " + ParentsRegistry.INVITE_DAYS + " days) for you to email them. A parent with several children uses one account; invite them from each child's page.",
+					   new View.Inline("/students/" + student + "/parents/invite", List.of(new View.Filter("email", "Parent's email", email.contains("@") ? email : "", null)), "Make a link"))));
+		});
+		site.post("/students/{id}/parents/invite", ctx -> {
+			if ( !inviter(ctx) ) return;
+			String student = StudentPages.student(ctx);
+			if ( student == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			String token;
+			try {
+				token = parents().invite(ctx.formParam("email"), student);
+			} catch ( FieldWarning e ) {
+				ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
+				Web.render(ctx, new View("Invite a Parent", "/students/" + student + "/parents").add(View.Block.note(null, e.getMessage(), List.of())));
+				return;
+			}
+			ServerMain.LOG.info("Parent invited: studio=" + ServerMain.studioKey(ctx) + " student=" + student + " admin=" + Session.adminName());
+			showLink(site, ctx, student, ctx.formParam("email"), token);
+		});
+		site.post("/students/{id}/parents/{parent}/link", ctx -> {
+			if ( !inviter(ctx) ) return;
+			String student = StudentPages.student(ctx), parent = linkedParent(ctx, student);
+			if ( parent == null ) return;
+			String email = parents().getFieldValue(parent, EMAIL);
+			String token = parents().invite(email, student);
+			ServerMain.LOG.info("Parent sign-in link made: studio=" + ServerMain.studioKey(ctx) + " student=" + student + " parent=" + parent + " admin=" + Session.adminName());
+			showLink(site, ctx, student, email, token);
+		});
+		site.post("/students/{id}/parents/{parent}/remove", ctx -> {
+			if ( !inviter(ctx) ) return;
+			String student = StudentPages.student(ctx), parent = linkedParent(ctx, student);
+			if ( parent == null ) return;
+			parents().unlink(parent, student);
+			ServerMain.LOG.info("Parent removed: studio=" + ServerMain.studioKey(ctx) + " student=" + student + " parent=" + parent + " admin=" + Session.adminName());
+			ctx.redirect("/students/" + student + "/parents");
+		});
+
+		// ---- signing in, and following an invitation ----
+		site.config().routes.get("/parent/login", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> login(ctx, null)));
+		site.config().routes.post("/parent/login", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
+			if ( !ServerMain.csrfMatches(ctx) ) return;
+			String email = ctx.formParam("email"), password = ctx.formParam("password");
+			if ( email == null || password == null || email.isBlank() || email.length() > 200 || password.length() > 200 ) {
+				ctx.status(HttpStatus.BAD_REQUEST);
+				login(ctx, WRONG);
+				return;
+			}
+			String account = ServerMain.studioKey(ctx) + "|parent|" + email.strip().toLowerCase(), address = ServerMain.studioKey(ctx) + "@" + ctx.ip();
+			long wait = limiter.waitSeconds(account, address);
+			if ( wait > 0 ) {
+				ctx.status(HttpStatus.TOO_MANY_REQUESTS);
+				login(ctx, "Too many wrong attempts. Try again in " + (wait + 1) + " seconds.");
+				return;
+			}
+			String found = parents().find(email);
+			if ( found == null || !parents().isActive(found) ) Passwords.verify(password, unknown); // the same work as a real check, so timing doesn't tell
+			String parent = parents().signIn(email, password);
+			if ( parent == null ) {
+				limiter.failed(account, address);
+				ServerMain.LOG.warning("Parent sign-in refused: studio=" + ServerMain.studioKey(ctx) + " ip=" + ctx.ip());
+				ctx.status(HttpStatus.UNAUTHORIZED);
+				login(ctx, WRONG);
+				return;
+			}
+			limiter.succeeded(account);
+			signIn(ctx, parent);
+			ctx.redirect("/parent");
+		}));
+		site.config().routes.post("/parent/logout", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
+			if ( !ServerMain.csrfMatches(ctx) ) return;
+			HttpSession session = ctx.req().getSession(false);
+			if ( session != null ) session.invalidate();
+			ctx.redirect("/parent/login");
+		}));
+		Handler invite = ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
+			String parent = parents().byInvite(ctx.pathParam("token"));
+			if ( parent == null ) {
+				ctx.status(HttpStatus.NOT_FOUND);
+				Web.render(ctx, outside(ctx, new View("This link has expired", null).add(View.Block.note(null,
+					   "Sign-in links work once, for " + ParentsRegistry.INVITE_DAYS + " days. Ask the studio for a new one.", List.of(View.Action.link("Sign in", "/parent/login"))))));
+				return;
+			}
+			ctx.attribute(Web.FRAME, frame(ctx, null));
+			FormDialogs.Spec form = FormDialogs.form("Welcome to " + EntityMapper.get(ConfigEntity.class).studioName())
+				   .field("Your name").value("Your name", parents().getFieldValue(parent, NAME))
+				   .field("Password", "At least 10 characters")
+				   .save(v -> parents().accept(parent, v.get("Your name"), v.get("Password")));
+			if ( "GET".equals(ctx.req().getMethod()) ) Web.showForm(ctx, form, null);
+			else if ( ServerMain.csrfMatches(ctx) ) Web.submitForm(ctx, form, null, c -> {
+				signIn(c, parent);
+				return "/parent";
+			});
+		});
+		site.config().routes.get("/parent/invite/{token}", invite);
+		site.config().routes.post("/parent/invite/{token}", invite);
+
+		// ---- the parent's own pages ----
+		site.config().routes.get("/parent", parentPage(site, false, ctx -> {
+			View view = new View("My children", null);
+			List<View.Row> rows = new ArrayList<>();
+			for ( String child : children(ctx) ) {
+				String[] info = StudentPages.info(child);
+				rows.add(new View.Row(List.of(View.Cell.link(info[0] + " " + info[1], "/parent/children/" + child), View.Cell.of(StudentPages.blank(info[2]))), List.of()));
+			}
+			Web.render(ctx, view.add(View.Block.table(null, new View.Table(List.of("Name", "Level"), rows, "No children are linked to this account yet. Ask the studio."), List.of())));
+		}));
+		site.config().routes.get("/parent/children/{id}", parentPage(site, false, ctx -> child(site, ctx)));
+		childForm(site, "/parent/children/{id}/contact", ( ctx, id, info ) -> FormDialogs.form("Contact details for " + info[0])
+			   .optional("Email", null).value("Email", StudentPages.blank(info[3]))
+			   .optional("Phone", null).value("Phone", StudentPages.blank(info[4]))
+			   .optional("Address", null).value("Address", StudentPages.blank(info[9]))
+			   .save(v -> change(ctx, id, Map.of(3, check("Email", v.get("Email")), 4, check("Phone", v.get("Phone")), 9, v.get("Address")), "Contact details changed")));
+		childForm(site, "/parent/children/{id}/medical", ( ctx, id, info ) -> FormDialogs.form("Medical notes for " + info[0])
+			   .optional("Medical notes", "Allergies, injuries, anything the teachers should know").value("Medical notes", StudentPages.blank(info[5]))
+			   .save(v -> change(ctx, id, Map.of(5, v.get("Medical notes")), "Medical notes changed")));
+		site.config().routes.post("/parent/children/{id}/pay", parentPage(site, true, ctx -> {
+			if ( !ownChild(ctx) ) return;
+			String id = ctx.pathParam("id");
+			double owed = -EntityMapper.get(TuitionEntriesRegistry.class).balance(id);
+			if ( owed < 0.5 || !CardPayments.available(site, ctx) ) { // Stripe's smallest card charge is $0.50
+				ctx.redirect(back(ctx));
+				return;
+			}
+			CardPayments.pay(site, ctx, id, owed, back(ctx));
+		}));
+
+	}
+
+	/** Parents see tuition, and a new link replaces a parent's password, so inviting takes both Students and Finances. */
+	private static boolean inviter ( Context ctx ) { return Web.allowed(ctx, PERM_STUDENTS) && Web.allowed(ctx, PERM_FINANCES); }
+
+	private static StudentsRegistryEntity students () { return EntityMapper.get(StudentsRegistryEntity.class); }
+
+	interface ChildForm { FormDialogs.Spec of ( Context ctx, String id, String[] info ); }
+
+	/** A form about one of the signed-in parent's children; back to the child's page after saving. */
+	private static void childForm ( Web.Site site, String path, ChildForm form ) {
+
+		site.config().routes.get(path, parentPage(site, false, ctx -> {
+			if ( ownChild(ctx) ) Web.showForm(ctx, form.of(ctx, ctx.pathParam("id"), StudentPages.info(ctx.pathParam("id"))), back(ctx));
+		}));
+		site.config().routes.post(path, parentPage(site, true, ctx -> {
+			if ( ownChild(ctx) ) Web.submitForm(ctx, form.of(ctx, ctx.pathParam("id"), StudentPages.info(ctx.pathParam("id"))), back(ctx), ParentPages::back);
+		}));
+
+	}
+
+	/** The parent signed in at this studio (active, and the session belongs here), or null. */
+	private static String signedIn ( Context ctx ) {
+
+		if ( !ServerMain.studioKey(ctx).equals(ServerMain.sessionValue(ctx, ServerMain.STUDIO, null)) ) return null;
+		String parent = ServerMain.sessionValue(ctx, ServerMain.PARENT, null);
+		return parent != null && parents().getOrderedIDs().contains(parent) && parents().isActive(parent) ? parent : null;
+
+	}
+
+	private static void signIn ( Context ctx, String parent ) {
+
+		ctx.req().changeSessionId(); // a session ID planted before sign-in is worthless after it
+		HttpSession session = ctx.req().getSession();
+		session.removeAttribute(ServerMain.ADMIN); // one person per session
+		session.setAttribute(ServerMain.STUDIO, ServerMain.studioKey(ctx));
+		session.setAttribute(ServerMain.PARENT, parent);
+		session.setAttribute(ServerMain.CSRF, ServerMain.randomToken());
+		ServerMain.LOG.info("Parent signed in: studio=" + ServerMain.studioKey(ctx) + " parent=" + parent);
+
+	}
+
+	/** A parent page: inside its studio, with a signed-in parent (pages send others to sign in; actions refuse them and need the form token). */
+	private static Handler parentPage ( Web.Site site, boolean post, Web.Page page ) {
+
+		return ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
+			String parent = signedIn(ctx);
+			if ( parent == null ) {
+				if ( post ) ctx.status(HttpStatus.FORBIDDEN).result("Sign in first.");
+				else ctx.redirect("/parent/login");
+				return;
+			}
+			if ( post && !ServerMain.csrfMatches(ctx) ) return;
+			ctx.attribute(Web.FRAME, frame(ctx, parent));
+			page.handle(ctx);
+		});
+
+	}
+
+	private static Web.Frame frame ( Context ctx, String parent ) {
+
+		return new Web.Frame(EntityMapper.get(ConfigEntity.class).studioName(), parent == null ? null : parents().name(parent), ServerMain.csrf(ctx), "/parent", SECTIONS, "/parent/logout", null);
+
+	}
+
+	private static View outside ( Context ctx, View view ) {
+
+		ctx.attribute(Web.FRAME, frame(ctx, null));
+		return view;
+
+	}
+
+	/** The signed-in parent's children that are still students here. */
+	private static List<String> children ( Context ctx ) {
+
+		List<String> students = students().getOrderedIDs();
+		return parents().children(signedIn(ctx)).stream().filter(students::contains).toList();
+
+	}
+
+	/** True when {id} is one of the signed-in parent's children; otherwise answers 404. */
+	private static boolean ownChild ( Context ctx ) {
+
+		String id = Web.id(ctx.pathParam("id"));
+		if ( id != null && children(ctx).contains(id) ) return true;
+		Web.notFound(ctx);
+		return false;
+
+	}
+
+	private static String back ( Context ctx ) { return "/parent/children/" + ctx.pathParam("id"); }
+
+	private static void child ( Web.Site site, Context ctx ) throws Exception {
+
+		if ( !ownChild(ctx) ) return;
+		String id = ctx.pathParam("id");
+		String[] info = StudentPages.info(id);
+		View view = new View(info[0] + " " + info[1], "/parent");
+		view.add(View.Block.facts(null, List.of(new View.Fact("Level", StudentPages.blank(info[2])), new View.Fact("Email", StudentPages.blank(info[3])),
+			   new View.Fact("Phone", StudentPages.blank(info[4])), new View.Fact("Address", StudentPages.blank(info[9])),
+			   new View.Fact("Medical notes", StudentPages.blank(info[5]).isEmpty() ? "None noted" : StudentPages.blank(info[5]))),
+			   List.of(View.Action.link("Edit contact details", back(ctx) + "/contact"), View.Action.link("Edit medical notes", back(ctx) + "/medical"))));
+
+		List<View.Row> week = new ArrayList<>();
+		for ( Map<String, String> s : KioskApi.week(id) )
+			week.add(new View.Row(List.of(View.Cell.of(s.get("day")), View.Cell.of(s.get("time")), View.Cell.of(s.get("name") + (s.get("note").isEmpty() ? "" : " (" + s.get("note") + ")"))), List.of()));
+		view.add(View.Block.table("This week", new View.Table(List.of("Day", "Time", "Class"), week, "No more classes this week."), List.of()));
+
+		InboxRegistry inbox = EntityMapper.get(InboxRegistry.class);
+		List<View.Row> messages = new ArrayList<>();
+		for ( String m : inbox.forStudent(id).stream().limit(20).toList() )
+			messages.add(new View.Row(List.of(View.Cell.of(String.valueOf((Object) inbox.getFieldValue(m, DATE))), View.Cell.of(inbox.getFieldValue(m, INBOX_KIND)),
+				   View.Cell.of(inbox.getFieldValue(m, MESSAGE))), List.of()));
+		view.add(View.Block.table("Messages from the studio", new View.Table(List.of("Date", "About", "Message"), messages, "No messages."), List.of()));
+
+		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
+		double balance = entries.balance(id);
+		List<View.Row> rows = new ArrayList<>();
+		for ( String e : entries.forStudent(id) ) {
+			double amount = entries.amount(e);
+			rows.add(new View.Row(List.of(View.Cell.of(entries.date(e).format(StudentPages.DAY)), View.Cell.of(entries.kind(e)),
+				   View.Cell.of((amount > 0 ? "+" : "−") + Web.money(Math.abs(amount)))), List.of()));
+		}
+		Collections.reverse(rows);
+		List<View.Action> pay = balance <= -0.5 && CardPayments.available(site, ctx) ? List.of(View.Action.post("Pay " + Web.money(-balance) + " by card", back(ctx) + "/pay")) : List.of();
+		view.add(View.Block.table("Tuition: " + TuitionEntriesRegistry.balanceText(balance), new View.Table(List.of("Date", "Item", "Amount"), rows.stream().limit(15).toList(), "No tuition entries yet."), pay));
+		Web.render(ctx, view);
+
+	}
+
+	/** Saves the changed student fields (indexes into the student's info) and logs that this parent changed them. */
+	private static void change ( Context ctx, String id, Map<Integer, String> fields, String what ) throws Exception {
+
+		StudentEntity student = students().getStudent(id);
+		String[] info = student.getInfo();
+		fields.forEach(( i, value ) -> info[i] = value == null ? "" : value.strip());
+		student.saveInfo(info);
+		student.logDecision(StudentEntity.PROFILEDATA, "parent " + parents().name(signedIn(ctx)), what, null);
+		ServerMain.LOG.info(what + " by a parent: studio=" + ServerMain.studioKey(ctx) + " student=" + id + " parent=" + signedIn(ctx));
+
+	}
+
+	/** The value when blank or valid for its field (the desktop's own email and phone rules); a field error otherwise. */
+	private static String check ( String label, String value ) throws FieldWarning {
+
+		if ( value == null || value.isBlank() ) return "";
+		try {
+			if ( label.equals("Email") ) Core.Utilities.InputValidator.isValidEmail(value.strip());
+			else Core.Utilities.InputValidator.isValidPhoneNumber(value.strip());
+		} catch ( Exception e ) {
+			throw new FieldWarning(label, "Enter a valid " + label.toLowerCase() + ", or leave it empty.");
+		}
+		return value.strip();
+
+	}
+
+	/** The parent at {parent} if they're linked to this student; otherwise answers 404. */
+	private static String linkedParent ( Context ctx, String student ) {
+
+		String parent = Web.id(ctx.pathParam("parent"));
+		if ( student != null && parent != null && parents().parentsOf(student).contains(parent) ) return parent;
+		Web.notFound(ctx);
+		return null;
+
+	}
+
+	private static void showLink ( Web.Site site, Context ctx, String student, String email, String token ) {
+
+		String link = site.origin(ctx) + "/parent/invite/" + token, studio = EntityMapper.get(ConfigEntity.class).studioName();
+		String mail = "mailto:" + URLEncoder.encode(email.strip(), StandardCharsets.UTF_8).replace("%40", "@") + "?subject=" + enc("Your " + studio + " parent account")
+			   + "&body=" + enc("Hello,\n\nFollow this link to set up your " + studio + " parent account. It works once, within " + ParentsRegistry.INVITE_DAYS + " days:\n\n" + link + "\n");
+		Web.render(ctx, new View("Parent Sign-in Link", "/students/" + student + "/parents").add(View.Block.facts(null, List.of(new View.Fact("For", email.strip()), new View.Fact("Link", link)),
+			   List.of(View.Action.link("Email it", mail), View.Action.link("Done", "/students/" + student + "/parents")))).add(View.Block.note(null,
+			   "Copy the link now: it's shown only once. Following it, the parent sets their name and a password (a new link also replaces a forgotten password).", List.of())));
+
+	}
+
+	private static String enc ( String s ) { return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20"); }
+
+	private static void login ( Context ctx, String error ) {
+
+		Map<String, Object> values = new java.util.HashMap<>();
+		values.put("studioName", EntityMapper.get(ConfigEntity.class).studioName());
+		values.put("csrf", ServerMain.csrf(ctx));
+		values.put("error", error);
+		values.put("parent", true);
+		Web.html(ctx, "login.jte", values);
+
+	}
+
+}

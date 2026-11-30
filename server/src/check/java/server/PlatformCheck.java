@@ -1,0 +1,436 @@
+package server;
+
+import Core.Databases.EntityMapper;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
+import Entities.TopLevelEntities.TrialRequestsRegistry;
+import Entities.TopLevelEntities.TuitionEntriesRegistry;
+import io.javalin.Javalin;
+
+import javax.sql.DataSource;
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static Core.Utilities.DataConstants.*;
+import static server.ServerSecurityCheck.*;
+
+/**
+ * Phase 6 checks, run inside the server security check: parent accounts (each parent reaches only their own children),
+ * website embeds, the public site, and with a database: sign-up, Stripe webhooks (signed, safe to receive twice, never
+ * undone by an older event), read-only after the grace period, card payments into the right studio only, and studios'
+ * own addresses. Stripe itself is a stand-in server that records what PointeHQ asked of it.
+ */
+final class PlatformCheck {
+
+	private PlatformCheck () { }
+
+	static Path sample;
+	private static final String PLATFORM = "whsec_platform_check", CONNECT = "whsec_connect_check";
+
+	/** What the server asked Stripe for: the API path, its form parameters, and the studio's account (Connect) if any. */
+	record Call( String path, Map<String, String> params, String account ) { }
+
+	private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
+
+	/** What the stand-in Stripe answers: each subscription's status, whether a studio's account can take charges, whether a Checkout can still be closed. */
+	private static final Map<String, String> SUBSCRIPTIONS = new java.util.concurrent.ConcurrentHashMap<>();
+	private static volatile boolean chargesEnabled = false, expires = true;
+	private static final java.util.concurrent.atomic.AtomicInteger SESSIONS = new java.util.concurrent.atomic.AtomicInteger();
+
+	static Javalin fakeStripe () {
+
+		return Javalin.create(config -> {
+			io.javalin.http.Handler record = ctx -> {
+				Map<String, String> params = new LinkedHashMap<>();
+				ctx.formParamMap().forEach(( k, v ) -> params.put(k, v.getFirst()));
+				CALLS.add(new Call(ctx.path(), params, ctx.header("Stripe-Account")));
+			};
+			config.routes.post("/v1/checkout/sessions", ctx -> {
+				record.handle(ctx);
+				int n = SESSIONS.incrementAndGet();
+				ctx.contentType("application/json").result("{\"id\":\"cs_check_" + n + "\",\"url\":\"https://checkout.stripe.test/pay/" + n + "\"}");
+			});
+			config.routes.post("/v1/checkout/sessions/{id}/expire", ctx -> {
+				record.handle(ctx);
+				ctx.status(expires ? 200 : 400).contentType("application/json").result(expires ? "{\"status\":\"expired\"}" : "{\"error\":{\"type\":\"invalid_request_error\"}}");
+			});
+			config.routes.post("/v1/billing_portal/sessions", ctx -> {
+				record.handle(ctx);
+				ctx.contentType("application/json").result("{\"url\":\"https://billing.stripe.test/portal\"}");
+			});
+			config.routes.post("/v1/accounts", ctx -> {
+				record.handle(ctx);
+				ctx.contentType("application/json").result("{\"id\":\"acct_check\"}");
+			});
+			config.routes.post("/v1/account_links", ctx -> {
+				record.handle(ctx);
+				ctx.contentType("application/json").result("{\"url\":\"https://connect.stripe.test/onboard\"}");
+			});
+			config.routes.get("/v1/subscriptions/{id}", ctx -> ctx.contentType("application/json")
+				   .result("{\"id\":\"" + ctx.pathParam("id") + "\",\"status\":\"" + SUBSCRIPTIONS.getOrDefault(ctx.pathParam("id"), "active") + "\"}"));
+			config.routes.get("/v1/accounts/{id}", ctx -> ctx.contentType("application/json").result("{\"charges_enabled\":" + chargesEnabled + "}"));
+		}).start(0);
+
+	}
+
+	static Stripe stripe ( int port ) { return new Stripe("sk_test_check", "price_check", List.of(PLATFORM, CONNECT), URI.create("http://127.0.0.1:" + port + "/")); }
+
+	static void run ( StudioDirectory studios ) throws Exception {
+
+		parents(studios);
+		embeds(studios);
+		publicSite(studios.database() != null);
+		if ( studios.database() != null ) withDatabase(studios, studios.database());
+
+	}
+
+	/** Invited parents see their own children only, edit what they may (logged), and nothing else. */
+	private static void parents ( StudioDirectory studios ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie();
+		String parent = invite("alpha", admin, "STUDENT-0001", "Pat@Example.com", "Pat Lopez", "a-long-password");
+		check(parent != null && get("alpha", "/parent", parent).body().contains("Ana Lopez"), "an invited parent signs up from the link and sees their child");
+		check(get("alpha", "/parent/children/STUDENT-0001", parent).status() == 200 && get("alpha", "/parent/children/STUDENT-0001", parent).body().contains("This week"),
+			   "a parent sees their child's week, messages and tuition");
+		check(get("alpha", "/parent/children/STUDENT-0002", parent).status() == 404 && get("alpha", "/parent/children/STUDENT-0002/medical", parent).status() == 404
+			   && get("alpha", "/parent/children/NOPE", parent).status() == 404, "a parent gets a 404 for any other student");
+		check(get("alpha", "/", parent).status() == 302 && get("alpha", "/students/STUDENT-0002", parent).status() == 302 && get("alpha", "/settings", parent).status() == 302,
+			   "a parent's session opens no admin page");
+		check(get("beta", "/parent", parent).status() == 302, "a parent's session means nothing at another studio");
+
+		Reply medical = submit("alpha", "/parent/children/STUDENT-0001/medical", parent, Map.of("Medical notes", "Peanut allergy"));
+		String[] after = studios.find("alpha").run(() -> {
+			var ana = EntityMapper.get(StudentsRegistryEntity.class).getStudent("STUDENT-0001");
+			return new String[]{ ana.getInfo()[5], String.valueOf((Object) ana.getFieldValue(AUDIT_LOG)) };
+		});
+		check(medical.status() == 302 && after[0].equals("Peanut allergy") && after[1].contains("Medical notes changed — by parent Pat Lopez"),
+			   "a parent's medical note is saved and logged with who changed it");
+		check(submit("alpha", "/parent/children/STUDENT-0001/contact", parent, Map.of("Email", "not an email")).status() == 422, "a parent's contact details use the desktop's checks");
+		check(post("alpha", "/parent/children/STUDENT-0001/medical", parent, "f0=Sneaky").status() == 403, "a parent's change without the form token is refused");
+
+		Reply login = get("alpha", "/parent/login", null);
+		String form = "csrf=" + enc(token(login.body())) + "&email=" + enc("pat@example.com") + "&password=";
+		Reply wrong = post("alpha", "/parent/login", login.cookie(), form + "nope"), unknown = post("alpha", "/parent/login", login.cookie(),
+			   "csrf=" + enc(token(login.body())) + "&email=nobody%40example.com&password=nope");
+		check(wrong.status() == 401 && unknown.status() == 401 && wrong.body().contains("The email or password is incorrect.") && unknown.body().contains("The email or password is incorrect."),
+			   "a wrong parent password and an unknown email get the same answer");
+		Reply right = post("alpha", "/parent/login", login.cookie(), form + "a-long-password");
+		check(right.status() == 302 && !right.cookie().equals(login.cookie()), "a parent signs in with email and password, with a new session ID");
+
+		String teacher = studios.find("alpha").run(() -> { // Students but not Finances: parents see tuition, so no invitations
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			String role = roles.createRole("Teacher");
+			roles.editRole(role, "Teacher", Map.of(PERM_STUDENTS, true), false);
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			admins.update(admins.createAdmin("teacher", "pw5"), role, true, "", "");
+			return null;
+		}) == null ? signIn("alpha", "teacher", "pw5").cookie() : null;
+		check(get("alpha", "/students/STUDENT-0001", teacher).status() == 200 && get("alpha", "/students/STUDENT-0001/parents", teacher).status() == 403,
+			   "a role with Students but not Finances can't invite parents");
+
+		Reply list = get("alpha", "/students/STUDENT-0001/parents", admin);
+		Matcher id = Pattern.compile("/students/STUDENT-0001/parents/(PARENT-\\d+)/remove").matcher(list.body());
+		check(id.find() && post("alpha", "/students/STUDENT-0001/parents/" + id.group(1) + "/remove", admin, "csrf=" + enc(token(list.body()))).status() == 302
+			   && get("alpha", "/parent/children/STUDENT-0001", right.cookie()).status() == 404, "once the studio removes a parent, the child's page is a 404 for them");
+
+	}
+
+	/** Invites email as a parent of student, follows the link and signs up; returns the parent's session (null if any step failed). */
+	private static String invite ( String studio, String admin, String student, String email, String name, String password ) throws Exception {
+
+		Reply page = get(studio, "/students/" + student + "/parents", admin);
+		Reply made = post(studio, "/students/" + student + "/parents/invite", admin, "csrf=" + enc(token(page.body())) + "&email=" + enc(email));
+		Matcher link = Pattern.compile("/parent/invite/([A-Za-z0-9_-]{20,})").matcher(made.body());
+		if ( !link.find() ) return null;
+		String path = "/parent/invite/" + link.group(1), session = get(studio, path, null).cookie();
+		check(submit(studio, path, session, Map.of("Your name", name, "Password", "short")).status() == 422, "a parent's password must have at least 10 characters");
+		Reply accepted = submit(studio, path, session, Map.of("Your name", name, "Password", password));
+		check(get(studio, path, null).status() == 404, "a parent's sign-up link works once");
+		return accepted.status() == 302 ? accepted.cookie() : null;
+
+	}
+
+	/** Embeds answer only when turned on, may be framed by any site, set no cookie, and keep bots' requests out. */
+	private static void embeds ( StudioDirectory studios ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie();
+		check(get("alpha", "/embed/schedule", null).status() == 404 && get("alpha", "/embed/trial", null).status() == 404, "embeds are off until the studio turns them on");
+		String token = token(get("alpha", "/settings/embeds", admin).body());
+		post("alpha", "/settings/embeds/schedule", admin, "csrf=" + enc(token));
+		post("alpha", "/settings/embeds/trial", admin, "csrf=" + enc(token));
+		Reply schedule = get("alpha", "/embed/schedule", null);
+		check(schedule.status() == 200 && schedule.headers().firstValue("Content-Security-Policy").orElse("").contains("frame-ancestors *")
+			   && schedule.headers().firstValue("X-Frame-Options").isEmpty() && schedule.headers().firstValue("Set-Cookie").isEmpty(),
+			   "the schedule embed may be framed by any website and sets no cookie");
+		check(get("alpha", "/settings/embeds", admin).body().contains("&lt;iframe src="), "the settings page gives the code to paste");
+
+		String request = "name=Rosa+Diaz&email=rosa%40example.com&phone=&student=Lia%2C+6&message=";
+		check(post("alpha", "/embed/trial", null, request.replace("rosa%40", "rosa")).status() == 422, "a trial request needs a valid email");
+		check(post("alpha", "/embed/trial", null, request).body().contains("Thank you"), "a family can ask for a trial class");
+		check(post("alpha", "/embed/trial", null, request + "&website=spam").body().contains("Thank you"), "a bot filling the hidden field is thanked");
+		long saved = studios.find("alpha").run(() -> (long) EntityMapper.get(TrialRequestsRegistry.class).getOrderedIDs().size());
+		check(saved == 1 && get("alpha", "/students/trials", admin).body().contains("Rosa Diaz"), "the request reaches the studio's list, and the bot's doesn't");
+		String desk = signIn("alpha", "desk", "pw3").cookie();
+		check(get("alpha", "/settings/embeds", desk).status() == 403 && get("alpha", "/students/trials", desk).status() == 403, "a role without permission can't see embeds or trial requests");
+
+	}
+
+	private static void publicSite ( boolean open ) throws Exception {
+
+		check(sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body().contains("Run your dance studio"), "the bare domain shows the public site");
+		check(sendTo("localhost", "/pricing", null, HttpRequest.newBuilder().GET()).status() == 200 && get("alpha", "/pricing", null).status() == 404,
+			   "public pages answer only on the bare domain");
+		check(sendTo("localhost", "/students", null, HttpRequest.newBuilder().GET()).status() == 404, "the bare domain has no admin pages");
+		check(get("alpha", "/login", null).headers().firstValue("Content-Security-Policy").orElse("").contains("form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://connect.stripe.com"),
+			   "forms may be redirected to Stripe's own pages, and nowhere else");
+		Path unzipped = Files.createTempDirectory("pointehq-unzip");
+		ByteArrayOutputStream big = new ByteArrayOutputStream();
+		try ( ZipOutputStream zip = new ZipOutputStream(big) ) {
+			zip.putNextEntry(new ZipEntry("Data/huge"));
+			zip.write(new byte[11 << 20]);
+			zip.closeEntry();
+		}
+		try {
+			PublicSite.unzip(new java.io.ByteArrayInputStream(big.toByteArray()), unzipped);
+			check(false, "a zip with one huge file is refused");
+		} catch ( IllegalArgumentException e ) {
+			check(true, "a zip with one huge file is refused (" + big.size() / 1024 + " KB packed)");
+		}
+		if ( !open ) check(sendTo("localhost", "/signup", null, HttpRequest.newBuilder().GET()).body().contains("Sign-ups aren't open yet."), "without a database, sign-ups are closed");
+
+	}
+
+	private static void withDatabase ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		// sign-up, starting fresh: not served until Stripe's signed event says paid
+		Reply made = signup(null, Map.of("name", "Gamma Dance", "subdomain", "gamma", "email", "owner@gamma.test", "start", "fresh", "username", "owner", "password", "a-long-password"), null);
+		long gamma = studioID(database, "gamma");
+		Call checkout = last("/v1/checkout/sessions");
+		check(made.status() == 303 && made.headers().firstValue("Location").orElse("").startsWith("https://checkout.stripe.test/")
+			   && checkout.params().get("client_reference_id").equals(String.valueOf(gamma)) && checkout.params().get("subscription_data[metadata][studio]").equals(String.valueOf(gamma))
+			   && checkout.params().get("success_url").endsWith("/welcome?studio=gamma"), "a sign-up goes to Stripe Checkout for the monthly plan");
+		check(get("gamma", "/login", null).status() == 404 && welcome("gamma").contains("Setting up"), "an unpaid sign-up isn't served");
+		String paid = completed(gamma, "paid", "cus_gamma", "sub_gamma");
+		check(webhook(paid, "whsec_wrong", Instant.now()).status() == 400, "a webhook with a wrong signature is refused");
+		check(webhook(paid, PLATFORM, Instant.now().minusSeconds(600)).status() == 400, "an old signed webhook (a replay) is refused");
+		check(get("gamma", "/login", null).status() == 404, "refused webhooks change nothing");
+		check(webhook(paid, PLATFORM, Instant.now()).status() == 200 && webhook(paid, PLATFORM, Instant.now()).status() == 200, "a signed webhook is accepted, twice");
+		Reply owner = signIn("gamma", "owner", "a-long-password");
+		check(owner.status() == 302 && get("gamma", "/", owner.cookie()).body().contains("Welcome, owner") && welcome("gamma").contains("Your studio is ready"),
+			   "once paid, the new studio is served and its first admin signs in");
+		check(webhook(completed(987654, "paid", "cus_x", "sub_x"), PLATFORM, Instant.now()).status() == 500, "a paid Checkout for a studio that isn't there is refused, so Stripe retries");
+
+		long lambda = Importer.newStudio(database, "lambda", "");
+		Accounts.update(database, "update studios set status = 'pending' where id = ?", lambda);
+		webhook(completed(lambda, "unpaid", "cus_l", "sub_l"), PLATFORM, Instant.now());
+		boolean waited = "pending".equals(Accounts.account(database, "lambda").status());
+		webhook(event("checkout.session.async_payment_succeeded", Instant.now().getEpochSecond(), null, "{\"mode\":\"subscription\",\"payment_status\":\"paid\",\"client_reference_id\":\""
+			   + lambda + "\",\"customer\":\"cus_l\",\"subscription\":\"sub_l\"}"), PLATFORM, Instant.now());
+		check(waited && "active".equals(Accounts.account(database, "lambda").status()), "a bank debit still clearing doesn't open the studio until it's paid");
+
+		check(signup(null, Map.of("name", "X", "subdomain", "www", "email", "a@b.test", "start", "fresh", "username", "x", "password", "a-long-password"), null).status() == 422
+			   && signup(null, Map.of("name", "X", "subdomain", "alpha", "email", "a@b.test", "start", "fresh", "username", "x", "password", "a-long-password"), null).body().contains("is taken")
+			   && signup(null, Map.of("name", "X", "subdomain", "newone", "email", "a@b.test", "start", "fresh", "username", "x", "password", "short"), null).status() == 422,
+			   "sign-up refuses reserved and taken addresses and short passwords");
+
+		// sign-up with the desktop's data
+		Reply imported = signup(null, Map.of("name", "Delta Ballet", "subdomain", "delta", "email", "owner@delta.test", "start", "import"), zip(sample, false));
+		webhook(completed(studioID(database, "delta"), "paid", "cus_delta", "sub_delta"), PLATFORM, Instant.now());
+		check(imported.status() == 303 && signIn("delta", "director", "pw").status() == 302, "a sign-up can bring its desktop data (a .zip) and sign in with its desktop passwords");
+		Reply evil = signup(null, Map.of("name", "E", "subdomain", "epsilon", "email", "e@e.test", "start", "import"), zip(sample, true));
+		check(evil.status() == 422 && studioID(database, "epsilon") == 0, "a zip with a path leaving its folder is refused and leaves nothing");
+
+		// trying again from the same browser closes the first Checkout first; if it can't be closed (paid), the first try stays
+		String browser = sendTo("localhost", "/signup", null, HttpRequest.newBuilder().GET()).cookie();
+		Map<String, String> kappa = Map.of("name", "Kappa", "subdomain", "kappa", "email", "k@k.test", "start", "fresh", "username", "k", "password", "a-long-password");
+		signup(browser, kappa, null);
+		long first = studioID(database, "kappa");
+		expires = false;
+		Reply kept = signup(browser, kappa, null);
+		long afterKept = studioID(database, "kappa");
+		expires = true;
+		Reply again = signup(browser, kappa, null);
+		check(kept.status() == 409 && afterKept == first && again.status() == 303 && studioID(database, "kappa") != first
+			   && CALLS.stream().filter(c -> c.path().endsWith("/expire")).count() == 2,
+			   "a second try replaces the first only once its Checkout is closed, so a paid first try is never thrown away");
+		check(signup(null, Map.of("name", "E", "subdomain", "theta", "email", "e@e.test", "start", "fresh", "username", "x", "password", "a-long-password"), null).body().contains("Too many sign-ups"),
+			   "sign-ups are limited per address");
+
+		// billing: Stripe's current state decides, whatever order events arrive in
+		String session = owner.cookie();
+		SUBSCRIPTIONS.put("sub_gamma", "past_due");
+		webhook(subscription("customer.subscription.updated", "sub_gamma", gamma), PLATFORM, Instant.now());
+		check(get("gamma", "/", session).body().contains("didn't go through"), "an unpaid studio's admins see when to pay by");
+		Accounts.update(database, "update studios set unpaid_since = now() - interval '15 days' where id = ?", gamma);
+		Reply refused = submit("gamma", "/settings/new-level", session, Map.of("Level Name", "Level 9", "Recommended Hours to be Promoted", "40", "Required Classes Per Week", "2"));
+		check(refused.status() == 402 && get("gamma", "/students", session).status() == 200 && signIn("gamma", "owner", "a-long-password").status() == 302,
+			   "past the grace period, changes are refused while pages and sign-in still work");
+		check(api("gamma", "/kiosk/api/checkin", null, "{}").status() == 402, "past the grace period, kiosk check-ins are paused (kept on the kiosk)");
+		Reply manage = post("gamma", "/settings/billing/manage", session, "csrf=" + enc(token(get("gamma", "/settings/billing", session).body())));
+		check(manage.status() == 303 && last("/v1/billing_portal/sessions").params().get("customer").equals("cus_gamma"), "billing can still be fixed while read-only");
+		SUBSCRIPTIONS.put("sub_gamma", "active");
+		webhook(subscription("customer.subscription.updated", "sub_gamma", gamma), PLATFORM, Instant.now());
+		check(!Accounts.standing(database, "gamma", Instant.now()).readOnly() && "ok".equals(Accounts.account(database, "gamma").billing()), "paying turns saving back on");
+		webhook(subscription("customer.subscription.updated", "sub_gamma", gamma), PLATFORM, Instant.now()); // a late "past_due" event: Stripe says active now
+		check("ok".equals(Accounts.account(database, "gamma").billing()), "an event arriving late doesn't undo the current state");
+
+		// cancelled, then subscribing again; a paid-up studio can't start a second subscription
+		SUBSCRIPTIONS.put("sub_gamma", "canceled");
+		webhook(subscription("customer.subscription.deleted", "sub_gamma", gamma), PLATFORM, Instant.now());
+		Reply billing = get("gamma", "/settings/billing", session);
+		Reply resubscribe = post("gamma", "/settings/billing/subscribe", session, "csrf=" + enc(token(billing.body())));
+		check("unpaid".equals(Accounts.account(database, "gamma").billing()) && billing.body().contains("Subscribe") && resubscribe.status() == 303
+			   && "cus_gamma".equals(last("/v1/checkout/sessions").params().get("customer")), "a cancelled studio can subscribe again, as the same customer");
+		webhook(completed(gamma, "paid", "cus_gamma", "sub_gamma2"), PLATFORM, Instant.now());
+		webhook(subscription("customer.subscription.deleted", "sub_gamma", gamma), PLATFORM, Instant.now()); // the old one again
+		int sessions = SESSIONS.get();
+		Reply twice = post("gamma", "/settings/billing/subscribe", session, "csrf=" + enc(token(get("gamma", "/settings/billing", session).body())));
+		check("ok".equals(Accounts.account(database, "gamma").billing()) && "sub_gamma2".equals(Accounts.account(database, "gamma").subscription())
+			   && twice.status() == 302 && SESSIONS.get() == sessions, "the new subscription counts, the old one's events are ignored, and a second one can't be started");
+		String alphaAdmin = signIn("alpha", "director", "pw").cookie();
+		Reply subscribe = post("alpha", "/settings/billing/subscribe", alphaAdmin, "csrf=" + enc(token(get("alpha", "/settings/billing", alphaAdmin).body())));
+		check(subscribe.status() == 303 && last("/v1/checkout/sessions").params().get("client_reference_id").equals(String.valueOf(studioID(database, "alpha"))),
+			   "a studio without a subscription can subscribe from Settings > Billing");
+
+		// card payments (at delta, whose sample student Ana owes $25): the studio's own Stripe account, a parent pays, the signed event records it once
+		String deltaAdmin = signIn("delta", "director", "pw").cookie(), ana = "STUDENT-0001";
+		Reply connect = post("delta", "/settings/card-payments/connect", deltaAdmin, "csrf=" + enc(token(get("delta", "/settings/card-payments", deltaAdmin).body())));
+		check(connect.status() == 303 && "acct_check".equals(Accounts.account(database, "delta").connected()), "a studio connects its own Stripe account");
+		String parent = invite("delta", deltaAdmin, ana, "rosa@delta.test", "Rosa Lopez", "another-long-password");
+		boolean noButton = !get("delta", "/parent/children/" + ana, parent).body().contains("by card");
+		String token = token(get("delta", "/settings/card-payments", deltaAdmin).body());
+		boolean notReady = post("delta", "/settings/card-payments/on", deltaAdmin, "csrf=" + enc(token)).body().contains("hasn't finished");
+		chargesEnabled = true;
+		post("delta", "/settings/card-payments/on", deltaAdmin, "csrf=" + enc(token));
+		Reply page = get("delta", "/parent/children/" + ana, parent);
+		check(noButton && notReady && page.body().contains("Pay $25.00 by card"), "parents see a Pay button only once the studio's Stripe account can take charges and it's turned on");
+		Reply pay = post("delta", "/parent/children/" + ana + "/pay", parent, "csrf=" + enc(token(page.body())));
+		Call charge = last("/v1/checkout/sessions");
+		check(pay.status() == 303 && "acct_check".equals(charge.account()) && "2500".equals(charge.params().get("line_items[0][price_data][unit_amount]"))
+			   && ana.equals(charge.params().get("metadata[student]")), "paying goes to Stripe Checkout on the studio's own account for the amount owed");
+		post("delta", "/settings/card-payments/off", deltaAdmin, "csrf=" + enc(token)); // turned off after the parent paid: the payment still counts
+		long now = Instant.now().getEpochSecond();
+		String card = event("checkout.session.completed", now, "acct_check", "{\"id\":\"cs_card_1\",\"mode\":\"payment\",\"payment_status\":\"paid\",\"amount_total\":2500,"
+			   + "\"metadata\":{\"studio\":\"delta\",\"student\":\"" + ana + "\"}}");
+		webhook(card, CONNECT, Instant.now());
+		webhook(card, CONNECT, Instant.now());
+		check(balance(studios, ana) == 0, "a card payment is recorded once, however often Stripe sends it");
+		webhook(event("checkout.session.completed", now, "acct_someone_else", "{\"id\":\"cs_card_2\",\"mode\":\"payment\",\"payment_status\":\"paid\",\"amount_total\":9900,"
+			   + "\"metadata\":{\"studio\":\"delta\",\"student\":\"" + ana + "\"}}"), CONNECT, Instant.now());
+		check(balance(studios, ana) == 0, "a payment from another Stripe account can't land in this studio's tuition");
+
+		// a studio's own address
+		Accounts.update(database, "update studios set custom_domain = 'portal.gamma.test' where id = ?", gamma);
+		check(sendTo("portal.gamma.test", "/login", null, HttpRequest.newBuilder().GET()).body().contains("Gamma Dance")
+			   && sendTo("portal.unknown.test", "/login", null, HttpRequest.newBuilder().GET()).status() == 404, "a studio is served at its own address, and unknown addresses get a 404");
+
+	}
+
+	private static String completed ( long studio, String paymentStatus, String customer, String subscription ) {
+
+		return event("checkout.session.completed", Instant.now().getEpochSecond(), null, "{\"id\":\"cs_done_" + studio + "\",\"mode\":\"subscription\",\"payment_status\":\""
+			   + paymentStatus + "\",\"client_reference_id\":\"" + studio + "\",\"customer\":\"" + customer + "\",\"subscription\":\"" + subscription + "\"}");
+
+	}
+
+	private static double balance ( StudioDirectory studios, String student ) throws Exception {
+
+		return studios.find("delta").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student));
+
+	}
+
+	private static String welcome ( String key ) throws Exception { return sendTo("localhost", "/welcome?studio=" + key, null, HttpRequest.newBuilder().GET()).body(); }
+
+	private static Call last ( String path ) { return CALLS.reversed().stream().filter(c -> c.path().equals(path)).findFirst().orElse(new Call(path, Map.of(), null)); }
+
+	private static long studioID ( DataSource database, String key ) throws Exception {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select id from studios where subdomain = ?") ) {
+			q.setString(1, key);
+			try ( ResultSet r = q.executeQuery() ) { return r.next() ? r.getLong(1) : 0; }
+		}
+
+	}
+
+	/**
+	 * Posts the sign-up form as a browser does (multipart), with zip as the desktop data (null: an empty file field), in
+	 * the browser session given (null: a new one).
+	 */
+	private static Reply signup ( String browser, Map<String, String> fields, byte[] zip ) throws Exception {
+
+		Reply form = sendTo("localhost", "/signup", browser, HttpRequest.newBuilder().GET());
+		String boundary = "----pointehq" + System.nanoTime();
+		ByteArrayOutputStream body = new ByteArrayOutputStream();
+		Map<String, String> all = new LinkedHashMap<>(fields);
+		all.put("csrf", token(form.body()));
+		all.put("terms", "yes");
+		for ( var f : all.entrySet() )
+			body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + f.getKey() + "\"\r\n\r\n" + f.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
+		body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"data\"; filename=\"" + (zip == null ? "" : "data.zip") + "\"\r\nContent-Type: application/zip\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+		if ( zip != null ) body.write(zip);
+		body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+		return sendTo("localhost", "/signup", form.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+			   .header("Content-Type", "multipart/form-data; boundary=" + boundary));
+
+	}
+
+	/** The sample data zipped as a person would (the folder itself inside); evil adds an entry that climbs out of it. */
+	private static byte[] zip ( Path folder, boolean evil ) throws Exception {
+
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try ( ZipOutputStream zip = new ZipOutputStream(out); Stream<Path> files = Files.walk(folder) ) {
+			for ( Path file : files.filter(Files::isRegularFile).toList() ) {
+				zip.putNextEntry(new ZipEntry("Data Management App/" + folder.relativize(file).toString().replace('\\', '/')));
+				zip.write(Files.readAllBytes(file));
+				zip.closeEntry();
+			}
+			if ( evil ) {
+				zip.putNextEntry(new ZipEntry("../escaped.txt"));
+				zip.write("x".getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
+			}
+		}
+		return out.toByteArray();
+
+	}
+
+	private static String event ( String type, long created, String account, String object ) {
+
+		return "{\"id\":\"evt_" + System.nanoTime() + "\",\"type\":\"" + type + "\",\"created\":" + created + (account == null ? "" : ",\"account\":\"" + account + "\"")
+			   + ",\"data\":{\"object\":" + object + "}}";
+
+	}
+
+	private static String subscription ( String type, String id, long studio ) {
+
+		return event(type, Instant.now().getEpochSecond(), null, "{\"id\":\"" + id + "\",\"status\":\"past_due\",\"metadata\":{\"studio\":\"" + studio + "\"}}");
+
+	}
+
+	/** Sends a Stripe event signed with secret at time at, as Stripe does. */
+	private static Reply webhook ( String payload, String secret, Instant at ) throws Exception {
+
+		String t = String.valueOf(at.getEpochSecond());
+		return sendTo("localhost", "/stripe/webhook", null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(payload))
+			   .header("Content-Type", "application/json").header("Stripe-Signature", "t=" + t + ",v1=" + HexFormat.of().formatHex(Stripe.hmac(secret, t + "." + payload))));
+
+	}
+
+}

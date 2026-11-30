@@ -12,7 +12,7 @@ import static Core.Utilities.DataConstants.*;
 
 public class ConfigEntity extends JSONObjectEntity {
 	
-	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO, DATA_VERSION };
+	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO, DATA_VERSION, EMBEDS };
 	
 	@Override
 	protected EntityField[] fields () { return FIELDS; }
@@ -60,8 +60,9 @@ public class ConfigEntity extends JSONObjectEntity {
 		return java.awt.Color.decode(STUDIO_COLORS[0][1]);
 	}
 
-	/** The logo copied into the app's data folder, or null. */
+	/** The logo copied into the app's data folder, or null. Never on the server: there a path could name any file on its disk. */
 	public File studioLogo () {
+		if ( Core.Databases.Studio.onServer() ) return null;
 		String path = getFieldValue(STUDIO_LOGO);
 		return path == null || path.isBlank() || !new File(path).exists() ? null : new File(path);
 	}
@@ -76,6 +77,16 @@ public class ConfigEntity extends JSONObjectEntity {
 		saveField(STUDIO_NAME, name.strip(), true);
 		saveField(STUDIO_ADDRESS, address == null ? "" : address.strip(), true);
 		save();
+	}
+
+	/** The website embeds turned on ("schedule", "trial"); none when never set. */
+	public java.util.List<String> embeds () {
+		String embeds = getFieldValue(EMBEDS);
+		return embeds == null || embeds.isBlank() ? java.util.List.of() : java.util.List.of(embeds.split(","));
+	}
+
+	public void setEmbeds ( java.util.List<String> embeds ) throws IOException, AppWarning {
+		saveField(EMBEDS, String.join(",", embeds), false);
 	}
 
 	public String returnNextStudentID () throws IOException, AppWarning {

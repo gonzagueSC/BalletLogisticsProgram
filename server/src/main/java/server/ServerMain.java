@@ -33,7 +33,7 @@ import java.util.logging.Logger;
  * PORT (default 7070); BASE_DOMAIN (default pointehq.com; "localhost" for development);
  * DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD (studios in PostgreSQL); without DATABASE_URL, studios are folders under
  * DATA_DIR (development only); SECURE (default true: HTTPS-only cookies and HSTS;
- * "false" only for local development over plain HTTP).
+ * "false" only for local development over plain HTTP); the STRIPE_* settings (see Stripe) for subscriptions and card payments.
  */
 public final class ServerMain {
 
@@ -43,7 +43,10 @@ public final class ServerMain {
 
 	private static final TemplateEngine PAGES = TemplateEngine.createPrecompiled(ContentType.Html); // escapes HTML by default
 	private static final SecureRandom RANDOM = new SecureRandom();
-	private static final String STUDIO = "studio", ADMIN = "admin", CSRF = "csrf";
+	static final String STUDIO = "studio", ADMIN = "admin", PARENT = "parent", CSRF = "csrf";
+	private static final String KEY = "pointehq.studio", NOTICE = "pointehq.notice"; // request attributes set by inStudio
+	private static final java.util.Set<String> OPEN_WHILE_READ_ONLY = java.util.Set.of("/login", "/logout", "/parent/login", "/parent/logout",
+		   "/settings/billing/subscribe", "/settings/billing/manage");
 	private static final String WRONG = "The username or password is incorrect.";
 
 	public static void main ( String[] args ) {
@@ -53,7 +56,7 @@ public final class ServerMain {
 		int port = Integer.parseInt(env("PORT", "7070"));
 		StudioDirectory studios = System.getenv("DATABASE_URL") != null ? StudioDirectory.inDatabase(Database.fromEnvironment())
 			   : StudioDirectory.inFolder(new File(env("DATA_DIR", "server-data")));
-		create(studios, env("BASE_DOMAIN", "pointehq.com"), !"false".equals(env("SECURE", "true"))).start(port);
+		create(studios, env("BASE_DOMAIN", "pointehq.com"), !"false".equals(env("SECURE", "true")), Stripe.fromEnvironment()).start(port);
 
 	}
 
@@ -64,14 +67,16 @@ public final class ServerMain {
 
 	}
 
-	/** The server: studios found in directory by subdomain of baseDomain; secure means it's served over HTTPS. */
-	static Javalin create ( StudioDirectory directory, String baseDomain, boolean secure ) {
+	/** The server: studios found in directory by subdomain of baseDomain; secure means it's served over HTTPS; stripe may be null (not set up). */
+	static Javalin create ( StudioDirectory directory, String baseDomain, boolean secure, Stripe stripe ) {
 
 		LoginLimiter limiter = new LoginLimiter();
 		String unknownUser = Passwords.hash(randomToken()); // checked against when the username doesn't exist, so timing doesn't tell
 
 		return Javalin.create(config -> {
-			config.http.maxRequestSize = 1_000_000; // forms are small; larger uploads get their own limits later
+			config.http.maxRequestSize = 1_000_000; // forms are small; only sign-up's data upload is bigger (multipart, below)
+			config.jetty.multipartConfig.maxFileSize(60, io.javalin.config.SizeUnit.MB); // above sign-up's own 50 MB, which explains itself
+			config.jetty.multipartConfig.maxTotalRequestSize(61, io.javalin.config.SizeUnit.MB);
 			config.jetty.modifyServletContextHandler(handler -> {
 				SessionHandler sessions = new SessionHandler();
 				sessions.setSessionCookie("pointehq_session");
@@ -90,7 +95,7 @@ public final class ServerMain {
 				files.directory = "/static";
 				files.location = io.javalin.http.staticfiles.Location.CLASSPATH;
 			});
-			Web.register(new Web.Site(config, directory, baseDomain));
+			Web.register(new Web.Site(config, directory, baseDomain, secure, stripe));
 
 			config.routes.get("/login", inStudio(directory, baseDomain, ctx -> loginPage(ctx, null)));
 
@@ -102,8 +107,8 @@ public final class ServerMain {
 					loginPage(ctx, WRONG);
 					return;
 				}
-				String account = studioKey(ctx, baseDomain) + "|" + username.strip().toLowerCase(),
-					   address = studioKey(ctx, baseDomain) + "@" + ctx.ip();
+				String account = studioKey(ctx) + "|" + username.strip().toLowerCase(),
+					   address = studioKey(ctx) + "@" + ctx.ip();
 				long wait = limiter.waitSeconds(account, address);
 				if ( wait > 0 ) {
 					ctx.status(HttpStatus.TOO_MANY_REQUESTS);
@@ -115,7 +120,7 @@ public final class ServerMain {
 				if ( !known ) Passwords.verify(password, unknownUser);
 				if ( !known || !admins.isValidAdmin(username.strip(), password) ) {
 					limiter.failed(account, address);
-					LOG.warning("Sign-in refused: studio=" + studioKey(ctx, baseDomain) + " ip=" + ctx.ip());
+					LOG.warning("Sign-in refused: studio=" + studioKey(ctx) + " ip=" + ctx.ip());
 					ctx.status(HttpStatus.UNAUTHORIZED);
 					loginPage(ctx, WRONG);
 					return;
@@ -123,10 +128,11 @@ public final class ServerMain {
 				limiter.succeeded(account);
 				ctx.req().changeSessionId(); // a session ID planted before sign-in is worthless after it
 				HttpSession session = ctx.req().getSession();
-				session.setAttribute(STUDIO, studioKey(ctx, baseDomain));
+				session.removeAttribute(PARENT); // one person per session
+				session.setAttribute(STUDIO, studioKey(ctx));
 				session.setAttribute(ADMIN, admins.getAdminID(username.strip()));
 				session.setAttribute(CSRF, randomToken());
-				LOG.info("Signed in: studio=" + studioKey(ctx, baseDomain) + " admin=" + admins.getAdminID(username.strip()));
+				LOG.info("Signed in: studio=" + studioKey(ctx) + " admin=" + admins.getAdminID(username.strip()));
 				ctx.redirect("/");
 			}));
 
@@ -161,12 +167,13 @@ public final class ServerMain {
 	static Handler inStudio ( StudioDirectory directory, String baseDomain, Handler handler ) {
 
 		return ctx -> {
-			String key = studioKey(ctx, baseDomain);
+			String key = resolveKey(ctx, directory, baseDomain);
 			Studio studio = directory.find(key);
 			if ( studio == null ) {
 				notFound(ctx);
 				return;
 			}
+			if ( refusedWhileReadOnly(ctx, directory, key) ) return;
 			String sessionAdmin = key.equals(sessionValue(ctx, STUDIO, null)) ? sessionValue(ctx, ADMIN, null) : null;
 			synchronized ( studio ) { // see oneAtATime
 				studio.run(() -> {
@@ -182,9 +189,36 @@ public final class ServerMain {
 
 	}
 
-	private static String studioKey ( Context ctx, String baseDomain ) { return StudioDirectory.keyFromHost(ctx.host(), baseDomain); }
+	/** The studio this request is for, by subdomain or by the studio's own address; remembered for studioKey. */
+	static String resolveKey ( Context ctx, StudioDirectory directory, String baseDomain ) {
 
-	static String studioKeyOf ( Context ctx, String baseDomain ) { return studioKey(ctx, baseDomain); }
+		String key = StudioDirectory.keyFromHost(ctx.host(), baseDomain);
+		if ( key == null ) key = Accounts.keyForDomain(directory.database(), ctx.host());
+		ctx.attribute(KEY, key);
+		return key;
+
+	}
+
+	/** The request's studio subdomain (inside inStudio). */
+	static String studioKey ( Context ctx ) { return ctx.attribute(KEY); }
+
+	/**
+	 * Unpaid past the grace period: changes are refused here, for every page, while signing in and fixing billing still
+	 * work. Answers the request and returns true when refused; otherwise notes the warning for the page header.
+	 */
+	static boolean refusedWhileReadOnly ( Context ctx, StudioDirectory directory, String key ) {
+
+		Accounts.Standing standing = Accounts.standing(directory.database(), key, java.time.Instant.now());
+		ctx.attribute(NOTICE, standing.notice());
+		if ( !standing.readOnly() || !"POST".equals(ctx.req().getMethod()) || OPEN_WHILE_READ_ONLY.contains(ctx.path()) ) return false;
+		if ( ctx.path().startsWith("/parent/invite/") || ctx.path().startsWith("/parent/children/") && ctx.path().endsWith("/pay") ) return false; // parents can still join and pay the studio
+		ctx.status(HttpStatus.PAYMENT_REQUIRED).result("Changes can't be saved right now: this studio's PointeHQ subscription needs attention.");
+		return true;
+
+	}
+
+	/** The billing warning for this request's studio, or null. */
+	static String notice ( Context ctx ) { return ctx.attribute(NOTICE); }
 
 	private static String studioName () { return EntityMapper.get(ConfigEntity.class).studioName(); }
 
@@ -194,6 +228,7 @@ public final class ServerMain {
 		values.put("studioName", studioName());
 		values.put("csrf", csrf(ctx));
 		values.put("error", error);
+		values.put("parent", false);
 		page(ctx, "login.jte", values);
 
 	}
@@ -206,10 +241,13 @@ public final class ServerMain {
 
 	}
 
+	/** Stripe's own pages, which sign-up, billing and Pay forms are redirected to (form-action covers a form's redirects too). */
+	static final String STRIPE_PAGES = "https://checkout.stripe.com https://billing.stripe.com https://connect.stripe.com";
+
 	/** Headers that make browsers refuse framing, sniffing, outside scripts and plain HTTP (once served over HTTPS). */
 	private static void securityHeaders ( Context ctx, boolean secure ) {
 
-		ctx.header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+		ctx.header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' " + STRIPE_PAGES + "; object-src 'none'");
 		ctx.header("X-Content-Type-Options", "nosniff");
 		ctx.header("X-Frame-Options", "DENY");
 		ctx.header("Referrer-Policy", "same-origin");
@@ -238,7 +276,7 @@ public final class ServerMain {
 
 	}
 
-	private static String sessionValue ( Context ctx, String name, String fallback ) {
+	static String sessionValue ( Context ctx, String name, String fallback ) {
 
 		HttpSession session = ctx.req().getSession(false);
 		Object value = session == null ? null : session.getAttribute(name);
@@ -246,7 +284,7 @@ public final class ServerMain {
 
 	}
 
-	private static String randomToken () {
+	static String randomToken () {
 
 		byte[] bytes = new byte[32];
 		RANDOM.nextBytes(bytes);

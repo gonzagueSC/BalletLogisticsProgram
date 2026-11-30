@@ -136,13 +136,13 @@ async function mine(token) {
     } catch (error) { home({ text: error.message, error: true }); }
 }
 
-/** Sends saved check-ins in order; one the server refuses (wrong PIN, wrong day) is dropped; no connection, busy or a server error stops the run to try again later. */
+/** Sends saved check-ins in order; one the server refuses (wrong PIN, wrong day) is dropped; no connection, busy, paused billing or a server error stops the run to try again later. */
 async function sync() {
     const items = queued();
     while (items.length && localStorage.getItem(KEY)) {
         const { kind, ...body } = items[0];
         try { await api(`/kiosk/api/${kind}`, body); }
-        catch (error) { if (!error.status || error.status === 429 || error.status >= 500) break; }
+        catch (error) { if (!error.status || error.status === 402 || error.status === 429 || error.status >= 500) break; }
         items.shift();
         localStorage.setItem(QUEUE, JSON.stringify(items));
     }

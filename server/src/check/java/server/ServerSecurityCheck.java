@@ -32,7 +32,7 @@ import java.util.stream.Stream;
 public final class ServerSecurityCheck {
 
 	private static int failures = 0;
-	private static int port;
+	static int port;
 	private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
 
 	record Reply( int status, String body, String cookie, java.net.http.HttpHeaders headers ) { }
@@ -40,6 +40,7 @@ public final class ServerSecurityCheck {
 	public static void main ( String[] args ) throws Exception {
 
 		Path sample = Path.of(args.length > 0 ? args[0] : "compat/data-v1");
+		PlatformCheck.sample = sample;
 		Path root = Files.createTempDirectory("pointehq-server");
 		copy(sample, root.resolve("alpha"));
 		copy(sample, root.resolve("beta"));
@@ -67,14 +68,17 @@ public final class ServerSecurityCheck {
 
 	private static void serve ( StudioDirectory studios ) throws Exception {
 
-		Javalin server = ServerMain.create(studios, "localhost", true).start(0);
+		Javalin stripe = PlatformCheck.fakeStripe();
+		Javalin server = ServerMain.create(studios, "localhost", true, PlatformCheck.stripe(stripe.port())).start(0);
 		port = server.port();
 		try {
 			pages(studios); // before run(), whose login-limit test locks sign-in at alpha from this address
 			kiosk(studios);
+			PlatformCheck.run(studios);
 			run(studios);
 		} finally {
 			server.stop();
+			stripe.stop();
 		}
 
 	}
@@ -299,14 +303,14 @@ public final class ServerSecurityCheck {
 
 	}
 
-	private static String field ( String json, String name ) {
+	static String field ( String json, String name ) {
 
 		Matcher m = Pattern.compile("\"" + name + "\":\"([^\"]+)\"").matcher(json);
 		return m.find() ? m.group(1) : null;
 
 	}
 
-	private static Reply api ( String studio, String path, String key ) throws Exception {
+	static Reply api ( String studio, String path, String key ) throws Exception {
 
 		HttpRequest.Builder request = HttpRequest.newBuilder().GET();
 		if ( key != null ) request.header("Authorization", "Kiosk " + key);
@@ -314,7 +318,7 @@ public final class ServerSecurityCheck {
 
 	}
 
-	private static Reply api ( String studio, String path, String key, String json ) throws Exception {
+	static Reply api ( String studio, String path, String key, String json ) throws Exception {
 
 		HttpRequest.Builder request = HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(json)).header("Content-Type", "application/json");
 		if ( key != null ) request.header("Authorization", "Kiosk " + key);
@@ -322,14 +326,14 @@ public final class ServerSecurityCheck {
 
 	}
 
-	private static Reply apiWithCookie ( String studio, String path, String session, String json ) throws Exception {
+	static Reply apiWithCookie ( String studio, String path, String session, String json ) throws Exception {
 
 		return send(studio, path, session, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(json)).header("Content-Type", "application/json"));
 
 	}
 
 	/** Opens the form at path, fills its fields by label (the rest stay as shown), and submits it. */
-	private static Reply submit ( String studio, String path, String session, Map<String, String> values ) throws Exception {
+	static Reply submit ( String studio, String path, String session, Map<String, String> values ) throws Exception {
 
 		Reply page = get(studio, path, session);
 		if ( page.status() != 200 ) return page;
@@ -348,44 +352,51 @@ public final class ServerSecurityCheck {
 
 	}
 
-	private static Reply signIn ( String studio, String user, String password ) throws Exception {
+	static Reply signIn ( String studio, String user, String password ) throws Exception {
 
 		Reply page = get(studio, "/login", null);
 		return post(studio, "/login", page.cookie(), form(token(page.body()), user, password));
 
 	}
 
-	private static String form ( String token, String user, String password ) {
+	static String form ( String token, String user, String password ) {
 
 		return "csrf=" + enc(token) + "&username=" + enc(user) + "&password=" + enc(password);
 
 	}
 
-	private static String enc ( String s ) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
+	static String enc ( String s ) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 
-	private static String token ( String html ) {
+	static String token ( String html ) {
 
 		Matcher m = Pattern.compile("name=\"csrf\" value=\"([^\"]+)\"").matcher(html);
 		return m.find() ? m.group(1) : null;
 
 	}
 
-	private static Reply get ( String studio, String path, String session ) throws Exception {
+	static Reply get ( String studio, String path, String session ) throws Exception {
 
 		return send(studio, path, session, HttpRequest.newBuilder().GET());
 
 	}
 
-	private static Reply post ( String studio, String path, String session, String body ) throws Exception {
+	static Reply post ( String studio, String path, String session, String body ) throws Exception {
 
 		return send(studio, path, session, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(body))
 			   .header("Content-Type", "application/x-www-form-urlencoded"));
 
 	}
 
-	private static Reply send ( String studio, String path, String session, HttpRequest.Builder request ) throws Exception {
+	static Reply send ( String studio, String path, String session, HttpRequest.Builder request ) throws Exception {
 
-		request.uri(URI.create("http://127.0.0.1:" + port + path)).header("Host", studio + ".localhost:" + port);
+		return sendTo(studio + ".localhost", path, session, request);
+
+	}
+
+	/** A request as if to host (a studio's subdomain, the bare domain "localhost", or a studio's own address). */
+	static Reply sendTo ( String host, String path, String session, HttpRequest.Builder request ) throws Exception {
+
+		request.uri(URI.create("http://127.0.0.1:" + port + path)).header("Host", host + ":" + port);
 		if ( session != null ) request.header("Cookie", "pointehq_session=" + session);
 		HttpResponse<String> response = HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
 		String cookie = response.headers().allValues("Set-Cookie").stream().filter(c -> c.startsWith("pointehq_session="))
@@ -394,14 +405,14 @@ public final class ServerSecurityCheck {
 
 	}
 
-	private static void check ( boolean ok, String what ) {
+	static void check ( boolean ok, String what ) {
 
 		System.out.println((ok ? "PASS " : "FAIL ") + what);
 		if ( !ok ) failures++;
 
 	}
 
-	private static void copy ( Path from, Path to ) throws IOException {
+	static void copy ( Path from, Path to ) throws IOException {
 
 		try ( Stream<Path> files = Files.walk(from) ) {
 			for ( Path file : files.sorted(Comparator.naturalOrder()).toList() ) {
