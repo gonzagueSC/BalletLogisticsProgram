@@ -1,6 +1,12 @@
 // The web server: serves each studio at <studio>.pointehq.com using the same rules as the desktop app.
 plugins {
     application
+    // part of JTE (approved): compiles the page templates at build time, so the server needs no compiler at run time
+    id("gg.jte.gradle") version "3.2.5"
+}
+
+jte {
+    generate() // templates become ordinary Java sources, compiled and packaged with the server
 }
 
 java {
@@ -24,3 +30,22 @@ application {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
 }
+
+// The server security check: starts a real server with two studios and tries what an attacker would (see the check's
+// header). Runs with `gradle check`.
+sourceSets {
+    create("securityCheck") {
+        java.setSrcDirs(listOf("src/check/java"))
+        compileClasspath += sourceSets.main.get().output + configurations.runtimeClasspath.get()
+        runtimeClasspath += output + compileClasspath
+    }
+}
+
+val securityCheck = tasks.register<JavaExec>("securityCheck") {
+    group = "verification"
+    classpath = sourceSets["securityCheck"].runtimeClasspath
+    mainClass = "server.ServerSecurityCheck"
+    args(rootProject.file("compat/data-v1").path)
+    jvmArgs("-Djdk.httpclient.allowRestrictedHeaders=host", "-Dpointehq.server=true", "-Djava.awt.headless=true")
+}
+tasks.named("check") { dependsOn(securityCheck) }
