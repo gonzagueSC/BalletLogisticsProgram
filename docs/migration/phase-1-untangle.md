@@ -1,5 +1,8 @@
 # Phase 1: untangle the rules from storage and globals
 
+**Status: done (2026-11-29).** Slices 1–6 are committed on `Migration`; the studio isolation check and the
+compatibility check run with every build.
+
 **Goal:** the same rules can run for many studios at once, with their data stored anywhere, while the desktop app keeps
 working exactly as it does today. The studio sees no change. **Effort:** about 3–5 sessions.
 

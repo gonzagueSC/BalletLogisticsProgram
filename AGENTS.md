@@ -25,6 +25,9 @@ The app is sent to other studios, so data saved by any older version must open i
 - `packaging/build.sh` runs the compatibility check before every build; it must pass. Run it after any change to saved data:
   `java -cp "<compiled classes>:lib/*:<compiled CompatCheck>" CompatCheck compat/data-v1`.
 - Data stamped by a newer version is refused (the app asks to update) rather than changed.
+- `compat/StudioIsolationCheck.java` (also run by the build) proves two studios open at once never see each other's data,
+  signed-in admin or files. Studio data is reached only through `Studio`, `EntityMapper.get` and `FilePaths` at the
+  moment it's needed, never kept in a static field.
 - Say in the commit message when a change touches saved data, and how old data still reads.
 
 ## Building the standalone apps

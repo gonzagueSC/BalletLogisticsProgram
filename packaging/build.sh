@@ -3,7 +3,7 @@
 # person you send it to installs nothing else:
 #   macOS   -> build/dist/PointeHQ-<version>.dmg
 #   Windows -> build/dist/PointeHQ-<version>.exe, an installer (run from Git Bash, with the WiX toolset)
-# Old saved data must still open, so the compatibility check runs first and stops the build if it fails.
+# Old saved data must still open, and studios must stay apart, so those two checks run first and stop the build if they fail.
 # Usage: packaging/build.sh [version]        (needs JDK 26)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,8 +14,9 @@ case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) OS=windows; SEP=";" ;; Darwin) OS=ma
 rm -rf build && mkdir -p build/classes build/compat build/input build/dist
 find src -name '*.java' > build/sources.txt
 javac -nowarn -encoding UTF-8 -d build/classes -cp "lib/*" @build/sources.txt
-javac -nowarn -encoding UTF-8 -d build/compat -cp "build/classes${SEP}lib/*" compat/CompatCheck.java
+javac -nowarn -encoding UTF-8 -d build/compat -cp "build/classes${SEP}lib/*" compat/CompatCheck.java compat/StudioIsolationCheck.java
 java -cp "build/compat${SEP}build/classes${SEP}lib/*" CompatCheck compat/data-v1
+java -cp "build/compat${SEP}build/classes${SEP}lib/*" StudioIsolationCheck compat/data-v1
 
 jar --create --file build/input/PointeHQ.jar --main-class control.Main -C build/classes .
 cp lib/*.jar build/input/
