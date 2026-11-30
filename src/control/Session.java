@@ -11,24 +11,23 @@ import java.util.Arrays;
 import static Core.Utilities.DataConstants.*;
 
 /**
- * The admin logged in for this run of the app, and what their role allows. Kept in memory only: going back to the
- * main menu logs out, and a restart always asks for a log-in again.
+ * The logged-in admin and what their role allows. Who is signed in is kept by SignedIn: one for the desktop app, one
+ * per request on the server. Memory only: going back to the main menu logs out, and a restart asks again.
  */
 public final class Session {
 
-	private static String adminID;
-
 	private Session () { }
 
-	public static void logIn ( String id ) { adminID = id; }
+	public static void logIn ( String id ) { Core.Databases.SignedIn.set(id); }
 
-	public static void logOut () { adminID = null; }
+	public static void logOut () { Core.Databases.SignedIn.set(null); }
 
-	public static String adminID () { return adminID; }
+	public static String adminID () { return Core.Databases.SignedIn.adminID(); }
 
 	/** The logged-in admin's username, for decision records; "" when nobody is logged in. */
 	public static String adminName () {
 
+		String adminID = adminID();
 		return adminID == null ? "" : EntityMapper.get(AdminRegistry.class).getFieldValue(adminID, USERNAME);
 
 	}
@@ -37,6 +36,7 @@ public final class Session {
 	public static boolean allows ( EntityField permission ) {
 
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+		String adminID = adminID();
 		if ( adminID == null || !admins.getOrderedIDs().contains(adminID) || !admins.isActive(adminID) ) return false;
 		return EntityMapper.get(AdminRolesRegistry.class).allows(admins.roleOf(adminID), permission);
 
@@ -48,7 +48,7 @@ public final class Session {
 		if ( allows(permission) ) return true;
 
 		String title, message;
-		if ( adminID == null ) {
+		if ( adminID() == null ) {
 			title = "Log in first";
 			message = "Log in as an admin to do this.";
 		} else if ( permission == TOP_ROLE ) {
