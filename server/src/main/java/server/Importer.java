@@ -40,6 +40,7 @@ public final class Importer {
 	private Importer () { }
 
 	private static final int MOST_FILES = 50_000;
+	static final String MOVED_MARKER = "movedTo"; // the file the desktop checks at start (control.Main.movedTo)
 	private static final long MOST_BYTES = 1_000_000_000L; // 1 GB: far beyond any studio's data, so anything bigger is a mistake
 
 	public static void main ( String[] args ) throws Exception {
@@ -70,7 +71,8 @@ public final class Importer {
 			if ( Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ) bytes += Files.size(file);
 		}
 		if ( files.size() > MOST_FILES || bytes > MOST_BYTES ) throw new IllegalArgumentException("The data folder is far larger than a studio's data; check it's the right folder.");
-		return files;
+		Path moved = source.resolve(MOVED_MARKER); // the desktop's "moved to the web" note stays on the desktop
+		return files.stream().filter(f -> !f.equals(moved)).toList();
 
 	}
 

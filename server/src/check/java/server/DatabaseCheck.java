@@ -123,6 +123,26 @@ public final class DatabaseCheck {
 				   && count(database, "select count(*) from documents d where not exists (select 1 from studios s where s.id = d.studio_id)") == 0, "a failed import leaves nothing behind");
 		}
 
+		// the way back: alpha (with its web payment) goes out as a desktop folder that imports again the same
+		Path out = Files.createTempDirectory("pointehq-export").resolve("alpha");
+		check(Exporter.exportStudio(database, "alpha", out).startsWith("Exported \"alpha\""), "a studio exports to a new folder");
+		check(Files.isRegularFile(out.resolve("config")) && Files.isDirectory(out.resolve("Data")), "the export has the desktop's layout");
+		Files.writeString(out.resolve(Importer.MOVED_MARKER), "alpha.pointehq.com"); // as on a desktop switched to the web
+		check(Importer.importStudio(out, "gamma", database).startsWith("Imported \"gamma\": 3 students"), "the exported folder imports again");
+		Studio gamma = StudioDirectory.inDatabase(database).find("gamma");
+		check(Math.abs(gamma.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(ana)) - 15) < 0.005, "the export includes what was entered on the web");
+		check(!gamma.store().exists(new File(gamma.folder(), Importer.MOVED_MARKER)), "the desktop's moved note isn't imported");
+		for ( String[] refused : List.of(new String[] { "alpha", out.toString() }, new String[] { "nobody", out.resolveSibling("nobody").toString() }) )
+			try {
+				Exporter.exportStudio(database, refused[0], Path.of(refused[1]));
+				check(false, "export refused: " + refused[0]);
+			} catch ( IllegalStateException e ) {
+				check(!Files.exists(Path.of(refused[1])) || refused[0].equals("alpha"), "export refused, nothing written: " + e.getMessage());
+			}
+		try ( Stream<Path> left = Files.list(out.getParent()) ) {
+			check(left.map(p -> p.getFileName().toString()).toList().equals(List.of("alpha")), "a refused export leaves no partial folder");
+		}
+
 	}
 
 	private static boolean startsAt ( String stored, LocalTime time ) {

@@ -1,0 +1,12 @@
+.git
+.env
+**/.env
+build
+server/build
+server-data
+graphify-out
+Claude outputs
+.idea
+.gradle
+bin
+out

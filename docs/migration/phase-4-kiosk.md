@@ -1,5 +1,13 @@
 # Phase 4: the kiosk talks to the server
 
+**Progress (2026-11-30):**
+- ✅ Web kiosk at `<studio>.pointehq.com/kiosk`: pairing code from Settings > Kiosks, a revocable device key, student
+  PINs (given out from the student directory), check-in and check-out, the student's week and inbox, an offline queue
+  sent later with real times (sent twice counts once), and a service worker so it opens offline. Works in any browser's
+  kiosk mode, so it covers every OS. Checked in both folder and database modes.
+- ⏳ Desktop kiosk mode and `/updates/latest`: deferred; the web kiosk covers every device until a studio needs them.
+- ⏳ Lockdown on real hardware: steps in `docs/LAUNCH_CHECKLIST.md`.
+
 **Goal:** students check in on any hardware (a Windows, Mac or Linux computer, or an iPad, Android tablet or
 Chromebook), locked to the kiosk, working through internet drops, and updated from the server. **Effort:** about 4–6
 sessions.

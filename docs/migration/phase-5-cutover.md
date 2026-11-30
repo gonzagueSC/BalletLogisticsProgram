@@ -1,5 +1,15 @@
 # Phase 5: cutover
 
+**Progress (2026-11-30):**
+- ✅ Desktop stop: a `movedTo` file in the desktop's data folder (holding the studio's address) makes the app say
+  "PointeHQ has moved to …" with a button to open it, before it reads or saves anything. Deleting the file turns it back
+  on. The importer never copies that file. (Instead of a read-only browse mode: the web already shows everything, and
+  this way nothing on the desktop can write by accident.)
+- ✅ Way back: `server.Exporter <studio> <new folder>` writes a studio from the database as a desktop data folder,
+  including everything entered on the web; checked by exporting, importing again and comparing.
+- ✅ `Dockerfile` for the hosting platform.
+- ⏳ The rehearsal and switch day: steps in `docs/LAUNCH_CHECKLIST.md`.
+
 **Goal:** the studio switches from the desktop app to the web in one planned move, with nothing lost and a way back.
 **Effort:** about 1–2 sessions, plus a dress rehearsal and a training session.
 

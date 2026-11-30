@@ -1,0 +1,74 @@
+package server;
+
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.Comparator;
+import java.util.stream.Stream;
+
+/**
+ * The way back: writes a studio from the database out as a desktop data folder, including everything entered on the web.
+ * Run by hand: Exporter <studio subdomain> <new folder> (with DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD set).
+ * The folder must not exist yet; it only appears once complete. Pictures were never imported, so the studio logo is
+ * added again on the desktop.
+ */
+public final class Exporter {
+
+	private Exporter () { }
+
+	public static void main ( String[] args ) throws Exception {
+
+		System.setProperty("pointehq.server", "true");
+		System.setProperty("java.awt.headless", "true");
+		if ( args.length != 2 || System.getenv("DATABASE_URL") == null ) {
+			System.err.println("Usage: Exporter <studio subdomain> <new folder>, with DATABASE_URL, DATABASE_USER and DATABASE_PASSWORD set.");
+			System.exit(2);
+		}
+		System.out.println(exportStudio(Database.fromEnvironment(), args[0], Path.of(args[1])));
+
+	}
+
+	static String exportStudio ( DataSource database, String key, Path target ) throws Exception {
+
+		if ( !StudioDirectory.validKey(key) ) throw new IllegalArgumentException("\"" + key + "\" isn't a studio subdomain.");
+		target = target.toAbsolutePath().normalize();
+		if ( Files.exists(target) ) throw new IllegalStateException(target + " already exists; choose a new folder so nothing is overwritten.");
+		Files.createDirectories(target.getParent());
+		Path staging = Files.createTempDirectory(target.getParent(), "." + target.getFileName() + "-exporting-");
+		int written = 0;
+		try ( Connection c = database.getConnection();
+		      PreparedStatement q = c.prepareStatement("select d.path, d.content from documents d join studios s on s.id = d.studio_id where s.subdomain = ?") ) {
+			q.setString(1, key);
+			try ( ResultSet r = q.executeQuery() ) { // one query: a consistent copy even while the server runs
+				while ( r.next() ) {
+					Path file = staging.resolve(r.getString(1)).normalize();
+					if ( !file.startsWith(staging) || file.equals(staging) ) throw new SecurityException("A stored path leaves the studio's folder: " + r.getString(1));
+					Files.createDirectories(file.getParent());
+					Files.writeString(file, r.getString(2), StandardCharsets.UTF_8);
+					written++;
+				}
+			}
+			if ( written == 0 ) throw new IllegalStateException("There's no studio \"" + key + "\" with data to export.");
+			Files.move(staging, target);
+		} catch ( Exception e ) {
+			deleteTree(staging);
+			throw e;
+		}
+		return "Exported \"" + key + "\": " + written + " files to " + target + ". Add the studio logo again in the desktop's settings.";
+
+	}
+
+	private static void deleteTree ( Path root ) throws IOException {
+
+		try ( Stream<Path> all = Files.walk(root) ) {
+			for ( Path p : all.sorted(Comparator.reverseOrder()).toList() ) Files.deleteIfExists(p);
+		}
+
+	}
+
+}

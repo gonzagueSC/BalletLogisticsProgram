@@ -49,6 +49,12 @@ public class Main {
 
 		Theme.load();
 
+		String moved = movedTo();
+		if ( moved != null ) { // checked before anything reads or saves the studio's data
+			showMoved(moved);
+			System.exit(0);
+		}
+
 		cardLayout = new CardLayout();
 		deckPanel = new JPanel(cardLayout) {
 			// screens overlap while one replaces another, so paint them in order
@@ -93,6 +99,33 @@ public class Main {
 		Updates.checkInBackground();
 
 		frame.setVisible(true);
+
+	}
+
+	/**
+	 * Where the studio moved on the web ("elite.pointehq.com"), from a "movedTo" file in the data folder, or null when
+	 * this computer still keeps the data. Deleting the file turns the desktop back on (the way back after switching).
+	 */
+	static String movedTo () {
+
+		java.io.File marker = new java.io.File(Core.Utilities.FilePaths.localDataFolder(), "movedTo");
+		if ( !marker.isFile() ) return null;
+		try {
+			String address = java.nio.file.Files.readString(marker.toPath()).trim().toLowerCase();
+			return address.matches("[a-z0-9.-]{1,253}") ? address : "";
+		} catch ( java.io.IOException e ) {
+			return ""; // unreadable: still moved, just without the address
+		}
+
+	}
+
+	private static void showMoved ( String address ) {
+
+		String where = address.isEmpty() ? "the web" : address;
+		Object[] choices = address.isEmpty() ? new Object[] { "Close" } : new Object[] { "Open " + APP_NAME, "Close" };
+		int picked = JOptionPane.showOptionDialog(null, APP_NAME + " has moved to " + where + ".\nYour studio's data is kept there now, so this app no longer opens or saves it.",
+			   APP_NAME, JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, choices, choices[0]);
+		if ( picked == 0 && !address.isEmpty() ) AppError.attempt(() -> java.awt.Desktop.getDesktop().browse(java.net.URI.create("https://" + address)));
 
 	}
 
