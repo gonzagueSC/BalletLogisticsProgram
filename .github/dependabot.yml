@@ -1,0 +1,12 @@
+# Watches the locked Gradle versions and the GitHub Actions used by the workflows, and opens a pull request when an
+# update (especially a security fix) is available.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

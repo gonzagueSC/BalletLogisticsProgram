@@ -32,6 +32,9 @@ public final class StudioDirectory {
 
 	}
 
+	/** True for a usable studio subdomain. */
+	public static boolean validKey ( String key ) { return key != null && KEY.matcher(key).matches(); }
+
 	/** "elite" from "elite.pointehq.com" (any port dropped); null for the bare domain, other domains or nested names. */
 	public static String keyFromHost ( String host, String baseDomain ) {
 

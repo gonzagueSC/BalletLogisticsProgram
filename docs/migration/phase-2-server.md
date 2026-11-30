@@ -1,5 +1,15 @@
 # Phase 2: the server foundation
 
+**Progress (2026-11-29):**
+- ✅ Gradle build with locked versions, Dependabot and a checks workflow (`gradle check` on every push).
+- ✅ Server skeleton: the studio comes from the subdomain, and studio data is unreachable outside a request (fail closed).
+- ✅ Secure sign-in: session cookie flags, a new session at sign-in, CSRF tokens, the login limit, security headers,
+  escaped templates, and a 19-point security check run by `gradle check`.
+- ✅ Importer: a desktop data folder becomes a studio, with checks, refusals and a summary.
+- ⏳ PostgreSQL store and schema (waiting for PostgreSQL on the development Mac).
+- ⏳ Hosting, domain, backups and the kiosk update endpoint (need the hosting account and the database).
+- ❓ A logging bridge so the web server's own messages reach the log: `org.slf4j:slf4j-jdk14` (one small package, to approve).
+
 **Goal:** a secure server, reachable at `<studio>.pointehq.com`, that holds studios' data and lets their admins sign in,
 with the studio's current data imported unchanged. **Effort:** about 6–10 sessions.
 
