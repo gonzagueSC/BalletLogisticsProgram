@@ -130,7 +130,7 @@ final class KioskApi {
 				return;
 			}
 			ctx.header("Cache-Control", "no-store");
-			studio.run(() -> SignedIn.run(null, () -> {
+			synchronized ( studio ) { studio.run(() -> SignedIn.run(null, () -> { // one request at a time per studio (ServerMain.inStudio)
 				JsonNode body = ctx.body().isBlank() ? JSON.createObjectNode() : JSON.readTree(ctx.body());
 				String kiosk = null;
 				if ( paired ) {
@@ -144,7 +144,7 @@ final class KioskApi {
 				}
 				call.handle(ctx, body, kiosk);
 				return null;
-			}));
+			})); }
 		};
 
 	}
@@ -158,6 +158,7 @@ final class KioskApi {
 			return null;
 		}
 		String studio = Studio.current().folder().getName(), byName = "pin|" + studio + "|" + name.strip().toLowerCase(), byKiosk = "pin|" + studio + "|" + kiosk;
+		// runs inside the studio's one-at-a-time lock (inStudio), so a burst of guesses can't outrun the limit
 		if ( LIMITER.waitSeconds(byName, byKiosk) > 0 ) {
 			fail(ctx, HttpStatus.TOO_MANY_REQUESTS, "Too many wrong PINs. Wait a few minutes or ask at the front desk.");
 			return null;
@@ -195,7 +196,7 @@ final class KioskApi {
 		if ( student == null ) return;
 		String id = text(body, "id", 64);
 		LocalDateTime at = LocalDateTime.now();
-		String sent = text(body, "at", 40);
+		String sent = text(body, "token", 100) == null ? text(body, "at", 40) : null; // only check-ins saved offline bring their own time
 		if ( sent != null ) {
 			try {
 				at = LocalDateTime.parse(sent);
@@ -208,22 +209,25 @@ final class KioskApi {
 				return;
 			}
 		}
-		if ( id != null && !COUNTED.add(Studio.current().folder().getName() + "|" + id) ) {
+		String className = text(body, "className", 100);
+		if ( in && !(AttendanceRegistry.OPEN_PRACTICE.equals(className) || className != null && EntityMapper.get(SchedulesRegistry.class).getClassesOn(at.toLocalDate()).stream()
+			   .anyMatch(c -> c.get(NAME).equals(className))) ) {
+			fail(ctx, HttpStatus.BAD_REQUEST, "Choose one of today's classes or Open Practice.");
+			return;
+		}
+		String counted = id == null ? null : Studio.current().folder().getName() + "|" + id;
+		if ( counted != null && !COUNTED.add(counted) ) {
 			ok(ctx, Map.of("ok", true, "already", true)); // sent again after a dropped answer: counted once
 			return;
 		}
-		if ( in ) {
-			String className = text(body, "className", 100);
-			String level = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo()[2];
-			boolean held = AttendanceRegistry.OPEN_PRACTICE.equals(className) || EntityMapper.get(SchedulesRegistry.class).getClassesOn(at.toLocalDate()).stream()
-				   .anyMatch(c -> c.get(NAME).equals(className));
-			if ( className == null || !held ) {
-				fail(ctx, HttpStatus.BAD_REQUEST, "Choose one of today's classes or Open Practice.");
-				return;
-			}
-			AttendanceRegistry.checkIn(student, className, at);
-			ServerMain.LOG.info("Kiosk check-in: kiosk=" + kiosk + " student=" + student + " level=" + level);
-		} else AttendanceRegistry.checkOut(student, at);
+		try {
+			if ( in ) AttendanceRegistry.checkIn(student, className, at);
+			else AttendanceRegistry.checkOut(student, at);
+		} catch ( Exception e ) {
+			if ( counted != null ) COUNTED.remove(counted); // not saved, so a resend must still count
+			throw e;
+		}
+		if ( in ) ServerMain.LOG.info("Kiosk check-in: kiosk=" + kiosk + " student=" + student);
 		ok(ctx, Map.of("ok", true));
 
 	}

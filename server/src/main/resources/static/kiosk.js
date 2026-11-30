@@ -46,20 +46,18 @@ function queued() { try { return JSON.parse(localStorage.getItem(QUEUE)) || []; 
 
 function pairScreen(message) {
     const code = el("input", { id: "code", autocomplete: "off", maxlength: "8", required: "", autocapitalize: "characters" });
-    const name = el("input", { id: "kname", maxlength: "60", placeholder: "Front desk" });
     show(el("h2", {}, "Pair this kiosk"),
         el("p", { class: "note" }, "An admin gets a code under Settings → Kiosks."),
         message ? el("p", { class: "error", role: "alert" }, message) : "",
         el("form", { class: "form", onsubmit: async (e) => {
             e.preventDefault();
             try {
-                const data = await api("/kiosk/api/pair", { code: code.value.trim(), name: name.value.trim() });
+                const data = await api("/kiosk/api/pair", { code: code.value.trim() });
                 localStorage.setItem(KEY, data.key);
                 home();
             } catch (error) { pairScreen(error.message); }
         } },
             el("div", { class: "field" }, el("label", { for: "code" }, "Pairing code"), code),
-            el("div", { class: "field" }, el("label", { for: "kname" }, "Name for this kiosk"), name),
             el("button", { type: "submit", class: "primary" }, "Pair")));
 }
 
@@ -99,16 +97,16 @@ function signedIn(data, name, pin) {
             el("button", { type: "button", class: "quiet", onclick: () => home() }, "Done")));
 }
 
-/** Check in or out now; offline, it's saved with this moment's time and the student's name and PIN, and sent later. */
+/** Check in or out now (the server's time); offline, it's saved with this moment's time and the student's name and PIN, and sent later. */
 async function attend(kind, body, name, pin) {
-    const item = { ...body, id: crypto.randomUUID(), at: localTime() };
+    const item = { ...body, id: crypto.randomUUID() };
     try {
         await api(`/kiosk/api/${kind}`, item);
         home({ text: kind === "checkin" ? "Checked in. Have a great class!" : "Checked out. See you next time!" });
     } catch (error) {
         if (error.status) return home({ text: error.message, error: true });
         const saved = queued();
-        saved.push({ kind, name, pin, className: body.className, id: item.id, at: item.at });
+        saved.push({ kind, name, pin, className: body.className, id: item.id, at: localTime() });
         localStorage.setItem(QUEUE, JSON.stringify(saved));
         home({ text: "Saved. It will be sent as soon as the kiosk is back online." });
     }
@@ -138,13 +136,13 @@ async function mine(token) {
     } catch (error) { home({ text: error.message, error: true }); }
 }
 
-/** Sends saved check-ins in order; one the server refuses (wrong PIN, wrong day) is dropped, a dropped connection stops the run. */
+/** Sends saved check-ins in order; one the server refuses (wrong PIN, wrong day) is dropped; no connection, busy or a server error stops the run to try again later. */
 async function sync() {
     const items = queued();
     while (items.length && localStorage.getItem(KEY)) {
         const { kind, ...body } = items[0];
         try { await api(`/kiosk/api/${kind}`, body); }
-        catch (error) { if (!error.status) break; }
+        catch (error) { if (!error.status || error.status === 429 || error.status >= 500) break; }
         items.shift();
         localStorage.setItem(QUEUE, JSON.stringify(items));
     }

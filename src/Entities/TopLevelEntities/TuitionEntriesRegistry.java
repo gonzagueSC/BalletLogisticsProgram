@@ -124,12 +124,15 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 	// ---- automatic charges ----
 
 	/** A check-in to a class costs the class price less the student's discount; Open Practice never reaches here. */
-	public void chargeClass ( String studentID, String className ) throws Exception {
+	public void chargeClass ( String studentID, String className ) throws Exception { chargeClass(studentID, className, LocalDate.now()); }
+
+	/** On the day of the check-in: one a kiosk saved offline is charged on the day it happened, not the day it arrived. */
+	public void chargeClass ( String studentID, String className, LocalDate day ) throws Exception {
 
 		double price = EntityMapper.get(ConfigEntity.class).classPrice();
 		if ( price <= 0 ) return;
 		double discount = EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID).discount();
-		add(studentID, LocalDate.now(), CLASS_CHARGE, -round(price * (1 - discount / 100)), "check-in", null, className, null);
+		add(studentID, day, CLASS_CHARGE, -round(price * (1 - discount / 100)), "check-in", null, className, null);
 
 	}
 

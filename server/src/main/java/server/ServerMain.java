@@ -151,6 +151,13 @@ public final class ServerMain {
 	 * studio and the admin still exists and is active. A host that isn't one of our studios gets a plain 404, the same
 	 * as a page that doesn't exist, so it doesn't reveal which studios exist.
 	 */
+	/*
+	 * oneAtATime: a studio's requests (admin pages and kiosk calls alike, synchronized on the Studio) run one at a time,
+	 * because its registries are plain in-memory maps and each change rewrites a whole file or document. Other studios
+	 * aren't held up.
+	 * shortcut: one request at a time per studio, fine for a small studio; split the busiest documents into rows before
+	 * a studio's traffic makes pages wait.
+	 */
 	static Handler inStudio ( StudioDirectory directory, String baseDomain, Handler handler ) {
 
 		return ctx -> {
@@ -161,14 +168,16 @@ public final class ServerMain {
 				return;
 			}
 			String sessionAdmin = key.equals(sessionValue(ctx, STUDIO, null)) ? sessionValue(ctx, ADMIN, null) : null;
-			studio.run(() -> {
-				AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
-				String admin = sessionAdmin != null && admins.getOrderedIDs().contains(sessionAdmin) && admins.isActive(sessionAdmin) ? sessionAdmin : null;
-				return SignedIn.run(admin, () -> {
-					handler.handle(ctx);
-					return null;
+			synchronized ( studio ) { // see oneAtATime
+				studio.run(() -> {
+					AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+					String admin = sessionAdmin != null && admins.getOrderedIDs().contains(sessionAdmin) && admins.isActive(sessionAdmin) ? sessionAdmin : null;
+					return SignedIn.run(admin, () -> {
+						handler.handle(ctx);
+						return null;
+					});
 				});
-			});
+			}
 		};
 
 	}

@@ -41,14 +41,15 @@ Copy from `server/.env.example`:
 | `PORT` | what the platform gives (the image defaults to 8080) |
 | `DATABASE_URL` | `jdbc:postgresql://<private host>:5432/pointehq` |
 | `DATABASE_USER` / `DATABASE_PASSWORD` | the app user from step 3 |
-| `TZ` | the studio's time zone, e.g. `America/Denver`: kiosk check-in times come from the server's clock |
+| `TZ` | the studio's time zone, e.g. `America/Denver`: "today" and online check-in times use the server's clock (offline ones keep the kiosk's). One server serves studios in one time zone until studios get their own zone setting. |
 
 - [ ] Deploy from the repository with the `Dockerfile`. Health check path: `/health`.
 - [ ] First start creates the tables (Flyway). Check the log says the server started and shows no errors.
 
 ## 5. DNS and HTTPS
 - [ ] In Cloudflare DNS: `*.pointehq.com` → the platform's address (CNAME), as the platform's custom-domain page says;
-      add `*.staging.pointehq.com` the same way for staging.
+      add `*.staging.pointehq.com` the same way for staging, but set to **DNS only** (grey cloud): Cloudflare's free
+      certificate covers one level (`*.pointehq.com`), so the platform issues the staging certificate itself.
 - [ ] Add the wildcard domain in the platform so it issues the HTTPS certificate. Open `https://anything.pointehq.com/health`
       and see `ok`.
 - [ ] Cloudflare SSL mode "Full (strict)". Don't use studio names `www`, `api`, `admin`, `mail` or `staging`.
@@ -57,8 +58,12 @@ Copy from `server/.env.example`:
 ## 6. Staging rehearsal (with a copy of the studio's data)
 - [ ] On the studio's computer, copy the data folder (the original is never changed):
       macOS `~/Library/Application Support/Data Management App`, Windows `%APPDATA%\Data Management App`.
-- [ ] Import it into staging. The database isn't on the internet, so either run this from the platform's shell (upload
-      the folder there first), or allow your own IP to the staging database for the import and remove it after:
+- [ ] Import it into staging. The database isn't on the internet, so either:
+  - from the platform's shell (upload the folder there first; the settings are already set there):
+```bash
+java -cp "/app/lib/*" server.Importer "<uploaded data folder>" test
+```
+  - or from this computer, after allowing your own IP to the staging database (remove it after):
 ```bash
 ./gradlew :server:installDist
 ```
@@ -114,7 +119,9 @@ Set-Content "$env:APPDATA\Data Management App\movedTo" "elite.pointehq.com"
 
 **The way back** (first two weeks): delete the `movedTo` file and the desktop works on its untouched folder again. To
 keep what was entered on the web, export it and use that folder instead (rename the old folder aside first; the server
-and desktop must be the same version, or the desktop asks to update):
+and desktop must be the same version, or the desktop asks to update). From the platform's shell use
+`java -cp "/app/lib/*" server.Exporter elite "<new folder>"` and download the folder; from this computer (IP allowed as
+in section 6):
 ```bash
 DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/install/server/lib/*" server.Exporter elite "<new folder>"
 ```

@@ -250,8 +250,10 @@ public final class ServerSecurityCheck {
 		String earlier = java.time.LocalDateTime.now().minusMinutes(30).withNano(0).toString(), later = java.time.LocalDateTime.now().plusDays(1).withNano(0).toString();
 		check(api("alpha", "/kiosk/api/checkout", key, "{\"name\":\"Ana Lopez\",\"pin\":\"1234\",\"id\":\"visit-2\",\"at\":\"" + earlier + "\"}").status() == 200,
 			   "a check-out saved offline is accepted later with its real time");
-		check(api("alpha", "/kiosk/api/checkin", key, "{\"token\":\"" + token + "\",\"className\":\"Open Practice\",\"id\":\"visit-3\",\"at\":\"" + later + "\"}").status() == 400,
-			   "a check-in from the future is refused");
+		check(api("alpha", "/kiosk/api/checkin", key, "{\"name\":\"Ana Lopez\",\"pin\":\"1234\",\"className\":\"Open Practice\",\"id\":\"visit-3\",\"at\":\"" + later + "\"}").status() == 400,
+			   "a saved check-in from the future is refused");
+		check(api("alpha", "/kiosk/api/checkin", key, "{\"token\":\"" + token + "\",\"className\":\"Open Practice\",\"id\":\"visit-4\",\"at\":\"" + later + "\"}").status() == 200,
+			   "a signed-in check-in uses the server's time, whatever the kiosk's clock says");
 		check(api("alpha", "/kiosk/api/me", key, "{\"token\":\"" + token + "\"}").status() == 200, "a student sees their week and messages");
 
 		String other = field(api("alpha", "/kiosk/api/pair", null, "{\"code\":\"" + pairingCode(admin, "Hall") + "\"}").body(), "key");
@@ -263,6 +265,29 @@ public final class ServerSecurityCheck {
 
 		for ( int i = 0; i < 5; i++ ) api("alpha", "/kiosk/api/signin", other, "{\"name\":\"Ana Lopez\",\"pin\":\"000" + i + "\"}");
 		check(api("alpha", "/kiosk/api/signin", other, "{\"name\":\"Ana Lopez\",\"pin\":\"1234\"}").status() == 429, "after 5 wrong PINs even the right one waits");
+
+		// a burst of guesses at once is checked one at a time, so it can't outrun the limit
+		check(submit("alpha", "/students/STUDENT-0002/pin", admin, Map.of("PIN", "4321")).status() == 302, "a second student gets a PIN");
+		String third = field(api("alpha", "/kiosk/api/pair", null, "{\"code\":\"" + pairingCode(admin, "Studio B") + "\"}").body(), "key");
+		List<java.util.concurrent.CompletableFuture<Integer>> burst = new java.util.ArrayList<>();
+		for ( int i = 0; i < 8; i++ ) {
+			String guess = "{\"name\":\"Bea Zamora\",\"pin\":\"00" + (10 + i) + "\"}";
+			burst.add(java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+				try {
+					return api("alpha", "/kiosk/api/signin", third, guess).status();
+				} catch ( Exception e ) {
+					return 0;
+				}
+			}));
+		}
+		long checked = burst.stream().map(java.util.concurrent.CompletableFuture::join).filter(st -> st == 401).count();
+		check(checked == 5, "8 PIN guesses sent at once: only 5 are checked before the lock (" + checked + ")");
+
+		LoginLimiter limiter = new LoginLimiter();
+		java.time.Instant longAgo = java.time.Instant.now().minusSeconds(3600);
+		for ( int i = 0; i < 5; i++ ) limiter.failed(longAgo, "typos");
+		limiter.failed("typos");
+		check(limiter.waitSeconds("typos") == 0, "misses more than 15 minutes old don't add up to a lock");
 
 	}
 
