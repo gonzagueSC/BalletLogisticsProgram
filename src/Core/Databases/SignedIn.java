@@ -13,7 +13,13 @@ public final class SignedIn {
 	private static final ScopedValue<Holder> CURRENT = ScopedValue.newInstance();
 	private static final Holder DESKTOP = new Holder();
 
-	private static Holder holder () { return CURRENT.isBound() ? CURRENT.get() : DESKTOP; }
+	private static Holder holder () {
+
+		if ( CURRENT.isBound() ) return CURRENT.get();
+		if ( Studio.SERVER ) throw new IllegalStateException("Nobody is signed in outside a request."); // never share one on the server
+		return DESKTOP;
+
+	}
 
 	/** The signed-in admin's ID, or null. */
 	public static String adminID () { return holder().adminID; }

@@ -34,8 +34,20 @@ public final class Studio {
 	/** The current studio's store. */
 	public static Store data () { return current().store(); }
 
-	/** The studio this request (or this desktop app) works with. */
-	public static Studio current () { return CURRENT.isBound() ? CURRENT.get() : local(); }
+	/**
+	 * The studio this request (or this desktop app) works with. On the server there's no default: code reaching for
+	 * studio data outside a request fails instead of touching another studio (fail closed).
+	 */
+	public static Studio current () {
+
+		if ( CURRENT.isBound() ) return CURRENT.get();
+		if ( SERVER ) throw new IllegalStateException("No studio is current: studio data is only reachable inside a request.");
+		return local();
+
+	}
+
+	/** True in the web server, which sets -Dpointehq.server=true (or the property) before anything reads studio data. */
+	static final boolean SERVER = Boolean.getBoolean("pointehq.server");
 
 	private static synchronized Studio local () {
 

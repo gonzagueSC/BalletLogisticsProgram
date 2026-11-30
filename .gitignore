@@ -6,3 +6,7 @@
 .DS_Store
 graphify-out/
 /build/
+
+# Gradle
+/.gradle/
+/server/build/
