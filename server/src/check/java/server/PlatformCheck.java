@@ -445,7 +445,7 @@ final class PlatformCheck {
 		check(post("alpha", "/parent/children/STUDENT-0002/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez&agree=on").status() == 404
 			   && get("alpha", receiptPath.replace("STUDENT-0001", "STUDENT-0002"), lee).status() == 404, "a parent can't sign or see receipts for someone else's child");
 		Reply status = get("alpha", "/students/forms/" + waiver, director);
-		check(status.body().contains("Signed by Lee Lopez") && status.body().contains("Not signed") && status.body().contains("All 1 intact"),
+		check(status.body().contains("Signed by Lee Lopez") && status.body().contains("Not signed") && get("alpha", "/students/forms/" + waiver + "/check", director).body().contains("All 1 signature records are intact"),
 			   "the studio sees who has signed and who hasn't, and that the records are intact");
 
 		upload("alpha", "/students/forms/" + waiver + "/replace", director, Map.of("csrf", csrf), "pdf", "waiver-2.pdf", v2);
@@ -469,10 +469,10 @@ final class PlatformCheck {
 		check(refused && DatabaseCheck.count(database, "select count(*) from signatures") == 3, "the database refuses to change a signature");
 		execute(database, "alter table signatures disable trigger signatures_kept; update signatures set student_id = 'STUDENT-0002' where id = (select min(id) from signatures); "
 			   + "alter table signatures enable trigger signatures_kept");
-		check(get("alpha", "/students/forms/" + waiver, director).body().contains("1 of 3 don't match"), "a record changed behind the app's back no longer matches its fingerprint");
+		check(get("alpha", "/students/forms/" + waiver + "/check", director).body().contains("1 of 3 signature records don't match"), "a record changed behind the app's back no longer matches its fingerprint");
 		execute(database, "alter table signatures disable trigger signatures_kept; update signatures set hash = repeat('a', 64) where id = (select min(id) from signatures); "
 			   + "alter table signatures enable trigger signatures_kept");
-		check(get("alpha", "/students/forms/" + waiver, director).body().contains("2 of 3 don't match"), "giving it a new fingerprint to hide that breaks the next record's link");
+		check(get("alpha", "/students/forms/" + waiver + "/check", director).body().contains("2 of 3 signature records don't match"), "giving it a new fingerprint to hide that breaks the next record's link");
 
 		// medical documents
 		byte[] photo = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 'n', 'o', 't', 'e' };

@@ -80,14 +80,13 @@ final class FormPages {
 			String form = form(ctx);
 			if ( store == null || form == null ) return;
 			Uploads.File pdf = Uploads.find(store, Long.parseLong(forms().file(form)));
-			int[] chain = Signatures.verify(store);
 			View view = new View(forms().title(form), BASE);
-			List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Download the PDF", BASE + "/" + form + "/files/" + pdf.id())));
+			List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Download the PDF", BASE + "/" + form + "/files/" + pdf.id()),
+				   View.Action.link("Check the signature records", BASE + "/" + form + "/check")));
 			actions.add(forms().isActive(form) ? View.Action.danger("Retire", BASE + "/" + form + "/retire", "Retire this form? Families stop seeing it; signatures are kept.")
 				   : View.Action.post("Use again", BASE + "/" + form + "/restore"));
 			view.add(View.Block.facts(null, List.of(new View.Fact("Who signs", neededLabel(form)), new View.Fact("Version", String.valueOf(forms().version(form))),
-				   new View.Fact("PDF fingerprint", pdf.sha256()), new View.Fact("Status", forms().isActive(form) ? "In use" : "Retired"),
-				   new View.Fact("Signature records", chain[0] == 0 ? "All " + chain[1] + " intact" : chain[0] + " of " + chain[1] + " don't match their fingerprints: contact PointeHQ")), actions));
+				   new View.Fact("PDF fingerprint", pdf.sha256()), new View.Fact("Status", forms().isActive(form) ? "In use" : "Retired")), actions));
 
 			Map<String, Signatures.Signature> now = signedNow(store, form);
 			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
@@ -107,6 +106,14 @@ final class FormPages {
 			view.add(View.Block.form("New version", "A new PDF replaces this one for new signatures; everyone who must sign signs again. Earlier signatures keep the PDF they signed.",
 				   new View.Inline(BASE + "/" + form + "/replace", List.of(View.Filter.file("pdf", "PDF", Uploads.PDF)), "Upload the new version")));
 			Web.render(ctx, view);
+		});
+		site.get(BASE + "/{form}/check", ctx -> { // reads every signature of the studio, so only when asked
+			PostgresStore store = studioStore(ctx);
+			String form = store == null ? null : form(ctx);
+			if ( form == null ) return;
+			int[] chain = Signatures.verify(store);
+			Web.render(ctx, new View("Signature Records", BASE + "/" + form).add(View.Block.note(null, chain[0] == 0 ? "All " + chain[1] + " signature records are intact."
+				   : chain[0] + " of " + chain[1] + " signature records don't match their fingerprints. Contact PointeHQ.", List.of(View.Action.link("Back", BASE + "/" + form)))));
 		});
 		site.post(BASE + "/{form}/needed", ctx -> {
 			String form = studioStore(ctx) == null ? null : form(ctx), needed = neededValue(ctx.formParam("needed"));
