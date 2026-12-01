@@ -4,7 +4,8 @@
 what's left needs accounts (`docs/LAUNCH_CHECKLIST.md`).
 - ✅ 1. Subscriptions: Settings > Billing (Stripe Checkout and the customer portal; Subscribe again after a
   cancellation). Priced by student count (BUILD_PLAN tiers, $40–$205): one tiered Stripe price, quantity = students,
-  recounted before each renewal from Stripe's upcoming-invoice event. Access changes only from signed webhooks, and each one applies the subscription's status as Stripe has
+  recounted before each renewal from Stripe's upcoming-invoice event, with the loyalty discount (2% per full quarter of
+  the current subscription, up to 20%; kept across tiers, back to 0 after a cancellation). Access changes only from signed webhooks, and each one applies the subscription's status as Stripe has
   it at that moment, so repeats and late arrivals change nothing. A failed payment shows a banner with the
   date; 14 days later the studio goes read-only (every save refused on the server, kiosk check-ins kept on the kiosk),
   and paying turns it back on. Studios imported by hand stay "free" (billed by arrangement).

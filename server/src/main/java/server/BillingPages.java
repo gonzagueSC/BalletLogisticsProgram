@@ -42,6 +42,17 @@ final class BillingPages {
 
 	}
 
+	/**
+	 * The loyalty discount on the renewal after now: 2% for each full quarter of the current subscription, up to 20%.
+	 * It follows the subscription, so it carries across tiers and a new subscription after a cancellation starts at 0.
+	 */
+	static int loyaltyPercent ( Instant start, Instant now ) {
+
+		long renewal = java.time.temporal.ChronoUnit.MONTHS.between(start.atZone(ZoneId.of("UTC")), now.atZone(ZoneId.of("UTC"))) + 1;
+		return (int) Math.max(0, Math.min(20, 2 * (renewal / 3)));
+
+	}
+
 	/** The students the price counts (inside a studio): everyone not marked inactive. */
 	static int billableStudents () {
 
@@ -101,7 +112,7 @@ final class BillingPages {
 		if ( account.customer() != null ) actions.add(View.Action.post("Manage card and invoices", "/settings/billing/manage"));
 		int students = billableStudents();
 		Web.render(ctx, view.add(View.Block.facts("PointeHQ subscription", List.of(new View.Fact("Status", status), new View.Fact("Students", String.valueOf(students)),
-			   new View.Fact("Price", "$" + monthly(students) + " a month at this count (counted again before each renewal)")), actions)));
+			   new View.Fact("Price", "$" + monthly(students) + " a month at this count (counted again before each renewal), less the loyalty discount: 2% for every 3 months subscribed, up to 20%")), actions)));
 
 	}
 
@@ -147,7 +158,8 @@ final class BillingPages {
 
 	/**
 	 * Before a renewal: counts the studio's students and sets the subscription's quantity to match, from the next period
-	 * on (no proration). Stripe is called after the studio's turn, so a slow Stripe doesn't hold the studio up.
+	 * on (no proration), with the loyalty discount it has earned. Stripe is called after the studio's turn, so a slow
+	 * Stripe doesn't hold the studio up.
 	 */
 	private static void recount ( Web.Site site, String subscription ) throws Exception {
 
@@ -160,11 +172,21 @@ final class BillingPages {
 		}
 		int students;
 		synchronized ( studio ) { students = studio.run(BillingPages::billableStudents); }
-		JsonNode item = site.stripe().get("v1/subscriptions/" + subscription, null).path("items").path("data").path(0);
+		JsonNode current = site.stripe().get("v1/subscriptions/" + subscription, null), item = current.path("items").path("data").path(0);
 		String quantity = String.valueOf(Math.max(1, students));
-		if ( item.path("quantity").asText().equals(quantity) ) return;
-		site.stripe().post("v1/subscriptions/" + subscription, Map.of("items[0][id]", item.path("id").asText(), "items[0][quantity]", quantity, "proration_behavior", "none"), null);
-		ServerMain.LOG.info("Subscription recounted: studio=" + key + " students=" + students);
+		int loyalty = loyaltyPercent(current.hasNonNull("start_date") ? Instant.ofEpochSecond(current.path("start_date").asLong()) : Instant.now(), Instant.now());
+		if ( item.path("quantity").asText().equals(quantity) && loyalty == 0 ) return;
+		Map<String, String> params = new LinkedHashMap<>(Map.of("items[0][id]", item.path("id").asText(), "items[0][quantity]", quantity, "proration_behavior", "none"));
+		if ( loyalty > 0 ) {
+			try { // one coupon per percentage, made the first time any studio reaches it
+				site.stripe().post("v1/coupons", Map.of("id", "loyalty-" + loyalty, "percent_off", String.valueOf(loyalty), "duration", "forever", "name", "Loyalty " + loyalty + "%"), null);
+			} catch ( java.io.IOException e ) {
+				if ( !e.getMessage().contains("resource_already_exists") ) throw e;
+			}
+			params.put("discounts[0][coupon]", "loyalty-" + loyalty);
+		}
+		site.stripe().post("v1/subscriptions/" + subscription, params, null);
+		ServerMain.LOG.info("Subscription recounted: studio=" + key + " students=" + students + " loyalty=" + loyalty + "%");
 
 	}
 

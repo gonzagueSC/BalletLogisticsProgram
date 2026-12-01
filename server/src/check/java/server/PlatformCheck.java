@@ -51,6 +51,8 @@ final class PlatformCheck {
 
 	/** What the stand-in Stripe answers: each subscription's status, whether a studio's account can take charges, whether a Checkout can still be closed. */
 	private static final Map<String, String> SUBSCRIPTIONS = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final Map<String, Long> STARTS = new java.util.concurrent.ConcurrentHashMap<>(); // subscription start dates (epoch seconds); unset: now
+	private static final java.util.Set<String> COUPONS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static volatile boolean chargesEnabled = false, expires = true;
 	private static final java.util.concurrent.atomic.AtomicInteger SESSIONS = new java.util.concurrent.atomic.AtomicInteger();
 
@@ -87,8 +89,14 @@ final class PlatformCheck {
 				ctx.contentType("application/json").result("{\"url\":\"https://connect.stripe.test/onboard\"}");
 			});
 			config.routes.get("/v1/subscriptions/{id}", ctx -> ctx.contentType("application/json")
-				   .result("{\"id\":\"" + ctx.pathParam("id") + "\",\"status\":\"" + SUBSCRIPTIONS.getOrDefault(ctx.pathParam("id"), "active")
+				   .result("{\"id\":\"" + ctx.pathParam("id") + "\",\"start_date\":" + STARTS.getOrDefault(ctx.pathParam("id"), Instant.now().getEpochSecond())
+					   + ",\"status\":\"" + SUBSCRIPTIONS.getOrDefault(ctx.pathParam("id"), "active")
 					   + "\",\"items\":{\"data\":[{\"id\":\"si_check\",\"quantity\":1}]}}"));
+			config.routes.post("/v1/coupons", ctx -> {
+				record.handle(ctx);
+				if ( COUPONS.add(ctx.formParam("id")) ) ctx.contentType("application/json").result("{\"id\":\"" + ctx.formParam("id") + "\"}");
+				else ctx.status(400).contentType("application/json").result("{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"resource_already_exists\"}}");
+			});
 			config.routes.post("/v1/subscriptions/{id}", ctx -> {
 				record.handle(ctx);
 				ctx.contentType("application/json").result("{}");
@@ -213,6 +221,10 @@ final class PlatformCheck {
 		check(sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body().contains("Run your dance studio"), "the bare domain shows the public site");
 		Reply pricing = sendTo("localhost", "/pricing", null, HttpRequest.newBuilder().GET());
 		check(pricing.body().contains("0 to 100</td><td>$40 a month") && pricing.body().contains("3,001 or more</td><td>$205 a month"), "the pricing page shows the tiers by student count");
+		Instant start = Instant.parse("2026-01-15T00:00:00Z");
+		check(BillingPages.loyaltyPercent(start, start) == 0 && BillingPages.loyaltyPercent(start, Instant.parse("2026-03-10T00:00:00Z")) == 0 && BillingPages.loyaltyPercent(start, Instant.parse("2026-04-10T00:00:00Z")) == 2
+			   && BillingPages.loyaltyPercent(start, Instant.parse("2026-07-10T00:00:00Z")) == 4 && BillingPages.loyaltyPercent(start, Instant.parse("2031-01-01T00:00:00Z")) == 20
+			   && BillingPages.loyaltyPercent(start, Instant.parse("2025-12-01T00:00:00Z")) == 0, "loyalty: 2% per quarter from the renewal that completes it, capped at 20%");
 		check(BillingPages.monthly(0) == 40 && BillingPages.monthly(100) == 40 && BillingPages.monthly(101) == 70 && BillingPages.monthly(3000) == 175 && BillingPages.monthly(3001) == 205,
 			   "each student count falls in the right tier, edges included");
 		check(pricing.status() == 200 && get("alpha", "/pricing", null).status() == 404,
@@ -284,6 +296,13 @@ final class PlatformCheck {
 		Call recount = last("/v1/subscriptions/sub_delta");
 		check("3".equals(recount.params().get("items[0][quantity]")) && "si_check".equals(recount.params().get("items[0][id]")) && "none".equals(recount.params().get("proration_behavior")),
 			   "before a renewal, the subscription is set to the studio's current student count");
+		check(recount.params().get("discounts[0][coupon]") == null, "a new subscription has no loyalty discount yet");
+		STARTS.put("sub_delta", java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).minusMonths(7).minusDays(2).toEpochSecond());
+		for ( int renewal = 0; renewal < 2; renewal++ )
+			webhook(event("invoice.upcoming", Instant.now().getEpochSecond(), null, "{\"subscription\":\"sub_delta\"}"), PLATFORM, Instant.now());
+		check("loyalty-4".equals(last("/v1/subscriptions/sub_delta").params().get("discounts[0][coupon]")) && "3".equals(last("/v1/subscriptions/sub_delta").params().get("items[0][quantity]"))
+			   && "4".equals(last("/v1/coupons").params().get("percent_off")) && CALLS.stream().filter(c -> c.path().equals("/v1/coupons")).count() == 2,
+			   "after 7 months the next renewal gets 4% off with the tier kept (the coupon is made once and reused)");
 		Reply evil = signup(null, Map.of("name", "E", "subdomain", "epsilon", "email", "e@e.test", "start", "import"), zip(sample, true));
 		check(evil.status() == 422 && studioID(database, "epsilon") == 0, "a zip with a path leaving its folder is refused and leaves nothing");
 

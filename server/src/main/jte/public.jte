@@ -50,7 +50,7 @@
             <thead><tr><th scope="col">Students</th><th scope="col">Price</th></tr></thead>
             <tbody>@for(var tier : tiers)<tr><td>${tier[0]}</td><td>${tier[1]}</td></tr>@endfor</tbody>
         </table></div>
-        <p class="note">Students are counted before each monthly renewal (inactive students don't count). Every feature, unlimited admins, the kiosk, parent accounts and website embeds. Cancel any time. If a payment fails you have ${graceDays} days to fix it; after that your studio becomes read-only until it's paid. Your data is never deleted for a missed payment.</p>
+        <p class="note">Students are counted before each monthly renewal (inactive students don't count). Staying earns a loyalty discount: 2% off for every 3 months subscribed, up to 20%, kept when your tier changes. Every feature, unlimited admins, the kiosk, parent accounts and website embeds. Cancel any time. If a payment fails you have ${graceDays} days to fix it; after that your studio becomes read-only until it's paid. Your data is never deleted for a missed payment.</p>
         <p><a class="button primary" href="/signup">Start your studio</a></p>
     </section>
 @elseif(page.equals("signup"))

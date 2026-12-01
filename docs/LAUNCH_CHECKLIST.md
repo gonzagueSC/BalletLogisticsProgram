@@ -68,7 +68,10 @@ Copy from `server/.env.example`:
       tiers are on the site's pricing page (`BillingPages.TIERS`): change both together.
 - [ ] Upcoming renewal events on (Settings > Billing > Subscriptions and emails: "Send upcoming renewal events", a few
       days ahead). Before each renewal PointeHQ counts the studio's students (all but inactive) and sets the quantity,
-      without proration, so the next month is billed at the right tier.
+      without proration, so the next month is billed at the right tier. It also sets the loyalty discount (a coupon
+      `loyalty-2` … `loyalty-20`, made on first use; it replaces any other coupon on the subscription).
+- [ ] On staging, run a subscription through a Stripe **test clock** for 7 months: the 4th and 7th invoices show 2% and
+      4% off, and the tier still follows the student count.
 - [ ] Customer portal (Settings > Billing > Customer portal): allow updating the card, seeing invoices and cancelling.
 - [ ] Failed payments (Settings > Billing > Revenue recovery): keep retrying; after the last retry either cancel the
       subscription or mark it unpaid (PointeHQ treats both as unpaid: banner, then read-only after 14 days).
