@@ -46,7 +46,7 @@ public final class ServerMain {
 	static final String STUDIO = "studio", ADMIN = "admin", PARENT = "parent", CSRF = "csrf";
 	private static final String KEY = "pointehq.studio", NOTICE = "pointehq.notice"; // request attributes set by inStudio
 	private static final java.util.Set<String> OPEN_WHILE_READ_ONLY = java.util.Set.of("/login", "/logout", "/parent/login", "/parent/logout",
-		   "/settings/billing/subscribe", "/settings/billing/manage");
+		   "/settings/billing/subscribe", "/settings/billing/manage", StudioDeletion.UNDO);
 	private static final String WRONG = "The username or password is incorrect.";
 
 	public static void main ( String[] args ) {
@@ -54,9 +54,28 @@ public final class ServerMain {
 		System.setProperty("pointehq.server", "true"); // before any studio data is touched: no desktop default on the server
 		System.setProperty("java.awt.headless", "true");
 		int port = Integer.parseInt(env("PORT", "7070"));
-		StudioDirectory studios = System.getenv("DATABASE_URL") != null ? StudioDirectory.inDatabase(Database.fromEnvironment())
-			   : StudioDirectory.inFolder(new File(env("DATA_DIR", "server-data")));
-		create(studios, env("BASE_DOMAIN", "pointehq.com"), !"false".equals(env("SECURE", "true")), Stripe.fromEnvironment()).start(port);
+		Stripe stripe = Stripe.fromEnvironment();
+		StudioDirectory studios;
+		if ( System.getenv("DATABASE_URL") == null ) studios = StudioDirectory.inFolder(new File(env("DATA_DIR", "server-data")));
+		else {
+			javax.sql.DataSource database = Database.fromEnvironment();
+			Keys keys = Keys.fromEnvironment();
+			try {
+				PostgresStore.sealPlainDocuments(database, keys);
+			} catch ( java.sql.SQLException e ) {
+				throw new IllegalStateException("Couldn't encrypt the studios' existing data", e);
+			}
+			StudioDirectory inDatabase = StudioDirectory.inDatabase(database, keys);
+			studios = inDatabase;
+			java.util.concurrent.Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().factory()).scheduleWithFixedDelay(() -> {
+				try {
+					StudioDeletion.finishDue(inDatabase, stripe, java.time.Instant.now());
+				} catch ( Exception e ) {
+					LOG.log(java.util.logging.Level.SEVERE, "Deleting studios failed; tried again in an hour", e);
+				}
+			}, 1, 60, java.util.concurrent.TimeUnit.MINUTES);
+		}
+		create(studios, env("BASE_DOMAIN", "pointehq.com"), !"false".equals(env("SECURE", "true")), stripe).start(port);
 
 	}
 

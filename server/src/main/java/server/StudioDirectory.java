@@ -24,15 +24,20 @@ public final class StudioDirectory {
 
 	private final Function<String, Studio> open;
 	private final DataSource database;
+	private final Keys keys;
 	private final Map<String, Studio> opened = new ConcurrentHashMap<>();
 
-	private StudioDirectory ( Function<String, Studio> open, DataSource database ) {
+	private StudioDirectory ( Function<String, Studio> open, DataSource database, Keys keys ) {
 		this.open = open;
 		this.database = database;
+		this.keys = keys;
 	}
 
 	/** The database holding the studios, or null when they're folders (development). */
 	DataSource database () { return database; }
+
+	/** The studios' encryption keys, or null when they're folders. */
+	Keys keys () { return keys; }
 
 	/** Studios as data folders under root, one per subdomain. */
 	public static StudioDirectory inFolder ( File root ) {
@@ -40,18 +45,18 @@ public final class StudioDirectory {
 		return new StudioDirectory(key -> {
 			File folder = new File(root, key);
 			return folder.isDirectory() ? new Studio(folder) : null;
-		}, null);
+		}, null, null);
 
 	}
 
 	/** Active studios in the database; each one's data is kept as documents. */
-	public static StudioDirectory inDatabase ( DataSource database ) {
+	static StudioDirectory inDatabase ( DataSource database, Keys keys ) {
 
 		return new StudioDirectory(key -> {
 			Long id = activeStudio(database, key);
 			File root = new File("/pointehq-studios", key); // only a name for paths: nothing is read from or written to disk
-			return id == null ? null : new Studio(root, new PostgresStore(database, id, root));
-		}, database);
+			return id == null ? null : new Studio(root, new PostgresStore(database, keys, id, root));
+		}, database, keys);
 
 	}
 

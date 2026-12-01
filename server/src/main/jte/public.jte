@@ -95,7 +95,7 @@
         <h2>Where it is kept</h2>
         <p>In an encrypted, access-restricted database at our hosting provider, with daily encrypted backups. Payments are handled by Stripe.</p>
         <h2>Your choices</h2>
-        <p>A studio can ask us at any time for a full copy of its data (a folder the PointeHQ desktop app opens) or to delete it. Parents can ask their studio to correct or remove their details.</p>
+        <p>A studio's data is encrypted with its own key. Its top-level admin can download a full copy at any time (a folder the PointeHQ desktop app opens) or delete the studio: it becomes read-only for 30 days, in case it was a mistake, and then its key and data are destroyed. Backup copies can't be read without that key, and the key's own backups are gone within 7 more days. Parents can ask their studio to correct or remove their details.</p>
         <h2>Contact</h2>
         <p>Questions about privacy: write to the address on your invoice.</p>
     </section>

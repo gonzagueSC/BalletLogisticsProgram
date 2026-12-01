@@ -74,6 +74,13 @@ final class Stripe {
 
 	}
 
+	/** Deletes a Stripe object ("v1/subscriptions/sub_…" cancels it now). */
+	JsonNode delete ( String path ) throws IOException, InterruptedException {
+
+		return send(path, HttpRequest.newBuilder(api.resolve(path)).DELETE(), null);
+
+	}
+
 	private JsonNode send ( String path, HttpRequest.Builder request, String account ) throws IOException, InterruptedException {
 
 		request.timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer " + secretKey);

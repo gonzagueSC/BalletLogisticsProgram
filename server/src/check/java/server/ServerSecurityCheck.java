@@ -53,11 +53,12 @@ public final class ServerSecurityCheck {
 			String schema = "check_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
 			javax.sql.DataSource database = Database.connect(url, System.getenv("TEST_DATABASE_USER"), System.getenv("TEST_DATABASE_PASSWORD"), schema);
 			try {
-				Importer.importStudio(sample, "alpha", database);
-				Importer.importStudio(sample, "beta", database);
-				serve(StudioDirectory.inDatabase(database));
+				Keys keys = DatabaseCheck.testKeys(schema);
+				Importer.importStudio(sample, "alpha", database, keys);
+				Importer.importStudio(sample, "beta", database, keys);
+				serve(StudioDirectory.inDatabase(database, keys));
 			} finally {
-				try ( var c = database.getConnection() ) { c.createStatement().execute("drop schema " + schema + " cascade"); }
+				try ( var c = database.getConnection() ) { c.createStatement().execute("drop schema " + schema + " cascade; drop schema if exists " + schema + "_keys cascade"); }
 				((AutoCloseable) database).close();
 			}
 		}

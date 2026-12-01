@@ -87,6 +87,7 @@ final class SettingsPages {
 			studio.add(View.Action.link("Card payments", "/settings/card-payments"));
 			studio.add(View.Action.link("Website embeds", "/settings/embeds"));
 		}
+		if ( Session.allows(TOP_ROLE) ) studio.add(View.Action.link("Delete studio", "/settings/delete"));
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
 		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Report color", config.studioColor())), studio));
 		Web.render(ctx, view);

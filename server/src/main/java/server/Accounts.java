@@ -31,23 +31,24 @@ final class Accounts {
 
 	/**
 	 * One studio's row: its ID, status, billing state, and Stripe IDs (null until set): customer and subscription
-	 * (the monthly fee), the Checkout page a sign-up was sent to, and the studio's own account for tuition cards.
+	 * (the monthly fee), the Checkout page a sign-up was sent to, and the studio's own account for tuition cards;
+	 * deleteAfter is when the studio is deleted, when a top-level admin asked for that.
 	 */
 	record Account( long id, String status, String billing, Instant unpaidSince, String email, String customer, String subscription, String checkout,
-	                String connected, boolean cardPayments ) { }
+	                String connected, boolean cardPayments, Instant deleteAfter ) { }
 
 	static Account account ( DataSource database, String key ) {
 
 		if ( database == null ) return null;
 		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("""
-			   select id, status, billing, unpaid_since, email, stripe_customer, stripe_subscription, checkout_session, stripe_account, card_payments
+			   select id, status, billing, unpaid_since, email, stripe_customer, stripe_subscription, checkout_session, stripe_account, card_payments, delete_after
 			   from studios where subdomain = ?""") ) {
 			q.setString(1, key);
 			try ( ResultSet r = q.executeQuery() ) {
 				if ( !r.next() ) return null;
-				Timestamp since = r.getTimestamp(4);
+				Timestamp since = r.getTimestamp(4), delete = r.getTimestamp(11);
 				return new Account(r.getLong(1), r.getString(2), r.getString(3), since == null ? null : since.toInstant(), r.getString(5), r.getString(6),
-					   r.getString(7), r.getString(8), r.getString(9), r.getBoolean(10));
+					   r.getString(7), r.getString(8), r.getString(9), r.getBoolean(10), delete == null ? null : delete.toInstant());
 			}
 		} catch ( SQLException e ) {
 			throw new IllegalStateException("Couldn't read the studio's account", e);
@@ -55,15 +56,21 @@ final class Accounts {
 
 	}
 
+	/** "December 31", in the server's time zone. */
+	static String day ( Instant when ) { return DAY.format(when.atZone(ZoneId.systemDefault())); }
+
 	static Standing standing ( DataSource database, String key, Instant now ) {
 
 		Account account = account(database, key);
+		if ( account != null && account.deleteAfter() != null )
+			return new Standing(true, "This studio will be deleted on " + day(account.deleteAfter())
+				   + ". Until then it's read-only. An admin with the top role can cancel this under Settings > Delete studio.");
 		if ( account == null || !"unpaid".equals(account.billing()) || account.unpaidSince() == null ) return Standing.OK;
 		Instant until = account.unpaidSince().plusSeconds(GRACE_DAYS * 86_400L);
 		if ( now.isAfter(until) )
 			return new Standing(true, "This studio is read-only until the PointeHQ subscription is paid: everything can be seen and printed, but changes aren't saved. Fix it under Settings > Billing.");
 		return new Standing(false, "A PointeHQ payment didn't go through. Update the card under Settings > Billing by "
-			   + DAY.format(until.atZone(ZoneId.systemDefault())) + ", or the studio becomes read-only (nothing is deleted).");
+			   + day(until) + ", or the studio becomes read-only (nothing is deleted).");
 
 	}
 

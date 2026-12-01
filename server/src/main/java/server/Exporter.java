@@ -13,7 +13,7 @@ import java.util.stream.Stream;
 
 /**
  * The way back: writes a studio from the database out as a desktop data folder, including everything entered on the web.
- * Run by hand: Exporter <studio subdomain> <new folder> (with DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD set).
+ * Run by hand: Exporter <studio subdomain> <new folder> (with the server's DATABASE_* , KEYS_DATABASE_* and MASTER_KEY set).
  * The folder must not exist yet; it only appears once complete. Pictures were never imported, so the studio logo is
  * added again on the desktop.
  */
@@ -29,30 +29,52 @@ public final class Exporter {
 			System.err.println("Usage: Exporter <studio subdomain> <new folder>, with DATABASE_URL, DATABASE_USER and DATABASE_PASSWORD set.");
 			System.exit(2);
 		}
-		System.out.println(exportStudio(Database.fromEnvironment(), args[0], Path.of(args[1])));
+		System.out.println(exportStudio(Database.fromEnvironment(), Keys.fromEnvironment(), args[0], Path.of(args[1])));
 
 	}
 
-	static String exportStudio ( DataSource database, String key, Path target ) throws Exception {
+	/** Receives each document of a studio export: its path inside the studio and its text. */
+	interface Documents {
+
+		void take ( String path, String text ) throws IOException;
+
+	}
+
+	/** Every document of the studio, opened with its key, in one query (a consistent copy even while the server runs); returns how many. */
+	static int documents ( DataSource database, Keys keys, String key, Documents out ) throws Exception {
+
+		int count = 0;
+		try ( Connection c = database.getConnection();
+		      PreparedStatement q = c.prepareStatement("select d.studio_id, d.path, d.sealed from documents d join studios s on s.id = d.studio_id where s.subdomain = ?") ) {
+			q.setString(1, key);
+			try ( ResultSet r = q.executeQuery() ) {
+				javax.crypto.SecretKey studioKey = null;
+				while ( r.next() ) {
+					if ( studioKey == null ) studioKey = keys.of(r.getLong(1));
+					out.take(r.getString(2), PostgresStore.open(studioKey, r.getLong(1), r.getString(2), r.getBytes(3)));
+					count++;
+				}
+			}
+		}
+		return count;
+
+	}
+
+	static String exportStudio ( DataSource database, Keys keys, String key, Path target ) throws Exception {
 
 		if ( !StudioDirectory.validKey(key) ) throw new IllegalArgumentException("\"" + key + "\" isn't a studio subdomain.");
 		target = target.toAbsolutePath().normalize();
 		if ( Files.exists(target) ) throw new IllegalStateException(target + " already exists; choose a new folder so nothing is overwritten.");
 		Files.createDirectories(target.getParent());
 		Path staging = Files.createTempDirectory(target.getParent(), "." + target.getFileName() + "-exporting-");
-		int written = 0;
-		try ( Connection c = database.getConnection();
-		      PreparedStatement q = c.prepareStatement("select d.path, d.content from documents d join studios s on s.id = d.studio_id where s.subdomain = ?") ) {
-			q.setString(1, key);
-			try ( ResultSet r = q.executeQuery() ) { // one query: a consistent copy even while the server runs
-				while ( r.next() ) {
-					Path file = staging.resolve(r.getString(1)).normalize();
-					if ( !file.startsWith(staging) || file.equals(staging) ) throw new SecurityException("A stored path leaves the studio's folder: " + r.getString(1));
-					Files.createDirectories(file.getParent());
-					Files.writeString(file, r.getString(2), StandardCharsets.UTF_8);
-					written++;
-				}
-			}
+		int written;
+		try {
+			written = documents(database, keys, key, ( path, text ) -> {
+				Path file = staging.resolve(path).normalize();
+				if ( !file.startsWith(staging) || file.equals(staging) ) throw new SecurityException("A stored path leaves the studio's folder: " + path);
+				Files.createDirectories(file.getParent());
+				Files.writeString(file, text, StandardCharsets.UTF_8);
+			});
 			if ( written == 0 ) throw new IllegalStateException("There's no studio \"" + key + "\" with data to export.");
 			Files.move(staging, target);
 		} catch ( Exception e ) {

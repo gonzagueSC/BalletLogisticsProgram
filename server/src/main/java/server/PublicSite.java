@@ -141,7 +141,7 @@ final class PublicSite {
 		}
 
 		DataSource database = site.studios().database();
-		removeAbandoned(database);
+		removeAbandoned(database, site.studios().keys());
 		boolean ownTry = key.equals(ServerMain.sessionValue(ctx, SIGNUP, null));
 		if ( !ownTry && Accounts.account(database, key) != null ) {
 			ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
@@ -162,7 +162,7 @@ final class PublicSite {
 		}
 		long id;
 		try {
-			id = importing ? importUpload(data, key, database, sent.get("email")) : createFresh(database, key, sent.get("name"), sent.get("email"), sent.get("username"), password);
+			id = importing ? importUpload(data, key, database, site.studios().keys(), sent.get("email")) : createFresh(database, site.studios().keys(), key, sent.get("name"), sent.get("email"), sent.get("username"), password);
 		} catch ( Exception e ) { // the studio was removed again; say what to fix without the details
 			String message = e.getMessage() != null && e.getMessage().contains("already exists") ? key + "." + site.baseDomain() + " is taken. Choose another web address."
 				   : importing ? "That file isn't PointeHQ desktop data, or it's from a newer version. Zip the \"Data Management App\" folder itself and try again." : "The studio couldn't be created. Please try again.";
@@ -180,13 +180,13 @@ final class PublicSite {
 		String url;
 		try {
 			File root = new File("/pointehq-studios", key); // not served yet, so nothing else is using it
-			int students = new Studio(root, new PostgresStore(database, id, root)).run(BillingPages::billableStudents);
+			int students = new Studio(root, new PostgresStore(database, site.studios().keys(), id, root)).run(BillingPages::billableStudents);
 			JsonNode session = BillingPages.checkoutSession(site.stripe(), id, null, sent.get("email"), students, site.origin(ctx) + "/welcome?studio=" + key, site.origin(ctx) + "/signup");
 			Accounts.update(database, "update studios set checkout_session = ? where id = ?", session.path("id").asText(), id);
 			url = session.path("url").asText();
 		} catch ( Exception e ) {
 			ServerMain.LOG.warning("Stripe call failed at sign-up: " + e.getMessage());
-			Importer.discard(database, id);
+			Importer.discard(database, site.studios().keys(), id);
 			ctx.status(HttpStatus.BAD_GATEWAY);
 			page(site, ctx, "signup", sent, "Payment couldn't be started. Please try again in a minute.", null, false);
 			return;
@@ -199,7 +199,7 @@ final class PublicSite {
 	 * Removes sign-ups never paid within 4 days (and imports that never finished): by then their Checkout page has
 	 * expired (24 hours) and Stripe has stopped retrying a payment's event (3 days), so nothing paid is thrown away.
 	 */
-	private static void removeAbandoned ( DataSource database ) throws Exception {
+	private static void removeAbandoned ( DataSource database, Keys keys ) throws Exception {
 
 		List<Long> abandoned = new java.util.ArrayList<>();
 		try ( Connection c = database.getConnection();
@@ -207,7 +207,7 @@ final class PublicSite {
 		      ResultSet r = q.executeQuery() ) {
 			while ( r.next() ) abandoned.add(r.getLong(1));
 		}
-		for ( long id : abandoned ) Importer.discard(database, id);
+		for ( long id : abandoned ) Importer.discard(database, keys, id);
 
 	}
 
@@ -228,18 +228,18 @@ final class PublicSite {
 				return false;
 			}
 		}
-		Importer.discard(site.studios().database(), earlier.id());
+		Importer.discard(site.studios().database(), site.studios().keys(), earlier.id());
 		return true;
 
 	}
 
 	/** A new, empty studio with its first admin (in the top role), waiting for payment. */
-	static long createFresh ( DataSource database, String key, String name, String email, String username, String password ) throws Exception {
+	static long createFresh ( DataSource database, Keys keys, String key, String name, String email, String username, String password ) throws Exception {
 
-		long id = Importer.newStudio(database, key, email);
+		long id = Importer.newStudio(database, keys, key, email);
 		File root = new File("/pointehq-studios", key);
 		try {
-			new Studio(root, new PostgresStore(database, id, root)).run(() -> {
+			new Studio(root, new PostgresStore(database, keys, id, root)).run(() -> {
 				Migrations.run();
 				EntityMapper.get(ConfigEntity.class).setStudio(name, "");
 				EntityMapper.get(AdminRegistry.class).createAdmin(username, password);
@@ -249,19 +249,19 @@ final class PublicSite {
 			Accounts.update(database, "update studios set status = 'pending' where id = ?", id);
 			return id;
 		} catch ( Exception e ) {
-			Importer.discard(database, id);
+			Importer.discard(database, keys, id);
 			throw new IllegalStateException("Couldn't create the studio", e);
 		}
 
 	}
 
 	/** Unpacks an uploaded .zip of a desktop data folder and imports it as a new studio waiting for payment. */
-	private static long importUpload ( UploadedFile upload, String key, DataSource database, String email ) throws Exception {
+	private static long importUpload ( UploadedFile upload, String key, DataSource database, Keys keys, String email ) throws Exception {
 
 		Path folder = Files.createTempDirectory("pointehq-signup");
 		try {
 			try ( InputStream in = upload.content() ) { unzip(in, folder); }
-			Importer.importStudio(dataRoot(folder), key, database, "pending", email);
+			Importer.importStudio(dataRoot(folder), key, database, keys, "pending", email);
 			try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select id from studios where subdomain = ?") ) {
 				q.setString(1, key);
 				try ( ResultSet r = q.executeQuery() ) {

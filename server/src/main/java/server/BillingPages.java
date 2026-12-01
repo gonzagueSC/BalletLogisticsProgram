@@ -60,7 +60,7 @@ final class BillingPages {
 				Web.notFound(ctx);
 				return;
 			}
-			if ( "ok".equals(account.billing()) && account.subscription() != null ) { // a second subscription would charge twice
+			if ( "ok".equals(account.billing()) && account.subscription() != null || account.deleteAfter() != null ) { // a second subscription would charge twice
 				ctx.redirect("/settings/billing");
 				return;
 			}
@@ -97,7 +97,7 @@ final class BillingPages {
 			default -> "No subscription on file (billed by arrangement)";
 		};
 		List<View.Action> actions = new java.util.ArrayList<>();
-		if ( !"ok".equals(account.billing()) ) actions.add(View.Action.post("Subscribe", "/settings/billing/subscribe")); // also after a cancelled subscription
+		if ( !"ok".equals(account.billing()) && account.deleteAfter() == null ) actions.add(View.Action.post("Subscribe", "/settings/billing/subscribe")); // also after a cancelled subscription
 		if ( account.customer() != null ) actions.add(View.Action.post("Manage card and invoices", "/settings/billing/manage"));
 		int students = billableStudents();
 		Web.render(ctx, view.add(View.Block.facts("PointeHQ subscription", List.of(new View.Fact("Status", status), new View.Fact("Students", String.valueOf(students)),

@@ -34,6 +34,12 @@ GRANT USAGE, CREATE ON SCHEMA public TO pointehq_app;   -- lets the server's mig
 ```
 - [ ] The database is reachable only from the app (private network), not from the internet.
 - [ ] Daily backups on, encrypted (the platform's default on all three).
+- [ ] **The key database:** a second, separate small PostgreSQL (its own instance, not a second database inside the
+      first, so its backups are separate). Same private-network rule and its own app user. Keep its backups for
+      **7 days only**: a deleted studio's data is unreadable everywhere once its key has left those backups (30 days of
+      undo + 7). Keep a standby copy if the platform offers one: losing this database and its backups loses every studio's data.
+- [ ] **The master key:** make it once per environment with `openssl rand -base64 32`, put it in `MASTER_KEY`, and keep a
+      copy in a password manager that two people can reach. Without it, no studio's data can be read again.
 
 ## 4. The server's settings (the platform's environment variables, never in git)
 Copy from `server/.env.example`:
@@ -45,6 +51,8 @@ Copy from `server/.env.example`:
 | `PORT` | what the platform gives (the image defaults to 8080) |
 | `DATABASE_URL` | `jdbc:postgresql://<private host>:5432/pointehq` |
 | `DATABASE_USER` / `DATABASE_PASSWORD` | the app user from step 3 |
+| `KEYS_DATABASE_URL` / `KEYS_DATABASE_USER` / `KEYS_DATABASE_PASSWORD` | the key database from step 3 (the server won't start without it) |
+| `MASTER_KEY` | the master key from step 3 |
 | `STRIPE_SECRET_KEY` | Stripe's secret key (`sk_test_…` on staging, `sk_live_…` in production); see section 4b |
 | `STRIPE_PRICE` | the monthly plan's tiered Price ID (`price_…`), see section 4b |
 | `STRIPE_WEBHOOK_SECRET` / `STRIPE_CONNECT_WEBHOOK_SECRET` | the two webhook endpoints' signing secrets (`whsec_…`) |
@@ -123,7 +131,8 @@ DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/
 - [ ] Security audit (`security-guidelines.md` section 15): search the repo for secrets, try another studio's pages
       while signed in, try pages signed out, confirm errors show no details, run `./gradlew dependencies` and check
       Dependabot alerts.
-- [ ] A restore test: restore last night's staging backup into a new database, point a staging copy at it, sign in.
+- [ ] A restore test: restore last night's staging backups (both databases) into new ones, point a staging copy at
+      them with the same `MASTER_KEY`, sign in.
 - [ ] Customer agreement and privacy policy written, reviewed and signed by the studio (what data you hold, where,
       who can see it, how they get it back or deleted). The site has plain-language drafts marked "Draft" at `/privacy`
       and `/terms` (text in `server/src/main/jte/public.jte`): have them reviewed, replace the text, and remove the

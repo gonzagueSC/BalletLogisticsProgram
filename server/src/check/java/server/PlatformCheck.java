@@ -54,9 +54,12 @@ final class PlatformCheck {
 	private static volatile boolean chargesEnabled = false, expires = true;
 	private static final java.util.concurrent.atomic.AtomicInteger SESSIONS = new java.util.concurrent.atomic.AtomicInteger();
 
+	static int stripePort;
+	static volatile boolean deletes = true; // false: the stand-in refuses to cancel or delete, as Stripe can
+
 	static Javalin fakeStripe () {
 
-		return Javalin.create(config -> {
+		Javalin fake = Javalin.create(config -> {
 			io.javalin.http.Handler record = ctx -> {
 				Map<String, String> params = new LinkedHashMap<>();
 				ctx.formParamMap().forEach(( k, v ) -> params.put(k, v.getFirst()));
@@ -91,7 +94,15 @@ final class PlatformCheck {
 				ctx.contentType("application/json").result("{}");
 			});
 			config.routes.get("/v1/accounts/{id}", ctx -> ctx.contentType("application/json").result("{\"charges_enabled\":" + chargesEnabled + "}"));
+			for ( String deleted : List.of("/v1/subscriptions/{id}", "/v1/customers/{id}") )
+				config.routes.delete(deleted, ctx -> {
+					record.handle(ctx);
+					if ( deletes ) ctx.contentType("application/json").result("{\"id\":\"" + ctx.pathParam("id") + "\",\"status\":\"canceled\"}");
+					else ctx.status(500).contentType("application/json").result("{\"error\":{\"type\":\"api_error\"}}");
+				});
 		}).start(0);
+		stripePort = fake.port();
+		return fake;
 
 	}
 
@@ -247,7 +258,7 @@ final class PlatformCheck {
 			   "once paid, the new studio is served and its first admin signs in");
 		check(webhook(completed(987654, "paid", "cus_x", "sub_x"), PLATFORM, Instant.now()).status() == 500, "a paid Checkout for a studio that isn't there is refused, so Stripe retries");
 
-		long lambda = Importer.newStudio(database, "lambda", "");
+		long lambda = Importer.newStudio(database, studios.keys(), "lambda", "");
 		Accounts.update(database, "update studios set status = 'pending' where id = ?", lambda);
 		webhook(completed(lambda, "unpaid", "cus_l", "sub_l"), PLATFORM, Instant.now());
 		boolean waited = "pending".equals(Accounts.account(database, "lambda").status());
@@ -361,6 +372,46 @@ final class PlatformCheck {
 		Accounts.update(database, "update studios set custom_domain = 'portal.gamma.test' where id = ?", gamma);
 		check(sendTo("portal.gamma.test", "/login", null, HttpRequest.newBuilder().GET()).body().contains("Gamma Dance")
 			   && sendTo("portal.unknown.test", "/login", null, HttpRequest.newBuilder().GET()).status() == 404, "a studio is served at its own address, and unknown addresses get a 404");
+
+		deletion(studios, database, gamma, session);
+	}
+
+	/** Deleting gamma: top role only, its data downloadable, the subscription cancelled at once, 30 days read-only (can be undone), then key and data gone. */
+	private static void deletion ( StudioDirectory studios, DataSource database, long gamma, String owner ) throws Exception {
+
+		String teacher = signIn("alpha", "teacher", "pw5").cookie();
+		check(get("alpha", "/settings/delete", teacher).status() == 403
+			   && post("alpha", "/settings/delete", teacher, "csrf=" + enc(token(get("alpha", "/students", teacher).body()))).status() == 403
+			   && get("alpha", "/settings/delete/export", teacher).status() == 403 && Accounts.account(database, "alpha").deleteAfter() == null,
+			   "only an admin with the top role can delete a studio or download all its data");
+		Reply export = get("gamma", "/settings/delete/export", owner);
+		check(export.status() == 200 && export.headers().firstValue("Content-Type").orElse("").startsWith("application/zip") && export.body().contains("gamma/config"),
+			   "the top role downloads the studio's data as a desktop data folder");
+
+		String csrf = "csrf=" + enc(token(get("gamma", "/settings/delete", owner).body()));
+		deletes = false;
+		SUBSCRIPTIONS.put("sub_gamma2", "active");
+		Reply failed = post("gamma", "/settings/delete", owner, csrf);
+		deletes = true;
+		check(failed.status() == 502 && Accounts.account(database, "gamma").deleteAfter() == null && !Accounts.standing(database, "gamma", Instant.now()).readOnly(),
+			   "when Stripe can't cancel the subscription, nothing is scheduled and the studio stays as it was");
+		Reply ask = post("gamma", "/settings/delete", owner, csrf);
+		Instant after = Accounts.account(database, "gamma").deleteAfter();
+		check(ask.status() == 302 && after != null && after.isAfter(Instant.now().plus(StudioDeletion.WAIT).minusSeconds(60))
+			   && CALLS.stream().anyMatch(c -> c.path().equals("/v1/subscriptions/sub_gamma2") && c.params().isEmpty()),
+			   "asking to delete cancels the subscription now and schedules deletion in 30 days");
+		Reply refused = submit("gamma", "/settings/new-level", owner, Map.of("Level Name", "Level 8", "Recommended Hours to be Promoted", "40", "Required Classes Per Week", "2"));
+		check(refused.status() == 402 && get("gamma", "/", owner).body().contains("will be deleted on")
+			   && post("gamma", "/settings/billing/subscribe", owner, csrf).status() == 302, "a studio waiting to be deleted is read-only, says when, and can't subscribe again");
+		check(post("gamma", StudioDeletion.UNDO, owner, csrf).status() == 302 && Accounts.account(database, "gamma").deleteAfter() == null
+			   && !Accounts.standing(database, "gamma", Instant.now()).readOnly(), "the top role can cancel the deletion");
+
+		post("gamma", "/settings/delete", owner, csrf);
+		check(StudioDeletion.finishDue(studios, stripe(stripePort), Instant.now()) == 0 && studios.find("gamma") != null, "nothing is deleted before the 30 days are up");
+		check(StudioDeletion.finishDue(studios, stripe(stripePort), Instant.now().plus(StudioDeletion.WAIT).plusSeconds(60)) == 1
+			   && studios.keys().find(gamma) == null && DatabaseCheck.count(database, "select count(*) from documents where studio_id = " + gamma) == 0
+			   && Accounts.account(database, "gamma") == null && studios.find("gamma") == null && get("gamma", "/login", null).status() == 404
+			   && CALLS.stream().anyMatch(c -> c.path().equals("/v1/customers/cus_gamma")), "after 30 days the studio's key, data, row and Stripe customer are gone, and it isn't served");
 
 	}
 

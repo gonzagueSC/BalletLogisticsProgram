@@ -52,7 +52,7 @@ public final class Importer {
 			System.exit(2);
 		}
 		Path source = Path.of(args[0]);
-		if ( System.getenv("DATABASE_URL") != null ) System.out.println(importStudio(source, args[1], Database.fromEnvironment()));
+		if ( System.getenv("DATABASE_URL") != null ) System.out.println(importStudio(source, args[1], Database.fromEnvironment(), Keys.fromEnvironment()));
 		else System.out.println(importStudio(source, args[1], Path.of(args.length > 2 ? args[2] : System.getenv().getOrDefault("DATA_DIR", "server-data"))));
 
 	}
@@ -100,15 +100,15 @@ public final class Importer {
 	}
 
 	/** Production: loads source into the database as a new studio, served only once complete; returns its summary. */
-	static String importStudio ( Path source, String key, DataSource database ) throws Exception { return importStudio(source, key, database, "active", ""); }
+	static String importStudio ( Path source, String key, DataSource database, Keys keys ) throws Exception { return importStudio(source, key, database, keys, "active", ""); }
 
 	/** As above, leaving the studio in status ("active", or "pending" for a sign-up until its first payment). */
-	static String importStudio ( Path source, String key, DataSource database, String status, String email ) throws Exception {
+	static String importStudio ( Path source, String key, DataSource database, Keys keys, String status, String email ) throws Exception {
 
 		List<Path> files = checkedFiles(source, key);
-		long id = newStudio(database, key, email);
+		long id = newStudio(database, keys, key, email);
 		File root = new File("/pointehq-studios", key);
-		PostgresStore store = new PostgresStore(database, id, root);
+		PostgresStore store = new PostgresStore(database, keys, id, root);
 		List<String> skipped = new ArrayList<>();
 		try {
 			for ( Path file : files ) {
@@ -124,14 +124,14 @@ public final class Importer {
 			Accounts.update(database, "update studios set status = ? where id = ?", status, id);
 			return result;
 		} catch ( Exception e ) {
-			discard(database, id); // a failed import leaves nothing behind
+			discard(database, keys, id); // a failed import leaves nothing behind
 			throw e;
 		}
 
 	}
 
-	/** A new, not yet served studio row; refused when the subdomain is taken. */
-	static long newStudio ( DataSource database, String key, String email ) throws SQLException {
+	/** A new, not yet served studio row with its own encryption key; refused when the subdomain is taken. */
+	static long newStudio ( DataSource database, Keys keys, String key, String email ) throws SQLException {
 
 		try ( Connection c = database.getConnection();
 		      PreparedStatement q = c.prepareStatement("insert into studios (subdomain, email) values (?, ?) on conflict (subdomain) do nothing returning id") ) {
@@ -139,15 +139,23 @@ public final class Importer {
 			q.setString(2, email);
 			try ( ResultSet r = q.executeQuery() ) {
 				if ( !r.next() ) throw new IllegalStateException("The studio \"" + key + "\" already exists; nothing was changed.");
-				return r.getLong(1);
+				long id = r.getLong(1);
+				try {
+					keys.create(id);
+				} catch ( RuntimeException e ) { // no key, no studio: the address stays free
+					Accounts.update(database, "delete from studios where id = ?", id);
+					throw e;
+				}
+				return id;
 			}
 		}
 
 	}
 
-	/** Removes a studio and all its documents (a failed import, or a sign-up that was never paid). */
-	static void discard ( DataSource database, long id ) throws SQLException {
+	/** Removes a studio and all its documents, its key first (a failed import, an unpaid sign-up, a deleted studio). */
+	static void discard ( DataSource database, Keys keys, long id ) throws SQLException {
 
+		keys.destroy(id);
 		Accounts.update(database, "delete from documents where studio_id = ?", id);
 		Accounts.update(database, "delete from studios where id = ?", id);
 

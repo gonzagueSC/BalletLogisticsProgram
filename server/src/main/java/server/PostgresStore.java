@@ -2,6 +2,7 @@ package server;
 
 import Core.Databases.Store;
 
+import javax.crypto.SecretKey;
 import javax.sql.DataSource;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -11,6 +12,7 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,7 +24,8 @@ import java.util.List;
 /**
  * One studio's data in PostgreSQL: each file of the desktop layout is a row in documents, found by its path inside the
  * studio. Every query names this studio's id, so it can only ever see its own rows; paths outside its folder are
- * refused before any query. Writes for one studio go one at a time.
+ * refused before any query. Writes for one studio go one at a time. Every document is encrypted with the studio's own
+ * key (Keys), bound to the studio and its path.
  * shortcut: no version check between writers, safe while one server instance holds each studio's registries in memory;
  * add a version check (the column exists) before running more than one instance.
  */
@@ -30,14 +33,54 @@ public final class PostgresStore implements Store {
 
 	private final DataSource database;
 	private final long studio;
+	private final SecretKey key;
 	private final Path root;
 
 	/** The store for studio (its id in studios), whose files are laid out under root (a path that never exists on disk). */
-	public PostgresStore ( DataSource database, long studio, File root ) {
+	public PostgresStore ( DataSource database, Keys keys, long studio, File root ) {
 
 		this.database = database;
 		this.studio = studio;
+		this.key = keys.of(studio);
 		this.root = root.toPath().toAbsolutePath().normalize();
+
+	}
+
+	private static String about ( long studio, String path ) { return studio + ":" + path; }
+
+	static byte[] seal ( SecretKey key, long studio, String path, String text ) { return Keys.seal(key, text.getBytes(StandardCharsets.UTF_8), about(studio, path)); }
+
+	static String open ( SecretKey key, long studio, String path, byte[] sealed ) { return new String(Keys.open(key, sealed, about(studio, path)), StandardCharsets.UTF_8); }
+
+	/**
+	 * Gives a key to each studio with documents saved before encryption existed and encrypts them; run before serving.
+	 * Once done, a start costs one query. Safe to run again after a crash: what's done stays done.
+	 */
+	static void sealPlainDocuments ( DataSource database, Keys keys ) throws SQLException {
+
+		List<Long> studios = new ArrayList<>();
+		try ( Connection c = database.getConnection(); ResultSet r = c.createStatement().executeQuery("select distinct studio_id from documents where content is not null") ) {
+			while ( r.next() ) studios.add(r.getLong(1));
+		}
+		for ( long id : studios ) {
+			SecretKey key = keys.find(id);
+			if ( key == null ) key = keys.create(id);
+			try ( Connection c = database.getConnection();
+			      PreparedStatement q = c.prepareStatement("select path, content from documents where studio_id = ? and content is not null");
+			      PreparedStatement u = c.prepareStatement("update documents set sealed = ?, content = null where studio_id = ? and path = ?") ) {
+				c.setAutoCommit(false);
+				q.setLong(1, id);
+				try ( ResultSet r = q.executeQuery() ) {
+					while ( r.next() ) {
+						u.setBytes(1, seal(key, id, r.getString(1), r.getString(2)));
+						u.setLong(2, id);
+						u.setString(3, r.getString(1));
+						u.executeUpdate();
+					}
+				}
+				c.commit();
+			}
+		}
 
 	}
 
@@ -76,12 +119,12 @@ public final class PostgresStore implements Store {
 
 		String path = path(file);
 		try ( Connection c = database.getConnection();
-		      PreparedStatement q = c.prepareStatement("select content from documents where studio_id = ? and path = ?") ) {
+		      PreparedStatement q = c.prepareStatement("select sealed from documents where studio_id = ? and path = ?") ) {
 			q.setLong(1, studio);
 			q.setString(2, path);
 			try ( ResultSet r = q.executeQuery() ) {
 				if ( !r.next() ) throw new FileNotFoundException(path);
-				return new StringReader(r.getString(1));
+				return new StringReader(open(key, studio, path, r.getBytes(1)));
 			}
 		} catch ( SQLException e ) {
 			throw new IOException("Couldn't read " + path, e);
@@ -108,15 +151,31 @@ public final class PostgresStore implements Store {
 
 	private void save ( String path, String content, boolean append ) throws IOException {
 
-		String sql = "insert into documents (studio_id, path, content) values (?, ?, ?) on conflict (studio_id, path) do update set "
-			   + (append ? "content = documents.content || excluded.content" : "content = excluded.content")
-			   + ", version = documents.version + 1, updated = now()";
 		synchronized ( this ) {
-			try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement(sql) ) {
-				q.setLong(1, studio);
-				q.setString(2, path);
-				q.setString(3, content);
-				q.executeUpdate();
+			try ( Connection c = database.getConnection() ) {
+				c.setAutoCommit(false);
+				try { // shortcut: an append sends the whole document both ways (about 5 ms at 1 MB, 30 ms at 5 MB); store appends as separate rows if documents outgrow that
+					String whole = content;
+					if ( append ) // the database can't add to encrypted text, so the old text is opened, added to and sealed again
+						try ( PreparedStatement q = c.prepareStatement("select sealed from documents where studio_id = ? and path = ? for update") ) {
+							q.setLong(1, studio);
+							q.setString(2, path);
+							try ( ResultSet r = q.executeQuery() ) {
+								if ( r.next() ) whole = open(key, studio, path, r.getBytes(1)) + content;
+							}
+						}
+					try ( PreparedStatement q = c.prepareStatement("insert into documents (studio_id, path, sealed) values (?, ?, ?) on conflict (studio_id, path) do update set "
+						   + "sealed = excluded.sealed, content = null, version = documents.version + 1, updated = now()") ) {
+						q.setLong(1, studio);
+						q.setString(2, path);
+						q.setBytes(3, seal(key, studio, path, whole));
+						q.executeUpdate();
+					}
+					c.commit();
+				} catch ( SQLException | RuntimeException e ) {
+					c.rollback();
+					throw e;
+				}
 			} catch ( SQLException e ) {
 				throw new IOException("Couldn't save " + path, e);
 			}
