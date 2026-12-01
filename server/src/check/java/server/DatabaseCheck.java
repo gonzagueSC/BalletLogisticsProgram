@@ -116,6 +116,8 @@ public final class DatabaseCheck {
 		check(text(a.store(), new File(a.folder(), "Data/plain")).equals("saved before encryption") && count(database, "select count(*) from documents where content is not null") == 0,
 			   "documents saved before encryption are sealed at start-up and read the same");
 
+		ledger(database, (PostgresStore) a.store(), (PostgresStore) b.store());
+
 		// documents are per studio, and paths can't leave the studio
 		File betaRoot = b.folder();
 		try ( Writer w = b.store().writer(new File(betaRoot, "Data/only-beta"), false) ) { w.write("secret"); }
@@ -187,6 +189,75 @@ public final class DatabaseCheck {
 			return Core.Utilities.Chronos.getStandardizedTime(stored).equals(time);
 		} catch ( Core.Utilities.AppWarning e ) {
 			return false;
+		}
+
+	}
+
+	/** The ledger: balanced entries only, recorded once, never changed, reversible, per studio, and exact over thousands of entries. */
+	private static void ledger ( DataSource database, PostgresStore alpha, PostgresStore beta ) throws Exception {
+
+		check(Ledger.cents("12.5") == 1250 && Ledger.cents("-3") == -300 && Ledger.cents("0.005") == 1 && Ledger.cents("-0.005") == -1 && Ledger.cents("19.994") == 1999
+			   && refused(() -> Ledger.cents("1e5")) && refused(() -> Ledger.cents("12,50")), "amounts become whole cents, half a cent rounding away from zero");
+		Ledger.standardAccounts(alpha);
+		Ledger.standardAccounts(alpha);
+		check(count(database, "select count(*) from ledger_accounts where studio_id = " + alpha.studio()) == Ledger.STANDARD.size(), "a studio gets its standard accounts once");
+		long bank = Ledger.account(alpha, "bank"), tuition = Ledger.account(alpha, "tuition"), family = Ledger.familyAccount(alpha, "FAMILY-0001");
+		java.util.UUID charge = java.util.UUID.randomUUID(), pay = java.util.UUID.randomUUID();
+		boolean first = Ledger.post(alpha, new Ledger.Entry(charge, LocalDate.of(2026, 12, 1), "December tuition for Ana", "ADMIN-0001", null,
+			   List.of(new Ledger.Line(family, 12000, "STUDENT-0001"), new Ledger.Line(tuition, -12000, "STUDENT-0001"))));
+		boolean again = Ledger.post(alpha, new Ledger.Entry(charge, LocalDate.of(2026, 12, 1), "December tuition for Ana", "ADMIN-0001", null,
+			   List.of(new Ledger.Line(family, 12000, "STUDENT-0001"), new Ledger.Line(tuition, -12000, "STUDENT-0001"))));
+		Ledger.post(alpha, new Ledger.Entry(pay, LocalDate.of(2026, 12, 2), "Paid", "ADMIN-0001", null, List.of(new Ledger.Line(bank, 5000, null), new Ledger.Line(family, -5000, "STUDENT-0001"))));
+		check(first && !again && Ledger.balance(alpha, family) == 7000 && Ledger.balance(alpha, tuition) == -12000 && Ledger.balance(alpha, bank) == 5000,
+			   "an entry moves money between accounts, and posting the same entry again records it once");
+		check(count(database, "select count(*) from ledger_entries where position(convert_to('Ana', 'UTF8') in memo) > 0") == 0, "entry notes are stored encrypted");
+		check(refused(() -> Ledger.post(alpha, new Ledger.Entry(java.util.UUID.randomUUID(), LocalDate.now(), "", "x", null, List.of(new Ledger.Line(bank, 100, null), new Ledger.Line(tuition, -99, null))))),
+			   "an unbalanced entry is refused");
+		check(refused(() -> execute(database, "begin; insert into ledger_entries (id, studio_id, happened_on, memo, recorded_by) values ('" + java.util.UUID.randomUUID() + "', "
+			   + alpha.studio() + ", current_date, '\\x00', 'sql'); insert into ledger_lines (studio_id, entry_id, account_id, cents) select studio_id, id, " + bank
+			   + ", 100 from ledger_entries where recorded_by = 'sql'; commit")) && count(database, "select count(*) from ledger_entries where recorded_by = 'sql'") == 0,
+			   "the database itself refuses an unbalanced entry, even written by hand");
+		check(refused(() -> execute(database, "update ledger_lines set cents = 1 where account_id = " + bank)) && refused(() -> execute(database, "delete from ledger_entries where id = '" + pay + "'")),
+			   "the database refuses to change or remove ledger entries");
+		java.util.UUID undo = java.util.UUID.randomUUID();
+		check(Ledger.reverse(alpha, pay, undo, LocalDate.of(2026, 12, 3), "Bounced", "ADMIN-0001") && Ledger.balance(alpha, bank) == 0 && Ledger.balance(alpha, family) == 12000
+			   && refused(() -> Ledger.reverse(alpha, pay, java.util.UUID.randomUUID(), LocalDate.now(), "Twice", "x")), "a mistake is undone by a reversing entry, once");
+		long betaBank = Ledger.account(beta, "bank");
+		check(refused(() -> Ledger.post(alpha, new Ledger.Entry(java.util.UUID.randomUUID(), LocalDate.now(), "", "x", null, List.of(new Ledger.Line(betaBank, 100, null), new Ledger.Line(tuition, -100, null)))))
+			   && Ledger.balance(beta, tuition) == 0, "an entry can't touch another studio's accounts, and one studio's balances aren't another's");
+
+		java.util.Random random = new java.util.Random(20261201);
+		List<Long> accounts = Ledger.STANDARD.stream().map(a -> { try { return Ledger.account(alpha, a[0]); } catch ( java.sql.SQLException e ) { throw new IllegalStateException(e); } }).toList();
+		java.util.Map<Long, java.math.BigDecimal> expected = new java.util.HashMap<>();
+		Ledger.balances(alpha).forEach(( account, cents ) -> expected.put(account, java.math.BigDecimal.valueOf(cents, 2)));
+		for ( int i = 0; i < 2000; i++ ) {
+			long from = accounts.get(random.nextInt(accounts.size())), to = accounts.get(random.nextInt(accounts.size()));
+			if ( from == to ) continue;
+			String amount = random.nextInt(100000) + "." + String.format("%03d", random.nextInt(1000)); // three decimals, so every rounding case comes up
+			long cents = Ledger.cents(amount);
+			if ( cents == 0 ) continue;
+			Ledger.post(alpha, new Ledger.Entry(java.util.UUID.randomUUID(), LocalDate.of(2026, 1, 1).plusDays(i % 365), "generated " + i, "check", null,
+				   List.of(new Ledger.Line(from, cents, null), new Ledger.Line(to, -cents, null))));
+			java.math.BigDecimal exact = new java.math.BigDecimal(amount).setScale(2, java.math.RoundingMode.HALF_UP);
+			expected.merge(from, exact, java.math.BigDecimal::add);
+			expected.merge(to, exact.negate(), java.math.BigDecimal::add);
+		}
+		java.util.Map<Long, Long> balances = Ledger.balances(alpha);
+		check(balances.values().stream().mapToLong(Long::longValue).sum() == 0
+			   && balances.entrySet().stream().allMatch(e -> expected.getOrDefault(e.getKey(), java.math.BigDecimal.ZERO).movePointRight(2).longValueExact() == e.getValue()),
+			   "over 2,000 generated entries, the books balance to the cent and every account matches an exact decimal sum");
+
+	}
+
+	interface Attempt { void run () throws Exception; }
+
+	private static boolean refused ( Attempt attempt ) {
+
+		try {
+			attempt.run();
+			return false;
+		} catch ( Exception refused ) {
+			return true;
 		}
 
 	}

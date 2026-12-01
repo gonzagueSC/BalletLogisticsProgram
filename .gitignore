@@ -12,3 +12,6 @@ graphify-out/
 /server/build/
 .env
 /server-data/
+
+# server/dev.sh: this computer's test database and keys
+/.dev/

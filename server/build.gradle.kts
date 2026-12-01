@@ -23,6 +23,8 @@ dependencies {
     implementation("org.flywaydb:flyway-core:13.13.0")
     implementation("org.flywaydb:flyway-database-postgresql:13.13.0")
     implementation("gg.jte:jte:3.2.5")
+    // approved: sends Javalin's and Jetty's own messages (through SLF4J) to the same java.util.logging log as ours
+    runtimeOnly("org.slf4j:slf4j-jdk14:2.0.20")
 }
 
 application {
