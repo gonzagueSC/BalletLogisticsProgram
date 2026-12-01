@@ -179,8 +179,15 @@ final class PlatformCheck {
 	/** Invites email as a parent of student, follows the link and signs up; returns the parent's session (null if any step failed). */
 	private static String invite ( String studio, String admin, String student, String email, String name, String password ) throws Exception {
 
+		return invite(studio, admin, student, email, name, password, "invite");
+
+	}
+
+	/** As above; how is "invite" (a parent) or "invite-student" (the adult student's own account). */
+	private static String invite ( String studio, String admin, String student, String email, String name, String password, String how ) throws Exception {
+
 		Reply page = get(studio, "/students/" + student + "/parents", admin);
-		Reply made = post(studio, "/students/" + student + "/parents/invite", admin, "csrf=" + enc(token(page.body())) + "&email=" + enc(email));
+		Reply made = post(studio, "/students/" + student + "/parents/" + how, admin, "csrf=" + enc(token(page.body())) + "&email=" + enc(email));
 		Matcher link = Pattern.compile("/parent/invite/([A-Za-z0-9_-]{20,})").matcher(made.body());
 		if ( !link.find() ) return null;
 		String path = "/parent/invite/" + link.group(1), session = get(studio, path, null).cookie();
@@ -392,8 +399,123 @@ final class PlatformCheck {
 		check(sendTo("portal.gamma.test", "/login", null, HttpRequest.newBuilder().GET()).body().contains("Gamma Dance")
 			   && sendTo("portal.unknown.test", "/login", null, HttpRequest.newBuilder().GET()).status() == 404, "a studio is served at its own address, and unknown addresses get a 404");
 
+		formsAndDocuments(studios, database);
 		deletion(studios, database, gamma, session);
 	}
+
+	/**
+	 * Forms and medical documents at alpha: real file types only, signed once per version by a parent (or the adult
+	 * student), receipts with fingerprints, a chain that shows tampering, and medical documents only for staff allowed.
+	 */
+	private static void formsAndDocuments ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String director = signIn("alpha", "director", "pw").cookie(), teacher = signIn("alpha", "teacher", "pw5").cookie();
+		studios.find("alpha").run(() -> { // Bea (STUDENT-0002) dances Clara; Cara (STUDENT-0003) is an adult
+			var productions = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class);
+			productions.getProduction("Nutcracker").addCast("Cast A");
+			productions.updateStudentRoles("STUDENT-0002", "Nutcracker", "Clara", new String[]{ "Cast A" });
+			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0003", DATE_OF_BIRTH, "2000-01-01", false);
+			return null;
+		});
+		byte[] v1 = "%PDF-1.4 PointeHQ waiver v1".getBytes(StandardCharsets.US_ASCII), v2 = "%PDF-1.4 PointeHQ waiver v2".getBytes(StandardCharsets.US_ASCII);
+		String csrf = token(get("alpha", "/students/forms/new", director).body());
+
+		Reply fake = upload("alpha", "/students/forms/new", director, Map.of("csrf", csrf, "title", "Waiver", "needed", "Every student"), "pdf", "waiver.pdf", "<html><script>alert(1)</script>".getBytes());
+		check(fake.status() == 422 && count(database, "select count(*) from files") == 0, "a file that isn't really a PDF is refused, whatever its name");
+		Reply made = upload("alpha", "/students/forms/new", director, Map.of("csrf", csrf, "title", "Waiver", "needed", "Every student"), "pdf", "waiver.pdf", v1);
+		upload("alpha", "/students/forms/new", director, Map.of("csrf", csrf, "title", "Nutcracker consent", "needed", "Cast of Nutcracker"), "pdf", "consent.pdf", v1);
+		String waiver = made.headers().firstValue("Location").orElse("").replace("/students/forms/", ""), consent = "FORM-0002";
+		check(made.status() == 302 && waiver.equals("FORM-0001") && get("alpha", "/students/forms", teacher).body().contains("Nutcracker consent"),
+			   "the studio adds forms as PDFs, for every student or a production's cast");
+		check(count(database, "select count(*) from files where position(convert_to('waiver', 'UTF8') in sealed) > 0") == 0, "uploaded files are stored encrypted");
+
+		String lee = invite("alpha", director, "STUDENT-0001", "lee@alpha.test", "Lee Lopez", "a-long-password-2");
+		String child = "/parent/children/STUDENT-0001";
+		Reply page = get("alpha", child, lee);
+		check(page.body().contains("Waiver") && page.body().contains("To sign") && !page.body().contains("Nutcracker consent")
+			   && get("alpha", child + "/forms/" + consent, lee).status() == 404, "a parent sees the forms their child must sign, not another cast's");
+		String parentCsrf = "csrf=" + enc(token(page.body()));
+		check(post("alpha", child + "/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez").status() == 422, "signing needs the typed name and the box ticked");
+		Reply signed = post("alpha", child + "/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez&agree=on");
+		String receiptPath = signed.headers().firstValue("Location").orElse("");
+		Reply receipt = get("alpha", receiptPath, lee);
+		check(signed.status() == 302 && receipt.body().contains(HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(v1)))
+			   && receipt.body().contains("Lee Lopez, as a parent or guardian") && get("alpha", child + "/form-files/1", lee).body().contains("waiver v1"),
+			   "a parent signs with their typed name and gets a receipt with the PDF and its fingerprint");
+		check(post("alpha", "/parent/children/STUDENT-0002/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez&agree=on").status() == 404
+			   && get("alpha", receiptPath.replace("STUDENT-0001", "STUDENT-0002"), lee).status() == 404, "a parent can't sign or see receipts for someone else's child");
+		Reply status = get("alpha", "/students/forms/" + waiver, director);
+		check(status.body().contains("Signed by Lee Lopez") && status.body().contains("Not signed") && status.body().contains("All 1 intact"),
+			   "the studio sees who has signed and who hasn't, and that the records are intact");
+
+		upload("alpha", "/students/forms/" + waiver + "/replace", director, Map.of("csrf", csrf), "pdf", "waiver-2.pdf", v2);
+		check(get("alpha", child, lee).body().contains("To sign") && get("alpha", "/students/forms/" + waiver, director).body().contains("version 2"),
+			   "a new version of a form must be signed again");
+		post("alpha", child + "/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez&agree=on");
+
+		String cara = invite("alpha", director, "STUDENT-0003", "cara@alpha.test", "Cara Diaz", "a-long-password-3", "invite-student");
+		Reply own = post("alpha", "/parent/children/STUDENT-0003/forms/" + waiver, cara, "csrf=" + enc(token(get("alpha", "/parent", cara).body())) + "&name=Cara+Diaz&agree=on");
+		check(cara != null && own.status() == 302 && get("alpha", own.headers().firstValue("Location").orElse(""), cara).body().contains("Cara Diaz, as the student")
+			   && post("alpha", "/students/STUDENT-0001/parents/invite-student", director, "csrf=" + enc(csrf) + "&email=ana%40alpha.test").status() == 404,
+			   "an adult student has their own account and signs for themself; a minor can't be invited as their own account");
+
+		boolean refused;
+		try {
+			execute(database, "update signatures set student_id = 'STUDENT-0002'");
+			refused = false;
+		} catch ( java.sql.SQLException e ) {
+			refused = true;
+		}
+		check(refused && DatabaseCheck.count(database, "select count(*) from signatures") == 3, "the database refuses to change a signature");
+		execute(database, "alter table signatures disable trigger signatures_kept; update signatures set student_id = 'STUDENT-0002' where id = (select min(id) from signatures); "
+			   + "alter table signatures enable trigger signatures_kept");
+		check(get("alpha", "/students/forms/" + waiver, director).body().contains("1 of 3 don't match"), "a record changed behind the app's back no longer matches its fingerprint");
+		execute(database, "alter table signatures disable trigger signatures_kept; update signatures set hash = repeat('a', 64) where id = (select min(id) from signatures); "
+			   + "alter table signatures enable trigger signatures_kept");
+		check(get("alpha", "/students/forms/" + waiver, director).body().contains("2 of 3 don't match"), "giving it a new fingerprint to hide that breaks the next record's link");
+
+		// medical documents
+		byte[] photo = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 'n', 'o', 't', 'e' };
+		String medical = child + "/medical-documents";
+		Reply up = upload("alpha", medical, lee, Map.of("csrf", token(get("alpha", medical, lee).body())), "document", "doctor's note.jpg", photo);
+		Reply bad = upload("alpha", medical, lee, Map.of("csrf", token(get("alpha", medical, lee).body())), "document", "note.jpg", "just text".getBytes());
+		Reply staffPage = get("alpha", "/students/STUDENT-0001/medical-documents", director);
+		Matcher file = Pattern.compile("/students/STUDENT-0001/medical-documents/(\\d+)\"").matcher(staffPage.body());
+		check(up.status() == 302 && bad.status() == 422 && staffPage.body().contains("doctor_s note.jpg") && staffPage.body().contains("Lee Lopez (parent)") && file.find(),
+			   "a parent uploads a medical document (photos and PDFs only) and staff allowed see it");
+		Reply download = get("alpha", "/students/STUDENT-0001/medical-documents/" + file.group(1), director);
+		check(download.status() == 200 && download.headers().firstValue("Content-Type").orElse("").startsWith("image/jpeg")
+			   && download.headers().firstValue("Content-Disposition").orElse("").startsWith("attachment") && download.headers().firstValue("Content-Security-Policy").orElse("").contains("sandbox"),
+			   "medical documents are sent only as downloads, with the type found in the file");
+		check(get("alpha", "/students/STUDENT-0001/medical-documents", teacher).status() == 403 && get("alpha", "/students/STUDENT-0001/medical-documents/" + file.group(1), teacher).status() == 403
+			   && get("alpha", "/students/STUDENT-0002/medical-documents/" + file.group(1), director).status() == 404
+			   && get("alpha", "/parent/children/STUDENT-0002/medical-documents/" + file.group(1), lee).status() == 404,
+			   "staff without the Medical documents permission, other students' pages and other parents can't open it");
+		post("alpha", "/students/STUDENT-0001/medical-documents/" + file.group(1) + "/remove", director, "csrf=" + enc(token(staffPage.body())));
+		check(!get("alpha", "/students/STUDENT-0001/medical-documents", director).body().contains("doctor_s note.jpg"), "staff allowed can remove a medical document");
+
+	}
+
+	private static Reply upload ( String studio, String path, String session, Map<String, String> fields, String field, String filename, byte[] content ) throws Exception {
+
+		String boundary = "----pointehq" + System.nanoTime();
+		ByteArrayOutputStream body = new ByteArrayOutputStream();
+		for ( var f : fields.entrySet() )
+			body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + f.getKey() + "\"\r\n\r\n" + f.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
+		body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\"" + filename + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+		body.write(content);
+		body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+		return send(studio, path, session, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).header("Content-Type", "multipart/form-data; boundary=" + boundary));
+
+	}
+
+	private static void execute ( DataSource database, String sql ) throws Exception {
+
+		try ( Connection c = database.getConnection() ) { c.createStatement().execute(sql); }
+
+	}
+
+	private static long count ( DataSource database, String sql ) throws Exception { return DatabaseCheck.count(database, sql); }
 
 	/** Deleting gamma: top role only, its data downloadable, the subscription cancelled at once, 30 days read-only (can be undone), then key and data gone. */
 	private static void deletion ( StudioDirectory studios, DataSource database, long gamma, String owner ) throws Exception {
@@ -403,9 +525,12 @@ final class PlatformCheck {
 			   && post("alpha", "/settings/delete", teacher, "csrf=" + enc(token(get("alpha", "/students", teacher).body()))).status() == 403
 			   && get("alpha", "/settings/delete/export", teacher).status() == 403 && Accounts.account(database, "alpha").deleteAfter() == null,
 			   "only an admin with the top role can delete a studio or download all its data");
+		upload("gamma", "/students/forms/new", owner, Map.of("csrf", token(get("gamma", "/students/forms/new", owner).body()), "title", "Waiver", "needed", "Optional"),
+			   "pdf", "w.pdf", "%PDF-1.4 gamma".getBytes(StandardCharsets.US_ASCII)); // a kept form file, which only erasing the whole studio removes
 		Reply export = get("gamma", "/settings/delete/export", owner);
-		check(export.status() == 200 && export.headers().firstValue("Content-Type").orElse("").startsWith("application/zip") && export.body().contains("gamma/config"),
-			   "the top role downloads the studio's data as a desktop data folder");
+		check(export.status() == 200 && export.headers().firstValue("Content-Type").orElse("").startsWith("application/zip") && export.body().contains("gamma/config")
+			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv"),
+			   "the top role downloads the studio's data as a desktop data folder, with its uploaded files and signatures");
 
 		String csrf = "csrf=" + enc(token(get("gamma", "/settings/delete", owner).body()));
 		deletes = false;
@@ -429,6 +554,7 @@ final class PlatformCheck {
 		check(StudioDeletion.finishDue(studios, stripe(stripePort), Instant.now()) == 0 && studios.find("gamma") != null, "nothing is deleted before the 30 days are up");
 		check(StudioDeletion.finishDue(studios, stripe(stripePort), Instant.now().plus(StudioDeletion.WAIT).plusSeconds(60)) == 1
 			   && studios.keys().find(gamma) == null && DatabaseCheck.count(database, "select count(*) from documents where studio_id = " + gamma) == 0
+			   && DatabaseCheck.count(database, "select count(*) from files where studio_id = " + gamma) == 0
 			   && Accounts.account(database, "gamma") == null && studios.find("gamma") == null && get("gamma", "/login", null).status() == 404
 			   && CALLS.stream().anyMatch(c -> c.path().equals("/v1/customers/cus_gamma")), "after 30 days the studio's key, data, row and Stripe customer are gone, and it isn't served");
 

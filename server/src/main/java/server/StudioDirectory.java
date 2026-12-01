@@ -1,5 +1,6 @@
 package server;
 
+import Core.Databases.Migrations;
 import Core.Databases.Studio;
 
 import javax.sql.DataSource;
@@ -44,7 +45,7 @@ public final class StudioDirectory {
 
 		return new StudioDirectory(key -> {
 			File folder = new File(root, key);
-			return folder.isDirectory() ? new Studio(folder) : null;
+			return folder.isDirectory() ? upgraded(key, new Studio(folder)) : null;
 		}, null, null);
 
 	}
@@ -55,8 +56,21 @@ public final class StudioDirectory {
 		return new StudioDirectory(key -> {
 			Long id = activeStudio(database, key);
 			File root = new File("/pointehq-studios", key); // only a name for paths: nothing is read from or written to disk
-			return id == null ? null : new Studio(root, new PostgresStore(database, keys, id, root));
+			return id == null ? null : upgraded(key, new Studio(root, new PostgresStore(database, keys, id, root)));
 		}, database, keys);
+
+	}
+
+	/** The studio with its data brought up to this version (Migrations), or null when it was saved by a newer version. */
+	private static Studio upgraded ( String key, Studio studio ) {
+
+		try {
+			if ( studio.run(Migrations::run) ) return studio;
+		} catch ( Exception e ) {
+			throw new IllegalStateException("Couldn't upgrade studio " + key + "'s data", e);
+		}
+		ServerMain.LOG.severe("Studio " + key + " was saved by a newer version of PointeHQ than this server; it isn't served until the server is updated.");
+		return null;
 
 	}
 

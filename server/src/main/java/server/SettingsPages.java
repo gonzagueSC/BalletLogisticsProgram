@@ -43,6 +43,18 @@ final class SettingsPages {
 		}, ctx -> "/settings", ctx -> "/settings");
 		site.form("/settings/pricing", PERM_FINANCES, ctx -> FormDialogs.capture(FormDialogs::pricing), ctx -> "/settings", ctx -> "/settings");
 		site.form("/settings/studio-info", PERM_ADMINS, ctx -> studioInfo(), ctx -> "/settings", ctx -> "/settings");
+		site.get("/settings/adult-age", ctx -> {
+			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
+			Web.render(ctx, new View("Adult Age", "/settings").add(View.Block.form(null, "From this age, students can have their own account: they sign their own forms "
+				   + "and upload their own medical documents. Parents can still sign for them.", new View.Inline("/settings/adult-age",
+				   List.of(new View.Filter("age", "Age", String.valueOf(EntityMapper.get(ConfigEntity.class).adultAge()), List.of("16", "17", "18", "19", "20", "21"))), "Save"))));
+		});
+		site.post("/settings/adult-age", ctx -> {
+			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
+			String age = ctx.formParam("age");
+			if ( age != null && age.matches("1[6-9]|2[01]") ) EntityMapper.get(ConfigEntity.class).setAdultAge(Integer.parseInt(age));
+			ctx.redirect("/settings");
+		});
 
 	}
 
@@ -86,10 +98,11 @@ final class SettingsPages {
 			studio.add(View.Action.link("Billing", "/settings/billing"));
 			studio.add(View.Action.link("Card payments", "/settings/card-payments"));
 			studio.add(View.Action.link("Website embeds", "/settings/embeds"));
+			studio.add(View.Action.link("Adult age", "/settings/adult-age"));
 		}
 		if ( Session.allows(TOP_ROLE) ) studio.add(View.Action.link("Delete studio", "/settings/delete"));
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
-		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Report color", config.studioColor())), studio));
+		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Report color", config.studioColor()), new View.Fact("Adult age", String.valueOf(config.adultAge()))), studio));
 		Web.render(ctx, view);
 
 	}

@@ -1,6 +1,7 @@
 package server;
 
 import Core.Databases.EntityMapper;
+import Core.Utilities.Chronos;
 import Core.Utilities.FieldWarning;
 import Core.Utilities.Passwords;
 import Entities.ObjectEntities.StudentEntity;
@@ -18,6 +19,7 @@ import jakarta.servlet.http.HttpSession;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -56,31 +58,35 @@ final class ParentPages {
 			List<View.Row> rows = new ArrayList<>();
 			for ( String parent : parents().parentsOf(student) )
 				rows.add(new View.Row(List.of(View.Cell.of(parents().name(parent)), View.Cell.of(parents().getFieldValue(parent, EMAIL)),
-					   View.Cell.of(parents().isActive(parent) ? "Signed up" : "Invited")),
+					   View.Cell.of((parents().selfOf(parent).isEmpty() ? "" : "The student's own account · ") + (parents().isActive(parent) ? "Signed up" : "Invited"))),
 					   List.of(View.Action.post("New sign-in link", "/students/" + student + "/parents/" + parent + "/link"),
 						   View.Action.danger("Remove", "/students/" + student + "/parents/" + parent + "/remove", "Remove this parent's access to this student?"))));
 			String email = StudentPages.blank(StudentPages.info(student)[3]);
-			Web.render(ctx, new View("Parents of " + students().getDisplay(student), "/students/" + student)
+			View view = new View("Parents of " + students().getDisplay(student), "/students/" + student)
 				   .add(View.Block.table(null, new View.Table(List.of("Name", "Email", "Status"), rows, "No parents yet."), List.of()))
 				   .add(View.Block.form("Invite a parent", "Makes a one-time link (good for " + ParentsRegistry.INVITE_DAYS + " days) for you to email them. A parent with several children uses one account; invite them from each child's page.",
-					   new View.Inline("/students/" + student + "/parents/invite", List.of(new View.Filter("email", "Parent's email", email.contains("@") ? email : "", null)), "Make a link"))));
+					   new View.Inline("/students/" + student + "/parents/invite", List.of(new View.Filter("email", "Parent's email", email.contains("@") ? email : "", null)), "Make a link")));
+			if ( adult(student) ) view.add(View.Block.form("Invite the student", "Students " + EntityMapper.get(ConfigEntity.class).adultAge()
+				   + " and older can have their own account: they sign their own forms and upload their own medical documents. Use the student's own email.",
+				   new View.Inline("/students/" + student + "/parents/invite-student", List.of(new View.Filter("email", "Student's email", email.contains("@") ? email : "", null)), "Make a link")));
+			Web.render(ctx, view);
 		});
-		site.post("/students/{id}/parents/invite", ctx -> {
+		for ( boolean self : new boolean[]{ false, true } ) site.post("/students/{id}/parents/" + (self ? "invite-student" : "invite"), ctx -> {
 			if ( !inviter(ctx) ) return;
 			String student = StudentPages.student(ctx);
-			if ( student == null ) {
+			if ( student == null || self && !adult(student) ) {
 				Web.notFound(ctx);
 				return;
 			}
 			String token;
 			try {
-				token = parents().invite(ctx.formParam("email"), student);
+				token = parents().invite(ctx.formParam("email"), student, self);
 			} catch ( FieldWarning e ) {
 				ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
 				Web.render(ctx, new View("Invite a Parent", "/students/" + student + "/parents").add(View.Block.note(null, e.getMessage(), List.of())));
 				return;
 			}
-			ServerMain.LOG.info("Parent invited: studio=" + ServerMain.studioKey(ctx) + " student=" + student + " admin=" + Session.adminName());
+			ServerMain.LOG.info((self ? "Adult student invited: " : "Parent invited: ") + "studio=" + ServerMain.studioKey(ctx) + " student=" + student + " admin=" + Session.adminName());
 			showLink(site, ctx, student, ctx.formParam("email"), token);
 		});
 		site.post("/students/{id}/parents/{parent}/link", ctx -> {
@@ -88,7 +94,7 @@ final class ParentPages {
 			String student = StudentPages.student(ctx), parent = linkedParent(ctx, student);
 			if ( parent == null ) return;
 			String email = parents().getFieldValue(parent, EMAIL);
-			String token = parents().invite(email, student);
+			String token = parents().invite(email, student, !parents().selfOf(parent).isEmpty());
 			ServerMain.LOG.info("Parent sign-in link made: studio=" + ServerMain.studioKey(ctx) + " student=" + student + " parent=" + parent + " admin=" + Session.adminName());
 			showLink(site, ctx, student, email, token);
 		});
@@ -192,6 +198,36 @@ final class ParentPages {
 
 	}
 
+	/** True when the student is at least the studio's adult age (from their date of birth). */
+	static boolean adult ( String student ) {
+
+		try {
+			Object born = students().getFieldValue(student, DATE_OF_BIRTH);
+			LocalDate birthday = Chronos.getStandardizedDate(String.valueOf(born));
+			return !birthday.plusYears(EntityMapper.get(ConfigEntity.class).adultAge()).isAfter(LocalDate.now());
+		} catch ( Exception unknown ) {
+			return false;
+		}
+
+	}
+
+	/**
+	 * True when the signed-in account may sign forms and upload medical documents for {id}: one of its parents, or the
+	 * student themself once they're an adult. Otherwise answers 404.
+	 */
+	static boolean actsFor ( Context ctx ) {
+
+		if ( !ownChild(ctx) ) return false;
+		String self = parents().selfOf(signedIn(ctx));
+		if ( self.isEmpty() || adult(self) ) return true;
+		Web.notFound(ctx);
+		return false;
+
+	}
+
+	/** "parent" or "student": who the signed-in account is to the student it acts for. */
+	static String signerKind ( Context ctx ) { return parents().selfOf(signedIn(ctx)).isEmpty() ? Signatures.PARENT : Signatures.STUDENT; }
+
 	/** Parents see tuition, and a new link replaces a parent's password, so inviting takes both Students and Finances. */
 	private static boolean inviter ( Context ctx ) { return Web.allowed(ctx, PERM_STUDENTS) && Web.allowed(ctx, PERM_FINANCES); }
 
@@ -212,7 +248,7 @@ final class ParentPages {
 	}
 
 	/** The parent signed in at this studio (active, and the session belongs here), or null. */
-	private static String signedIn ( Context ctx ) {
+	static String signedIn ( Context ctx ) {
 
 		if ( !ServerMain.studioKey(ctx).equals(ServerMain.sessionValue(ctx, ServerMain.STUDIO, null)) ) return null;
 		String parent = ServerMain.sessionValue(ctx, ServerMain.PARENT, null);
@@ -233,7 +269,7 @@ final class ParentPages {
 	}
 
 	/** A parent page: inside its studio, with a signed-in parent (pages send others to sign in; actions refuse them and need the form token). */
-	private static Handler parentPage ( Web.Site site, boolean post, Web.Page page ) {
+	static Handler parentPage ( Web.Site site, boolean post, Web.Page page ) {
 
 		return ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			String parent = signedIn(ctx);
@@ -271,7 +307,7 @@ final class ParentPages {
 	}
 
 	/** True when {id} is one of the signed-in parent's children; otherwise answers 404. */
-	private static boolean ownChild ( Context ctx ) {
+	static boolean ownChild ( Context ctx ) {
 
 		String id = Web.id(ctx.pathParam("id"));
 		if ( id != null && children(ctx).contains(id) ) return true;
@@ -280,7 +316,7 @@ final class ParentPages {
 
 	}
 
-	private static String back ( Context ctx ) { return "/parent/children/" + ctx.pathParam("id"); }
+	static String back ( Context ctx ) { return "/parent/children/" + ctx.pathParam("id"); }
 
 	private static void child ( Web.Site site, Context ctx ) throws Exception {
 
@@ -316,6 +352,12 @@ final class ParentPages {
 		Collections.reverse(rows);
 		List<View.Action> pay = balance <= -0.5 && CardPayments.available(site, ctx) ? List.of(View.Action.post("Pay " + Web.money(-balance) + " by card", back(ctx) + "/pay")) : List.of();
 		view.add(View.Block.table("Tuition: " + TuitionEntriesRegistry.balanceText(balance), new View.Table(List.of("Date", "Item", "Amount"), rows.stream().limit(15).toList(), "No tuition entries yet."), pay));
+		View.Block forms = FormPages.forChild(ctx, id);
+		if ( forms != null ) {
+			view.add(forms);
+			if ( parents().selfOf(signedIn(ctx)).isEmpty() || adult(id) )
+				view.add(View.Block.note("Medical documents", "Doctors' notes and restrictions for the studio, seen only by staff allowed to.", List.of(View.Action.link("Medical documents", back(ctx) + "/medical-documents"))));
+		}
 		Web.render(ctx, view);
 
 	}

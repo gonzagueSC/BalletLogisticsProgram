@@ -40,6 +40,7 @@ public final class Importer {
 	private Importer () { }
 
 	private static final int MOST_FILES = 50_000;
+	static final String UPLOADS = "Uploads/"; // in a web download: uploaded files and signatures.csv, never imported as data
 	static final String MOVED_MARKER = "movedTo"; // the file the desktop checks at start (control.Main.movedTo)
 	private static final long MOST_BYTES = 1_000_000_000L; // 1 GB: far beyond any studio's data, so anything bigger is a mistake
 
@@ -113,7 +114,12 @@ public final class Importer {
 		try {
 			for ( Path file : files ) {
 				if ( !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ) continue;
-				String relative = source.relativize(file).toString(), text = utf8(Files.readAllBytes(file));
+				String relative = source.relativize(file).toString();
+				if ( relative.replace(File.separatorChar, '/').startsWith(UPLOADS) ) { // a web download's files and signatures: kept by the studio, not data
+					skipped.add(relative);
+					continue;
+				}
+				String text = utf8(Files.readAllBytes(file));
 				if ( text == null ) { // pictures (the studio logo): not data, uploaded again in the web admin
 					skipped.add(relative);
 					continue;
@@ -156,8 +162,24 @@ public final class Importer {
 	static void discard ( DataSource database, Keys keys, long id ) throws SQLException {
 
 		keys.destroy(id);
-		Accounts.update(database, "delete from documents where studio_id = ?", id);
-		Accounts.update(database, "delete from studios where id = ?", id);
+		try ( Connection c = database.getConnection() ) {
+			c.setAutoCommit(false);
+			try {
+				try ( PreparedStatement q = c.prepareStatement("select set_config('pointehq.erasing_studio', ?, true)") ) { // lets this transaction remove signatures and form files
+					q.setString(1, String.valueOf(id));
+					q.executeQuery();
+				}
+				for ( String sql : List.of("delete from signatures where studio_id = ?", "delete from files where studio_id = ?", "delete from documents where studio_id = ?", "delete from studios where id = ?") )
+					try ( PreparedStatement q = c.prepareStatement(sql) ) {
+						q.setLong(1, id);
+						q.executeUpdate();
+					}
+				c.commit();
+			} catch ( SQLException e ) {
+				c.rollback();
+				throw e;
+			}
+		}
 
 	}
 

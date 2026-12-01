@@ -31,7 +31,7 @@ import static Core.Utilities.DataConstants.*;
  */
 public class ParentsRegistry extends SimpleRegistry {
 
-	public static final EntityField[] ENTITY_FIELDS = { NAME, EMAIL, PASSWORD, CHILDREN, INVITE_HASH, INVITE_EXPIRES, IS_ACTIVE };
+	public static final EntityField[] ENTITY_FIELDS = { NAME, EMAIL, PASSWORD, CHILDREN, INVITE_HASH, INVITE_EXPIRES, IS_ACTIVE, SELF };
 	public static final int INVITE_DAYS = 7;
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -55,9 +55,18 @@ public class ParentsRegistry extends SimpleRegistry {
 	 * Links the child to the parent with this email (made if new) and returns a new one-time link token, good for
 	 * INVITE_DAYS days. Any earlier link for this parent stops working.
 	 */
-	public String invite ( String email, String studentID ) throws Exception {
+	public String invite ( String email, String studentID ) throws Exception { return invite(email, studentID, false); }
+
+	/**
+	 * As above; self makes it the adult student's own account (refused when the email already belongs to someone else).
+	 * The caller checks the student is old enough.
+	 */
+	public String invite ( String email, String studentID, boolean self ) throws Exception {
 
 		String address = normal(email);
+		String existing = find(address);
+		if ( existing != null && !(self ? studentID : "").equals(selfOf(existing)) )
+			throw new FieldWarning("Email", self ? "That email already has a parent account here; use the student's own email." : "That email belongs to a student's own account.");
 		if ( !address.matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") || address.length() > 200 ) throw new FieldWarning("Email", "Enter the parent's email address.");
 		String id = find(address);
 		if ( id == null ) {
@@ -65,6 +74,7 @@ public class ParentsRegistry extends SimpleRegistry {
 			parent.put(EMAIL, address);
 			parent.put(CHILDREN, studentID);
 			parent.put(IS_ACTIVE, "false");
+			parent.put(SELF, self ? studentID : "");
 			id = createNewEntry(parent);
 		} else if ( !children(id).contains(studentID) ) {
 			List<String> children = new ArrayList<>(children(id));
@@ -132,6 +142,9 @@ public class ParentsRegistry extends SimpleRegistry {
 		return children == null || children.isBlank() ? List.of() : Arrays.asList(children.split(","));
 
 	}
+
+	/** The student this account belongs to when it's an adult student's own account; "" for a parent. */
+	public String selfOf ( String id ) { String self = getFieldValue(id, SELF); return self == null ? "" : self; }
 
 	public List<String> parentsOf ( String studentID ) { return getOrderedIDs().stream().filter(id -> children(id).contains(studentID)).toList(); }
 

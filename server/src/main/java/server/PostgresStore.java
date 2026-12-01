@@ -48,6 +48,16 @@ public final class PostgresStore implements Store {
 
 	private static String about ( long studio, String path ) { return studio + ":" + path; }
 
+	/** This studio's ID in the database, and the database: for its other rows (uploaded files, signatures). */
+	long studio () { return studio; }
+
+	DataSource database () { return database; }
+
+	/** Seals bytes kept outside the documents with the studio's key; about says what they are, so they can't be swapped. */
+	byte[] seal ( byte[] plain, String about ) { return Keys.seal(key, plain, studio + ":" + about); }
+
+	byte[] open ( byte[] sealed, String about ) { return Keys.open(key, sealed, studio + ":" + about); }
+
 	static byte[] seal ( SecretKey key, long studio, String path, String text ) { return Keys.seal(key, text.getBytes(StandardCharsets.UTF_8), about(studio, path)); }
 
 	static String open ( SecretKey key, long studio, String path, byte[] sealed ) { return new String(Keys.open(key, sealed, about(studio, path)), StandardCharsets.UTF_8); }

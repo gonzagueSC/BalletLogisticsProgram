@@ -137,6 +137,8 @@ public final class Web {
 		CardPayments.register(site);
 		EmbedPages.register(site); // before StudentPages: /students/trials must not be taken for a student ID
 		ParentPages.register(site);
+		FormPages.register(site); // before StudentPages: /students/forms must not be taken for a student ID
+		MedicalPages.register(site);
 		StudioDeletion.register(site);
 		site.config().routes.get("/theme.css", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			ctx.contentType("text/css");

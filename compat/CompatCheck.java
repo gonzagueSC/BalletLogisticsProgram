@@ -33,9 +33,21 @@ public final class CompatCheck {
 		copy(Path.of(args.length > 0 ? args[0] : "compat/data-v1"), data); // the repo's copy is never written to
 		System.setProperty("ballet.dataDir", data.toString()); // before any app class reads its data folder
 		System.setProperty("java.awt.headless", "true");
+		Path roles = data.resolve("Data/.AdminDetails/adminRoles"); // two more version-1 roles, to see version 2's defaults on them
+		Files.writeString(roles, Files.readString(roles).replaceFirst("}}\\s*$", "},\"ADMIN-ROLE-0002\":{\"name\":\"Teacher\",\"counts_as_teacher\":\"true\",\"top_role\":null},"
+			   + "\"ADMIN-ROLE-0003\":{\"name\":\"Front desk\",\"counts_as_teacher\":\"false\",\"top_role\":null}}\n"));
+		Files.writeString(data.resolve("Data/.AdminDetails/parents"), "TYPE:COMPJSON\n{\"PARENT-00001\":{\"email\":\"pat@example.com\",\"children\":\"STUDENT-0001\"}}\n"); // as Phase 6 (still version 1) saved it
 
 		EntityMapper.getInstance();
 		check(Migrations.run(), "old data is understood and migrated");
+		check("".equals(String.valueOf((Object) EntityMapper.get(ParentsRegistry.class).getFieldValue("PARENT-00001", SELF))), "version 2 marks existing parent accounts as parents");
+		AdminRolesRegistry roleRegistry = EntityMapper.get(AdminRolesRegistry.class);
+		check("18".equals(String.valueOf((Object) EntityMapper.get(ConfigEntity.class).getFieldValue(ADULT_AGE))), "version 2 writes the adult age (18) into old data");
+		check("true".equals(String.valueOf((Object) roleRegistry.getFieldValue("ADMIN-ROLE-0001", PERM_MEDICAL)))
+			   && "true".equals(String.valueOf((Object) roleRegistry.getFieldValue("ADMIN-ROLE-0002", PERM_MEDICAL)))
+			   && "false".equals(String.valueOf((Object) roleRegistry.getFieldValue("ADMIN-ROLE-0003", PERM_MEDICAL))),
+			   "version 2 gives Medical documents to the top role and teacher roles, and writes it off for the others");
+		check(EntityMapper.get(FormsRegistry.class).getOrderedIDs().isEmpty(), "old data has no forms yet");
 		check(EntityMapper.get(ConfigEntity.class).dataVersion() == Migrations.DATA_VERSION, "the data is stamped with this version");
 
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);

@@ -54,10 +54,18 @@
                 @endif
             @endif
             @if(block.inline() != null)
-                <form method="post" action="${block.inline().action()}" class="filters">
+                <form method="post" action="${block.inline().action()}" class="filters" enctype="${block.inline().upload() ? "multipart/form-data" : null}">
                     <input type="hidden" name="csrf" value="${frame.csrf()}">
                     @for(var f : block.inline().fields())
-                        <label>${f.label()} <input name="${f.name()}" value="${f.value()}" maxlength="100"></label>
+                        @if("file".equals(f.type()))
+                            <label>${f.label()} <input type="file" name="${f.name()}" accept="${f.value()}" required></label>
+                        @elseif("checkbox".equals(f.type()))
+                            <label class="check"><input type="checkbox" name="${f.name()}" required> ${f.label()}</label>
+                        @elseif(f.options() != null)
+                            <label>${f.label()} <select name="${f.name()}">@for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o}</option>@endfor</select></label>
+                        @else
+                            <label>${f.label()} <input name="${f.name()}" value="${f.value()}" maxlength="100"></label>
+                        @endif
                     @endfor
                     <button type="submit">${block.inline().button()}</button>
                 </form>

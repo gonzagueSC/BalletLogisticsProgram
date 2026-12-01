@@ -89,6 +89,11 @@ public final class ServerSecurityCheck {
 		// signed out: pages send you to sign in; unknown studios look exactly like unknown pages
 		Reply home = get("alpha", "/", null);
 		check(home.status() == 302 && "/login".equals(home.headers().firstValue("Location").orElse("")), "signed out, the home page sends you to sign in");
+		check(java.util.stream.Stream.of("/students/forms", "/students/forms/FORM-0001", "/students/STUDENT-0001/medical-documents", "/students/STUDENT-0001/medical-documents/1")
+			   .allMatch(p -> { try { return get("alpha", p, null).status() == 302; } catch ( Exception e ) { return false; } })
+			   && java.util.stream.Stream.of("/parent/children/STUDENT-0001/forms/FORM-0001", "/parent/children/STUDENT-0001/medical-documents", "/parent/children/STUDENT-0001/form-files/1")
+			   .allMatch(p -> { try { return "/parent/login".equals(get("alpha", p, null).headers().firstValue("Location").orElse("")); } catch ( Exception e ) { return false; } }),
+			   "signed out, forms and medical documents send you to sign in");
 		Reply unknownStudio = get("nosuch", "/", null), unknownPage = get("alpha", "/nosuch", null);
 		check(unknownStudio.status() == 404 && unknownPage.status() == 404 && unknownStudio.body().equals(unknownPage.body()), "an unknown studio gets the same 404 as an unknown page");
 
@@ -184,7 +189,8 @@ public final class ServerSecurityCheck {
 			   "/productions/Nutcracker/casting", "/costumes", "/costumes/new-type", "/auditions", "/auditions/" + audition, "/auditions/new", "/productions/new",
 			   "/print", "/print/students", "/print/statements", "/print/schedule", "/settings", "/settings/new-level", "/settings/new-studio",
 			   "/settings/new-teacher", "/settings/pricing", "/settings/studio-info", "/settings/new-role", "/settings/studios/" + studioID + "/rate",
-			   "/settings/admins/" + adminID, "/settings/roles/" + roleID, "/theme.css", "/static/app.css", "/static/app.js");
+			   "/settings/admins/" + adminID, "/settings/roles/" + roleID, "/settings/adult-age", "/students/forms", "/students/forms/new",
+			   "/students/STUDENT-0001/medical-documents", "/theme.css", "/static/app.css", "/static/app.js");
 		List<String> broken = new java.util.ArrayList<>();
 		for ( String path : paths ) if ( get("alpha", path, session).status() != 200 ) broken.add(path + " " + get("alpha", path, session).status());
 		check(broken.isEmpty(), "every admin page and form opens (" + paths.size() + "): " + broken);

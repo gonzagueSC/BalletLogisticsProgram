@@ -34,7 +34,8 @@ public class EntityMapper {
 		   PieceTypesRegistry.class,
 		   CostumesRegistry.class,
 		   TrialRequestsRegistry.class,
-		   ParentsRegistry.class
+		   ParentsRegistry.class,
+		   FormsRegistry.class
 	};
 	
 	public Object[] EntitiesList = new Object[EntitiesClasses.length];

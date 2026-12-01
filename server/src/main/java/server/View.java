@@ -40,11 +40,26 @@ public record View( String title, String back, List<Block> blocks ) {
 
 	public record Fact( String label, String value ) { }
 
-	/** A filter in a GET form above a table: a text box, or a dropdown when options are given. */
-	public record Filter( String name, String label, String value, List<String> options ) { }
+	/**
+	 * A filter in a GET form above a table, or a field of an Inline form: a text box, or a dropdown when options are
+	 * given. type "file" is a file to upload, "checkbox" a box to tick (its label says what ticking means).
+	 */
+	public record Filter( String name, String label, String value, List<String> options, String type ) {
 
-	/** A small POST form inside a block (with the form token): text boxes and one button. */
-	public record Inline( String action, List<Filter> fields, String button ) { }
+		public Filter ( String name, String label, String value, List<String> options ) { this(name, label, value, options, null); }
+
+		public static Filter file ( String name, String label, String accept ) { return new Filter(name, label, accept, null, "file"); }
+
+		public static Filter checkbox ( String name, String label ) { return new Filter(name, label, "", null, "checkbox"); }
+
+	}
+
+	/** A small POST form inside a block (with the form token): fields and one button. */
+	public record Inline( String action, List<Filter> fields, String button ) {
+
+		public boolean upload () { return fields.stream().anyMatch(f -> "file".equals(f.type())); }
+
+	}
 
 	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline ) {
 

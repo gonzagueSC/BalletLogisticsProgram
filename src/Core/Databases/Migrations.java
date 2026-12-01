@@ -3,9 +3,12 @@ package Core.Databases;
 import Entities.TopLevelEntities.AdminRegistry;
 import Entities.TopLevelEntities.AdminRolesRegistry;
 import Entities.TopLevelEntities.ConfigEntity;
+import Entities.TopLevelEntities.ParentsRegistry;
 import Entities.TopLevelEntities.TuitionEntriesRegistry;
 
 import java.util.List;
+
+import static Core.Utilities.DataConstants.*;
 
 /**
  * Keeps data saved by older versions of the app working. The data folder is stamped with the data version it was last
@@ -17,13 +20,29 @@ public final class Migrations {
 
 	private Migrations () { }
 
-	/** The shape of the saved data this version reads and writes. 1: the data as of app version 1.0.0. */
-	public static final int DATA_VERSION = 1;
+	/**
+	 * The shape of the saved data this version reads and writes. 1: the data as of app version 1.0.0. 2: forms, medical
+	 * documents and adult students (the adult age, the Medical documents permission, a student's own account).
+	 */
+	public static final int DATA_VERSION = 2;
 
 	private interface Step { void run () throws Exception; }
 
 	/** STEPS.get(n) upgrades data from version n to n + 1. Version 0 (saved before stamping) already has version 1's shape. */
-	private static final List<Step> STEPS = List.of(() -> { });
+	private static final List<Step> STEPS = List.of(() -> { }, Migrations::toVersion2);
+
+	/** Writes version 2's new fields with their defaults, so old data says what it means instead of relying on gaps. */
+	private static void toVersion2 () throws Exception {
+
+		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
+		config.setAdultAge(config.adultAge()); // 18 unless already set
+		AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
+		for ( String role : roles.getOrderedIDs() ) // the top role has every permission anyway; teachers see medical documents
+			roles.changeRegisterValue(role, PERM_MEDICAL, String.valueOf(roles.isTopRole(role) || roles.countsAsTeacher(role)), false);
+		ParentsRegistry parents = EntityMapper.get(ParentsRegistry.class);
+		for ( String parent : parents.getOrderedIDs() ) parents.changeRegisterValue(parent, SELF, parents.selfOf(parent), false); // "" : a parent
+
+	}
 
 	/** Upgrades older data, then stamps it. False when the data is newer than this app understands; nothing is changed then. */
 	public static boolean run () throws Exception {

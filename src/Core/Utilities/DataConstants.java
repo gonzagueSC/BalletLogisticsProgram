@@ -162,6 +162,14 @@ public class DataConstants {
 	public static final EntityField CHILDREN = new EntityField("children", true, String.class);
 	public static final EntityField INVITE_HASH = new EntityField("invite_hash", true, String.class);
 	public static final EntityField INVITE_EXPIRES = new EntityField("invite_expires", true, String.class);
+	/** A parent account that is the adult student themself: that student's ID ("" for a parent). Data version 2. */
+	public static final EntityField SELF = new EntityField("self", true, String.class);
+	/** The age from which a student signs their own forms and uploads their own medical documents. Data version 2. */
+	public static final EntityField ADULT_AGE = new EntityField("adult_age", true, String.class);
+	/** Forms to sign: the current PDF (an uploaded file's ID on the server), its version, and who must sign it. */
+	public static final EntityField FORM_FILE = new EntityField("form_file", true, String.class);
+	public static final EntityField FORM_VERSION = new EntityField("form_version", true, String.class);
+	public static final EntityField NEEDED_BY = new EntityField("needed_by", true, String.class);
 	public static final String INBOX_AUDITION = "Audition Results";
 	public static final String INBOX_RANK = "Company Rank";
 
@@ -174,10 +182,11 @@ public class DataConstants {
 	public static final EntityField PERM_PRODUCTIONS = new EntityField("perm_productions_costumes", true, Boolean.class);
 	public static final EntityField PERM_AUDITIONS = new EntityField("perm_auditions_company", true, Boolean.class);
 	public static final EntityField PERM_ADMINS = new EntityField("perm_admins_settings", true, Boolean.class);
+	public static final EntityField PERM_MEDICAL = new EntityField("perm_medical_documents", true, Boolean.class); // data version 2
 	public static final EntityField[] Permissions = { PERM_STUDENTS, PERM_ATTENDANCE, PERM_FINANCES, PERM_BOOKINGS,
-		   PERM_SCHEDULES, PERM_PRODUCTIONS, PERM_AUDITIONS, PERM_ADMINS };
+		   PERM_SCHEDULES, PERM_PRODUCTIONS, PERM_AUDITIONS, PERM_ADMINS, PERM_MEDICAL };
 	public static final String[] PERMISSION_LABELS = { "Students", "Attendance", "Finances", "Bookings",
-		   "Schedules & Studios", "Productions & Costumes", "Auditions & Company", "Admins & Settings" };
+		   "Schedules & Studios", "Productions & Costumes", "Auditions & Company", "Admins & Settings", "Medical documents" };
 	/** Marks the one role that always has every permission and can't be deleted. Used as a "permission" for role editing. */
 	public static final EntityField TOP_ROLE = new EntityField("top_role", true, Boolean.class);
 	public static final String TOP_ROLE_NAME = "Admin";

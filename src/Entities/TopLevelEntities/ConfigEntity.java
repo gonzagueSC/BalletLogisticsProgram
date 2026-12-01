@@ -12,7 +12,7 @@ import static Core.Utilities.DataConstants.*;
 
 public class ConfigEntity extends JSONObjectEntity {
 	
-	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO, DATA_VERSION, EMBEDS };
+	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO, DATA_VERSION, EMBEDS, ADULT_AGE };
 	
 	@Override
 	protected EntityField[] fields () { return FIELDS; }
@@ -77,6 +77,17 @@ public class ConfigEntity extends JSONObjectEntity {
 		saveField(STUDIO_NAME, name.strip(), true);
 		saveField(STUDIO_ADDRESS, address == null ? "" : address.strip(), true);
 		save();
+	}
+
+	/** The age from which students sign and upload for themselves (18 unless the studio changed it). */
+	public int adultAge () {
+		String age = getFieldValue(ADULT_AGE);
+		return age == null || !age.matches("\\d{1,2}") ? 18 : Integer.parseInt(age);
+	}
+
+	public void setAdultAge ( int age ) throws IOException, AppWarning {
+		if ( age < 16 || age > 21 ) throw new AppWarning("Choose an age from 16 to 21.");
+		saveField(ADULT_AGE, String.valueOf(age), false);
 	}
 
 	/** The website embeds turned on ("schedule", "trial"); none when never set. */

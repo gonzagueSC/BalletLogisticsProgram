@@ -99,6 +99,11 @@ final class StudioDeletion {
 					zip.write(text.getBytes(StandardCharsets.UTF_8));
 					zip.closeEntry();
 				});
+				PostgresStore store = Uploads.store(); // uploaded files and signatures, next to the desktop data (the desktop app leaves them alone)
+				Uploads.export(store, zip, key + "/" + Importer.UPLOADS);
+				zip.putNextEntry(new ZipEntry(key + "/" + Importer.UPLOADS + "signatures.csv"));
+				zip.write(Signatures.csv(store).getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
 			}
 		});
 
