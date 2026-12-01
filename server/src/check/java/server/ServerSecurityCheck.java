@@ -190,7 +190,7 @@ public final class ServerSecurityCheck {
 			   "/print", "/print/students", "/print/statements", "/print/schedule", "/settings", "/settings/new-level", "/settings/new-studio",
 			   "/settings/new-teacher", "/settings/pricing", "/settings/studio-info", "/settings/new-role", "/settings/studios/" + studioID + "/rate",
 			   "/settings/admins/" + adminID, "/settings/roles/" + roleID, "/settings/adult-age", "/students/forms", "/students/forms/new",
-			   "/students/STUDENT-0001/medical-documents", "/theme.css", "/static/app.css", "/static/app.js");
+			   "/students/STUDENT-0001/medical-documents", "/students/families", "/books", "/theme.css", "/static/app.css", "/static/app.js");
 		List<String> broken = new java.util.ArrayList<>();
 		for ( String path : paths ) if ( get("alpha", path, session).status() != 200 ) broken.add(path + " " + get("alpha", path, session).status());
 		check(broken.isEmpty(), "every admin page and form opens (" + paths.size() + "): " + broken);

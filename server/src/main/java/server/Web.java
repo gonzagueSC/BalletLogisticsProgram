@@ -38,7 +38,7 @@ public final class Web {
 	public record Frame( String studioName, String who, String csrf, String section, String[][] sections, String signOut, String notice ) {
 
 		public static final String[][] SECTIONS = { { "Home", "/" }, { "Students", "/students" }, { "Schedules", "/schedules" }, { "Bookings", "/bookings" },
-			   { "Productions", "/productions" }, { "Auditions", "/auditions" }, { "Costumes", "/costumes" }, { "Print", "/print" }, { "Settings", "/settings" } };
+			   { "Productions", "/productions" }, { "Auditions", "/auditions" }, { "Costumes", "/costumes" }, { "Print", "/print" }, { "Books", "/books" }, { "Settings", "/settings" } };
 
 	}
 
@@ -138,6 +138,8 @@ public final class Web {
 		EmbedPages.register(site); // before StudentPages: /students/trials must not be taken for a student ID
 		ParentPages.register(site);
 		FormPages.register(site); // before StudentPages: /students/forms must not be taken for a student ID
+		FamilyPages.register(site); // before StudentPages, likewise /students/families
+		BooksPages.register(site);
 		MedicalPages.register(site);
 		StudioDeletion.register(site);
 		site.config().routes.get("/theme.css", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {

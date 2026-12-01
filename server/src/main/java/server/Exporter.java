@@ -49,9 +49,15 @@ public final class Exporter {
 			q.setString(1, key);
 			try ( ResultSet r = q.executeQuery() ) {
 				javax.crypto.SecretKey studioKey = null;
+				long studio = 0;
 				while ( r.next() ) {
-					if ( studioKey == null ) studioKey = keys.of(r.getLong(1));
+					if ( studioKey == null ) studioKey = keys.of(studio = r.getLong(1));
+					if ( r.getString(2).equals(TuitionLedger.PATH) ) continue; // from before the ledger: the view below replays it
 					out.take(r.getString(2), PostgresStore.open(studioKey, r.getLong(1), r.getString(2), r.getBytes(3)));
+					count++;
+				}
+				if ( studioKey != null ) { // tuition lives in the ledger: written out as the desktop's tuition file
+					out.take(TuitionLedger.PATH, new TuitionLedger(new PostgresStore(database, keys, studio, new java.io.File("/pointehq-studios", key))).read());
 					count++;
 				}
 			}

@@ -400,6 +400,7 @@ final class PlatformCheck {
 			   && sendTo("portal.unknown.test", "/login", null, HttpRequest.newBuilder().GET()).status() == 404, "a studio is served at its own address, and unknown addresses get a 404");
 
 		formsAndDocuments(studios, database);
+		familiesAndBooks();
 		deletion(studios, database, gamma, session);
 	}
 
@@ -493,6 +494,36 @@ final class PlatformCheck {
 			   "staff without the Medical documents permission, other students' pages and other parents can't open it");
 		post("alpha", "/students/STUDENT-0001/medical-documents/" + file.group(1) + "/remove", director, "csrf=" + enc(token(staffPage.body())));
 		check(!get("alpha", "/students/STUDENT-0001/medical-documents", director).body().contains("doctor_s note.jpg"), "staff allowed can remove a medical document");
+
+	}
+
+	/** Families (who's billed together) and the books (the studio's other money), at alpha. */
+	private static void familiesAndBooks () throws Exception {
+
+		String director = signIn("alpha", "director", "pw").cookie(), teacher = signIn("alpha", "teacher", "pw5").cookie();
+		check(get("alpha", "/students/families", teacher).status() == 403 && get("alpha", "/books", teacher).status() == 403,
+			   "families and the books need the Finances permission");
+		String lee = invite("alpha", director, "STUDENT-0002", "lee@alpha.test", "Lee Lopez", "a-long-password-2"); // Lee now has Ana and Bea
+		Reply families = get("alpha", "/students/families", director);
+		Matcher join = Pattern.compile("action=\"(/students/families/\\d+/add\\?student=STUDENT-000[12])\"").matcher(families.body());
+		check(families.status() == 200 && families.body().contains("Suggested: same parent") && join.find(), "students with the same parent in different families are suggested together");
+		Reply joined = post("alpha", join.group(1), director, "csrf=" + enc(token(families.body())));
+		Reply after = get("alpha", "/students/families", director);
+		check(joined.status() == 302 && after.body().contains("Ana Lopez, Bea Zamora") && !after.body().contains("Suggested: same parent"),
+			   "after putting them together the family lists both and the suggestion is gone");
+		check(get("alpha", "/parent", lee).body().contains("Family balance"), "a parent sees the family's one balance");
+
+		String csrf = "csrf=" + enc(token(get("alpha", "/books", director).body()));
+		Reply out = post("alpha", "/books/out", director, csrf + "&date=12%2F01%2F2026&amount=1500&from=Bank&to=Rent&note=December+rent");
+		Reply books = get("alpha", "/books", director);
+		check(out.status() == 302 && books.body().contains("December rent") && books.body().contains("$1,500.00"), "money out is recorded against an expense account and shows in the books");
+		check(post("alpha", "/books/out", director, csrf + "&date=12%2F01%2F2026&amount=-5&from=Bank&to=Rent&note=x").status() == 422
+			   && post("alpha", "/books/out", director, csrf + "&date=12%2F01%2F2026&amount=5&from=Rent&to=Rent&note=x").status() == 422, "a negative amount or a wrong account is refused");
+		Matcher undo = Pattern.compile("action=\"(/books/entries/[0-9a-f-]{36}/reverse)\"").matcher(books.body());
+		check(undo.find() && post("alpha", undo.group(1), director, csrf).status() == 302 && get("alpha", "/books", director).body().contains("(undone)")
+			   && post("alpha", undo.group(1), director, csrf).status() == 422, "an entry is undone once, by an opposite entry, and stays in the books");
+		check(!get("alpha", "/books", director).body().contains("/reverse\"") || !Pattern.compile("Class[^<]*</td><td>[^<]*</td><td class=\"rowactions\"").matcher(books.body()).find(),
+			   "tuition entries can't be undone from the books (they're voided or adjusted on the student's page)");
 
 	}
 

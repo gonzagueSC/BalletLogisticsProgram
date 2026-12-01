@@ -170,7 +170,8 @@ public final class Importer {
 					q.executeQuery();
 				}
 				for ( String sql : List.of("delete from ledger_lines where studio_id = ?", "delete from ledger_entries where studio_id = ?",
-					   "delete from ledger_accounts where studio_id = ?", "delete from signatures where studio_id = ?", "delete from files where studio_id = ?", "delete from documents where studio_id = ?", "delete from studios where id = ?") )
+					   "delete from ledger_accounts where studio_id = ?", "delete from family_students where studio_id = ?", "delete from families where studio_id = ?",
+					   "delete from signatures where studio_id = ?", "delete from files where studio_id = ?", "delete from documents where studio_id = ?", "delete from studios where id = ?") )
 					try ( PreparedStatement q = c.prepareStatement(sql) ) {
 						q.setLong(1, id);
 						q.executeUpdate();

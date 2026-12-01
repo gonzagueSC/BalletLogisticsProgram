@@ -35,6 +35,7 @@ public final class PostgresStore implements Store {
 	private final long studio;
 	private final SecretKey key;
 	private final Path root;
+	private final TuitionLedger tuition = new TuitionLedger(this); // the tuition file is a view of the ledger
 
 	/** The store for studio (its id in studios), whose files are laid out under root (a path that never exists on disk). */
 	public PostgresStore ( DataSource database, Keys keys, long studio, File root ) {
@@ -47,6 +48,29 @@ public final class PostgresStore implements Store {
 	}
 
 	private static String about ( long studio, String path ) { return studio + ":" + path; }
+
+	/** A stored document's text, or null when there's none (the tuition view uses it to replay a tuition file from before the ledger). */
+	String storedText ( String path ) throws java.sql.SQLException {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select sealed from documents where studio_id = ? and path = ?") ) {
+			q.setLong(1, studio);
+			q.setString(2, path);
+			try ( ResultSet r = q.executeQuery() ) {
+				return r.next() ? open(key, studio, path, r.getBytes(1)) : null;
+			}
+		}
+
+	}
+
+	void removeStored ( String path ) throws java.sql.SQLException {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("delete from documents where studio_id = ? and path = ?") ) {
+			q.setLong(1, studio);
+			q.setString(2, path);
+			q.executeUpdate();
+		}
+
+	}
 
 	/** This studio's ID in the database, and the database: for its other rows (uploaded files, signatures). */
 	long studio () { return studio; }
@@ -114,6 +138,7 @@ public final class PostgresStore implements Store {
 	public boolean exists ( File file ) {
 
 		String path = path(file);
+		if ( path.equals(TuitionLedger.PATH) ) return true;
 		return ask("select exists (select 1 from documents where studio_id = ? and (path = ? or path like ? escape '\\'))", path, inside(path));
 
 	}
@@ -128,6 +153,7 @@ public final class PostgresStore implements Store {
 	public Reader reader ( File file ) throws IOException {
 
 		String path = path(file);
+		if ( path.equals(TuitionLedger.PATH) ) return new StringReader(tuition.read());
 		try ( Connection c = database.getConnection();
 		      PreparedStatement q = c.prepareStatement("select sealed from documents where studio_id = ? and path = ?") ) {
 			q.setLong(1, studio);
@@ -161,6 +187,10 @@ public final class PostgresStore implements Store {
 
 	private void save ( String path, String content, boolean append ) throws IOException {
 
+		if ( path.equals(TuitionLedger.PATH) ) {
+			tuition.write(append ? tuition.read() + content : content);
+			return;
+		}
 		synchronized ( this ) {
 			try ( Connection c = database.getConnection() ) {
 				c.setAutoCommit(false);
@@ -196,6 +226,7 @@ public final class PostgresStore implements Store {
 	public synchronized void delete ( File file ) throws IOException {
 
 		String path = path(file);
+		if ( path.equals(TuitionLedger.PATH) ) throw new IOException("Tuition lives in the ledger and is never deleted.");
 		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("delete from documents where studio_id = ? and path = ?") ) {
 			q.setLong(1, studio);
 			q.setString(2, path);

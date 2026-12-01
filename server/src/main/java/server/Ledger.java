@@ -191,6 +191,71 @@ final class Ledger {
 
 	}
 
+	record Account( long id, String kind, String code, String name, String family ) { }
+
+	/** One entry as it touches one account: when, its note, how much moved here, and for which student. */
+	record Movement( UUID entry, LocalDate on, String memo, String by, long cents, String student, UUID reverses, boolean reversed ) { }
+
+	/** The studio's accounts (its standard ones first made if missing), standard and its own, not families'. */
+	static List<Account> accounts ( PostgresStore store ) throws SQLException {
+
+		standardAccounts(store);
+		List<Account> accounts = new ArrayList<>();
+		try ( Connection c = store.database().getConnection();
+		      PreparedStatement q = c.prepareStatement("select id, kind, code, name, family_id from ledger_accounts where studio_id = ? and family_id is null and active order by id") ) {
+			q.setLong(1, store.studio());
+			try ( ResultSet r = q.executeQuery() ) {
+				while ( r.next() ) accounts.add(new Account(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5)));
+			}
+		}
+		return accounts;
+
+	}
+
+	/** Adds one of the studio's own accounts. */
+	static long addAccount ( PostgresStore store, String kind, String name ) throws SQLException {
+
+		if ( name == null || name.isBlank() || name.strip().length() > 100 || !List.of("asset", "liability", "income", "expense", "equity").contains(kind) )
+			throw new IllegalArgumentException("Name the account (up to 100 characters) and choose its kind.");
+		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement("insert into ledger_accounts (studio_id, kind, name) values (?, ?, ?) returning id") ) {
+			q.setLong(1, store.studio());
+			q.setString(2, kind);
+			q.setString(3, name.strip());
+			try ( ResultSet r = q.executeQuery() ) {
+				r.next();
+				return r.getLong(1);
+			}
+		}
+
+	}
+
+	/** The account's movements, newest first (limit: how many, or 0 for all). */
+	static List<Movement> movements ( PostgresStore store, Long account, int limit ) throws SQLException {
+
+		String amount = account == null ? "coalesce(sum(l.cents) filter (where l.cents > 0), 0)" : "sum(l.cents)"; // an entry's size, or what moved in this account
+		String sql = "select e.id, e.happened_on, e.memo, e.recorded_by, " + amount + ", min(l.student_id), e.reverses, "
+			   + "exists (select 1 from ledger_entries x where x.reverses = e.id) from ledger_entries e join ledger_lines l on l.entry_id = e.id where e.studio_id = ?"
+			   + (account == null ? "" : " and l.account_id = ?")
+			   + " group by e.id, e.happened_on, e.memo, e.recorded_by, e.reverses, e.recorded_at order by e.happened_on desc, e.recorded_at desc" + (limit > 0 ? " limit " + limit : "");
+		List<Movement> found = new ArrayList<>();
+		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement(sql) ) {
+			q.setLong(1, store.studio());
+			if ( account != null ) q.setLong(2, account);
+			try ( ResultSet r = q.executeQuery() ) {
+				while ( r.next() ) {
+					UUID id = r.getObject(1, UUID.class);
+					found.add(new Movement(id, r.getObject(2, LocalDate.class), new String(store.open(r.getBytes(3), "ledger:" + id), StandardCharsets.UTF_8), r.getString(4),
+						   r.getLong(5), r.getString(6), r.getObject(7, UUID.class), r.getBoolean(8)));
+				}
+			}
+		}
+		return found;
+
+	}
+
+	/** "$12.50" from cents. */
+	static String money ( long cents ) { return Web.money(cents / 100.0); }
+
 	/** A stable entry ID for an outside event (include the studio: "12:stripe:cs_…"), so the same event always maps to the same entry. */
 	static UUID idFor ( String source ) { return UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8)); }
 

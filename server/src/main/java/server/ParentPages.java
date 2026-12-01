@@ -174,7 +174,15 @@ final class ParentPages {
 				String[] info = StudentPages.info(child);
 				rows.add(new View.Row(List.of(View.Cell.link(info[0] + " " + info[1], "/parent/children/" + child), View.Cell.of(StudentPages.blank(info[2]))), List.of()));
 			}
-			Web.render(ctx, view.add(View.Block.table(null, new View.Table(List.of("Name", "Level"), rows, "No children are linked to this account yet. Ask the studio."), List.of())));
+			view.add(View.Block.table(null, new View.Table(List.of("Name", "Level"), rows, "No children are linked to this account yet. Ask the studio."), List.of()));
+			PostgresStore store = Uploads.store();
+			if ( store != null ) { // one balance per family, as the studio bills it
+				List<View.Row> balances = new ArrayList<>();
+				for ( long family : children(ctx).stream().map(c -> { try { return Families.of(store, c); } catch ( java.sql.SQLException e ) { throw new IllegalStateException(e); } }).distinct().toList() )
+					balances.add(new View.Row(List.of(View.Cell.of(FamilyPages.name(Families.find(store, family))), FamilyPages.owes(Families.owes(store, family))), List.of()));
+				if ( !balances.isEmpty() ) view.add(View.Block.table("Family balance", new View.Table(List.of("Family", "Balance"), balances, ""), List.of()));
+			}
+			Web.render(ctx, view);
 		}));
 		site.config().routes.get("/parent/children/{id}", parentPage(site, false, ctx -> child(site, ctx)));
 		childForm(site, "/parent/children/{id}/contact", ( ctx, id, info ) -> FormDialogs.form("Contact details for " + info[0])

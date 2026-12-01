@@ -117,6 +117,7 @@ public final class DatabaseCheck {
 			   "documents saved before encryption are sealed at start-up and read the same");
 
 		ledger(database, (PostgresStore) a.store(), (PostgresStore) b.store());
+		tuitionInLedger(database, keys, a, ana);
 
 		// documents are per studio, and paths can't leave the studio
 		File betaRoot = b.folder();
@@ -200,7 +201,7 @@ public final class DatabaseCheck {
 			   && refused(() -> Ledger.cents("1e5")) && refused(() -> Ledger.cents("12,50")), "amounts become whole cents, half a cent rounding away from zero");
 		Ledger.standardAccounts(alpha);
 		Ledger.standardAccounts(alpha);
-		check(count(database, "select count(*) from ledger_accounts where studio_id = " + alpha.studio()) == Ledger.STANDARD.size(), "a studio gets its standard accounts once");
+		check(count(database, "select count(*) from ledger_accounts where code is not null and studio_id = " + alpha.studio()) == Ledger.STANDARD.size(), "a studio gets its standard accounts once");
 		long bank = Ledger.account(alpha, "bank"), tuition = Ledger.account(alpha, "tuition"), family = Ledger.familyAccount(alpha, "FAMILY-0001");
 		java.util.UUID charge = java.util.UUID.randomUUID(), pay = java.util.UUID.randomUUID();
 		boolean first = Ledger.post(alpha, new Ledger.Entry(charge, LocalDate.of(2026, 12, 1), "December tuition for Ana", "ADMIN-0001", null,
@@ -246,6 +247,49 @@ public final class DatabaseCheck {
 		check(balances.values().stream().mapToLong(Long::longValue).sum() == 0
 			   && balances.entrySet().stream().allMatch(e -> expected.getOrDefault(e.getKey(), java.math.BigDecimal.ZERO).movePointRight(2).longValueExact() == e.getValue()),
 			   "over 2,000 generated entries, the books balance to the cent and every account matches an exact decimal sum");
+
+	}
+
+	/** Tuition lives in the ledger: imported history is posted there, payments land in the right account, entries can't change, families move with their balance. */
+	private static void tuitionInLedger ( DataSource database, Keys keys, Studio alpha, String ana ) throws Exception {
+
+		PostgresStore store = (PostgresStore) alpha.store();
+		check(count(database, "select count(*) from documents where path = '" + TuitionLedger.PATH + "'") == 0
+			   && count(database, "select count(*) from ledger_lines l join ledger_accounts a on a.id = l.account_id where a.family_id is not null and l.studio_id = " + store.studio()) >= 3,
+			   "imported tuition goes into the ledger; no tuition file is stored");
+		long family = Families.of(store, ana);
+		check(Families.owes(store, family) == -1500 && Ledger.balance(store, Ledger.account(store, "cash")) >= 4000,
+			   "a payment recorded on the web lowers the family's balance and goes into the cash account (Ana: owed $25, paid $40)");
+		File file = new File(alpha.folder(), TuitionLedger.PATH);
+		String now = text(store, file);
+		check(refused(() -> { try ( Writer w = store.writer(file, false) ) { w.write(now.replaceFirst("\"amount\":\"[^\"]*\"", "\"amount\":\"-999.0\"")); } })
+			   && Families.owes(store, family) == -1500 && refused(() -> store.delete(file)), "a tuition entry can't be changed or deleted");
+
+		long other = Families.of(store, "STUDENT-0002");
+		long before = Families.owes(store, other);
+		Families.move(store, ana, other, "check");
+		double anaBalance = alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(ana)); // the same registry, still in memory
+		check(Families.owes(store, family) == 0 && Families.owes(store, other) == before - 1500 && Math.abs(anaBalance - 15) < 0.005
+			   && Math.abs(new Studio(alpha.folder(), new PostgresStore(database, keys, store.studio(), alpha.folder())).run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(ana)) - 15) < 0.005,
+			   "moving a student to a sibling's family takes their balance along; the student's own tuition reads the same");
+
+		long zeta = Importer.newStudio(database, keys, "zeta", "");
+		File root = new File("/pointehq-studios", "zeta");
+		String old = "TYPE:COMPJSON\n{\"ENTRY-000001\":{\"student\":\"STUDENT-0001\",\"date\":\"2026-01-05\",\"entry_kind\":\"Starting balance\",\"amount\":\"-10.0\",\"decided_by\":\"update\"},"
+			   + "\"ENTRY-000002\":{\"student\":\"STUDENT-0001\",\"date\":\"2026-01-06\",\"entry_kind\":\"Payment\",\"amount\":\"10.0\",\"decided_by\":\"director\",\"method\":\"Cash\"}}";
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("insert into documents (studio_id, path, sealed) values (?, ?, ?)") ) {
+			q.setLong(1, zeta);
+			q.setString(2, TuitionLedger.PATH);
+			q.setBytes(3, PostgresStore.seal(keys.of(zeta), zeta, TuitionLedger.PATH, old));
+			q.executeUpdate();
+		}
+		PostgresStore zetaStore = new PostgresStore(database, keys, zeta, root);
+		String replayed = text(zetaStore, new File(root, TuitionLedger.PATH));
+		check(replayed.contains("ENTRY-000001") && replayed.contains("ENTRY-000002") && Ledger.balance(zetaStore, Ledger.account(zetaStore, "cash")) == 1000
+			   && Ledger.balance(zetaStore, Ledger.account(zetaStore, "opening")) == -1000 && count(database, "select count(*) from documents where studio_id = " + zeta) == 0
+			   && text(new PostgresStore(database, keys, zeta, root), new File(root, TuitionLedger.PATH)).equals(replayed),
+			   "a tuition file from before the ledger is replayed into it once, then removed, and reads the same afterwards");
+		Importer.discard(database, keys, zeta);
 
 	}
 
