@@ -13,10 +13,10 @@ Reviewed 2026-11-29 for the desktop app (v1.0.1) and the web plan in `MIGRATION_
 | 4 Login attempts | 🔧 | After 5 wrong admin passwords, the form locks for 30 s, then 1 min, 2 min… up to 15 min. This matters on the kiosk computer, where students can reach the admin login. |
 | 4 Account-exists hints | ✅ | A wrong username and a wrong password get the same message. |
 | 5 Access control | ✅ for now | Roles are checked in the screens. That's acceptable while the data sits on the studio's own computer, which anyone with it can read anyway. On the server, every rule moves server-side (see below). |
-| 5 Kiosk student sign-in | ❗ | Students sign in with name + birth date. A classmate who knows both can open someone's inbox and past audition notes. Options: a 4-digit PIN per student set by the studio (recommended, for the web kiosk), or the kiosk showing only check-in and schedule. |
+| 5 Kiosk student sign-in | ✅ (web kiosk) | Students sign in with their name and a 4-digit PIN, kept only as a hash, with attempts limited per student and per kiosk (Phase 4). The desktop kiosk still uses name + birth date until it's retired. |
 | 6 Input / injection | ✅ | No database queries or shell commands built from input. The updater only downloads from this repo's release URLs. |
 | 7 Uploads | ✅ | The studio logo is copied into the app's data folder. |
-| 10 Supply chain | 📋 | Jackson 2.21 and OpenPDF 2.0.3 sit as jar files in `lib/`, so nothing watches them for vulnerabilities. Moving the build to Gradle or Maven with pinned versions and Dependabot is part of Phase 2. |
+| 10 Supply chain | ✅ | Built with Gradle, with every version pinned in lockfiles and the wrapper checked in CI (Phase 2). Turn on Dependabot alerts in the repo's settings (`docs/LAUNCH_CHECKLIST.md` section 7). |
 | 10 Update integrity | ✅ / ❗ | Downloads are checked against GitHub's SHA-256 and limited to this repo. The installers aren't code-signed yet (Apple: $99 a year; Windows: a certificate), so the OS warns on first open. Sign when the budget allows. |
 | 11 Logging | ✅ | No passwords or codes are logged (searched). Errors go to a local log file. |
 | 13 Privacy: data at rest | ❗ | Student data, including minors' medical notes, is plain JSON on the computer. Until the server exists, the studio's computer should have FileVault (Mac) or BitLocker (Windows) turned on; the README says so. |
