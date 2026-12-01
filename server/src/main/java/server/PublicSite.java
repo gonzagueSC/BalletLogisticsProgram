@@ -57,7 +57,7 @@ final class PublicSite {
 	static void register ( Web.Site site ) {
 
 		LoginLimiter signups = new LoginLimiter();
-		for ( String page : new String[]{ "pricing", "privacy", "terms" } ) site.config().routes.get("/" + page, onPublicHost(site, ctx -> page(site, ctx, page, Map.of(), null, null, false)));
+		for ( String page : new String[]{ "pricing", "privacy", "terms", "customer-agreement", "data-processing" } ) site.config().routes.get("/" + page, onPublicHost(site, ctx -> page(site, ctx, page, Map.of(), null, null, false)));
 		site.config().routes.get("/signup", onPublicHost(site, ctx -> page(site, ctx, "signup", Map.of(), open(site) ? null : "Sign-ups aren't open yet.", null, false)));
 		site.config().routes.post("/signup", onPublicHost(site, ctx -> signup(site, ctx, signups)));
 		site.config().routes.get("/welcome", onPublicHost(site, ctx -> {
@@ -83,6 +83,20 @@ final class PublicSite {
 
 	}
 
+	/** The legal pages: their titles; the text is a fragment in resources/legal (our own, so shown as HTML). */
+	private static final Map<String, String> LEGAL = Map.of("privacy", "Privacy Policy", "terms", "Terms of Use", "customer-agreement", "Customer Agreement",
+		   "data-processing", "Data Processing Addendum");
+
+	private static String legalText ( String page ) {
+
+		try ( InputStream in = PublicSite.class.getResourceAsStream("/legal/" + page + ".html") ) {
+			return in == null ? "<p>Being written.</p>" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		} catch ( IOException e ) {
+			throw new java.io.UncheckedIOException(e);
+		}
+
+	}
+
 	private static boolean open ( Web.Site site ) { return site.stripe() != null && site.stripe().price != null && site.studios().database() != null; }
 
 	private static void page ( Web.Site site, Context ctx, String page, Map<String, String> sent, String error, String studio, boolean ready ) {
@@ -103,6 +117,7 @@ final class PublicSite {
 		values.put("studio", studio);
 		values.put("ready", ready);
 		values.put("graceDays", Accounts.GRACE_DAYS);
+		values.put("legal", LEGAL.containsKey(page) ? new String[]{ LEGAL.get(page), legalText(page) } : null);
 		StringOutput out = new StringOutput();
 		Web.PAGES.render("public.jte", values, out);
 		ctx.html(out.toString());
@@ -128,7 +143,7 @@ final class PublicSite {
 			   : sent.get("name").isEmpty() || sent.get("name").length() > 80 ? "Enter the studio's name (up to 80 characters)."
 			   : !StudioDirectory.validKey(key) || RESERVED.contains(key) ? "Choose a web address of lowercase letters, digits and hyphens (not " + key + ")."
 			   : !sent.get("email").matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") || sent.get("email").length() > 200 ? "Enter a valid email address."
-			   : !"yes".equals(ctx.formParam("terms")) ? "Please agree to the terms and the privacy policy."
+			   : !"yes".equals(ctx.formParam("terms")) ? "Please agree to the Customer Agreement for your studio."
 			   : importing && (data == null || data.size() == 0) ? "Choose the .zip of your desktop data."
 			   : importing && data.size() > MOST_UPLOAD ? "That file is larger than any studio's data (50 MB); check it's the right one."
 			   : !importing && !sent.get("username").matches("[A-Za-z0-9._-]{1,40}") ? "Choose an admin username: letters, digits, dots, hyphens or underscores."

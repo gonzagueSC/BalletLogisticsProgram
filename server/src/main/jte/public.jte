@@ -8,6 +8,7 @@
 @param String studio
 @param boolean ready
 @param int graceDays
+@param String[] legal
 <!doctype html>
 <html lang="en">
 <head>
@@ -71,7 +72,7 @@
         <div class="field"><label for="password">Password <span class="note">(starting fresh; at least 10 characters)</span></label><input id="password" name="password" type="password" maxlength="200" autocomplete="new-password"></div>
         <div class="field"><label for="data">Desktop data, as a .zip <span class="note">(bringing your data)</span></label><input id="data" name="data" type="file" accept=".zip,application/zip" aria-describedby="data-hint">
             <p class="note" id="data-hint">Close the desktop app, then compress its data folder: on a Mac, right-click "Data Management App" in ~/Library/Application Support and choose Compress; on Windows, right-click it in %APPDATA% and choose Send to &gt; Compressed (zipped) folder. Sign in afterwards with your desktop usernames and passwords.</p></div>
-        <div class="field"><label class="check"><input type="checkbox" name="terms" value="yes" required> I agree to the <a href="/terms">terms</a> and the <a href="/privacy">privacy policy</a>.</label></div>
+        <div class="field"><label class="check"><input type="checkbox" name="terms" value="yes" required> For my studio, which I'm allowed to sign for, I agree to the <a href="/customer-agreement">Customer Agreement</a> and its <a href="/data-processing">Data Processing Addendum</a>, and I've read the <a href="/terms">Terms of Use</a> and the <a href="/privacy">Privacy Policy</a>.</label></div>
         <button type="submit" class="primary">Continue to payment</button>
     </form>
 @elseif(page.equals("welcome"))
@@ -84,39 +85,16 @@
             <p class="note">We're waiting for Stripe to confirm the payment. This page refreshes by itself; it usually takes a few seconds.</p>
         @endif
     </section>
-@elseif(page.equals("privacy"))
-    <h1>Privacy policy</h1>
-    <section class="block prose">
-        <p class="note">Draft: to be reviewed before launch.</p>
-        <h2>What we hold</h2>
-        <p>For each studio: the records the studio enters about its students, families, staff, classes, tuition, productions and costumes, including medical notes and costume measurements; admin and parent sign-in names with passwords stored only as one-way hashes; and records of payments. Card details are entered on Stripe's pages and never reach PointeHQ.</p>
-        <h2>Who can see it</h2>
-        <p>The studio's own admins, according to the roles the studio sets. Parents see only their own children's schedules, balances, messages and details. PointeHQ staff access a studio's data only to provide support the studio asks for, or to keep the service running and secure.</p>
-        <h2>Where it is kept</h2>
-        <p>In an encrypted, access-restricted database at our hosting provider, with daily encrypted backups. Payments are handled by Stripe.</p>
-        <h2>Your choices</h2>
-        <p>A studio's data is encrypted with its own key. Its top-level admin can download a full copy at any time (a folder the PointeHQ desktop app opens) or delete the studio: it becomes read-only for 30 days, in case it was a mistake, and then its key and data are destroyed. Backup copies can't be read without that key, and the key's own backups are gone within 7 more days. Parents can ask their studio to correct or remove their details.</p>
-        <h2>Contact</h2>
-        <p>Questions about privacy: write to the address on your invoice.</p>
-    </section>
-@elseif(page.equals("terms"))
-    <h1>Terms of service</h1>
-    <section class="block prose">
-        <p class="note">Draft: to be reviewed before launch.</p>
-        <h2>The service</h2>
-        <p>PointeHQ provides studio management software as a monthly subscription, billed through Stripe. You can cancel at any time; the subscription ends at the close of the period you paid for.</p>
-        <h2>Payments</h2>
-        <p>If a payment fails, you have ${graceDays} days to update your card. After that the studio becomes read-only until it's paid. Your data is never deleted for a missed payment.</p>
-        <h2>Your data</h2>
-        <p>Your studio's data belongs to your studio. You're responsible for having the right to enter it, including families' consent where it's needed. You can ask for a full copy of it at any time.</p>
-        <h2>Acceptable use</h2>
-        <p>Don't use PointeHQ to break the law, to send spam, or to try to reach another studio's data.</p>
-    </section>
+@elseif(legal != null)
+    <h1>${legal[0]}</h1>
+    <section class="block prose legal">$unsafe{legal[1]}</section>
 @endif
 </main>
 <footer class="sitefoot">
-    <a href="/privacy">Privacy policy</a>
-    <a href="/terms">Terms</a>
+    <a href="/privacy">Privacy Policy</a>
+    <a href="/terms">Terms of Use</a>
+    <a href="/customer-agreement">Customer Agreement</a>
+    <a href="/data-processing">Data Processing Addendum</a>
 </footer>
 </body>
 </html>

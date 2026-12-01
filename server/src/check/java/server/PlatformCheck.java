@@ -228,6 +228,15 @@ final class PlatformCheck {
 		check(sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body().contains("Run your dance studio"), "the bare domain shows the public site");
 		Reply pricing = sendTo("localhost", "/pricing", null, HttpRequest.newBuilder().GET());
 		check(pricing.body().contains("0 to 100</td><td>$40 a month") && pricing.body().contains("3,001 or more</td><td>$205 a month"), "the pricing page shows the tiers by student count");
+		check(java.util.stream.Stream.of("/privacy", "/terms", "/customer-agreement", "/data-processing").allMatch(path -> {
+			try {
+				Reply page = sendTo("localhost", path, null, HttpRequest.newBuilder().GET());
+				return page.status() == 200 && page.body().contains("Draft for legal review") && page.body().contains("General Legal")
+					   && page.body().contains("href=\"/customer-agreement\"") && !page.body().contains("<script");
+			} catch ( Exception e ) {
+				return false;
+			}
+		}), "the four legal pages are served, marked as drafts, credited, and linked from every public page");
 		Instant start = Instant.parse("2026-01-15T00:00:00Z");
 		check(BillingPages.loyaltyPercent(start, start) == 0 && BillingPages.loyaltyPercent(start, Instant.parse("2026-03-10T00:00:00Z")) == 0 && BillingPages.loyaltyPercent(start, Instant.parse("2026-04-10T00:00:00Z")) == 2
 			   && BillingPages.loyaltyPercent(start, Instant.parse("2026-07-10T00:00:00Z")) == 4 && BillingPages.loyaltyPercent(start, Instant.parse("2031-01-01T00:00:00Z")) == 20

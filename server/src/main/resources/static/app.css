@@ -74,6 +74,9 @@ body.kiosk ul { text-align: left; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
 .prose { max-width: 44rem; }
 .prose h2 { margin-top: 1.25rem; }
+.legal mark { background: var(--warn-bg); color: var(--warn-ink); padding: 0 .15em; }
+.legal table { border-collapse: collapse; margin: .5rem 0; }
+.legal th, .legal td { border: 1px solid var(--line); padding: .3rem .6rem; text-align: left; }
 .button.primary { background: var(--accent); color: var(--paper); }
 fieldset.field { border: 0; padding: 0; }
 fieldset.field legend { font-weight: 600; margin-bottom: .25rem; }
