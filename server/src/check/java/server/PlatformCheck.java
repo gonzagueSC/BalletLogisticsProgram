@@ -84,7 +84,12 @@ final class PlatformCheck {
 				ctx.contentType("application/json").result("{\"url\":\"https://connect.stripe.test/onboard\"}");
 			});
 			config.routes.get("/v1/subscriptions/{id}", ctx -> ctx.contentType("application/json")
-				   .result("{\"id\":\"" + ctx.pathParam("id") + "\",\"status\":\"" + SUBSCRIPTIONS.getOrDefault(ctx.pathParam("id"), "active") + "\"}"));
+				   .result("{\"id\":\"" + ctx.pathParam("id") + "\",\"status\":\"" + SUBSCRIPTIONS.getOrDefault(ctx.pathParam("id"), "active")
+					   + "\",\"items\":{\"data\":[{\"id\":\"si_check\",\"quantity\":1}]}}"));
+			config.routes.post("/v1/subscriptions/{id}", ctx -> {
+				record.handle(ctx);
+				ctx.contentType("application/json").result("{}");
+			});
 			config.routes.get("/v1/accounts/{id}", ctx -> ctx.contentType("application/json").result("{\"charges_enabled\":" + chargesEnabled + "}"));
 		}).start(0);
 
@@ -195,7 +200,11 @@ final class PlatformCheck {
 	private static void publicSite ( boolean open ) throws Exception {
 
 		check(sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body().contains("Run your dance studio"), "the bare domain shows the public site");
-		check(sendTo("localhost", "/pricing", null, HttpRequest.newBuilder().GET()).status() == 200 && get("alpha", "/pricing", null).status() == 404,
+		Reply pricing = sendTo("localhost", "/pricing", null, HttpRequest.newBuilder().GET());
+		check(pricing.body().contains("0 to 100</td><td>$40 a month") && pricing.body().contains("3,001 or more</td><td>$205 a month"), "the pricing page shows the tiers by student count");
+		check(BillingPages.monthly(0) == 40 && BillingPages.monthly(100) == 40 && BillingPages.monthly(101) == 70 && BillingPages.monthly(3000) == 175 && BillingPages.monthly(3001) == 205,
+			   "each student count falls in the right tier, edges included");
+		check(pricing.status() == 200 && get("alpha", "/pricing", null).status() == 404,
 			   "public pages answer only on the bare domain");
 		check(sendTo("localhost", "/students", null, HttpRequest.newBuilder().GET()).status() == 404, "the bare domain has no admin pages");
 		check(get("alpha", "/login", null).headers().firstValue("Content-Security-Policy").orElse("").contains("form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://connect.stripe.com"),
@@ -225,7 +234,8 @@ final class PlatformCheck {
 		Call checkout = last("/v1/checkout/sessions");
 		check(made.status() == 303 && made.headers().firstValue("Location").orElse("").startsWith("https://checkout.stripe.test/")
 			   && checkout.params().get("client_reference_id").equals(String.valueOf(gamma)) && checkout.params().get("subscription_data[metadata][studio]").equals(String.valueOf(gamma))
-			   && checkout.params().get("success_url").endsWith("/welcome?studio=gamma"), "a sign-up goes to Stripe Checkout for the monthly plan");
+			   && checkout.params().get("success_url").endsWith("/welcome?studio=gamma") && "1".equals(checkout.params().get("line_items[0][quantity]")),
+			   "a sign-up goes to Stripe Checkout for the monthly plan (a new studio counts as the first tier)");
 		check(get("gamma", "/login", null).status() == 404 && welcome("gamma").contains("Setting up"), "an unpaid sign-up isn't served");
 		String paid = completed(gamma, "paid", "cus_gamma", "sub_gamma");
 		check(webhook(paid, "whsec_wrong", Instant.now()).status() == 400, "a webhook with a wrong signature is refused");
@@ -253,7 +263,16 @@ final class PlatformCheck {
 		// sign-up with the desktop's data
 		Reply imported = signup(null, Map.of("name", "Delta Ballet", "subdomain", "delta", "email", "owner@delta.test", "start", "import"), zip(sample, false));
 		webhook(completed(studioID(database, "delta"), "paid", "cus_delta", "sub_delta"), PLATFORM, Instant.now());
+		int deltaStudents = studios.find("delta").run(BillingPages::billableStudents);
+		String deltaID = String.valueOf(studioID(database, "delta"));
 		check(imported.status() == 303 && signIn("delta", "director", "pw").status() == 302, "a sign-up can bring its desktop data (a .zip) and sign in with its desktop passwords");
+		check(deltaStudents == 3 && String.valueOf(deltaStudents).equals(CALLS.stream().filter(c -> c.path().equals("/v1/checkout/sessions"))
+			   .filter(c -> deltaID.equals(c.params().get("client_reference_id"))).findFirst().map(c -> c.params().get("line_items[0][quantity]")).orElse("")),
+			   "an imported studio is priced by its students");
+		webhook(event("invoice.upcoming", Instant.now().getEpochSecond(), null, "{\"parent\":{\"subscription_details\":{\"subscription\":\"sub_delta\"}}}"), PLATFORM, Instant.now());
+		Call recount = last("/v1/subscriptions/sub_delta");
+		check("3".equals(recount.params().get("items[0][quantity]")) && "si_check".equals(recount.params().get("items[0][id]")) && "none".equals(recount.params().get("proration_behavior")),
+			   "before a renewal, the subscription is set to the studio's current student count");
 		Reply evil = signup(null, Map.of("name", "E", "subdomain", "epsilon", "email", "e@e.test", "start", "import"), zip(sample, true));
 		check(evil.status() == 422 && studioID(database, "epsilon") == 0, "a zip with a path leaving its folder is refused and leaves nothing");
 
@@ -306,7 +325,9 @@ final class PlatformCheck {
 			   && twice.status() == 302 && SESSIONS.get() == sessions, "the new subscription counts, the old one's events are ignored, and a second one can't be started");
 		String alphaAdmin = signIn("alpha", "director", "pw").cookie();
 		Reply subscribe = post("alpha", "/settings/billing/subscribe", alphaAdmin, "csrf=" + enc(token(get("alpha", "/settings/billing", alphaAdmin).body())));
-		check(subscribe.status() == 303 && last("/v1/checkout/sessions").params().get("client_reference_id").equals(String.valueOf(studioID(database, "alpha"))),
+		int alphaStudents = studios.find("alpha").run(BillingPages::billableStudents);
+		check(subscribe.status() == 303 && last("/v1/checkout/sessions").params().get("client_reference_id").equals(String.valueOf(studioID(database, "alpha")))
+			   && String.valueOf(alphaStudents).equals(last("/v1/checkout/sessions").params().get("line_items[0][quantity]")),
 			   "a studio without a subscription can subscribe from Settings > Billing");
 
 		// card payments (at delta, whose sample student Ana owes $25): the studio's own Stripe account, a parent pays, the signed event records it once

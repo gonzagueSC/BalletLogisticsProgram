@@ -34,7 +34,6 @@ import java.util.zip.ZipInputStream;
  * The public site at the bare domain (pointehq.com): what PointeHQ does, pricing, the terms and privacy policy, and
  * sign-up. A new studio starts fresh or from its desktop data (a .zip), and isn't served until Stripe confirms the
  * first payment. Studio subdomains never answer these pages.
- * Setting: PLAN_PRICE, the price as shown on the site (like "$49 a month"); the amount charged is STRIPE_PRICE's.
  */
 final class PublicSite {
 
@@ -90,7 +89,13 @@ final class PublicSite {
 
 		Map<String, Object> values = new HashMap<>();
 		values.put("page", page);
-		values.put("price", System.getenv().getOrDefault("PLAN_PRICE", "One monthly price per studio."));
+		List<String[]> tiers = new java.util.ArrayList<>();
+		int from = 0;
+		for ( int[] tier : BillingPages.TIERS ) {
+			tiers.add(new String[]{ tier[0] == Integer.MAX_VALUE ? String.format("%,d or more", from) : String.format("%,d to %,d", from, tier[0]), "$" + tier[1] + " a month" });
+			from = tier[0] + 1;
+		}
+		values.put("tiers", tiers);
 		values.put("baseDomain", site.baseDomain());
 		values.put("csrf", page.equals("signup") ? ServerMain.csrf(ctx) : "");
 		values.put("sent", sent);
@@ -174,7 +179,9 @@ final class PublicSite {
 
 		String url;
 		try {
-			JsonNode session = BillingPages.checkoutSession(site.stripe(), id, null, sent.get("email"), site.origin(ctx) + "/welcome?studio=" + key, site.origin(ctx) + "/signup");
+			File root = new File("/pointehq-studios", key); // not served yet, so nothing else is using it
+			int students = new Studio(root, new PostgresStore(database, id, root)).run(BillingPages::billableStudents);
+			JsonNode session = BillingPages.checkoutSession(site.stripe(), id, null, sent.get("email"), students, site.origin(ctx) + "/welcome?studio=" + key, site.origin(ctx) + "/signup");
 			Accounts.update(database, "update studios set checkout_session = ? where id = ?", session.path("id").asText(), id);
 			url = session.path("url").asText();
 		} catch ( Exception e ) {

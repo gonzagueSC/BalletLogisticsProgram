@@ -67,6 +67,20 @@ final class Accounts {
 
 	}
 
+	/** The studio (subdomain) paying with this subscription, or null. */
+	static String keyForSubscription ( DataSource database, String subscription ) {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select subdomain from studios where stripe_subscription = ? and status = 'active'") ) {
+			q.setString(1, subscription);
+			try ( ResultSet r = q.executeQuery() ) {
+				return r.next() ? r.getString(1) : null;
+			}
+		} catch ( SQLException e ) {
+			throw new IllegalStateException("Couldn't look up the subscription", e);
+		}
+
+	}
+
 	/** The studio whose own address is host ("portal.eliteballet.com"), or null. */
 	static String keyForDomain ( DataSource database, String host ) {
 

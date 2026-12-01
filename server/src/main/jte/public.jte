@@ -1,6 +1,6 @@
 @import java.util.Map
 @param String page
-@param String price
+@param java.util.List<String[]> tiers
 @param String baseDomain
 @param String csrf
 @param Map<String, String> sent
@@ -45,9 +45,12 @@
 @elseif(page.equals("pricing"))
     <h1>Pricing</h1>
     <section class="block">
-        <h2>One plan, everything included</h2>
-        <p class="lead">${price}</p>
-        <p class="note">Every feature, unlimited students and admins, the kiosk, parent accounts and website embeds. Cancel any time. If a payment fails you have ${graceDays} days to fix it; after that your studio becomes read-only until it's paid. Your data is never deleted for a missed payment.</p>
+        <h2>Everything included, priced by your number of students</h2>
+        <div class="tablewrap"><table>
+            <thead><tr><th scope="col">Students</th><th scope="col">Price</th></tr></thead>
+            <tbody>@for(var tier : tiers)<tr><td>${tier[0]}</td><td>${tier[1]}</td></tr>@endfor</tbody>
+        </table></div>
+        <p class="note">Students are counted before each monthly renewal (inactive students don't count). Every feature, unlimited admins, the kiosk, parent accounts and website embeds. Cancel any time. If a payment fails you have ${graceDays} days to fix it; after that your studio becomes read-only until it's paid. Your data is never deleted for a missed payment.</p>
         <p><a class="button primary" href="/signup">Start your studio</a></p>
     </section>
 @elseif(page.equals("signup"))

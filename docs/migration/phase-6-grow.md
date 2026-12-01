@@ -3,14 +3,15 @@
 **Progress (2026-11-30):** the code for every item that needs code is written and checked against a stand-in Stripe;
 what's left needs accounts (`docs/LAUNCH_CHECKLIST.md`).
 - ✅ 1. Subscriptions: Settings > Billing (Stripe Checkout and the customer portal; Subscribe again after a
-  cancellation). Access changes only from signed webhooks, and each one applies the subscription's status as Stripe has
+  cancellation). Priced by student count (BUILD_PLAN tiers, $40–$205): one tiered Stripe price, quantity = students,
+  recounted before each renewal from Stripe's upcoming-invoice event. Access changes only from signed webhooks, and each one applies the subscription's status as Stripe has
   it at that moment, so repeats and late arrivals change nothing. A failed payment shows a banner with the
   date; 14 days later the studio goes read-only (every save refused on the server, kiosk check-ins kept on the kiosk),
   and paying turns it back on. Studios imported by hand stay "free" (billed by arrangement).
 - ✅ 2. Card payments for tuition: Settings > Card payments connects the studio's own Stripe account. Parents pay their
   balance on Stripe's page (US dollars) once the studio turns it on and Stripe says the account can take charges; the
   signed event from that account records a card payment, once.
-- ✅ 3. Public site at the bare domain: home, pricing (`PLAN_PRICE`), sign-up, and drafts of the privacy policy and
+- ✅ 3. Public site at the bare domain: home, pricing (the tier table), sign-up, and drafts of the privacy policy and
   terms (marked as drafts; to be reviewed).
 - ✅ 4. Self-serve sign-up: name, web address, start fresh (first admin) or upload a .zip of the desktop data. The
   studio isn't served until Stripe confirms the first payment; an unpaid sign-up frees its address after 4 days (after

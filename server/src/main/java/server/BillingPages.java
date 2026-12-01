@@ -1,6 +1,9 @@
 package server;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import Core.Databases.EntityMapper;
+import Core.Databases.Studio;
+import Entities.TopLevelEntities.StudentsRegistryEntity;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 
@@ -26,6 +29,27 @@ final class BillingPages {
 
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH);
 
+	/**
+	 * The monthly price by how many students a studio has: up to {students, dollars}. Stripe holds the same tiers in one
+	 * price (volume tiers, a flat amount each), billed with the student count as the quantity, so Stripe does the sums.
+	 */
+	static final int[][] TIERS = { { 100, 40 }, { 250, 70 }, { 500, 100 }, { 1000, 140 }, { 3000, 175 }, { Integer.MAX_VALUE, 205 } };
+
+	static int monthly ( int students ) {
+
+		for ( int[] tier : TIERS ) if ( students <= tier[0] ) return tier[1];
+		return TIERS[TIERS.length - 1][1];
+
+	}
+
+	/** The students the price counts (inside a studio): everyone not marked inactive. */
+	static int billableStudents () {
+
+		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+		return (int) students.getOrderedIDs().stream().filter(id -> !"INACTIVE".equalsIgnoreCase(String.valueOf((Object) students.getFieldValue(id, ACTIVITY_STATUS)))).count();
+
+	}
+
 	static void register ( Web.Site site ) {
 
 		site.get("/settings/billing", ctx -> billing(site, ctx));
@@ -41,7 +65,8 @@ final class BillingPages {
 				return;
 			}
 			String back = site.origin(ctx) + "/settings/billing";
-			redirectTo(ctx, checkout(site.stripe(), account.id(), account.customer(), account.email(), back, back));
+			int students = billableStudents();
+			redirectTo(ctx, () -> checkoutSession(site.stripe(), account.id(), account.customer(), account.email(), students, back, back).path("url").asText());
 		});
 		site.post("/settings/billing/manage", ctx -> {
 			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
@@ -74,24 +99,22 @@ final class BillingPages {
 		List<View.Action> actions = new java.util.ArrayList<>();
 		if ( !"ok".equals(account.billing()) ) actions.add(View.Action.post("Subscribe", "/settings/billing/subscribe")); // also after a cancelled subscription
 		if ( account.customer() != null ) actions.add(View.Action.post("Manage card and invoices", "/settings/billing/manage"));
-		Web.render(ctx, view.add(View.Block.facts("PointeHQ subscription", List.of(new View.Fact("Plan", "PointeHQ, monthly"), new View.Fact("Status", status)), actions)));
+		int students = billableStudents();
+		Web.render(ctx, view.add(View.Block.facts("PointeHQ subscription", List.of(new View.Fact("Status", status), new View.Fact("Students", String.valueOf(students)),
+			   new View.Fact("Price", "$" + monthly(students) + " a month at this count (counted again before each renewal)")), actions)));
 
 	}
 
-	/** A Stripe Checkout page for the monthly plan; its finished event (studio = studioId) turns the subscription on. */
-	static Call checkout ( Stripe stripe, long studioId, String customer, String email, String success, String cancel ) {
-
-		return () -> checkoutSession(stripe, studioId, customer, email, success, cancel).path("url").asText();
-
-	}
-
-	/** The Checkout session itself (its id and url). */
-	static JsonNode checkoutSession ( Stripe stripe, long studioId, String customer, String email, String success, String cancel ) throws Exception {
+	/**
+	 * A Stripe Checkout page for the monthly plan, priced by students (at least 1, the first tier); its finished event
+	 * (studio = studioId) turns the subscription on. Returns the session (its id and url).
+	 */
+	static JsonNode checkoutSession ( Stripe stripe, long studioId, String customer, String email, int students, String success, String cancel ) throws Exception {
 
 		Map<String, String> params = new LinkedHashMap<>();
 		params.put("mode", "subscription");
 		params.put("line_items[0][price]", stripe.price);
-		params.put("line_items[0][quantity]", "1");
+		params.put("line_items[0][quantity]", String.valueOf(Math.max(1, students)));
 		params.put("client_reference_id", String.valueOf(studioId));
 		params.put("subscription_data[metadata][studio]", String.valueOf(studioId));
 		params.put("success_url", success);
@@ -119,6 +142,29 @@ final class BillingPages {
 			return;
 		}
 		ctx.redirect(url, HttpStatus.SEE_OTHER);
+
+	}
+
+	/**
+	 * Before a renewal: counts the studio's students and sets the subscription's quantity to match, from the next period
+	 * on (no proration). Stripe is called after the studio's turn, so a slow Stripe doesn't hold the studio up.
+	 */
+	private static void recount ( Web.Site site, String subscription ) throws Exception {
+
+		if ( subscription == null || !subscription.matches("sub_[A-Za-z0-9]{1,100}") ) return;
+		String key = Accounts.keyForSubscription(site.studios().database(), subscription);
+		Studio studio = key == null ? null : site.studios().find(key);
+		if ( studio == null ) {
+			ServerMain.LOG.warning("A renewal for a subscription no served studio has: " + subscription);
+			return;
+		}
+		int students;
+		synchronized ( studio ) { students = studio.run(BillingPages::billableStudents); }
+		JsonNode item = site.stripe().get("v1/subscriptions/" + subscription, null).path("items").path("data").path(0);
+		String quantity = String.valueOf(Math.max(1, students));
+		if ( item.path("quantity").asText().equals(quantity) ) return;
+		site.stripe().post("v1/subscriptions/" + subscription, Map.of("items[0][id]", item.path("id").asText(), "items[0][quantity]", quantity, "proration_behavior", "none"), null);
+		ServerMain.LOG.info("Subscription recounted: studio=" + key + " students=" + students);
 
 	}
 
@@ -165,6 +211,8 @@ final class BillingPages {
 			ServerMain.LOG.info("Subscription started: studio id=" + studio);
 		} else if ( database != null && type.startsWith("customer.subscription.") )
 			currentStatus(site, object.path("metadata").path("studio").asLong(0), object.path("id").asText());
+		else if ( database != null && type.equals("invoice.upcoming") ) // newer Stripe API versions moved the subscription under parent
+			recount(site, object.hasNonNull("subscription") ? object.path("subscription").asText() : object.path("parent").path("subscription_details").path("subscription").asText(null));
 		ctx.result("ok");
 
 	}

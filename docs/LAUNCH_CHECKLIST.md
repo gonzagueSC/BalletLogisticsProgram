@@ -46,8 +46,7 @@ Copy from `server/.env.example`:
 | `DATABASE_URL` | `jdbc:postgresql://<private host>:5432/pointehq` |
 | `DATABASE_USER` / `DATABASE_PASSWORD` | the app user from step 3 |
 | `STRIPE_SECRET_KEY` | Stripe's secret key (`sk_test_…` on staging, `sk_live_…` in production); see section 4b |
-| `STRIPE_PRICE` | the monthly plan's Price ID (`price_…`) |
-| `PLAN_PRICE` | the price as the public site shows it, e.g. `$49 a month` (must match the Stripe price) |
+| `STRIPE_PRICE` | the monthly plan's tiered Price ID (`price_…`), see section 4b |
 | `STRIPE_WEBHOOK_SECRET` / `STRIPE_CONNECT_WEBHOOK_SECRET` | the two webhook endpoints' signing secrets (`whsec_…`) |
 | `TZ` | the studio's time zone, e.g. `America/Denver`: "today" and online check-in times use the server's clock (offline ones keep the kiosk's). One server serves studios in one time zone until studios get their own zone setting. |
 
@@ -55,19 +54,25 @@ Copy from `server/.env.example`:
 - [ ] First start creates the tables (Flyway). Check the log says the server started and shows no errors.
 
 ## 4b. Stripe (test mode on staging first, then the same in live mode for production)
-- [ ] Product "PointeHQ" with one monthly Price; its ID is `STRIPE_PRICE`.
+- [ ] Product "PointeHQ" with one monthly, recurring Price, priced by **volume tiers** with a **flat amount** per tier
+      and $0 per unit: 1–100 $40, 101–250 $70, 251–500 $100, 501–1,000 $140, 1,001–3,000 $175, 3,001 and up $205. The
+      quantity is the student count, so Stripe charges the whole tier's flat amount. Its ID is `STRIPE_PRICE`. The same
+      tiers are on the site's pricing page (`BillingPages.TIERS`): change both together.
+- [ ] Upcoming renewal events on (Settings > Billing > Subscriptions and emails: "Send upcoming renewal events", a few
+      days ahead). Before each renewal PointeHQ counts the studio's students (all but inactive) and sets the quantity,
+      without proration, so the next month is billed at the right tier.
 - [ ] Customer portal (Settings > Billing > Customer portal): allow updating the card, seeing invoices and cancelling.
 - [ ] Failed payments (Settings > Billing > Revenue recovery): keep retrying; after the last retry either cancel the
       subscription or mark it unpaid (PointeHQ treats both as unpaid: banner, then read-only after 14 days).
 - [ ] Webhook endpoint for **your account**: `https://pointehq.com/stripe/webhook` (staging:
       `https://staging.pointehq.com/stripe/webhook`), events `checkout.session.completed`,
       `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`,
-      `customer.subscription.deleted`. Its signing
+      `customer.subscription.deleted`, `invoice.upcoming`. Its signing
       secret is `STRIPE_WEBHOOK_SECRET`.
 - [ ] Webhook endpoint for **connected accounts** (tuition card payments): the same URL, event
       `checkout.session.completed`. Its signing secret is `STRIPE_CONNECT_WEBHOOK_SECRET`.
 - [ ] The key: the secret key works; a restricted key is safer if it can write Checkout Sessions, Customer portal
-      sessions, Accounts and Account links, and read Subscriptions and Accounts.
+      sessions, Accounts, Account links and Subscriptions, and read Accounts.
 - [ ] Stripe's dashboard > Webhooks > "Send test event" with a made-up signature is refused (400) and shows in the log.
 
 ## 5. DNS and HTTPS
