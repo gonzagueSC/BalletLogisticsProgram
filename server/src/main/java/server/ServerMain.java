@@ -66,6 +66,7 @@ public final class ServerMain {
 				throw new IllegalStateException("Couldn't encrypt the studios' existing data", e);
 			}
 			StudioDirectory inDatabase = StudioDirectory.inDatabase(database, keys);
+			Alerts.install(database, System.getenv("CHAT_WEBHOOK_URL"));
 			studios = inDatabase;
 			java.util.concurrent.Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().factory()).scheduleWithFixedDelay(() -> {
 				try {
@@ -164,7 +165,7 @@ public final class ServerMain {
 
 			config.routes.error(404, ServerMain::notFound); // the same plain answer as an unknown studio, with no routing details
 			config.routes.exception(Exception.class, ( e, ctx ) -> {
-				LOG.log(Level.SEVERE, "Request failed: " + ctx.method() + " " + ctx.path(), e); // details stay in the server log
+				LOG.log(Level.SEVERE, "Request failed: studio=" + ctx.attribute(KEY) + " " + ctx.method() + " " + ctx.path(), e); // details stay in the server log
 				ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Something went wrong. Please try again.");
 			});
 		});

@@ -33,5 +33,8 @@
 <main>
     ${content}
 </main>
+@if(frame.who() != null && !frame.signOut().equals("/ops/logout"))
+<footer class="sitefoot"><a href="${frame.signOut().startsWith("/parent") ? "/parent/report" : "/report"}">Report a problem</a></footer>
+@endif
 </body>
 </html>

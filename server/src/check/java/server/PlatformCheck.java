@@ -57,6 +57,8 @@ final class PlatformCheck {
 	private static final java.util.concurrent.atomic.AtomicInteger SESSIONS = new java.util.concurrent.atomic.AtomicInteger();
 
 	static int stripePort;
+	static final String OPS_PASSWORD = "ops-check-password-123";
+	private static final List<String> CHATS = new CopyOnWriteArrayList<>(); // what the stand-in Google Chat received
 	static volatile boolean deletes = true; // false: the stand-in refuses to cancel or delete, as Stripe can
 
 	static Javalin fakeStripe () {
@@ -102,6 +104,7 @@ final class PlatformCheck {
 				ctx.contentType("application/json").result("{}");
 			});
 			config.routes.get("/v1/accounts/{id}", ctx -> ctx.contentType("application/json").result("{\"charges_enabled\":" + chargesEnabled + "}"));
+			config.routes.post("/chat", ctx -> CHATS.add(ctx.body()));
 			for ( String deleted : List.of("/v1/subscriptions/{id}", "/v1/customers/{id}") )
 				config.routes.delete(deleted, ctx -> {
 					record.handle(ctx);
@@ -408,6 +411,7 @@ final class PlatformCheck {
 		check(sendTo("portal.gamma.test", "/login", null, HttpRequest.newBuilder().GET()).body().contains("Gamma Dance")
 			   && sendTo("portal.unknown.test", "/login", null, HttpRequest.newBuilder().GET()).status() == 404, "a studio is served at its own address, and unknown addresses get a 404");
 
+		pilot(database);
 		formsAndDocuments(studios, database);
 		familiesAndBooks();
 		deletion(studios, database, gamma, session);
@@ -503,6 +507,53 @@ final class PlatformCheck {
 			   "staff without the Medical documents permission, other students' pages and other parents can't open it");
 		post("alpha", "/students/STUDENT-0001/medical-documents/" + file.group(1) + "/remove", director, "csrf=" + enc(token(staffPage.body())));
 		check(!get("alpha", "/students/STUDENT-0001/medical-documents", director).body().contains("doctor_s note.jpg"), "staff allowed can remove a medical document");
+
+	}
+
+	/** The pilot: reports from staff and parents, server errors counted and sent to Chat without personal data, and the operator's page. */
+	private static void pilot ( DataSource database ) throws Exception {
+
+		Alerts.installForCheck(database, URI.create("http://127.0.0.1:" + stripePort + "/chat"));
+		String director = signIn("alpha", "director", "pw").cookie();
+		check(get("alpha", "/report", null).status() == 302 && get("alpha", "/", director).body().contains("href=\"/report\">Report a problem"), "every signed-in page links to Report a problem; signed out it asks you to sign in");
+		Reply form = get("alpha", "/report?from=/students/STUDENT-0001", director);
+		int chats = CHATS.size();
+		Reply sent = post("alpha", "/report?from=/students/STUDENT-0001", director, "csrf=" + enc(token(form.body())) + "&kind=A+problem&message=" + enc("The tuition page shows Ana Lopez twice"));
+		check(sent.status() == 200 && sent.body().contains("Sent.") && count(database, "select count(*) from reports where role = 'admin' and page = '/students/STUDENT-0001'") == 1
+			   && count(database, "select count(*) from reports where position(convert_to('Lopez', 'UTF8') in message) > 0") == 0, "staff send a report from the page they're on; its text is stored encrypted");
+		check(waitFor(() -> CHATS.size() > chats) && CHATS.getLast().contains("alpha") && CHATS.getLast().contains("/students/ID") && CHATS.getLast().contains("/ops")
+			   && !CHATS.getLast().contains("Lopez"), "Google Chat is told a report came in (studio, page, role), never what it says");
+		post("alpha", "/report?from=//evil.example/x", director, "csrf=" + enc(token(form.body())) + "&kind=An+idea&message=Offsite");
+		Reply bad = post("alpha", "/report?from=javascript:alert(1)", director, "csrf=" + enc(token(form.body())) + "&kind=An+idea&message=Dark+mode");
+		check(bad.status() == 200 && count(database, "select count(*) from reports where kind = 'idea' and page = ''") == 2, "a page that isn't a path on this site (or points to another site) isn't kept");
+
+		check(get("alpha", "/ops", null).status() == 404, "the operator's page doesn't exist on a studio's address");
+		Reply login = sendTo("localhost", "/ops", null, HttpRequest.newBuilder().GET());
+		String opsToken = token(login.body());
+		Reply wrong = sendTo("localhost", "/ops/login", login.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(opsToken) + "&password=guess"))
+			   .header("Content-Type", "application/x-www-form-urlencoded"));
+		Reply right = sendTo("localhost", "/ops/login", login.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(opsToken) + "&password=" + enc(OPS_PASSWORD)))
+			   .header("Content-Type", "application/x-www-form-urlencoded"));
+		Reply ops = sendTo("localhost", "/ops", right.cookie(), HttpRequest.newBuilder().GET());
+		check(login.body().contains("Operator Sign-in") && wrong.status() == 401 && right.status() == 302 && !right.cookie().equals(login.cookie())
+			   && ops.body().contains("The tuition page shows Ana Lopez twice") && ops.body().contains("problem from admin"), "the operator signs in with the password and reads reports, opened with each studio's key");
+		Matcher done = Pattern.compile("action=\"(/ops/reports/\\d+/done)\"").matcher(ops.body());
+		check(done.find() && sendTo("localhost", done.group(1), right.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(token(ops.body()))))
+			   .header("Content-Type", "application/x-www-form-urlencoded")).status() == 302 && count(database, "select count(*) from reports where done is not null") == 1
+			   && sendTo("localhost", done.group(1), null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(""))).status() == 403, "the operator closes a report; nobody else can");
+
+		int before = CHATS.size();
+		for ( int i = 0; i < 2; i++ ) ServerMain.LOG.severe("Check: deliberate failure for STUDENT-0001 after " + (40 + i) + " tries");
+		check(waitFor(() -> { try { return count(database, "select coalesce(max(count), 0) from server_errors where what = 'Check: deliberate failure for ID after N tries'") == 2; } catch ( Exception e ) { return false; } })
+			   && CHATS.stream().skip(before).filter(c -> c.contains("deliberate failure")).count() == 1 && CHATS.stream().noneMatch(c -> c.contains("STUDENT-0001")),
+			   "a server error is counted once per kind (IDs and numbers blanked) and sent to Chat once, not for every repeat");
+
+	}
+
+	private static boolean waitFor ( java.util.function.BooleanSupplier done ) throws InterruptedException {
+
+		for ( int i = 0; i < 50 && !done.getAsBoolean(); i++ ) Thread.sleep(100);
+		return done.getAsBoolean();
 
 	}
 

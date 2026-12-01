@@ -56,6 +56,8 @@ Copy from `server/.env.example`:
 | `STRIPE_SECRET_KEY` | Stripe's secret key (`sk_test_…` on staging, `sk_live_…` in production); see section 4b |
 | `STRIPE_PRICE` | the monthly plan's tiered Price ID (`price_…`), see section 4b |
 | `STRIPE_WEBHOOK_SECRET` / `STRIPE_CONNECT_WEBHOOK_SECRET` | the two webhook endpoints' signing secrets (`whsec_…`) |
+| `CHAT_WEBHOOK_URL` | a Google Chat incoming webhook (in the Chat space: Apps & integrations > Webhooks > Add; it starts `https://chat.googleapis.com/`). Server errors and pilot reports post there, with no personal data. Leave unset for no messages. |
+| `OPS_PASSWORD` | a long random password (`openssl rand -base64 24`) for the operator's page `https://pointehq.com/ops` (pilot reports and recent errors). Keep it in your password manager. Unset: the page doesn't exist. |
 | `TZ` | the studio's time zone, e.g. `America/Denver`: "today" and online check-in times use the server's clock (offline ones keep the kiosk's). One server serves studios in one time zone until studios get their own zone setting. |
 
 - [ ] Deploy from the repository with the `Dockerfile`. Health check path: `/health`.
@@ -190,7 +192,10 @@ Set-Content "$env:APPDATA\Data Management App\movedTo" "elite.pointehq.com"
 - [ ] A short training: the five sections, printing, the kiosk, parents and embeds (section 8b).
 - [ ] The first studio was imported by hand, so it shows "No subscription on file" under Settings > Billing. When it's
       time to bill them, they press Subscribe there (or keep billing them by arrangement).
-- [ ] Watch the logs closely for the first week.
+- [ ] Watch the logs closely for the first week. Pilot reports and errors arrive in the Google Chat space and at
+      `https://pointehq.com/ops`; once a week, copy what was decided into `docs/PILOT_FEEDBACK.md`.
+- [ ] An outside uptime check on `https://pointehq.com/health` every few minutes (the host's own health check, or a
+      free monitor such as UptimeRobot), alerting you if it stops answering: the Chat alerts can't fire if the server is down.
 
 **The way back** (first two weeks): delete the `movedTo` file and the desktop works on its untouched folder again. To
 keep what was entered on the web, export it and use that folder instead (rename the old folder aside first; the server

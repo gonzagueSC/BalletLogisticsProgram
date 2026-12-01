@@ -41,6 +41,7 @@ public final class ServerSecurityCheck {
 
 		Path sample = Path.of(args.length > 0 ? args[0] : "compat/data-v1");
 		PlatformCheck.sample = sample;
+		System.setProperty("pointehq.opsPassword", PlatformCheck.OPS_PASSWORD); // the operator's page exists only with a password
 		Path root = Files.createTempDirectory("pointehq-server");
 		copy(sample, root.resolve("alpha"));
 		copy(sample, root.resolve("beta"));

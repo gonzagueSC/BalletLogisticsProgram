@@ -142,6 +142,7 @@ public final class Web {
 		BooksPages.register(site);
 		MedicalPages.register(site);
 		StudioDeletion.register(site);
+		ReportPages.register(site);
 		site.config().routes.get("/theme.css", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			ctx.contentType("text/css");
 			java.awt.Color accent = EntityMapper.get(ConfigEntity.class).studioAccent();

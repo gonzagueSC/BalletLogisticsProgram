@@ -59,6 +59,8 @@
                     @for(var f : block.inline().fields())
                         @if("file".equals(f.type()))
                             <label>${f.label()} <input type="file" name="${f.name()}" accept="${f.value()}" required></label>
+                        @elseif("password".equals(f.type()))
+                            <label>${f.label()} <input type="password" name="${f.name()}" maxlength="200" autocomplete="current-password" required></label>
                         @elseif("checkbox".equals(f.type()))
                             <label class="check"><input type="checkbox" name="${f.name()}" required> ${f.label()}</label>
                         @elseif(f.options() != null)
