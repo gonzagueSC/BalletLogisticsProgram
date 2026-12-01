@@ -79,11 +79,33 @@ function home(message) {
 async function signIn(name, pin) {
     try {
         const data = await api("/kiosk/api/signin", { name, pin });
-        signedIn(data, name, pin);
+        if (data.choosePin) choosePin(data, name);
+        else signedIn(data, name, pin);
     } catch (error) {
         if (error.status) home({ text: error.message, error: true });
         else offline(name, pin);
     }
+}
+
+/** First sign-in with the studio's starting PIN: the student picks their own (asked twice), then carries on. */
+function choosePin(data, name, message) {
+    const first = el("input", { id: "newpin", type: "password", inputmode: "numeric", maxlength: "4", pattern: "[0-9]{4}", autocomplete: "off", required: "" });
+    const again = el("input", { id: "newpin2", type: "password", inputmode: "numeric", maxlength: "4", pattern: "[0-9]{4}", autocomplete: "off", required: "" });
+    show(el("h2", {}, `Hi, ${data.firstName}! Choose your own PIN`),
+        el("p", { class: "note" }, "Pick 4 digits only you know. Not 1234, not one number four times, not your birthday."),
+        message ? el("p", { class: "error", role: "alert" }, message) : "",
+        el("form", { class: "form", onsubmit: async (e) => {
+            e.preventDefault();
+            if (first.value !== again.value) return choosePin(data, name, "Those two PINs don't match. Try again.");
+            try {
+                await api("/kiosk/api/pin", { token: data.token, pin: first.value });
+                signedIn(data, name, first.value);
+            } catch (error) { choosePin(data, name, error.message); }
+        } },
+            el("div", { class: "field" }, el("label", { for: "newpin" }, "New PIN"), first),
+            el("div", { class: "field" }, el("label", { for: "newpin2" }, "The same PIN again"), again),
+            el("button", { type: "submit", class: "primary" }, "Save my PIN")));
+    first.focus();
 }
 
 function signedIn(data, name, pin) {

@@ -1,0 +1,2 @@
+TYPE:COMPJSON
+{"ADMIN-0001":{"hashed_password":"pbkdf2$210000$eEXP+YF3jWP+/dHk9/wgzw==$rmuEdN/1mFdLPKjV53kwhuES2Pp/YPsH4ZPjad5fBLM=","is_active":"true","admin_role":"ADMIN-ROLE-0001","last_name":null,"date_joined":"2026-11-27","first_name":null,"email":null,"username":"director"}}

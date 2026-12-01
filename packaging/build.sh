@@ -16,6 +16,7 @@ find src -name '*.java' > build/sources.txt
 javac -nowarn -encoding UTF-8 -d build/classes -cp "lib/*" @build/sources.txt
 javac -nowarn -encoding UTF-8 -d build/compat -cp "build/classes${SEP}lib/*" compat/CompatCheck.java compat/StudioIsolationCheck.java
 java -cp "build/compat${SEP}build/classes${SEP}lib/*" CompatCheck compat/data-v1
+java -cp "build/compat${SEP}build/classes${SEP}lib/*" CompatCheck compat/data-v2
 java -cp "build/compat${SEP}build/classes${SEP}lib/*" StudioIsolationCheck compat/data-v1
 
 jar --create --file build/input/PointeHQ.jar --main-class control.Main -C build/classes .

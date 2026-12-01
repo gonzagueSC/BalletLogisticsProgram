@@ -1,0 +1,2 @@
+TYPE:COMPJSON
+{"BOOKING-00001":{"date":"2026-12-04","start_time":"16:00:00","reason":null,"student":"STUDENT-0002","decided_on":"2026-11-27T12:34:47","end_time":"17:00:00","location":"Studio B","booking_status":"Approved","requested_on":"2026-11-27T12:34:47","decided_by":"ADMIN-0001"}}

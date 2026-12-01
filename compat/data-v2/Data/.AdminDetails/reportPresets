@@ -1,0 +1,2 @@
+TYPE:COMPJSON
+{"PRESET-00001":{"owner":"ADMIN-0001","settings":"{\"columns\":[\"date\",\"item\",\"charge\",\"payment\",\"balance\"],\"filters\":{\"student\":\"Ana Lopez · STUDENT-0001\"},\"sort\":null,\"descending\":false,\"group\":null,\"spanish\":false,\"style\":\"Minimal\"}","report":"statements","name":"My default"}}

@@ -30,6 +30,7 @@ h1 { font-size: 1.6rem; margin: .5rem 0 1rem; }
 h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
 .block { background: var(--paper); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; }
 .note { color: var(--soft); margin: .25rem 0 .75rem; }
+.sitefoot { display: flex; gap: 1rem; justify-content: center; padding: 2rem 1rem; color: var(--soft); font-size: .9rem; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .75rem; }
 .facts dt { color: var(--soft); }
 .facts dd { margin: 0; }

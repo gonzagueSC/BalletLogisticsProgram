@@ -55,13 +55,13 @@ final class KioskPages {
 
 		site.form("/students/{id}/pin", PERM_STUDENTS, ctx -> {
 			String id = StudentPages.student(ctx);
-			return id == null ? null : FormDialogs.form("Kiosk PIN for " + EntityMapper.get(StudentsRegistryEntity.class).getDisplay(id))
-				   .field("PIN", "4 digits").save(v -> EntityMapper.get(StudentPinsRegistry.class).setPin(id, v.get("PIN")));
+			return id == null ? null : FormDialogs.form("Starting kiosk PIN for " + EntityMapper.get(StudentsRegistryEntity.class).getDisplay(id))
+				   .field("PIN", "4 digits; the student chooses their own the first time they use it").save(v -> EntityMapper.get(StudentPinsRegistry.class).setPin(id, v.get("PIN")));
 		}, ctx -> "/students/" + ctx.pathParam("id"), ctx -> "/students/" + ctx.pathParam("id"));
 		site.get("/students/pins", ctx -> {
 			if ( !Web.allowed(ctx, PERM_STUDENTS) ) return;
-			Web.render(ctx, new View("Kiosk PINs", "/students").add(View.Block.note(null, missing() + " students don't have a kiosk PIN yet. Students sign in at the kiosk with their name and PIN.",
-				   List.of(View.Action.post("Give each of them a PIN", "/students/pins")))));
+			Web.render(ctx, new View("Kiosk PINs", "/students").add(View.Block.note(null, missing() + " students don't have a kiosk PIN yet. Each gets a starting PIN; the first time they sign in at the kiosk "
+				   + "with it, they choose their own (easy ones like 1234 are refused).", List.of(View.Action.post("Give each of them a starting PIN", "/students/pins")))));
 		});
 		site.post("/students/pins", ctx -> {
 			if ( !Web.allowed(ctx, PERM_STUDENTS) ) return;
@@ -71,7 +71,7 @@ final class KioskPages {
 			for ( String id : students.getOrderedIDs() )
 				if ( !pins.hasPin(id) ) rows.add(new View.Row(List.of(View.Cell.of(students.getDisplay(id)), View.Cell.of(pins.newPin(id))), List.of()));
 			ServerMain.LOG.info("Kiosk PINs given to " + rows.size() + " students by " + Session.adminName());
-			Web.render(ctx, new View("New Kiosk PINs", "/students").add(View.Block.table("Print this page now: the PINs are shown only once",
+			Web.render(ctx, new View("New Kiosk PINs", "/students").add(View.Block.table("Print this page now: the starting PINs are shown only once",
 				   new View.Table(List.of("Student", "PIN"), rows, "Every student already has a PIN."), List.of())));
 		});
 

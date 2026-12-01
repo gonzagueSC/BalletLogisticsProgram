@@ -4,6 +4,7 @@ import Entities.TopLevelEntities.AdminRegistry;
 import Entities.TopLevelEntities.AdminRolesRegistry;
 import Entities.TopLevelEntities.ConfigEntity;
 import Entities.TopLevelEntities.ParentsRegistry;
+import Entities.TopLevelEntities.StudentPinsRegistry;
 import Entities.TopLevelEntities.TuitionEntriesRegistry;
 
 import java.util.List;
@@ -22,14 +23,23 @@ public final class Migrations {
 
 	/**
 	 * The shape of the saved data this version reads and writes. 1: the data as of app version 1.0.0. 2: forms, medical
-	 * documents and adult students (the adult age, the Medical documents permission, a student's own account).
+	 * documents and adult students (the adult age, the Medical documents permission, a student's own account). 3: students
+	 * choose their own kiosk PIN (a PIN marks whether it's still the studio's starting one).
 	 */
-	public static final int DATA_VERSION = 2;
+	public static final int DATA_VERSION = 3;
 
 	private interface Step { void run () throws Exception; }
 
 	/** STEPS.get(n) upgrades data from version n to n + 1. Version 0 (saved before stamping) already has version 1's shape. */
-	private static final List<Step> STEPS = List.of(() -> { }, Migrations::toVersion2);
+	private static final List<Step> STEPS = List.of(() -> { }, Migrations::toVersion2, Migrations::toVersion3);
+
+	/** Version 3: every PIN so far was made by the studio, so each is a starting PIN its student replaces at the kiosk. */
+	private static void toVersion3 () throws Exception {
+
+		StudentPinsRegistry pins = EntityMapper.get(StudentPinsRegistry.class);
+		for ( String row : pins.getOrderedIDs() ) pins.changeRegisterValue(row, PIN_STARTER, "true", false);
+
+	}
 
 	/** Writes version 2's new fields with their defaults, so old data says what it means instead of relying on gaps. */
 	private static void toVersion2 () throws Exception {

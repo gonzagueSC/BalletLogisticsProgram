@@ -48,7 +48,7 @@ final class KioskApi {
 	private final Map<String, Signed> TOKENS = new ConcurrentHashMap<>();
 	private final Set<String> COUNTED = ConcurrentHashMap.newKeySet(); // studio|check-in id
 
-	private static final Set<String> SAVES = Set.of("/kiosk/api/pair", "/kiosk/api/checkin", "/kiosk/api/checkout"); // refused while the studio is read-only
+	private static final Set<String> SAVES = Set.of("/kiosk/api/pair", "/kiosk/api/checkin", "/kiosk/api/checkout", "/kiosk/api/pin"); // refused while the studio is read-only
 
 	private KioskApi () { }
 
@@ -94,6 +94,7 @@ final class KioskApi {
 			reply.put("token", token);
 			reply.put("firstName", info[0]);
 			reply.put("checkedIn", AttendanceRegistry.isStudentIn(student));
+			reply.put("choosePin", EntityMapper.get(StudentPinsRegistry.class).isStarter(student)); // the studio's starting PIN: the kiosk asks for their own
 			List<String> classes = new ArrayList<>(EntityMapper.get(SchedulesRegistry.class).getUpcomingClassNamesToday(info[2]));
 			classes.add(AttendanceRegistry.OPEN_PRACTICE);
 			reply.put("classes", classes);
@@ -102,6 +103,31 @@ final class KioskApi {
 
 		site.config().routes.post("/kiosk/api/checkin", inStudio(site, ( ctx, body, kiosk ) -> attend(ctx, body, kiosk, true), true));
 		site.config().routes.post("/kiosk/api/checkout", inStudio(site, ( ctx, body, kiosk ) -> attend(ctx, body, kiosk, false), true));
+
+		site.config().routes.post("/kiosk/api/pin", inStudio(site, ( ctx, body, kiosk ) -> {
+			String token = text(body, "token", 100), student = token == null ? null : fromToken(ctx, body, kiosk); // signed in just now with the starting PIN
+			if ( token == null ) fail(ctx, HttpStatus.BAD_REQUEST, "Sign in first.");
+			if ( student == null ) return;
+			StudentPinsRegistry pins = EntityMapper.get(StudentPinsRegistry.class);
+			if ( !pins.isStarter(student) ) {
+				fail(ctx, HttpStatus.CONFLICT, "You already chose your PIN. Ask at the front desk to change it.");
+				return;
+			}
+			java.time.LocalDate birthday;
+			try {
+				birthday = Core.Utilities.Chronos.getStandardizedDate(String.valueOf((Object) EntityMapper.get(StudentsRegistryEntity.class).getFieldValue(student, DATE_OF_BIRTH)));
+			} catch ( Exception unknown ) {
+				birthday = null;
+			}
+			try {
+				pins.choose(student, text(body, "pin", 10), birthday);
+			} catch ( Core.Utilities.FieldWarning e ) {
+				fail(ctx, HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+				return;
+			}
+			ServerMain.LOG.info("Kiosk PIN chosen: studio=" + ServerMain.studioKey(ctx) + " student=" + student);
+			ok(ctx, Map.of("chosen", true));
+		}, true));
 
 		site.config().routes.post("/kiosk/api/me", inStudio(site, ( ctx, body, kiosk ) -> {
 			String student = fromToken(ctx, body, kiosk);

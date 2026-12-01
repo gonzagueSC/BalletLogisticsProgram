@@ -3,8 +3,9 @@
 #   - its own PostgreSQL under .dev/ (ignored by git), with the studios' database and the key database, a random
 #     password and a random master key (both in .dev/env, readable only by you);
 #   - a "demo" studio imported from compat/data-v1 the first time (admin: director / pw);
-#   - the server at http://pointehq.localhost:7070, studios at http://<studio>.pointehq.localhost:7070.
-# BASE_DOMAIN=pointehq.local server/dev.sh serves under pointehq.local instead (add its names to /etc/hosts first).
+#   - the server on port 7070 for http://pointehq.local, studios at http://<studio>.pointehq.local, through the Apache
+#     vhost that forwards *.pointehq.local to it (each name also needs a line in /etc/hosts).
+# BASE_DOMAIN=pointehq.localhost server/dev.sh needs neither: http://pointehq.localhost:7070.
 # Stripe stays off (sign-ups closed) unless STRIPE_* are set. Ctrl-C stops the server and the database.
 # Start over: delete .dev/ (only this computer's test data is lost).
 set -euo pipefail
@@ -31,10 +32,10 @@ if [ "${fresh:-}" ]; then psql -h 127.0.0.1 -p "$DB_PORT" -U postgres -q -c "cre
 
 export DATABASE_URL="jdbc:postgresql://127.0.0.1:$DB_PORT/pointehq" DATABASE_USER=postgres DATABASE_PASSWORD="$DEV_DB_PASSWORD"
 export KEYS_DATABASE_URL="jdbc:postgresql://127.0.0.1:$DB_PORT/pointehq_keys" KEYS_DATABASE_USER=postgres KEYS_DATABASE_PASSWORD="$DEV_DB_PASSWORD"
-export MASTER_KEY BASE_DOMAIN="${BASE_DOMAIN:-pointehq.localhost}" SECURE=false PORT="${PORT:-7070}"
+export MASTER_KEY BASE_DOMAIN="${BASE_DOMAIN:-pointehq.local}" SECURE=false PORT="${PORT:-7070}"
 
 ./gradlew -q :server:installDist
 LIB="server/build/install/server/lib/*"
 if [ "${fresh:-}" ]; then java -Dpointehq.server=true -Djava.awt.headless=true -cp "$LIB" server.Importer compat/data-v1 demo; fi
-echo "PointeHQ: http://$BASE_DOMAIN:$PORT (the demo studio: http://demo.$BASE_DOMAIN:$PORT, director / pw)"
+echo "PointeHQ on port $PORT for http://$BASE_DOMAIN (the demo studio: http://demo.$BASE_DOMAIN, director / pw)"
 java -Dpointehq.server=true -Djava.awt.headless=true -cp "$LIB" server.ServerMain

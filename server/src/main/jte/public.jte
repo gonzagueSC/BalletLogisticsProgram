@@ -114,5 +114,9 @@
     </section>
 @endif
 </main>
+<footer class="sitefoot">
+    <a href="/privacy">Privacy policy</a>
+    <a href="/terms">Terms</a>
+</footer>
 </body>
 </html>

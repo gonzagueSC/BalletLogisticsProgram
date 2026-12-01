@@ -155,6 +155,8 @@ public class DataConstants {
 	public static final EntityField CODE_EXPIRES = new EntityField("code_expires", true, String.class);
 	public static final EntityField LAST_SEEN = new EntityField("last_seen", true, String.class);
 	public static final EntityField PIN_HASH = new EntityField("pin_hash", true, String.class);
+	/** "true" while a PIN is the studio's starting one, which the student replaces with their own at the kiosk. Data version 3. */
+	public static final EntityField PIN_STARTER = new EntityField("pin_starter", true, String.class);
 	/** Which website embeds the studio turned on ("schedule", "trial", comma-separated; missing: none), and trial-class requests sent through one. */
 	public static final EntityField EMBEDS = new EntityField("embeds", true, String.class);
 	public static final EntityField TRIAL_STATUS = new EntityField("trial_status", true, String.class);

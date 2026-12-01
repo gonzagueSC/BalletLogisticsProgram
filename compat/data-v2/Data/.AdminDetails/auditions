@@ -1,0 +1,2 @@
+TYPE:COMPJSON
+{"AUDITION-0001":{"date":"2026-11-24","decided_on":"2026-11-27T12:34:47","name":"Spring Company Audition","rubric":"[{\"name\":\"Technique\",\"max\":10,\"bands\":[{\"from\":1,\"to\":5,\"text\":\"Needs work\"},{\"from\":6,\"to\":10,\"text\":\"Strong turns, clean finishes\"}]},{\"name\":\"Artistry\",\"max\":10,\"bands\":[{\"from\":1,\"to\":10,\"text\":\"Expressive\"}]}]","judges":"Maria Petrova|John Doe","decided_by":"director"}}

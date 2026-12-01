@@ -33,13 +33,15 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
 }
 
-// Old saved data must still open, and studios must stay apart: both run as part of `gradle check`.
-listOf("CompatCheck", "StudioIsolationCheck").forEach { check ->
-    val task = tasks.register<JavaExec>(check.replaceFirstChar { it.lowercase() }) {
+// Old saved data (every frozen version) must still open, and studios must stay apart: all run as part of `gradle check`.
+listOf("CompatCheck" to "compat/data-v1", "CompatCheck" to "compat/data-v2", "StudioIsolationCheck" to "compat/data-v1").forEach { (check, data) ->
+    val name = check.replaceFirstChar { it.lowercase() } + if (check == "CompatCheck") data.substringAfterLast("-").replaceFirstChar { it.uppercase() } else ""
+    val task = tasks.register<JavaExec>(name) {
         group = "verification"
         classpath = sourceSets["compat"].runtimeClasspath
         mainClass = check
-        args("compat/data-v1")
+        args(data)
     }
     tasks.named("check") { dependsOn(task) }
 }
+tasks.register("compatCheck") { group = "verification"; dependsOn("compatCheckV1", "compatCheckV2") }

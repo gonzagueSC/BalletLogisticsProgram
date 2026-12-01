@@ -294,6 +294,22 @@ public final class ServerSecurityCheck {
 		long checked = burst.stream().map(java.util.concurrent.CompletableFuture::join).filter(st -> st == 401).count();
 		check(checked == 5, "8 PIN guesses sent at once: only 5 are checked before the lock (" + checked + ")");
 
+		// students choose their own PIN the first time they use the studio's starting one (on a fresh kiosk: the others are revoked or locked above)
+		String pinKiosk = field(api("alpha", "/kiosk/api/pair", null, "{\"code\":\"" + pairingCode(admin, "Studio C") + "\"}").body(), "key");
+		String bea = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getDisplay("STUDENT-0003")); // Bea is locked by the burst above
+		submit("alpha", "/students/STUDENT-0003/pin", admin, Map.of("PIN", "5173"));
+		Reply starter = api("alpha", "/kiosk/api/signin", pinKiosk, "{\"name\":\"" + bea + "\",\"pin\":\"5173\"}");
+		String beaToken = field(starter.body(), "token");
+		check(starter.status() == 200 && starter.body().contains("\"choosePin\":true"), "signing in with the studio's starting PIN makes the kiosk ask for the student's own");
+		check(java.util.stream.Stream.of("1111", "1234", "9876", "5173", "2014", "0202", "12").allMatch(p -> {
+			try { return api("alpha", "/kiosk/api/pin", pinKiosk, "{\"token\":\"" + beaToken + "\",\"pin\":\"" + p + "\"}").status() == 422; } catch ( Exception e ) { return false; }
+		}) && api("alpha", "/kiosk/api/pin", pinKiosk, "{\"pin\":\"4826\"}").status() == 400, "easy PINs (repeats, runs, the starting one, the birth year or birthday) are refused, and choosing needs a sign-in");
+		check(api("alpha", "/kiosk/api/pin", pinKiosk, "{\"token\":\"" + beaToken + "\",\"pin\":\"4826\"}").status() == 200
+			   && api("alpha", "/kiosk/api/signin", pinKiosk, "{\"name\":\"" + bea + "\",\"pin\":\"5173\"}").status() == 401
+			   && api("alpha", "/kiosk/api/signin", pinKiosk, "{\"name\":\"" + bea + "\",\"pin\":\"4826\"}").body().contains("\"choosePin\":false")
+			   && api("alpha", "/kiosk/api/pin", pinKiosk, "{\"token\":\"" + beaToken + "\",\"pin\":\"3958\"}").status() == 409,
+			   "the student's own PIN replaces the starting one, which stops working; it's chosen once (the studio can reset it)");
+
 		LoginLimiter limiter = new LoginLimiter();
 		java.time.Instant longAgo = java.time.Instant.now().minusSeconds(3600);
 		for ( int i = 0; i < 5; i++ ) limiter.failed(longAgo, "typos");

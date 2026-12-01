@@ -1,0 +1,2 @@
+TYPE:COMPJSON
+{"SCORE-00001":{"audition":"AUDITION-0001","comments":"{\"Maria Petrova\":\"Beautiful port de bras. Keep working on spotting in fouettés.\",\"John Doe\":\"Ready for soloist work.\"}","student":"STUDENT-0001","scores":"{\"Technique\":9.0,\"Artistry\":8.0}"},"SCORE-00002":{"audition":"AUDITION-0001","comments":"{}","student":"STUDENT-0002","scores":"{\"Technique\":6.0,\"Artistry\":7.0}"}}

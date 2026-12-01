@@ -1,0 +1,2 @@
+TYPE:COMPJSON
+{"ENTRY-000001":{"date":"2026-11-22","amount":"40.0","notes":null,"method":"Cash","student":"STUDENT-0001","entry_kind":"Payment","link":null,"decided_by":"director"},"ENTRY-000002":{"date":"2026-11-27","amount":"-65.0","notes":"Costume fee","method":null,"student":"STUDENT-0001","entry_kind":"Adjustment","link":null,"decided_by":"director"},"ENTRY-000003":{"date":"2026-11-27","amount":"10.0","notes":"Sibling credit","method":null,"student":"STUDENT-0002","entry_kind":"Adjustment","link":null,"decided_by":"director"}}

@@ -1,0 +1,2 @@
+TYPE:COMPJSON
+{"PARENT-00001":{"hashed_password":null,"is_active":"false","children":"STUDENT-0001","name":null,"self":"","email":"pat@example.com","invite_hash":"bb31ac904a1148ac7ca55eb061e27cf0b1be51a86e3b26393ff2eb8fd3ffaa44","invite_expires":"2026-12-08T13:24:11.477992"}}
