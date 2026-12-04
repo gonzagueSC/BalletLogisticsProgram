@@ -297,7 +297,7 @@ final class PlatformCheck {
 
 	private static void publicSite ( boolean open ) throws Exception {
 
-		check(sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body().contains("Run your dance studio"), "the bare domain shows the public site");
+		check(sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body().contains("Built with a ballet studio, for dance studios"), "the bare domain shows the public site");
 		Reply pricing = sendTo("localhost", "/pricing", null, HttpRequest.newBuilder().GET());
 		check(pricing.body().contains("0 to 100</td><td>$40 a month") && pricing.body().contains("3,001 or more</td><td>$205 a month"), "the pricing page shows the tiers by student count");
 		check(java.util.stream.Stream.of("/privacy", "/terms", "/customer-agreement", "/data-processing").allMatch(path -> {

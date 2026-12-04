@@ -30,18 +30,47 @@
 </header>
 <main>
 @if(page.equals("home"))
-    <section class="hero">
-        <h1>Run your dance studio from one place.</h1>
-        <p class="lead">Students, class schedules, tuition, productions, costumes and auditions, with a check-in kiosk that works on any tablet or computer. Built with a ballet studio, for studios.</p>
-        <p><a class="button primary" href="/signup">Start your studio</a> <a class="button" href="/pricing">See pricing</a></p>
+    <section class="home-hero">
+        <div class="home-copy">
+            <h1>Built with a ballet studio, for dance studios</h1>
+            <p class="lead">Classes, students, tuition, productions, costumes and auditions, with a check-in kiosk that works on any tablet or computer. Run from one place.</p>
+            <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a><a class="button" href="/pricing">See pricing</a></p>
+        </div>
+        <figure class="home-preview" aria-label="A week on the PointeHQ schedule: classes, a rehearsal, a cancelled class, a studio booking and a one-off workshop">
+            <div class="preview-bar" aria-hidden="true"><b>Week of 11/30</b><span>Month</span><span class="on">Week</span><span>Day</span></div>
+            <div class="preview-week" aria-hidden="true">
+                <div class="preview-day"><h3>Mon 11/30</h3>
+                    <div class="cal-card k-classes"><div class="cal-time">4:30 – 5:30 PM</div><div class="cal-name">Ballet 1</div><div class="cal-detail">Studio A · Maria Petrova</div></div>
+                    <div class="cal-card k-classes"><div class="cal-time">5:30 – 7:00 PM</div><div class="cal-name">Contemporary</div><div class="cal-detail">Studio B · John Doe</div></div>
+                    <div class="cal-card k-rehearsals"><div class="cal-time">7:00 – 8:30 PM</div><div class="cal-name">Act 1 Party Scene</div><div class="cal-detail">Nutcracker · Studio A</div></div>
+                </div>
+                <div class="preview-day"><h3>Tue 12/01</h3>
+                    <div class="cal-card k-classes cancelled"><div class="cal-time">6:00 – 7:30 PM</div><div class="cal-name">Pointe</div><div class="cal-note">Cancelled</div></div>
+                </div>
+                <div class="preview-day"><h3>Wed 12/02</h3>
+                    <div class="cal-card k-classes"><div class="cal-time">5:00 – 6:00 PM</div><div class="cal-name">Ballet 1</div><div class="cal-detail">Studio A · Level 1</div></div>
+                    <div class="cal-card k-classes"><div class="cal-time">5:30 – 7:00 PM</div><div class="cal-name">Contemporary</div><div class="cal-detail">Studio B</div></div>
+                </div>
+                <div class="preview-day"><h3>Fri 12/04</h3>
+                    <div class="cal-card k-bookings"><div class="cal-time">4:00 – 5:00 PM</div><div class="cal-name">Studio booking</div><div class="cal-detail">Studio B</div></div>
+                </div>
+                <div class="preview-day"><h3>Sat 12/05</h3>
+                    <div class="cal-card k-classes"><div class="cal-time">10:00 – 11:00 AM</div><div class="cal-name">Jazz</div><div class="cal-detail">Studio A</div></div>
+                    <div class="cal-card k-one-off"><div class="cal-time">2:00 – 3:00 PM</div><div class="cal-name">Stretch Workshop</div><div class="cal-detail">One-off · Studio B</div></div>
+                </div>
+            </div>
+        </figure>
     </section>
-    <section class="grid">
-        <div class="block"><h2>Students and tuition</h2><p class="note">Profiles, levels, medical notes and measurements. Balances, payments and statements, with card payments straight to your studio's Stripe account.</p></div>
-        <div class="block"><h2>Schedules</h2><p class="note">Weekly classes, one-day changes, rehearsals and studio bookings, with conflicts caught before they happen.</p></div>
-        <div class="block"><h2>Kiosk check-in</h2><p class="note">Students check in with their name and PIN on any device. It keeps working when the internet drops.</p></div>
-        <div class="block"><h2>Productions</h2><p class="note">Casting, costumes, auditions and company ranks, with every printout you need as a PDF.</p></div>
-        <div class="block"><h2>Parents</h2><p class="note">Parents see schedules, class changes, balances and messages, update contact details, and pay by card.</p></div>
-        <div class="block"><h2>Your website</h2><p class="note">Paste your class schedule and a trial-class form into Wix, Squarespace or WordPress.</p></div>
+    <section class="features" aria-labelledby="included">
+        <h2 id="included">What's included</h2>
+        <div class="feature-list">
+            <div><h3>Students and tuition</h3><p>Profiles, levels, medical notes and measurements. Balances, payments and statements, with card payments straight to your studio's Stripe account.</p></div>
+            <div><h3>Schedules</h3><p>Weekly classes, one-day changes, rehearsals and studio bookings, with conflicts caught before they happen.</p></div>
+            <div><h3>Kiosk check-in</h3><p>Students check in with their name and PIN on any device. It keeps working when the internet drops.</p></div>
+            <div><h3>Productions</h3><p>Casting, costumes, auditions and company ranks, with every printout you need as a PDF.</p></div>
+            <div><h3>Parents</h3><p>Parents see schedules, class changes, balances and messages, update contact details, and pay by card.</p></div>
+            <div><h3>Your website</h3><p>Paste your class schedule and a trial-class form into Wix, Squarespace or WordPress.</p></div>
+        </div>
     </section>
 @elseif(page.equals("pricing"))
     <h1>Pricing</h1>

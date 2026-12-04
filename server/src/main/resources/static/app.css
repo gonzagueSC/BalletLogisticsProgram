@@ -172,3 +172,57 @@ details summary:focus-visible { outline: 3px solid var(--link); outline-offset: 
     .cal-items li.cancelled { opacity: .35; }
 }
 @media print { header.top, .cal-filters, .cal-zoom, .cal-nav, .sitefoot, .actions { display: none; } .cal-week { grid-template-columns: repeat(7, 1fr); } }
+
+/* The public site (pointehq.com): warm paper neutrals, the plum accent kept, quiet chrome. Its one rich moment is the
+   week schedule in the hero, drawn with the app's own calendar cards. (unslop pass) */
+body.public {
+    --wash: #F7F4EE; --paper: #FDFBF7; --ink: #1F1B16; --soft: #5E554A; --line: rgba(31, 27, 22, .10);
+    background: var(--wash); color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+    body.public { --wash: #161513; --paper: #1C1A18; --ink: #EFE9DE; --soft: #AAA398; --line: rgba(239, 233, 222, .10); }
+}
+body.public .top { background: transparent; border-bottom: 1px solid var(--line); padding: 12px 32px; min-height: 60px; }
+body.public .top nav { justify-content: flex-end; gap: 4px; }
+body.public .top nav a { color: var(--soft); padding: 6px 12px; border-radius: 8px; }
+body.public .top nav a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+body.public .top nav a.current { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
+body.public main { max-width: 1200px; padding: 0 32px; }
+.home-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; min-height: calc(100vh - 61px); padding: 64px 0; }
+.home-copy h1 { font-size: 56px; line-height: 1.05; font-weight: 500; letter-spacing: -0.03em; margin: 0 0 20px; text-wrap: balance; }
+.home-copy .lead { font-size: 19px; line-height: 1.55; color: var(--soft); max-width: 36rem; margin: 0 0 32px; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
+.home-actions .button { min-height: 48px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 10px; font-weight: 500; }
+.home-actions .button:not(.primary) { border-color: var(--line); color: var(--ink); background: var(--paper); }
+.home-preview { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: 0 8px 24px rgba(31, 27, 22, .06); }
+.preview-bar { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--soft); }
+.preview-bar b { font-size: 15px; font-weight: 600; color: var(--ink); margin-right: auto; }
+.preview-bar span { padding: 4px 10px; border-radius: 6px; }
+.preview-bar span.on { background: var(--accent); color: #fff; }
+.preview-week { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.preview-day { padding: 8px; border-left: 1px solid var(--line); min-height: 280px; }
+.preview-day:first-child { border-left: 0; }
+.preview-day h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 0 0 8px; }
+.home-preview .cal-card { font-size: 12px; padding: 6px 8px; margin-bottom: 6px; }
+.home-preview .cal-time, .home-preview .cal-detail, .home-preview .cal-note { font-size: 11px; }
+.features { padding: 32px 0 96px; }
+.features > h2 { font-size: 28px; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 24px; }
+.feature-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 48px; }
+.feature-list > div { border-top: 1px solid var(--line); padding: 20px 0 32px; }
+.feature-list h3 { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+.feature-list p { color: var(--soft); margin: 0; line-height: 1.55; max-width: 34rem; }
+body.public .sitefoot { border-top: 1px solid var(--line); }
+@media (max-width: 60rem) {
+    .home-hero { grid-template-columns: 1fr; min-height: 0; padding: 48px 0 32px; gap: 32px; }
+    .home-copy h1 { font-size: 40px; }
+    .feature-list { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 40rem) {
+    body.public main, body.public .top { padding-left: 16px; padding-right: 16px; }
+    .home-copy h1 { font-size: 36px; }
+    .home-copy .lead { font-size: 17px; }
+    .preview-week { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* two days, not five squeezed */
+    .preview-day:nth-child(n+3) { display: none; }
+    .preview-day { min-height: 0; }
+    .feature-list { grid-template-columns: 1fr; }
+}
