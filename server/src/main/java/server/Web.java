@@ -165,7 +165,7 @@ public final class Web {
 
 		long pending = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).pendingCount();
 		long trials = EntityMapper.get(Entities.TopLevelEntities.TrialRequestsRegistry.class).newCount();
-		render(ctx, new View("Welcome, " + Session.adminName(), null)
+		render(ctx, new View(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d", java.util.Locale.ENGLISH)), null) // the day, not a greeting: who is signed in shows in the top bar
 			   .add(View.Block.note("Students", trials == 0 ? "The directory, profiles, attendance and tuition." : trials + (trials == 1 ? " trial-class request is" : " trial-class requests are") + " waiting.",
 				   List.of(View.Action.link("Student directory", "/students"), View.Action.link("Add a student", "/students/new"), View.Action.link("Trial requests", "/students/trials"))))
 			   .add(View.Block.note("Schedules & Bookings", pending == 0 ? "Classes, rehearsals and one-day changes." : pending + (pending == 1 ? " booking request is" : " booking requests are") + " waiting.",

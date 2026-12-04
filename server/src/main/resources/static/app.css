@@ -2,11 +2,12 @@
 :root {
     --accent: #7A4F69;
     --link: var(--accent); /* links and outlined buttons; lighter in dark mode so they read on the dark background */
-    --ink: #1F2230;
-    --soft: #5B6070;
-    --line: #DDDFE4;
+    --ink: #18181B;     /* a neutral graphite ramp: the content and the studio's color carry the color (unslop pass) */
+    --soft: #55555C;
+    --line: rgba(24, 24, 27, .11);
     --paper: #FFFFFF;
-    --wash: #F6F4F6;
+    --wash: #F5F5F6;
+    --raised: #EFEFF1;
     --danger: #B42318;
     --warn-bg: #FFF4D6; --warn-ink: #5C4400;
     font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -14,24 +15,31 @@
     background: var(--wash);
 }
 @media (prefers-color-scheme: dark) {
-    :root { --ink: #ECEAF0; --soft: #B3AFBC; --line: #3A3844; --paper: #24222B; --wash: #1A1920; --danger: #FF8A80; --warn-bg: #3D3214; --warn-ink: #F5DFA0;
+    :root { --ink: #EDEDED; --soft: #A6A6AC; --line: rgba(237, 237, 237, .11); --paper: #1B1B1D; --wash: #141415; --raised: #252527; --danger: #FF8A80; --warn-bg: #3D3214; --warn-ink: #F5DFA0;
         --link: color-mix(in srgb, var(--accent) 50%, #fff); }
 }
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.45; }
 a { color: var(--link); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: .75rem 1rem; background: var(--paper); border-bottom: 1px solid var(--line); }
-.top .studio { font-weight: 700; color: var(--ink); text-decoration: none; font-size: 1.1rem; }
-.top nav { display: flex; flex-wrap: wrap; gap: .25rem; flex: 1; }
-.top nav a { padding: .35rem .6rem; border-radius: .4rem; text-decoration: none; color: var(--soft); }
-.top nav a.current, .top nav a:hover { color: #fff; background: var(--accent); }
+.top { display: flex; align-items: center; gap: 8px 24px; padding: 0 24px; min-height: 56px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.top .studio { font-weight: 600; color: var(--ink); text-decoration: none; font-size: 16px; white-space: nowrap; }
+.top nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; scrollbar-width: none; align-self: stretch; } /* one row: scrolls sideways when narrow instead of wrapping */
+.top nav a { display: flex; align-items: center; padding: 0 10px; text-decoration: none; color: var(--soft); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color .15s cubic-bezier(.22, 1, .36, 1), box-shadow .15s cubic-bezier(.22, 1, .36, 1); }
+.top nav a:hover { color: var(--ink); }
+.top nav a.current { color: var(--ink); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent); }
+@media (max-width: 64rem) { /* below laptop width the menu gets its own row, so no section hides off the edge */
+    body:not(.public) .top { flex-wrap: wrap; padding-top: 8px; }
+    body:not(.public) .top .signout { margin-left: auto; }
+    body:not(.public) .top nav { order: 3; flex-basis: 100%; flex-wrap: wrap; margin: 0 -10px; } /* wraps, never hides a section */
+    body:not(.public) .top nav a { min-height: 40px; }
+}
 .signout { margin: 0; }
-main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+main { max-width: 1440px; margin: 0 auto; padding: 24px 32px; }
 .pagehead { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
-h1 { font-size: 1.6rem; margin: .5rem 0 1rem; }
-h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
-.block { background: var(--paper); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; }
+h1 { font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; margin: 8px 0 20px; }
+h2 { font-size: 17px; font-weight: 600; margin: 0 0 12px; }
+.block { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
 .note { color: var(--soft); margin: .25rem 0 .75rem; }
 .sitefoot { display: flex; gap: 1rem; justify-content: center; padding: 2rem 1rem; color: var(--soft); font-size: .9rem; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .75rem; }
@@ -40,27 +48,34 @@ h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
 .tablewrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--soft); font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
+th { color: var(--soft); font-weight: 500; font-size: 13px; }
 td.flagged { color: var(--danger); font-weight: 600; }
 .rowactions { white-space: nowrap; text-align: right; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-button, .button { font: inherit; display: inline-block; padding: .45rem .85rem; border-radius: .5rem; border: 1px solid var(--link); background: var(--paper); color: var(--link); cursor: pointer; text-decoration: none; }
+/* Secondary actions stay quiet (a hairline and the text color); the studio's color is for the main action only. */
+button, .button { font: inherit; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+    cursor: pointer; text-decoration: none; transition: background-color .15s cubic-bezier(.22, 1, .36, 1), border-color .15s cubic-bezier(.22, 1, .36, 1); }
+button:hover, .button:hover { background: var(--raised); }
+button:active, .button:active { transform: scale(.98); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover, .button.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
 button.danger { border-color: var(--danger); color: var(--danger); }
 button.quiet { border-color: var(--line); color: var(--soft); }
+.button.primary:not(button) { background: var(--accent); border-color: var(--accent); color: #fff; }
 button:focus-visible, .button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 form.inline { display: inline; margin: 0 .25rem 0 0; }
-.filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: .75rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 12px; }
 .filters label { display: flex; flex-direction: column; font-size: .9rem; color: var(--soft); }
-.form { background: var(--paper); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; max-width: 36rem; }
-.field { margin-bottom: .9rem; }
-.field label { display: block; font-weight: 600; margin-bottom: .25rem; }
+.form { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 24px; max-width: 36rem; }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-weight: 500; margin-bottom: 4px; }
 .field label.check { font-weight: 400; }
-input, select { font: inherit; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--paper); color: var(--ink); width: 100%; max-width: 32rem; }
+input, select, textarea { font: inherit; min-height: 36px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--ink) 47%, var(--paper)); /* 3:1 against the field, so the box is visible */ border-radius: 8px; background: var(--paper); color: var(--ink); width: 100%; max-width: 32rem; }
 .filters input, .filters select { width: auto; }
-input[type=checkbox], input[type=radio] { width: auto; }
+input[type=checkbox], input[type=radio] { width: auto; min-height: 0; }
 .req { color: var(--danger); }
 .error { color: var(--danger); margin: .25rem 0 0; }
+.form > .error { margin: 0 0 16px; } /* the form-level problem, set apart from the first field */
 .login { max-width: 24rem; margin: 10vh auto; }
 @media (max-width: 40rem) { .facts { grid-template-columns: 1fr; } .facts dt { margin-top: .4rem; } }
 /* The kiosk: big, simple targets for students. */
@@ -76,6 +91,8 @@ body.kiosk ul { text-align: left; }
 .lead { font-size: 1.15rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
 .prose { max-width: 44rem; }
+.terms { margin: 16px 0 24px; padding-left: 20px; color: var(--soft); line-height: 1.6; max-width: 44rem; }
+.terms li { margin-bottom: 6px; }
 .prose h2 { margin-top: 1.25rem; }
 .legal mark { background: var(--warn-bg); color: var(--warn-ink); padding: 0 .15em; }
 .legal table { border-collapse: collapse; margin: .5rem 0; }

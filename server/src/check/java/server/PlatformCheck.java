@@ -354,7 +354,7 @@ final class PlatformCheck {
 		check(get("gamma", "/login", null).status() == 404, "refused webhooks change nothing");
 		check(webhook(paid, PLATFORM, Instant.now()).status() == 200 && webhook(paid, PLATFORM, Instant.now()).status() == 200, "a signed webhook is accepted, twice");
 		Reply owner = signIn("gamma", "owner", "a-long-password");
-		check(owner.status() == 302 && get("gamma", "/", owner.cookie()).body().contains("Welcome, owner") && welcome("gamma").contains("Your studio is ready"),
+		check(owner.status() == 302 && get("gamma", "/", owner.cookie()).body().contains("Sign out (owner)") && welcome("gamma").contains("Your studio is ready"),
 			   "once paid, the new studio is served and its first admin signs in");
 		check(webhook(completed(987654, "paid", "cus_x", "sub_x"), PLATFORM, Instant.now()).status() == 500, "a paid Checkout for a studio that isn't there is refused, so Stripe retries");
 
