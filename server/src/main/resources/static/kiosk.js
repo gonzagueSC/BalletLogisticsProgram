@@ -5,6 +5,10 @@ const KEY = "pointehq.kiosk.key", QUEUE = "pointehq.kiosk.queue", TODAY = "point
 const app = document.getElementById("app");
 const studio = app.dataset.studio;
 let idle;
+// The landing page's tour runs this same kiosk in demo mode: sample answers, nothing sent, stored or focused.
+const demo = "demo" in app.dataset;
+const DEMO = { signin: { firstName: "Maya", token: "demo", checkedIn: false, classes: ["Ballet 3", "Pointe"] }, checkin: {}, checkout: {},
+    me: { schedule: [], messages: [] }, today: { classes: [] } };
 
 function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
@@ -29,6 +33,7 @@ function localTime() {
 }
 
 async function api(path, body) {
+    if (demo) return DEMO[path.replace("/kiosk/api/", "")] || {};
     const headers = { "Content-Type": "application/json" };
     if (localStorage.getItem(KEY)) headers["Authorization"] = "Kiosk " + localStorage.getItem(KEY);
     const reply = await fetch(path, { method: body === undefined ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -62,7 +67,7 @@ function pairScreen(message) {
 }
 
 function home(message) {
-    if (!localStorage.getItem(KEY)) return pairScreen();
+    if (!demo && !localStorage.getItem(KEY)) return pairScreen();
     const name = el("input", { id: "sname", autocomplete: "off", maxlength: "100", required: "" });
     const pin = el("input", { id: "pin", type: "password", inputmode: "numeric", maxlength: "4", autocomplete: "off", required: "" });
     const waiting = queued().length;
@@ -73,7 +78,7 @@ function home(message) {
             el("div", { class: "field" }, el("label", { for: "pin" }, "Your 4-digit PIN"), pin),
             el("button", { type: "submit", class: "primary" }, "Sign in")),
         waiting ? el("p", { class: "note" }, `${waiting} check-in${waiting === 1 ? "" : "s"} waiting to be sent.`) : "");
-    name.focus();
+    if (!demo) name.focus();
 }
 
 async function signIn(name, pin) {
@@ -175,10 +180,12 @@ async function refreshToday() {
     try { const data = await api("/kiosk/api/today"); localStorage.setItem(TODAY, JSON.stringify({ day: localTime().slice(0, 10), classes: data.classes })); } catch {}
 }
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/kiosk-sw.js", { scope: "/kiosk" }).catch(() => {});
-window.addEventListener("online", sync);
-setInterval(sync, 30000);
-setInterval(refreshToday, 600000);
-refreshToday();
-sync();
+if (!demo) {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/kiosk-sw.js", { scope: "/kiosk" }).catch(() => {});
+    window.addEventListener("online", sync);
+    setInterval(sync, 30000);
+    setInterval(refreshToday, 600000);
+    refreshToday();
+    sync();
+}
 home();

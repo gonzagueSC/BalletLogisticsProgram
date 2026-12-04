@@ -9,6 +9,8 @@
 @param boolean ready
 @param int graceDays
 @param String[] legal
+@param java.util.List<server.Showcase.Scene> scenes
+@param java.util.List<String[]> quotes
 <!doctype html>
 <html lang="en">
 <head>
@@ -18,8 +20,9 @@
     <meta name="description" content="Students, schedules, tuition, productions and a check-in kiosk for dance studios, in one place.">
     @if(page.equals("welcome") && !ready)<meta http-equiv="refresh" content="3">@endif
     <link rel="stylesheet" href="/static/app.css">
+    @if(page.equals("home"))<script src="/static/kiosk.js" defer></script><script src="/static/showcase.js" defer></script>@endif
 </head>
-<body class="public">
+<body class="${page.equals("home") ? "public home" : "public"}">
 <header class="top">
     <a class="studio" href="/">PointeHQ</a>
     <nav aria-label="Site">
@@ -30,47 +33,76 @@
 </header>
 <main>
 @if(page.equals("home"))
-    <section class="home-hero">
-        <div class="home-copy">
-            <h1>Built with a ballet studio, for dance studios</h1>
-            <p class="lead">Classes, students, tuition, productions, costumes and auditions, with a check-in kiosk that works on any tablet or computer. Run from one place.</p>
-            <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a><a class="button" href="/pricing">See pricing</a></p>
-        </div>
-        <figure class="home-preview" aria-label="A week on the PointeHQ schedule: classes, a rehearsal, a cancelled class, a studio booking and a one-off workshop">
-            <div class="preview-bar" aria-hidden="true"><b>Week of 11/30</b><span>Month</span><span class="on">Week</span><span>Day</span></div>
-            <div class="preview-week" aria-hidden="true">
-                <div class="preview-day"><h3>Mon 11/30</h3>
-                    <div class="cal-card k-classes"><div class="cal-time">4:30 – 5:30 PM</div><div class="cal-name">Ballet 1</div><div class="cal-detail">Studio A · Maria Petrova</div></div>
-                    <div class="cal-card k-classes"><div class="cal-time">5:30 – 7:00 PM</div><div class="cal-name">Contemporary</div><div class="cal-detail">Studio B · John Doe</div></div>
-                    <div class="cal-card k-rehearsals"><div class="cal-time">7:00 – 8:30 PM</div><div class="cal-name">Act 1 Party Scene</div><div class="cal-detail">Nutcracker · Studio A</div></div>
-                </div>
-                <div class="preview-day"><h3>Tue 12/01</h3>
-                    <div class="cal-card k-classes cancelled"><div class="cal-time">6:00 – 7:30 PM</div><div class="cal-name">Pointe</div><div class="cal-note">Cancelled</div></div>
-                </div>
-                <div class="preview-day"><h3>Wed 12/02</h3>
-                    <div class="cal-card k-classes"><div class="cal-time">5:00 – 6:00 PM</div><div class="cal-name">Ballet 1</div><div class="cal-detail">Studio A · Level 1</div></div>
-                    <div class="cal-card k-classes"><div class="cal-time">5:30 – 7:00 PM</div><div class="cal-name">Contemporary</div><div class="cal-detail">Studio B</div></div>
-                </div>
-                <div class="preview-day"><h3>Fri 12/04</h3>
-                    <div class="cal-card k-bookings"><div class="cal-time">4:00 – 5:00 PM</div><div class="cal-name">Studio booking</div><div class="cal-detail">Studio B</div></div>
-                </div>
-                <div class="preview-day"><h3>Sat 12/05</h3>
-                    <div class="cal-card k-classes"><div class="cal-time">10:00 – 11:00 AM</div><div class="cal-name">Jazz</div><div class="cal-detail">Studio A</div></div>
-                    <div class="cal-card k-one-off"><div class="cal-time">2:00 – 3:00 PM</div><div class="cal-name">Stretch Workshop</div><div class="cal-detail">One-off · Studio B</div></div>
+    <section class="story" aria-label="A tour of PointeHQ">
+        <div class="stage" aria-hidden="true" inert>
+            <div class="device">
+                <div class="device-bar">riverside.pointehq.com</div>
+                <div class="device-view">
+                    @for(var scene : scenes)
+                        <div class="screen${scene.key().equals("kiosk") ? " on" : ""}" data-scene="${scene.key()}">
+                            @if(scene.view() == null)
+                                <div class="kiosk"><div id="app" data-studio="${server.Showcase.STUDIO}" data-demo=""><h1>${server.Showcase.STUDIO}</h1></div></div>
+                            @else
+                                @template.top(frame = scene.frame())
+                                <div class="screen-main">@template.blocks(view = scene.view(), csrf = "")</div>
+                            @endif
+                        </div>
+                    @endfor
                 </div>
             </div>
-        </figure>
-    </section>
-    <section class="features" aria-labelledby="included">
-        <h2 id="included">What's included</h2>
-        <div class="feature-list">
-            <div><h3>Students and tuition</h3><p>Profiles, levels, medical notes and measurements. Balances, payments and statements, with card payments straight to your studio's Stripe account.</p></div>
-            <div><h3>Schedules</h3><p>Weekly classes, one-day changes, rehearsals and studio bookings, with conflicts caught before they happen.</p></div>
-            <div><h3>Kiosk check-in</h3><p>Students check in with their name and PIN on any device. It keeps working when the internet drops.</p></div>
-            <div><h3>Productions</h3><p>Casting, costumes, auditions and company ranks, with every printout you need as a PDF.</p></div>
-            <div><h3>Parents</h3><p>Parents see schedules, class changes, balances and messages, update contact details, and pay by card.</p></div>
-            <div><h3>Your website</h3><p>Paste your class schedule and a trial-class form into Wix, Squarespace or WordPress.</p></div>
         </div>
+        <div class="chapters">
+            <div class="chapter intro" data-scene="kiosk">
+                <div class="chapter-copy">
+                    <h1>Built with a ballet studio, for dance studios</h1>
+                    <p class="lead">Check-in, schedules, tuition, parents, shows and printing, run from one place. What you see here is the real app, with sample data.</p>
+                    <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a><a class="button" href="/pricing">See pricing</a></p>
+                </div>
+            </div>
+            <div class="chapter" data-scene="kiosk">
+                <div class="chapter-copy"><p class="kicker">Kiosk check-in</p><h2>Students check themselves in</h2>
+                    <p>Each student signs in with their name and a PIN they chose, then taps their class. It runs on any tablet or computer, and if the internet drops, check-ins are saved and sent once it's back.</p></div>
+            </div>
+            <div class="chapter" data-scene="schedules">
+                <div class="chapter-copy"><p class="kicker">Schedules</p><h2>Every class, rehearsal and booking on one calendar</h2>
+                    <p>Month, week and day views for staff and parents. One-day changes and cancellations show up where people look, and conflicts are caught before they're booked.</p></div>
+            </div>
+            <div class="chapter" data-scene="books">
+                <div class="chapter-copy"><p class="kicker">Tuition and books</p><h2>Tuition that keeps its own books</h2>
+                    <p>Every charge and payment lands in a double-entry ledger that's never edited, only reversed, so the numbers always add up. Families pay by card straight into your studio's Stripe account.</p></div>
+            </div>
+            <div class="chapter" data-scene="parents">
+                <div class="chapter-copy"><p class="kicker">Parent portal</p><h2>Parents see what's theirs, and nothing else</h2>
+                    <p>Schedules, class changes, balances and messages for their own children. They update contact details, sign forms with their name, upload medical documents and pay by card.</p></div>
+            </div>
+            <div class="chapter" data-scene="shows">
+                <div class="chapter-copy"><p class="kicker">Shows</p><h2>From auditions to curtain call</h2>
+                    <p>Score auditions, cast every role, schedule rehearsals and keep track of costumes, all tied to the production.</p></div>
+            </div>
+            <div class="chapter" data-scene="printing">
+                <div class="chapter-copy"><p class="kicker">Printing</p><h2>Anything on paper, the way you want it</h2>
+                    <p>Choose what each printout includes, filter by studio, level or teacher, save your choices as a preset and download a PDF.</p></div>
+            </div>
+        </div>
+    </section>
+    @if(!quotes.isEmpty())
+        <section class="quotes" aria-labelledby="quotes">
+            <h2 id="quotes">From the studios using it</h2>
+            @for(var q : quotes)<figure><blockquote>${q[0]}</blockquote><figcaption>${q[1]}</figcaption></figure>@endfor
+        </section>
+    @endif
+    <section class="also" aria-labelledby="also">
+        <h2 id="also">Also in every plan</h2>
+        <div class="feature-list">
+            <div><h3>Your website</h3><p>Paste your class schedule and a trial-class form into Wix, Squarespace or WordPress.</p></div>
+            <div><h3>Locked to your studio</h3><p>Each studio's data is encrypted with its own key. When a studio is deleted, its key is destroyed, so even old backups can't be read.</p></div>
+            <div><h3>Bring your data</h3><p>Already on the PointeHQ desktop app? Upload your data folder and pick up where you left off.</p></div>
+        </div>
+    </section>
+    <section class="closing">
+        <h2>Bring your studio to PointeHQ</h2>
+        <p class="lead">Every feature in every plan, from $40 a month.</p>
+        <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a><a class="button" href="/pricing">See pricing</a></p>
     </section>
 @elseif(page.equals("pricing"))
     <h1>Pricing</h1>

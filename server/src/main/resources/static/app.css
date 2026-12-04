@@ -79,11 +79,11 @@ input[type=checkbox], input[type=radio] { width: auto; min-height: 0; }
 .login { max-width: 24rem; margin: 10vh auto; }
 @media (max-width: 40rem) { .facts { grid-template-columns: 1fr; } .facts dt { margin-top: .4rem; } }
 /* The kiosk: big, simple targets for students. */
-body.kiosk main { max-width: 40rem; text-align: center; }
-body.kiosk .form { margin: 0 auto; text-align: left; }
-body.kiosk button { font-size: 1.15rem; padding: .8rem 1.2rem; }
-body.kiosk .actions { justify-content: center; }
-body.kiosk ul { text-align: left; }
+body.kiosk main, .kiosk #app { max-width: 40rem; text-align: center; }
+.kiosk .form { margin: 0 auto; text-align: left; }
+.kiosk button { font-size: 1.15rem; padding: .8rem 1.2rem; }
+.kiosk .actions { justify-content: center; }
+.kiosk ul { text-align: left; }
 .notice { margin: 0; padding: .6rem 1rem; background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid var(--line); }
 /* The public site at the bare domain. */
 .hero { padding: 2rem 0 1rem; max-width: 44rem; }
@@ -190,56 +190,86 @@ details summary:focus-visible { outline: 3px solid var(--link); outline-offset: 
 }
 @media print { header.top, .cal-filters, .cal-zoom, .cal-nav, .sitefoot, .actions { display: none; } .cal-week { grid-template-columns: repeat(7, 1fr); } }
 
-/* The public site (pointehq.com): warm paper neutrals, the plum accent kept, quiet chrome. Its one rich moment is the
-   week schedule in the hero, drawn with the app's own calendar cards. (unslop pass) */
+/* The public site (pointehq.com): dark and quiet so the app window is the lit thing on the page, the plum kept for the
+   main action and the kicker. The tour draws the app's real screens (Showcase.java) inside one fixed window. */
 body.public {
-    --wash: #F7F4EE; --paper: #FDFBF7; --ink: #1F1B16; --soft: #5E554A; --line: rgba(31, 27, 22, .10);
-    background: var(--wash); color: var(--ink);
+    --wash: #0E0D0C; --paper: #181715; --ink: #F1ECE4; --soft: #ABA49A; --line: rgba(241, 236, 228, .09); --raised: #24221F;
+    --link: color-mix(in srgb, var(--accent) 45%, #fff);
+    color-scheme: dark; background: var(--wash); color: var(--ink);
 }
-@media (prefers-color-scheme: dark) {
-    body.public { --wash: #161513; --paper: #1C1A18; --ink: #EFE9DE; --soft: #AAA398; --line: rgba(239, 233, 222, .10); }
-}
-body.public .top { background: transparent; border-bottom: 1px solid var(--line); padding: 12px 32px; min-height: 60px; }
-body.public .top nav { justify-content: flex-end; gap: 4px; }
-body.public .top nav a { color: var(--soft); padding: 6px 12px; border-radius: 8px; }
-body.public .top nav a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
-body.public .top nav a.current { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
-body.public main { max-width: 1200px; padding: 0 32px; }
-.home-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; min-height: calc(100vh - 61px); padding: 64px 0; }
-.home-copy h1 { font-size: 56px; line-height: 1.05; font-weight: 500; letter-spacing: -0.03em; margin: 0 0 20px; text-wrap: balance; }
-.home-copy .lead { font-size: 19px; line-height: 1.55; color: var(--soft); max-width: 36rem; margin: 0 0 32px; }
+body.public > .top { background: transparent; border-bottom: 1px solid var(--line); padding: 12px 32px; min-height: 60px; }
+body.public > .top nav { justify-content: flex-end; gap: 4px; }
+body.public > .top nav a { color: var(--soft); padding: 6px 12px; border-radius: 8px; }
+body.public > .top nav a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+body.public > .top nav a.current { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
+body.public > main { max-width: 1200px; padding: 0 32px; }
+body.home > main { max-width: none; padding: 0; }
 .home-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 .home-actions .button { min-height: 48px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 10px; font-weight: 500; }
 .home-actions .button:not(.primary) { border-color: var(--line); color: var(--ink); background: var(--paper); }
-.home-preview { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: 0 8px 24px rgba(31, 27, 22, .06); }
-.preview-bar { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--soft); }
-.preview-bar b { font-size: 15px; font-weight: 600; color: var(--ink); margin-right: auto; }
-.preview-bar span { padding: 4px 10px; border-radius: 6px; }
-.preview-bar span.on { background: var(--accent); color: #fff; }
-.preview-week { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.preview-day { padding: 8px; border-left: 1px solid var(--line); min-height: 280px; }
-.preview-day:first-child { border-left: 0; }
-.preview-day h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 0 0 8px; }
-.home-preview .cal-card { font-size: 12px; padding: 6px 8px; margin-bottom: 6px; }
-.home-preview .cal-time, .home-preview .cal-detail, .home-preview .cal-note { font-size: 11px; }
-.features { padding: 32px 0 96px; }
-.features > h2 { font-size: 28px; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 24px; }
+.lead { font-size: 19px; line-height: 1.55; color: var(--soft); max-width: 36rem; margin: 0 0 32px; }
+
+/* The tour: the stage sticks for the whole section; the chapters are pulled up over it and scroll past. */
+.story { position: relative; }
+.stage { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; justify-content: flex-end; padding: 0 40px; pointer-events: none; }
+.device { width: min(1080px, max(560px, calc(100vw - 26rem - 16px))); /* overlaps the chapter card by about 64px: behind it, never hidden by it */ height: min(760px, 80vh); display: flex; flex-direction: column; border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .09); box-shadow: 0 40px 100px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
+    /* the app's own dark ramp inside the window, whatever the visitor's theme */
+    --ink: #EDEDED; --soft: #A6A6AC; --line: rgba(237, 237, 237, .11); --paper: #1B1B1D; --wash: #141415; --raised: #252527; --danger: #FF8A80;
+    --link: color-mix(in srgb, var(--accent) 50%, #fff); background: var(--wash); color: var(--ink); }
+.device-bar { flex: none; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--soft); background: #1D1D1F; border-bottom: 1px solid var(--line); }
+.device-view { position: relative; flex: 1; overflow: hidden; }
+.screen { position: absolute; top: 0; left: 0; width: var(--w, 100%); height: var(--h, 100%); overflow: hidden; transform: scale(var(--zoom, 1)); transform-origin: 0 0;
+    opacity: 0; visibility: hidden; transition: opacity .5s cubic-bezier(.22, 1, .36, 1), visibility 0s .5s; background: var(--wash); }
+.screen.on { opacity: 1; visibility: visible; transition: opacity .5s cubic-bezier(.22, 1, .36, 1); }
+.screen-main { padding: 24px 32px; }
+.screen .kiosk { height: 100%; display: flex; align-items: center; }
+.screen .kiosk #app { margin: 0 auto; width: 100%; padding: 0 32px; zoom: 1.45; } /* a kiosk fills a tablet; drawn larger so it reads that way */
+.screen.play :is(.block > *, tbody tr, .cal-card) { animation: rise .5s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 50ms + 120ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.chapters { position: relative; margin-top: -100vh; }
+.chapter { min-height: 100vh; display: flex; align-items: center; padding: 0 40px; }
+.chapter-copy { max-width: 26rem; padding: 32px; border-radius: 16px; background: var(--wash); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.chapter-copy h2 { font-size: 36px; line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 16px; text-wrap: balance; }
+.chapter-copy p { color: var(--soft); line-height: 1.6; margin: 0; font-size: 17px; }
+.chapter-copy .kicker { color: var(--link); font-size: 14px; font-weight: 500; margin: 0 0 12px; }
+.intro { min-height: calc(100vh - 61px); }
+.intro .chapter-copy { max-width: 36rem; padding: 40px; }
+.intro h1 { font-size: 56px; line-height: 1.04; font-weight: 500; letter-spacing: -0.03em; margin: 0 0 20px; text-wrap: balance; }
+.intro .lead { margin-bottom: 32px; }
+body.home > main > section:not(.story) { max-width: 1200px; margin: 0 auto; padding: 96px 40px 0; }
+.closing { padding-bottom: 128px !important; }
+.closing h2, .also > h2, .quotes > h2 { font-size: 36px; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 16px; }
+.also > h2, .quotes > h2 { font-size: 28px; margin-bottom: 24px; }
+.quotes figure { margin: 0 0 24px; }
+.quotes blockquote { margin: 0 0 8px; font-size: 20px; line-height: 1.5; }
+.quotes figcaption { color: var(--soft); }
 .feature-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 48px; }
 .feature-list > div { border-top: 1px solid var(--line); padding: 20px 0 32px; }
 .feature-list h3 { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
 .feature-list p { color: var(--soft); margin: 0; line-height: 1.55; max-width: 34rem; }
 body.public .sitefoot { border-top: 1px solid var(--line); }
-@media (max-width: 60rem) {
-    .home-hero { grid-template-columns: 1fr; min-height: 0; padding: 48px 0 32px; gap: 32px; }
-    .home-copy h1 { font-size: 40px; }
-    .feature-list { grid-template-columns: 1fr 1fr; }
+@media (max-width: 60rem) { /* phones and tablets: the window sits at the top, the chapter cards come up from the bottom */
+    .stage { align-items: flex-start; justify-content: center; padding: 64px 16px 0; }
+    .device { width: 100%; height: 52vh; }
+    .screen .top { display: none; } /* too narrow for the app's bar; the page itself shows */
+    .screen .kiosk { align-items: flex-start; padding-top: 16px; }
+    .screen .kiosk #app { zoom: 1; }
+    .chapter { align-items: flex-end; padding: 0 16px 24px; }
+    .chapter-copy { padding: 24px; }
+    .chapter-copy h2 { font-size: 26px; }
+    .chapter-copy p { font-size: 16px; }
+    .intro .chapter-copy { padding: 28px 24px; }
+    .intro h1 { font-size: 36px; }
+    .feature-list { grid-template-columns: 1fr; }
+    body.home > main > section:not(.story) { padding: 64px 16px 0; }
 }
 @media (max-width: 40rem) {
-    body.public main, body.public .top { padding-left: 16px; padding-right: 16px; }
-    .home-copy h1 { font-size: 36px; }
-    .home-copy .lead { font-size: 17px; }
-    .preview-week { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* two days, not five squeezed */
-    .preview-day:nth-child(n+3) { display: none; }
-    .preview-day { min-height: 0; }
-    .feature-list { grid-template-columns: 1fr; }
+    body.public > main, body.public > .top { padding-left: 16px; padding-right: 16px; }
+    body.home > main { padding: 0; }
+    .lead { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .screen, .screen.on { transition: none; }
+    .screen.play :is(.block > *, tbody tr, .cal-card) { animation: none; }
 }

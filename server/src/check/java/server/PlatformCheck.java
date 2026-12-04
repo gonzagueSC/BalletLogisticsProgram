@@ -297,7 +297,12 @@ final class PlatformCheck {
 
 	private static void publicSite ( boolean open ) throws Exception {
 
-		check(sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body().contains("Built with a ballet studio, for dance studios"), "the bare domain shows the public site");
+		String home = sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body();
+		check(home.contains("Built with a ballet studio, for dance studios"), "the bare domain shows the public site");
+		check(java.util.stream.Stream.of("kiosk", "schedules", "books", "parents", "shows", "printing").allMatch(s -> home.contains("class=\"screen") && home.contains("data-scene=\"" + s + "\""))
+			   && home.contains("class=\"cal-week\"") && home.contains("Roles and casting") && home.contains("data-demo"), "the home page tours the app's real screens");
+		check(home.contains(Showcase.STUDIO) && !home.contains("Ana Lopez") && !home.contains("STUDENT-0001"), "the tour shows only sample data, never a studio's");
+		check(!home.contains("class=\"quotes\""), "the testimonials section stays hidden until there's a quote");
 		Reply pricing = sendTo("localhost", "/pricing", null, HttpRequest.newBuilder().GET());
 		check(pricing.body().contains("0 to 100</td><td>$40 a month") && pricing.body().contains("3,001 or more</td><td>$205 a month"), "the pricing page shows the tiers by student count");
 		check(java.util.stream.Stream.of("/privacy", "/terms", "/customer-agreement", "/data-processing").allMatch(path -> {
