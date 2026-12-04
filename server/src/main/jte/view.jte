@@ -11,7 +11,7 @@
         <section class="block">
             @if(block.heading() != null)<h2>${block.heading()}</h2>@endif
             @if(block.note() != null)<p class="note">${block.note()}</p>@endif
-            @if(!block.filters().isEmpty())
+            @if(!block.filters().isEmpty() && block.calendar() == null)
                 <form method="get" class="filters">
                     @for(var f : block.filters())
                         @if("hidden".equals(f.type()))
@@ -62,7 +62,7 @@
                 @endif
             @endif
             @if(block.calendar() != null)
-                @template.calendar(cal = block.calendar())
+                @template.calendar(cal = block.calendar(), filters = block.filters())
             @endif
             @if(block.inline() != null)
                 <form method="post" action="${block.inline().action()}" class="filters" enctype="${block.inline().upload() ? "multipart/form-data" : null}">

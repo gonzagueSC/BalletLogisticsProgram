@@ -78,6 +78,20 @@ public final class ScheduleCalendar {
 
 	}
 
+	/** A kind's name for screen readers, from its CSS name (the colors carry it for sighted people). */
+	public static String label ( String css ) {
+
+		return switch ( css ) {
+			case "one-off" -> "One-off class";
+			case "rehearsals" -> "Rehearsal";
+			case "bookings" -> "Studio booking";
+			case "performances" -> "Performance";
+			case "auditions" -> "Audition";
+			default -> "Class";
+		};
+
+	}
+
 	/** The calendar for these choices and slots; href gives what a slot opens (null: details only). */
 	static View.Calendar build ( String base, Map<String, String> f, List<PdfSchedule.Slot> slots, Function<PdfSchedule.Slot, String> href ) {
 
@@ -97,8 +111,8 @@ public final class ScheduleCalendar {
 						   other ? List.of() : items(slots, d, href, true)));
 				}
 				yield new View.Calendar(view, date.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + date.getYear(),
-					   View.Action.link("← " + date.minusMonths(1).getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), link(base, f, "date", date.minusMonths(1).withDayOfMonth(1).format(DAY))),
-					   View.Action.link(date.plusMonths(1).getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " →", link(base, f, "date", date.plusMonths(1).withDayOfMonth(1).format(DAY))),
+					   View.Action.link("‹ " + date.minusMonths(1).getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), link(base, f, "date", date.minusMonths(1).withDayOfMonth(1).format(DAY))),
+					   View.Action.link(date.plusMonths(1).getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " ›", link(base, f, "date", date.plusMonths(1).withDayOfMonth(1).format(DAY))),
 					   zoom, days, List.of(), 0, 0, List.of(), legend);
 			}
 			case PdfSchedule.DAY -> {
@@ -118,8 +132,8 @@ public final class ScheduleCalendar {
 				for ( PdfSchedule.Slot s : today_ ) if ( s.cancelled() && !elsewhere.contains(s) ) others.add(item(s, href, false, -1, 0, 0)); // cancelled: listed, not drawn
 				View.Day day = new View.Day(date.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ", " + date.format(DAY), null,
 					   "Week of " + monday(date).format(SHORT), link(base, f, "view", PdfSchedule.WEEK), false, date.equals(today), blocks);
-				yield new View.Calendar(view, day.label(), View.Action.link("← " + date.minusDays(1).format(SHORT), link(base, f, "date", date.minusDays(1).format(DAY))),
-					   View.Action.link(date.plusDays(1).format(SHORT) + " →", link(base, f, "date", date.plusDays(1).format(DAY))), zoom, List.of(day), rooms, firstHour, lastHour, others, legend);
+				yield new View.Calendar(view, day.label(), View.Action.link("‹ " + date.minusDays(1).format(SHORT), link(base, f, "date", date.minusDays(1).format(DAY))),
+					   View.Action.link(date.plusDays(1).format(SHORT) + " ›", link(base, f, "date", date.plusDays(1).format(DAY))), zoom, List.of(day), rooms, firstHour, lastHour, others, legend);
 			}
 			default -> {
 				LocalDate monday = monday(date);
@@ -129,8 +143,8 @@ public final class ScheduleCalendar {
 					days.add(new View.Day(d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + d.format(SHORT), link(base, f, "view", PdfSchedule.DAY, "date", d.format(DAY)),
 						   null, null, false, d.equals(today), items(slots, d, href, false)));
 				}
-				yield new View.Calendar(PdfSchedule.WEEK, "Week of " + monday.format(DAY), View.Action.link("← Previous week", link(base, f, "date", monday.minusWeeks(1).format(DAY))),
-					   View.Action.link("Next week →", link(base, f, "date", monday.plusWeeks(1).format(DAY))), zoom, days, List.of(), 0, 0, List.of(), legend);
+				yield new View.Calendar(PdfSchedule.WEEK, "Week of " + monday.format(DAY), View.Action.link("‹ " + monday.minusWeeks(1).format(SHORT), link(base, f, "date", monday.minusWeeks(1).format(DAY))),
+					   View.Action.link(monday.plusWeeks(1).format(SHORT) + " ›", link(base, f, "date", monday.plusWeeks(1).format(DAY))), zoom, days, List.of(), 0, 0, List.of(), legend);
 			}
 		};
 

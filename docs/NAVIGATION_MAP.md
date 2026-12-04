@@ -325,13 +325,16 @@ Title: Schedules. Any signed-in admin can view. Back → `/`.
 Blocks: the calendar (first), Classes, Upcoming one-day changes, Upcoming rehearsals.
 
 ### The calendar (top of `/schedules`)
-Filters (Show button reloads): View (Month / Week / Day), Date, Studio, Level, Teacher, Show (tick any of Classes, One-off
-classes, Rehearsals, Studio bookings, Performances, Auditions). Every link below keeps the filters.
+Top bar: the title; a Month / Week / Day switch; ‹ previous · Today · next ›. Below it a "Filters" fold (open by itself
+when a filter is on, showing how many): Date, Studio, Level, Teacher, Show (tick any of Classes, One-off classes,
+Rehearsals, Studio bookings, Performances, Auditions), and Apply. Every link below keeps the filters. On phones the week
+becomes one column of days and the month shows colored bars per day (tap the day for details).
 
 | Label | Goes to | Kind | Shown when |
 |---|---|---|---|
 | ← previous / next → (month, week or day) | the same view, one step back/forward | link | always |
-| Month · Week · Day · Today | the same date in that view / today | link | always |
+| Month · Week · Day (switch) | the same date in that view | link | always |
+| Today (beside ‹ and ›) | today, same view | link | always |
 | Week of MM/dd (left of each month row) | that week's view | link | Month view |
 | Day number (month) · day heading (week) | that day's view | link | Month, Week |
 | A class | `/schedules/classes/{id}/change?date=…` (date filled in) | link | Schedules & Studios |
