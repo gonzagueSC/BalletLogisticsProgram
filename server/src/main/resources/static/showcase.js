@@ -31,12 +31,13 @@
     }
 
     // keeps what's happening in view when the screen is taller than the window (mostly on phones)
-    function focus(screen, el) {
-        if (!el) return;
+    let quiet = false; // during a transition the screens hold still: only the transition moves them
+    function focus(screen, el, now) {
+        if (!el || (quiet && !now)) return;
         const zoom = parseFloat(getComputedStyle(story).getPropertyValue("--zoom")) || 1;
         const y = (el.getBoundingClientRect().top - screen.getBoundingClientRect().top) / zoom + screen.scrollTop;
         const room = screen.clientHeight, h = el.getBoundingClientRect().height / zoom;
-        if (y < screen.scrollTop + 16 || y + h > screen.scrollTop + room - 16) screen.scrollTop = Math.max(0, y - Math.max(16, (room - h) / 3));
+        if (y < screen.scrollTop + 16 || y + h > screen.scrollTop + room - 16) screen.scrollTo({ top: Math.max(0, y - Math.max(16, (room - h) / 3)), behavior: now ? "instant" : "smooth" });
     }
 
     const SCENES = {
@@ -125,54 +126,73 @@
     }
 
     // Between two screens the last stretch of one chapter and the first of the next play a transition, also driven by
-    // the scroll. A dive pushes the camera into one element of the old screen and the new screen comes out of it; a grow
-    // swells one element into a panel that takes over the window and gives way to the new screen.
-    const W = 0.12; // each side of the boundary, as a share of a chapter
+    // the scroll. It's one camera move: a spotlight finds an element of the old screen, the camera dives into it, and the
+    // new screen opens zoomed in on its matching element, then pulls back. Schedules to Books dives without the match.
+    const W = 0.14; // each side of the boundary, as a share of a chapter
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    const panel = document.createElement("div");
-    panel.className = "takeover";
-    view.append(panel);
     const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-    const row = (root, text) => $$(root, "tbody tr").find((r) => r.textContent.includes(text)) || null;
+    const cell = (root, text) => $$(root, "tbody td").find((td) => td.textContent.includes(text)) || null;
     const zoomOf = () => parseFloat(getComputedStyle(story).getPropertyValue("--zoom")) || 1;
 
-    const TRANSITIONS = { // from each screen to the next: the element it starts from, and how
-        kiosk: { kind: "grow", from: (s) => $(s, "#app [role=alert]"), color: "var(--accent)" },
-        schedules: { kind: "dive", from: (s) => $(s, ".part.on svg.cal-day g") },
-        books: { kind: "dive", from: (s) => $$(s, "tbody td").find((td) => td.textContent.includes("Castillo family")) || null }, // the cell: a whole row is too wide to dive into
-        parents: { kind: "grow", from: (s) => row($(s, ".part.on"), "Nutcracker participation"), color: "color-mix(in srgb, var(--accent) 30%, var(--wash))" },
-        shows: { kind: (el) => el && el.closest("nav") ? "grow" : "dive", color: "#EDE8DF", // a sheet of paper; the menu is hidden on phones: dive into the performances
-            from: (s) => $$(s, ".top nav a").find((a) => a.textContent.trim() === "Print" && a.offsetWidth) || block(s, "Performances") },
+    const TRANSITIONS = { // from each screen to the next: the element the camera dives into, and the one it comes out of
+        kiosk: { from: (a) => $(a, "#app [role=alert]"), to: (b) => $(b, ".part.on td.today") },
+        schedules: { from: (a) => $(a, ".part.on svg.cal-day g") },
+        books: { from: (a) => cell(a, "Castillo family"), to: (b) => cell($(b, ".part.on"), "December tuition") },
+        parents: { from: (a) => cell($(a, ".part.on"), "Nutcracker participation"), to: (b) => $(b, ".pagehead h1") },
+        shows: { from: (a) => $(block(a, "Performances"), "h2"), to: (b) => $$(b, ".block > h2").pop() || null },
     };
+
+    // the spotlight is its own layer over the screen, so it works on any element (table cells ignore shadows): a plum
+    // ring around the element and the rest of the window dimmed; it follows the element as the camera moves
+    const spots = [0, 1].map(() => { const d = document.createElement("div"); d.className = "spot"; view.append(d); return d; });
+    function spotlight(spot, el, amount, z) {
+        if (!el || amount <= 0) { spot.style.opacity = 0; return; }
+        const r = el.getBoundingClientRect(), box = view.getBoundingClientRect();
+        Object.assign(spot.style, { left: r.left - box.left - 6 + "px", top: r.top - box.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px", zIndex: z, opacity: 1,
+            boxShadow: `0 0 0 3px color-mix(in srgb, var(--accent) ${Math.round(90 * amount)}%, transparent), 0 0 0 200vmax rgba(0, 0, 0, ${(0.62 * amount).toFixed(3)})` });
+    }
+    const unlight = () => spots.forEach((d) => { d.style.opacity = 0; });
 
     function reset(s) { s.style.transform = s.style.opacity = s.style.zIndex = ""; }
 
+    // the transform that pushes the camera into a box (at rest when e is 0), the box sliding to the middle as it grows
+    function dive(r, pan, e, z, vw, vh, most) { // pan: how far the box has moved to the middle; e: how far the camera has pushed in
+        const fx = r.x + r.w / 2, fy = r.y + r.h / 2, s = 1 + (most - 1) * e;
+        return `translate(${fx * (1 - s) + pan * (vw / 2 - fx)}px, ${fy * (1 - s) + pan * (vh / 2 - fy)}px) scale(${s * z})`;
+    }
+
     function transition(a, b, key, t) {
-        const z = zoomOf(), vw = view.clientWidth, vh = view.clientHeight, box = view.getBoundingClientRect(), cx = vw / 2, cy = vh / 2;
+        const z = zoomOf(), vw = view.clientWidth, vh = view.clientHeight, box = view.getBoundingClientRect();
         for (const s of screens.values()) { s.classList.toggle("on", s === a || s === b); if (s !== a && s !== b) reset(s); }
+        unlight();
         a.style.zIndex = 1;
         b.style.zIndex = 3;
         a.style.transform = b.style.transform = `scale(${z})`; // measured at rest, then moved
-        panel.style.opacity = 0;
         if (still.matches) { a.style.opacity = 1 - t; b.style.opacity = t; return; }
-        const spec = TRANSITIONS[key] || { kind: "dive", from: () => null }, el = spec.from(a);
-        let r = el && el.getBoundingClientRect();
-        if (!r || !r.width || !r.height) r = { left: box.left + vw * 0.3, top: box.top + vh * 0.3, width: vw * 0.4, height: vh * 0.4 };
-        const x = r.left - box.left, y = r.top - box.top, fx = x + r.width / 2, fy = y + r.height / 2;
-        if ((typeof spec.kind === "function" ? spec.kind(el) : spec.kind) === "dive") {
-            const most = Math.min(6, Math.max(1, Math.min(vw / r.width, vh / r.height) * 0.85)), e = ease(seg(t, 0, 0.7)), s = 1 + (most - 1) * e;
-            a.style.transform = `translate(${fx * (1 - s) + e * (cx - fx)}px, ${fy * (1 - s) + e * (cy - fy)}px) scale(${s * z})`; // the element slides to the middle as it grows
+        const spec = TRANSITIONS[key] || { from: () => null };
+        const measure = (screen, el) => {
+            if (el) focus(screen, el, true);
+            const r = el && el.getBoundingClientRect();
+            return r && r.width && r.height ? { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height } : { x: vw * 0.3, y: vh * 0.3, w: vw * 0.4, h: vh * 0.4 };
+        };
+        const depth = (r) => Math.min(6, Math.max(1.6, Math.min(vw / r.w, vh / r.h) * 0.85)); // always a real push, never past 6x
+        const from = spec.from(a), ra = measure(a, from);
+        if (!spec.to) { // the schedules dive: straight in, and the next screen settles from slightly close
+            const e = ease(seg(t, 0, 0.7));
+            a.style.transform = dive(ra, e, e, z, vw, vh, depth(ra));
             a.style.opacity = 1 - seg(t, 0.45, 0.7);
-        } else {
-            const e = ease(seg(t, 0, 0.55)), s = 1 + 0.06 * e;
-            a.style.transform = `translate(${fx * (1 - s)}px, ${fy * (1 - s)}px) scale(${s * z})`;
-            a.style.opacity = 1 - seg(t, 0.4, 0.6);
-            Object.assign(panel.style, { left: x * (1 - e) + "px", top: y * (1 - e) + "px", width: r.width + (vw - r.width) * e + "px", height: r.height + (vh - r.height) * e + "px",
-                borderRadius: 10 * (1 - e) + "px", background: spec.color, opacity: t > 0 ? 1 - seg(t, 0.75, 1) : 0 });
+            const bs = 1.12 - 0.12 * ease(seg(t, 0.45, 1));
+            b.style.transform = `translate(${vw / 2 * (1 - bs)}px, ${vh / 2 * (1 - bs)}px) scale(${bs * z})`;
+            b.style.opacity = seg(t, 0.45, 0.8);
+            return;
         }
-        const e2 = ease(seg(t, 0.45, 1)), bs = 1.12 - 0.12 * e2; // the new screen settles from slightly close
-        b.style.transform = `translate(${cx * (1 - bs)}px, ${cy * (1 - bs)}px) scale(${bs * z})`;
-        b.style.opacity = seg(t, 0.45, 0.8);
+        const to = spec.to(b), rb = measure(b, to), back = 1 - ease(seg(t, 0.5, 0.95));
+        a.style.transform = dive(ra, ease(seg(t, 0, 0.3)), ease(seg(t, 0.18, 0.62)), z, vw, vh, depth(ra)); // the ring finds it as it slides to the middle, then in
+        a.style.opacity = 1 - seg(t, 0.48, 0.62);
+        b.style.transform = dive(rb, back, back, z, vw, vh, depth(rb));
+        b.style.opacity = seg(t, 0.48, 0.62);
+        spotlight(spots[0], from, seg(t, 0, 0.2) * (1 - seg(t, 0.48, 0.62)), 2);
+        spotlight(spots[1], to, seg(t, 0.48, 0.62) * (1 - seg(t, 0.72, 1)), 4);
     }
 
     // on phones a card would slide over the window during a transition: it fades out just before and back in after
@@ -199,13 +219,15 @@
         const behind = p < W && i > 0 && chapters[i - 1].dataset.scene !== key;
         if (ahead || behind) {
             const from = ahead ? i : i - 1, a = chapters[from].dataset.scene, b = chapters[from + 1].dataset.scene;
+            quiet = true;
             SCENES[a]?.(screens.get(a), ahead ? p : 1);
             SCENES[b]?.(screens.get(b), ahead ? 0 : p);
+            quiet = false;
             transition(screens.get(a), screens.get(b), a, ahead ? (p - (1 - W)) / (2 * W) : 0.5 + p / (2 * W));
             current = null; // the next ordinary frame puts every screen back at rest
             return;
         }
-        panel.style.opacity = 0;
+        unlight();
         if (key !== current) { current = key; for (const [k, s] of screens) { reset(s); s.classList.toggle("on", k === key); } }
         SCENES[key]?.(screens.get(key), p);
     }
