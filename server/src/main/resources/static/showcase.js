@@ -124,18 +124,89 @@
         story.style.setProperty("--h", view.clientHeight / zoom + "px");
     }
 
+    // Between two screens the last stretch of one chapter and the first of the next play a transition, also driven by
+    // the scroll. A dive pushes the camera into one element of the old screen and the new screen comes out of it; a grow
+    // swells one element into a panel that takes over the window and gives way to the new screen.
+    const W = 0.12; // each side of the boundary, as a share of a chapter
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const panel = document.createElement("div");
+    panel.className = "takeover";
+    view.append(panel);
+    const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    const row = (root, text) => $$(root, "tbody tr").find((r) => r.textContent.includes(text)) || null;
+    const zoomOf = () => parseFloat(getComputedStyle(story).getPropertyValue("--zoom")) || 1;
+
+    const TRANSITIONS = { // from each screen to the next: the element it starts from, and how
+        kiosk: { kind: "grow", from: (s) => $(s, "#app [role=alert]"), color: "var(--accent)" },
+        schedules: { kind: "dive", from: (s) => $(s, ".part.on svg.cal-day g") },
+        books: { kind: "dive", from: (s) => $$(s, "tbody td").find((td) => td.textContent.includes("Castillo family")) || null }, // the cell: a whole row is too wide to dive into
+        parents: { kind: "grow", from: (s) => row($(s, ".part.on"), "Nutcracker participation"), color: "color-mix(in srgb, var(--accent) 30%, var(--wash))" },
+        shows: { kind: (el) => el && el.closest("nav") ? "grow" : "dive", color: "#EDE8DF", // a sheet of paper; the menu is hidden on phones: dive into the performances
+            from: (s) => $$(s, ".top nav a").find((a) => a.textContent.trim() === "Print" && a.offsetWidth) || block(s, "Performances") },
+    };
+
+    function reset(s) { s.style.transform = s.style.opacity = s.style.zIndex = ""; }
+
+    function transition(a, b, key, t) {
+        const z = zoomOf(), vw = view.clientWidth, vh = view.clientHeight, box = view.getBoundingClientRect(), cx = vw / 2, cy = vh / 2;
+        for (const s of screens.values()) { s.classList.toggle("on", s === a || s === b); if (s !== a && s !== b) reset(s); }
+        a.style.zIndex = 1;
+        b.style.zIndex = 3;
+        a.style.transform = b.style.transform = `scale(${z})`; // measured at rest, then moved
+        panel.style.opacity = 0;
+        if (still.matches) { a.style.opacity = 1 - t; b.style.opacity = t; return; }
+        const spec = TRANSITIONS[key] || { kind: "dive", from: () => null }, el = spec.from(a);
+        let r = el && el.getBoundingClientRect();
+        if (!r || !r.width || !r.height) r = { left: box.left + vw * 0.3, top: box.top + vh * 0.3, width: vw * 0.4, height: vh * 0.4 };
+        const x = r.left - box.left, y = r.top - box.top, fx = x + r.width / 2, fy = y + r.height / 2;
+        if ((typeof spec.kind === "function" ? spec.kind(el) : spec.kind) === "dive") {
+            const most = Math.min(6, Math.max(1, Math.min(vw / r.width, vh / r.height) * 0.85)), e = ease(seg(t, 0, 0.7)), s = 1 + (most - 1) * e;
+            a.style.transform = `translate(${fx * (1 - s) + e * (cx - fx)}px, ${fy * (1 - s) + e * (cy - fy)}px) scale(${s * z})`; // the element slides to the middle as it grows
+            a.style.opacity = 1 - seg(t, 0.45, 0.7);
+        } else {
+            const e = ease(seg(t, 0, 0.55)), s = 1 + 0.06 * e;
+            a.style.transform = `translate(${fx * (1 - s)}px, ${fy * (1 - s)}px) scale(${s * z})`;
+            a.style.opacity = 1 - seg(t, 0.4, 0.6);
+            Object.assign(panel.style, { left: x * (1 - e) + "px", top: y * (1 - e) + "px", width: r.width + (vw - r.width) * e + "px", height: r.height + (vh - r.height) * e + "px",
+                borderRadius: 10 * (1 - e) + "px", background: spec.color, opacity: t > 0 ? 1 - seg(t, 0.75, 1) : 0 });
+        }
+        const e2 = ease(seg(t, 0.45, 1)), bs = 1.12 - 0.12 * e2; // the new screen settles from slightly close
+        b.style.transform = `translate(${cx * (1 - bs)}px, ${cy * (1 - bs)}px) scale(${bs * z})`;
+        b.style.opacity = seg(t, 0.45, 0.8);
+    }
+
+    // on phones a card would slide over the window during a transition: it fades out just before and back in after
+    function cards(mid) {
+        for (const c of chapters) {
+            const card = $(c, ".chapter-copy");
+            if (!card || "still" in c.dataset) continue;
+            if (wide.matches) { card.style.opacity = ""; continue; }
+            const r = c.getBoundingClientRect(), q = (mid - r.top) / r.height;
+            card.style.opacity = seg(q, W - 0.02, W + 0.04) * (1 - seg(q, 1 - W - 0.06, 1 - W));
+        }
+    }
+
     function frame() {
         ticking = false;
         const mid = innerHeight / 2;
-        let chapter = chapters.find((c) => { const r = c.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
-        let p = 0;
-        if (chapter) {
-            const r = chapter.getBoundingClientRect();
-            p = "still" in chapter.dataset ? 0 : (mid - r.top) / r.height;
-        } else if (chapters[0].getBoundingClientRect().top > mid) chapter = chapters[0];
-        else { chapter = chapters[chapters.length - 1]; p = 1; }
-        const key = chapter.dataset.scene;
-        if (key !== current) { current = key; for (const [k, s] of screens) s.classList.toggle("on", k === key); }
+        let i = chapters.findIndex((c) => { const r = c.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; }), p = 0;
+        if (i >= 0) { const r = chapters[i].getBoundingClientRect(); p = "still" in chapters[i].dataset ? 0 : (mid - r.top) / r.height; }
+        else if (chapters[0].getBoundingClientRect().top > mid) i = 0;
+        else { i = chapters.length - 1; p = 1; }
+        cards(mid);
+        const key = chapters[i].dataset.scene;
+        const ahead = p > 1 - W && chapters[i + 1] && chapters[i + 1].dataset.scene !== key;
+        const behind = p < W && i > 0 && chapters[i - 1].dataset.scene !== key;
+        if (ahead || behind) {
+            const from = ahead ? i : i - 1, a = chapters[from].dataset.scene, b = chapters[from + 1].dataset.scene;
+            SCENES[a]?.(screens.get(a), ahead ? p : 1);
+            SCENES[b]?.(screens.get(b), ahead ? 0 : p);
+            transition(screens.get(a), screens.get(b), a, ahead ? (p - (1 - W)) / (2 * W) : 0.5 + p / (2 * W));
+            current = null; // the next ordinary frame puts every screen back at rest
+            return;
+        }
+        panel.style.opacity = 0;
+        if (key !== current) { current = key; for (const [k, s] of screens) { reset(s); s.classList.toggle("on", k === key); } }
         SCENES[key]?.(screens.get(key), p);
     }
 

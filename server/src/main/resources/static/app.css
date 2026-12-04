@@ -220,14 +220,16 @@ body.home > main { max-width: none; padding: 0; }
 .device-bar { flex: none; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--soft); background: #1D1D1F; border-bottom: 1px solid var(--line); }
 .device-view { position: relative; flex: 1; overflow: hidden; }
 .screen { position: absolute; top: 0; left: 0; width: var(--w, 100%); height: var(--h, 100%); overflow: hidden; transform: scale(var(--zoom, 1)); transform-origin: 0 0;
-    opacity: 0; visibility: hidden; transition: opacity .5s cubic-bezier(.22, 1, .36, 1), visibility 0s .5s; background: var(--wash); }
-.screen.on { opacity: 1; visibility: visible; transition: opacity .5s cubic-bezier(.22, 1, .36, 1); }
+    visibility: hidden; background: var(--wash); } /* no fade of its own: the scroll drives every change (showcase.js) */
+.screen.on { visibility: visible; }
+.takeover { position: absolute; z-index: 2; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; } /* the panel a grow transition swells */
 .screen-main { padding: 24px 32px; }
 .screen .kiosk { height: 100%; display: flex; align-items: center; }
 .screen .kiosk #app { margin: 0 auto; width: 100%; padding: 0 32px; zoom: 1.45; } /* a kiosk fills a tablet; drawn larger so it reads that way */
 .screen { scroll-behavior: smooth; }
 .screen .part { display: none; }
-.screen .part.on { display: block; }
+.screen .part.on { display: block; animation: part-in .45s cubic-bezier(.22, 1, .36, 1) both; } /* the next view zooms in slightly */
+@keyframes part-in { from { opacity: 0; transform: scale(.97); } }
 .screen .hid { display: none !important; }
 .screen .fx:not(.hid) { animation: rise .35s cubic-bezier(.22, 1, .36, 1) both; } /* plays each time the scroll brings it in */
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
@@ -280,6 +282,6 @@ body.public .sitefoot { border-top: 1px solid var(--line); }
 }
 @media (prefers-reduced-motion: reduce) {
     .screen, .screen.on { transition: none; }
-    .screen .fx:not(.hid) { animation: none; }
+    .screen .fx:not(.hid), .screen .part.on { animation: none; }
     .screen { scroll-behavior: auto; }
 }
