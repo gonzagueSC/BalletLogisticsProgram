@@ -23,7 +23,7 @@ final class BookingPages {
 
 		site.get("/bookings", BookingPages::bookings);
 		site.post("/bookings/{id}/approve", ctx -> {
-			if ( !Web.allowed(ctx, PERM_SCHEDULES) ) return;
+			if ( !Web.allowed(ctx, PERM_BOOKINGS) ) return;
 			String id = booking(ctx, PENDING);
 			if ( id == null ) {
 				Web.notFound(ctx);
@@ -32,11 +32,11 @@ final class BookingPages {
 			bookings().approve(id, Session.adminName());
 			ctx.redirect("/bookings");
 		});
-		site.form("/bookings/{id}/deny", PERM_SCHEDULES, ctx -> {
+		site.form("/bookings/{id}/deny", PERM_BOOKINGS, ctx -> {
 			String id = booking(ctx, PENDING);
 			return id == null ? null : FormDialogs.capture(() -> FormDialogs.denyBooking(id, () -> { }));
 		}, ctx -> "/bookings", ctx -> "/bookings");
-		site.form("/bookings/{id}/cancel", PERM_SCHEDULES, ctx -> {
+		site.form("/bookings/{id}/cancel", PERM_BOOKINGS, ctx -> {
 			String id = booking(ctx, APPROVED);
 			return id == null ? null : FormDialogs.capture(() -> FormDialogs.cancelBooking(id, () -> { }));
 		}, ctx -> "/bookings", ctx -> "/bookings");
@@ -53,7 +53,7 @@ final class BookingPages {
 
 	private static void bookings ( Context ctx ) {
 
-		if ( !Web.allowed(ctx, PERM_SCHEDULES) ) return;
+		if ( !Web.allowed(ctx, PERM_BOOKINGS) ) return;
 		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
 		List<View.Row> pending = new ArrayList<>(), approved = new ArrayList<>();
 		for ( String id : bookings().withStatus(PENDING) )

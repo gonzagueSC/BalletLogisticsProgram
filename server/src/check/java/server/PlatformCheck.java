@@ -122,6 +122,7 @@ final class PlatformCheck {
 	static void run ( StudioDirectory studios ) throws Exception {
 
 		parents(studios);
+		bookingsPermission(studios);
 		embeds(studios);
 		publicSite(studios.database() != null);
 		if ( studios.database() != null ) withDatabase(studios, studios.database());
@@ -176,6 +177,25 @@ final class PlatformCheck {
 		Matcher id = Pattern.compile("/students/STUDENT-0001/parents/(PARENT-\\d+)/remove").matcher(list.body());
 		check(id.find() && post("alpha", "/students/STUDENT-0001/parents/" + id.group(1) + "/remove", admin, "csrf=" + enc(token(list.body()))).status() == 302
 			   && get("alpha", "/parent/children/STUDENT-0001", right.cookie()).status() == 404, "once the studio removes a parent, the child's page is a 404 for them");
+
+	}
+
+	/** The web's Bookings pages need the Bookings permission, as on the desktop (not Schedules). */
+	private static void bookingsPermission ( StudioDirectory studios ) throws Exception {
+
+		studios.find("alpha").run(() -> {
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			for ( String[] r : new String[][]{ { "Bookings desk", "bookings", "bookingsdesk" }, { "Planner", "schedules", "planner" } } ) {
+				String role = roles.createRole(r[0]);
+				roles.editRole(role, r[0], Map.of(r[1].equals("bookings") ? PERM_BOOKINGS : PERM_SCHEDULES, true), false);
+				admins.update(admins.createAdmin(r[2], "pw-" + r[2]), role, true, "", "");
+			}
+			return null;
+		});
+		String desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie(), planner = signIn("alpha", "planner", "pw-planner").cookie();
+		check(get("alpha", "/bookings", desk).status() == 200 && get("alpha", "/bookings", planner).status() == 403,
+			   "the Bookings pages open with the Bookings permission and not with Schedules alone");
 
 	}
 
