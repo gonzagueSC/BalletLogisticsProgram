@@ -61,7 +61,11 @@ public record View( String title, String back, List<Block> blocks ) {
 
 	}
 
-	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline ) {
+	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar ) {
+
+		public Block ( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline ) {
+			this(heading, note, facts, actions, filters, table, inline, null);
+		}
 
 		public static Block facts ( String heading, List<Fact> facts, List<Action> actions ) { return new Block(heading, null, facts, actions, List.of(), null, null); }
 
@@ -73,6 +77,26 @@ public record View( String title, String back, List<Block> blocks ) {
 
 		public static Block form ( String heading, String note, Inline form ) { return new Block(heading, note, List.of(), List.of(), List.of(), null, form); }
 
+		/** A calendar, with optional filters above it (a GET form) and actions below. */
+		public static Block calendar ( List<Filter> filters, Calendar calendar, List<Action> actions ) { return new Block(null, null, List.of(), actions, filters, null, null, calendar); }
+
 	}
+
+	/**
+	 * A month, week or day calendar. Month: days holds whole weeks (7 per row), each Monday carrying its week's link.
+	 * Week: 7 days. Day: rooms are the columns of a time grid from firstHour to lastHour; its items carry their room and
+	 * minutes, and elsewhere lists what has no studio or no time. zoom moves between month, week and day.
+	 */
+	public record Calendar( String view, String title, Action previous, Action next, List<Action> zoom, List<Day> days, List<String> rooms, int firstHour, int lastHour,
+	                        List<Item> elsewhere, List<String> legend ) {
+
+		public int hours () { return lastHour - firstHour; }
+
+	}
+
+	public record Day( String label, String href, String weekLabel, String weekHref, boolean other, boolean today, List<Item> items ) { }
+
+	/** kind is a CSS-safe name (classes, one-off, rehearsals, bookings, performances, auditions); from/to are minutes after firstHour. */
+	public record Item( String time, String name, String kind, String detail, String note, boolean cancelled, String href, int room, int from, int to ) { }
 
 }

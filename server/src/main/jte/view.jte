@@ -14,6 +14,13 @@
             @if(!block.filters().isEmpty())
                 <form method="get" class="filters">
                     @for(var f : block.filters())
+                        @if("hidden".equals(f.type()))
+                            <input type="hidden" name="${f.name()}" value="${f.value()}">
+                        @elseif("checks".equals(f.type()))
+                            <fieldset class="checks"><legend>${f.label()}</legend>
+                                @for(var o : f.options())<label class="check"><input type="checkbox" name="${f.name()}" value="${o}" checked="${java.util.List.of(f.value().split("\n")).contains(o)}"> ${o}</label>@endfor
+                            </fieldset>
+                        @else
                         <label>${f.label()}
                             @if(f.options() == null)
                                 <input name="${f.name()}" value="${f.value()}">
@@ -23,6 +30,7 @@
                                 </select>
                             @endif
                         </label>
+                        @endif
                     @endfor
                     <button type="submit">Show</button>
                 </form>
@@ -52,6 +60,9 @@
                         </tbody>
                     </table></div>
                 @endif
+            @endif
+            @if(block.calendar() != null)
+                @template.calendar(cal = block.calendar())
             @endif
             @if(block.inline() != null)
                 <form method="post" action="${block.inline().action()}" class="filters" enctype="${block.inline().upload() ? "multipart/form-data" : null}">

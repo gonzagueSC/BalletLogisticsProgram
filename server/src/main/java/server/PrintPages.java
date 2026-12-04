@@ -10,6 +10,7 @@ import control.Session;
 import io.javalin.http.Context;
 
 import java.io.File;
+import java.util.Map;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,17 @@ final class PrintPages {
 		site.get("/print", PrintPages::list);
 		site.get("/print/{key}", ctx -> report(ctx, false));
 		site.get("/print/{key}/pdf", ctx -> report(ctx, true));
+		site.post("/print/{key}/save", ctx -> { // the choices on the page become the admin's open preset, as on the desktop
+			Report<?> report = ReportCatalog.REPORTS.get(ctx.pathParam("key"));
+			if ( report == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			if ( !Web.allowed(ctx, report.permission) ) return;
+			Map<String, String> chosen = chosen(ctx, report, Printing.settings(report.key).filters());
+			Printing.change(report.key, s -> s.with(s.columns(), chosen, s.sort(), s.descending(), s.group(), s.spanish()));
+			ctx.redirect(query(ctx, "/print/" + report.key));
+		});
 
 	}
 
@@ -49,13 +61,51 @@ final class PrintPages {
 
 	}
 
+	/** The report's choices as a form, filled in with these filters (the hidden "chosen" says the form was sent, so an unticked box means none). */
+	private static List<View.Filter> choices ( Report<?> report, Map<String, String> filters ) {
+
+		List<View.Filter> fields = new ArrayList<>(List.of(new View.Filter("chosen", "", "1", null, "hidden")));
+		for ( Report.Filter f : report.filters ) {
+			String value = filters.getOrDefault(f.key(), "");
+			switch ( f.kind() ) {
+				case MANY -> fields.add(new View.Filter(f.key(), f.english(), value, f.options().get(), "checks"));
+				case OPTION -> fields.add(new View.Filter(f.key(), f.english(), value.isEmpty() ? f.options().get().getFirst() : value, f.options().get()));
+				case ONE -> {
+					List<String> options = new ArrayList<>(List.of(""));
+					options.addAll(f.options().get());
+					fields.add(new View.Filter(f.key(), f.english(), value, options));
+				}
+				default -> fields.add(new View.Filter(f.key(), f.english(), value, null));
+			}
+		}
+		return fields;
+
+	}
+
+	/** The filters sent with the page's address, for the report's own choices only (everything else is ignored). */
+	private static Map<String, String> chosen ( Context ctx, Report<?> report, Map<String, String> saved ) {
+
+		Map<String, String> filters = new java.util.LinkedHashMap<>(saved);
+		for ( Report.Filter f : report.filters ) {
+			List<String> allowed = f.typed() ? null : f.options().get();
+			List<String> values = ctx.queryParams(f.key()).stream().map(String::strip).filter(v -> !v.isEmpty() && v.length() <= 100 && (allowed == null || allowed.contains(v))).toList();
+			if ( values.isEmpty() ) filters.remove(f.key());
+			else filters.put(f.key(), f.multiple() ? String.join("\n", values) : values.getFirst());
+		}
+		return filters;
+
+	}
+
+	/** path with this request's query string (the choices), so the PDF and saving use what's on the page. */
+	private static String query ( Context ctx, String path ) { return ctx.queryString() == null || ctx.queryString().isBlank() ? path : path + "?" + ctx.queryString(); }
+
 	private static void list ( Context ctx ) {
 
 		List<View.Row> rows = new ArrayList<>();
 		for ( Report<?> r : ReportCatalog.REPORTS.values() )
 			if ( Session.allows(r.permission) ) rows.add(new View.Row(List.of(View.Cell.link(r.english, "/print/" + r.key)), List.of()));
 		Web.render(ctx, new View("Print", "/").add(View.Block.table(null, new View.Table(List.of("Report"), rows, "Your role can't print any reports."), List.of())
-			   ).add(View.Block.note(null, "Columns, filters, sorting and style come from your report presets, the same ones the desktop app uses.", List.of())));
+			   ).add(View.Block.note(null, "Each report lets you choose what it includes before you print; \"Save as my preset\" keeps your choices. Columns, sorting and style come from your report presets, the same ones the desktop app uses.", List.of())));
 
 	}
 
@@ -68,14 +118,18 @@ final class PrintPages {
 			return;
 		}
 		if ( !Web.allowed(ctx, report.permission) ) return;
-		Report.Settings settings = Printing.settings(key);
+		Report.Settings saved = Printing.settings(key);
+		Report.Settings settings = ctx.queryParam("chosen") == null ? saved
+			   : saved.with(saved.columns(), chosen(ctx, report, saved.filters()), saved.sort(), saved.descending(), saved.group(), saved.spanish());
 		String title = report.title(settings.spanish()), subtitle = Printing.subtitle(report, settings);
 		if ( !pdf ) {
 			View view = new View(title, "/print");
+			if ( !report.filters.isEmpty() ) view.add(new View.Block("Choose what to print", null, List.of(), List.of(View.Action.post("Save as my preset", query(ctx, "/print/" + key + "/save"))),
+				   choices(report, settings.filters()), null, null));
 			if ( report.isDrawn() ) view.add(View.Block.note(subtitle, "This report is a drawing; download the PDF to see it.", List.of()));
 			else for ( Report.Part part : report.parts(settings) )
 				view.add(View.Block.table(part.section() == null ? subtitle : part.section().heading(), table(part.table(), "Nothing to show."), List.of()));
-			view.blocks().addFirst(View.Block.note(null, subtitle, List.of(View.Action.link("Download PDF", "/print/" + key + "/pdf"))));
+			view.blocks().addFirst(View.Block.note(null, subtitle, List.of(View.Action.link("Download PDF", query(ctx, "/print/" + key + "/pdf")))));
 			Web.render(ctx, view);
 			return;
 		}

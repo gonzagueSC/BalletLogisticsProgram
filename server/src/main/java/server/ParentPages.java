@@ -337,10 +337,7 @@ final class ParentPages {
 			   new View.Fact("Medical notes", StudentPages.blank(info[5]).isEmpty() ? "None noted" : StudentPages.blank(info[5]))),
 			   List.of(View.Action.link("Edit contact details", back(ctx) + "/contact"), View.Action.link("Edit medical notes", back(ctx) + "/medical"))));
 
-		List<View.Row> week = new ArrayList<>();
-		for ( Map<String, String> s : KioskApi.week(id) )
-			week.add(new View.Row(List.of(View.Cell.of(s.get("day")), View.Cell.of(s.get("time")), View.Cell.of(s.get("name") + (s.get("note").isEmpty() ? "" : " (" + s.get("note") + ")"))), List.of()));
-		view.add(View.Block.table("This week", new View.Table(List.of("Day", "Time", "Class"), week, "No more classes this week."), List.of()));
+		view.add(View.Block.calendar(List.of(), childCalendar(ctx, id, info[2]), List.of()));
 
 		InboxRegistry inbox = EntityMapper.get(InboxRegistry.class);
 		List<View.Row> messages = new ArrayList<>();
@@ -367,6 +364,31 @@ final class ParentPages {
 				view.add(View.Block.note("Medical documents", "Doctors' notes and restrictions for the studio, seen only by staff allowed to.", List.of(View.Action.link("Medical documents", back(ctx) + "/medical-documents"))));
 		}
 		Web.render(ctx, view);
+
+	}
+
+	/**
+	 * The child's calendar (month, week or day, from the address): the classes of their level, including one-offs, and
+	 * the rehearsals and performances of productions they're cast in. View only.
+	 * shortcut: shows every rehearsal of those productions, not only the ones for the child's roles.
+	 */
+	private static View.Calendar childCalendar ( Context ctx, String student, String level ) {
+
+		Map<String, String> f = ScheduleCalendar.choices(ctx);
+		for ( String key : List.of("room", "level", "teacher", "show") ) f.remove(key); // a parent sees their child's schedule only
+		java.util.Set<String> cast = new java.util.HashSet<>();
+		var productions = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class);
+		for ( String production : productions.getAllProductions() )
+			productions.read(production, p -> {
+				for ( String role : p.getAllRoles() ) if ( List.of(p.getStudentsByRole(role)).contains(student) ) cast.add(production);
+				return null;
+			}, null);
+		List<Reports.PdfSchedule.Slot> mine = Reports.PdfSchedule.slots(f).stream().filter(s -> switch ( s.kind() ) {
+			case Reports.PdfSchedule.CLASSES, Reports.PdfSchedule.ONE_OFF -> s.levels().contains(level);
+			case Reports.PdfSchedule.REHEARSALS, Reports.PdfSchedule.PERFORMANCES -> cast.contains(s.ref());
+			default -> false;
+		}).toList();
+		return ScheduleCalendar.build(back(ctx), f, mine, s -> null);
 
 	}
 

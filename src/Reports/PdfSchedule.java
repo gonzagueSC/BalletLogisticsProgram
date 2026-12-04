@@ -35,25 +35,39 @@ import static Core.Utilities.DataConstants.*;
 
 /**
  * The printed schedule: everything held in a week (a column per day), a month (the weeks stacked) or a day (a
- * column per studio, hours running down, each class a block as tall as it is long). Classes, rehearsals and approved
- * studio bookings each get their own color, explained at the bottom of the page.
+ * column per studio, hours running down, each class a block as tall as it is long). Classes, one-off classes,
+ * rehearsals, approved studio bookings, performances and auditions each get their own color, explained at the bottom
+ * of the page. The web's calendars read the same slots. Auditions have no time (all day) and performances no end time.
  */
 public final class PdfSchedule {
 
 	private PdfSchedule () { }
 
 	public static final String WEEK = "Week", MONTH = "Month", DAY = "Day";
-	public static final String CLASSES = "Classes", REHEARSALS = "Rehearsals", BOOKINGS = "Studio bookings";
-	public static final String[] KINDS = { CLASSES, REHEARSALS, BOOKINGS };
+	public static final String CLASSES = "Classes", ONE_OFF = "One-off classes", REHEARSALS = "Rehearsals", BOOKINGS = "Studio bookings",
+		   PERFORMANCES = "Performances", AUDITIONS = "Auditions";
+	public static final String[] KINDS = { CLASSES, ONE_OFF, REHEARSALS, BOOKINGS, PERFORMANCES, AUDITIONS };
+	private static final String[] KINDS_ES = { "Clases", "Clases únicas", "Ensayos", "Reservas de estudio", "Funciones", "Audiciones" };
 
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MM/dd/yyyy"), SHORT = DateTimeFormatter.ofPattern("MM/dd");
 	private static final Color INK = new Color(0x1F, 0x22, 0x30), SOFT = new Color(0x6B, 0x70, 0x80), RULE = new Color(0xDD, 0xDF, 0xE4),
-		   AMBER = new Color(0xB7, 0x79, 0x1F), SLATE = new Color(0x6B, 0x70, 0x80), RED = new Color(0xB4, 0x23, 0x18);
+		   AMBER = new Color(0xB7, 0x79, 0x1F), SLATE = new Color(0x6B, 0x70, 0x80), RED = new Color(0xB4, 0x23, 0x18), TEAL = new Color(0x1F, 0x7A, 0x70),
+		   PLUM = new Color(0x7A, 0x2E, 0x6B), GREEN = new Color(0x3B, 0x7A, 0x2E);
 
-	/** One thing on the schedule; kind is CLASSES, REHEARSALS or BOOKINGS; note marks a one-time change ("sub: John Doe", "Cancelled"). */
-	public record Slot( LocalDate date, LocalTime start, LocalTime end, String name, String kind, String studio, String teacher, List<String> levels, String note ) {
+	/**
+	 * One thing on the schedule; kind is one of KINDS; note marks a one-time change ("sub: John Doe", "Cancelled");
+	 * start is null all day (auditions), end null when it isn't known (performances); ref names what it belongs to (the
+	 * class or production name, the booking or audition ID) so a calendar can open it.
+	 */
+	public record Slot( LocalDate date, LocalTime start, LocalTime end, String name, String kind, String studio, String teacher, List<String> levels, String note,
+	                    String ref ) {
 
-		boolean cancelled () { return CANCELLED.equals(note); }
+		public boolean cancelled () { return CANCELLED.equals(note); }
+
+		public boolean allDay () { return start == null; }
+
+		/** Where a block ends when drawn: its end, or an hour after it starts when the end isn't known. */
+		public LocalTime drawnEnd () { return end != null && end.isAfter(start) ? end : start.plusMinutes(60); }
 
 	}
 
@@ -65,12 +79,24 @@ public final class PdfSchedule {
 	public static List<Slot> slots ( Map<String, String> f ) {
 
 		LocalDate[] dates = dates(f);
+		List<Slot> shows = productionSlots(); // each production read once, not once per day
 		List<Slot> all = new ArrayList<>();
-		for ( LocalDate d = dates[0]; !d.isAfter(dates[1]); d = d.plusDays(1) ) all.addAll(on(d));
+		for ( LocalDate d = dates[0]; !d.isAfter(dates[1]); d = d.plusDays(1) ) {
+			LocalDate day = d;
+			all.addAll(on(d));
+			shows.stream().filter(s -> s.date().equals(day)).forEach(all::add);
+		}
 		return all.stream()
-			   .filter(s -> Report.allows(f, "room", s.studio()) && Report.allows(f, "teacher", s.teacher()) && Report.allows(f, "show", s.kind()))
+			   .filter(s -> Report.allows(f, "room", s.studio()) && Report.allows(f, "teacher", s.teacher()) && shows(f, s.kind()))
 			   .filter(s -> Report.picked(f, "level").isEmpty() || s.levels().stream().anyMatch(l -> Report.allows(f, "level", l)))
-			   .sorted(Comparator.comparing(Slot::date).thenComparing(Slot::start)).toList();
+			   .sorted(Comparator.comparing(Slot::date).thenComparing(Slot::start, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
+
+	}
+
+	/** Picking Classes includes one-off classes too (as before they had a kind of their own), so saved presets read the same. */
+	private static boolean shows ( Map<String, String> f, String kind ) {
+
+		return Report.allows(f, "show", kind) || ONE_OFF.equals(kind) && !Report.picked(f, "show").isEmpty() && Report.allows(f, "show", CLASSES);
 
 	}
 
@@ -81,15 +107,14 @@ public final class PdfSchedule {
 			SchedulesRegistry classes = EntityMapper.get(SchedulesRegistry.class);
 			for ( Map<Core.Utilities.EntityField, String> c : classes.getClassesOn(date) ) slots.add(classSlot(date, c, blank(c.get(CHANGE_NOTE))));
 			for ( Map<Core.Utilities.EntityField, String> c : classes.getCancelledOn(date) ) slots.add(classSlot(date, c, CANCELLED));
-			for ( String line : EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(date.toString()) ) {
-				String[] r = line.split(", "); // name, date, start, end, studio, teacher, roles
-				slots.add(new Slot(date, Chronos.getStandardizedTime(r[2]), Chronos.getStandardizedTime(r[3]), r[0], REHEARSALS, blank(r[4]), r.length > 5 ? blank(r[5]) : "", List.of(), ""));
-			}
 			BookingsRegistry bookings = EntityMapper.get(BookingsRegistry.class);
 			for ( String id : bookings.withStatus(APPROVED) )
 				if ( bookings.date(id).equals(date) )
 					slots.add(new Slot(date, bookings.start(id), bookings.end(id), EntityMapper.get(StudentsRegistryEntity.class).getDisplay(bookings.getFieldValue(id, STUDENT)),
-						   BOOKINGS, blank(bookings.getFieldValue(id, LOCATION)), "", List.of(), ""));
+						   BOOKINGS, blank(bookings.getFieldValue(id, LOCATION)), "", List.of(), "", id));
+			Entities.TopLevelEntities.AuditionsRegistry auditions = EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class);
+			for ( String id : auditions.getOrderedIDs() )
+				if ( auditions.date(id).equals(date) ) slots.add(new Slot(date, null, null, auditions.name(id), AUDITIONS, "", "", List.of(), "", id));
 		} catch ( Exception e ) {
 			AppError.log(e); // a day that can't be read prints empty rather than stopping the schedule
 		}
@@ -97,11 +122,35 @@ public final class PdfSchedule {
 
 	}
 
+	/** Every production's rehearsals and performances, past ones too (so earlier months show them). */
+	private static List<Slot> productionSlots () {
+
+		List<Slot> slots = new ArrayList<>();
+		ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
+		for ( String production : productions.getAllProductions() )
+			productions.read(production, p -> {
+				for ( String line : p.getRehearsalLines() ) {
+					String[] r = line.split(", "); // name, date, start, end, studio, teacher, roles
+					slots.add(new Slot(LocalDate.parse(r[1]), Chronos.getStandardizedTime(r[2]), Chronos.getStandardizedTime(r[3]), r[0], REHEARSALS, blank(r[4]),
+						   r.length > 5 ? blank(r[5]) : "", List.of(), "", production));
+				}
+				for ( Map<String, String> show : p.getPerformancesRegistry().getDataMap().values() ) {
+					String day = show.get(Core.Utilities.DataConstants.DATE.getName());
+					if ( day != null ) slots.add(new Slot(LocalDate.parse(day), Chronos.getStandardizedTimeOrNull(show.get(START_TIME.getName())), null,
+						   production + ": " + show.get(Core.Databases.ListRegistry.ENTRY_NAME.getName()), PERFORMANCES, "", "", List.of(), "", production));
+				}
+				return null;
+			}, null);
+		return slots;
+
+	}
+
 	private static Slot classSlot ( LocalDate date, Map<Core.Utilities.EntityField, String> c, String note ) throws Core.Utilities.AppWarning {
 
 		String levels = c.get(LEVEL) == null ? "" : c.get(LEVEL);
-		return new Slot(date, Chronos.getStandardizedTime(c.get(START_TIME)), Chronos.getStandardizedTime(c.get(END_TIME)), c.get(NAME), CLASSES,
-			   blank(c.get(LOCATION)), blank(c.get(TEACHER)), Arrays.stream(levels.split("\\|")).filter(l -> !l.isBlank()).toList(), note);
+		boolean once = "one-off".equals(note);
+		return new Slot(date, Chronos.getStandardizedTime(c.get(START_TIME)), Chronos.getStandardizedTime(c.get(END_TIME)), c.get(NAME), once ? ONE_OFF : CLASSES,
+			   blank(c.get(LOCATION)), blank(c.get(TEACHER)), Arrays.stream(levels.split("\\|")).filter(l -> !l.isBlank()).toList(), once ? "" : note, c.get(NAME));
 
 	}
 
@@ -208,7 +257,7 @@ public final class PdfSchedule {
 				Paragraph line = new Paragraph();
 				line.setLeading(8.5f);
 				line.add(new Chunk("• ", canvas.font(canvas.bold, 9, color(canvas, s))));
-				line.add(new Chunk(shortTime(s.start()) + " ", canvas.font(canvas.bold, 6.5f, INK)));
+				line.add(new Chunk(shortTime(s.start(), canvas.spanish) + " ", canvas.font(canvas.bold, 6.5f, INK)));
 				line.add(new Chunk(s.name(), canvas.font(canvas.face, 6.5f, s.cancelled() ? SOFT : INK)));
 				if ( !s.note().isBlank() ) line.add(new Chunk(" (" + note(s, canvas.spanish) + ")", canvas.font(canvas.italic, 6.5f, SOFT)));
 				cell.addElement(line);
@@ -224,7 +273,18 @@ public final class PdfSchedule {
 	/** A column per studio and the hours down the side; each slot is a block from its start to its end. */
 	private static void day ( PdfReport.Canvas canvas, List<Slot> slots, Map<String, String> f ) throws DocumentException {
 
-		List<String> rooms = new ArrayList<>(Report.picked(f, "room").isEmpty() ? EntityMapper.get(StudiosRegistry.class).getAllStudioNames() : Report.picked(f, "room"));
+		List<Slot> elsewhere = slots.stream().filter(s -> s.allDay() || s.studio().isBlank()).toList(); // auditions, performances: not in a studio's column
+		slots = slots.stream().filter(s -> !elsewhere.contains(s)).toList();
+		if ( !elsewhere.isEmpty() ) {
+			Paragraph also = new Paragraph();
+			for ( Slot s : elsewhere ) {
+				also.add(new Chunk("• ", canvas.font(canvas.bold, 10, color(canvas, s))));
+				also.add(new Chunk((s.allDay() ? (canvas.spanish ? "Todo el día" : "All day") : span(s)) + "  ", canvas.font(canvas.bold, 9, INK)));
+				also.add(new Chunk(s.name() + "    ", canvas.font(canvas.face, 9, INK)));
+			}
+			canvas.document().add(also);
+		}
+		List<String> rooms = new ArrayList<>((Report.picked(f, "room").isEmpty() ? EntityMapper.get(StudiosRegistry.class).getAllStudioNames() : Report.picked(f, "room")).stream().distinct().toList()); // two studios with one name share a column
 		for ( Slot s : slots ) if ( !rooms.contains(s.studio()) ) rooms.add(s.studio()); // something booked in a studio since removed
 		if ( rooms.isEmpty() ) {
 			canvas.document().add(new Paragraph(canvas.spanish ? "No hay estudios todavía." : "No studios yet.", canvas.font(canvas.italic, 10, SOFT)));
@@ -232,7 +292,7 @@ public final class PdfSchedule {
 		}
 
 		int firstHour = slots.stream().mapToInt(s -> s.start().getHour()).min().orElse(15);
-		int lastHour = slots.stream().mapToInt(s -> s.end().getHour() + (s.end().getMinute() > 0 ? 1 : 0)).max().orElse(21);
+		int lastHour = slots.stream().mapToInt(s -> s.drawnEnd().getHour() + (s.drawnEnd().getMinute() > 0 ? 1 : 0)).max().orElse(21);
 		if ( lastHour - firstHour < 4 ) lastHour = Math.min(24, firstHour + 4);
 
 		PdfContentByte cb = canvas.content();
@@ -257,7 +317,7 @@ public final class PdfSchedule {
 		for ( Slot s : slots ) {
 			if ( s.cancelled() ) continue; // its replacement may be in that very spot
 			float x = left + axis + column * rooms.indexOf(s.studio()) + 2, width = column - 4;
-			float y1 = gridTop - minutes(s.start(), firstHour) / 60f * hour, y2 = gridTop - minutes(s.end(), firstHour) / 60f * hour;
+			float y1 = gridTop - minutes(s.start(), firstHour) / 60f * hour, y2 = gridTop - minutes(s.drawnEnd(), firstHour) / 60f * hour;
 			Color color = color(canvas, s);
 			cb.setColorFill(PdfReport.blend(color, Color.WHITE, 0.86));
 			cb.rectangle(x, y2 + 1, width, y1 - y2 - 2);
@@ -349,7 +409,7 @@ public final class PdfSchedule {
 
 		PdfContentByte cb = canvas.content();
 		float x = canvas.document().left() + indent, y = canvas.document().bottom() + 4;
-		String[] spanish = { "Clases", "Ensayos", "Reservas de estudio" };
+		String[] spanish = KINDS_ES;
 		for ( int i = 0; i < KINDS.length; i++ ) {
 			String kind = KINDS[i];
 			if ( slots.stream().noneMatch(s -> s.kind().equals(kind)) ) continue;
@@ -370,6 +430,9 @@ public final class PdfSchedule {
 		return switch ( kind ) {
 			case REHEARSALS -> AMBER;
 			case BOOKINGS -> SLATE;
+			case ONE_OFF -> TEAL;
+			case PERFORMANCES -> PLUM;
+			case AUDITIONS -> GREEN;
 			default -> canvas.accent();
 		};
 
@@ -399,12 +462,34 @@ public final class PdfSchedule {
 
 	}
 
-	private static String span ( Slot s ) { return s.start().format(SchedulesRegistry.DISPLAY_TIME) + " – " + s.end().format(SchedulesRegistry.DISPLAY_TIME); }
+	/** "5:00 PM – 6:30 PM", "7:00 PM" (no end known) or "All day". */
+	public static String span ( Slot s ) {
 
-	/** "5:00p" and "9:30a", short enough for a month cell. */
-	private static String shortTime ( LocalTime time ) {
+		if ( s.allDay() ) return "All day";
+		return s.start().format(SchedulesRegistry.DISPLAY_TIME) + (s.end() == null ? "" : " – " + s.end().format(SchedulesRegistry.DISPLAY_TIME));
 
+	}
+
+	/** "5:00p" and "9:30a", short enough for a month cell; blank all day. */
+	public static String shortTime ( LocalTime time, boolean es ) {
+
+		if ( time == null ) return es ? "Todo el día" : "All day";
 		return (time.getHour() % 12 == 0 ? 12 : time.getHour() % 12) + ":" + String.format("%02d", time.getMinute()) + (time.getHour() < 12 ? "a" : "p");
+
+	}
+
+	/** The kind's color for the web's calendars, as #rrggbb (classes use the studio's report color). */
+	public static String webColor ( String kind ) {
+
+		Color c = switch ( kind ) {
+			case REHEARSALS -> AMBER;
+			case BOOKINGS -> SLATE;
+			case ONE_OFF -> TEAL;
+			case PERFORMANCES -> PLUM;
+			case AUDITIONS -> GREEN;
+			default -> null;
+		};
+		return c == null ? null : String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
 
 	}
 

@@ -48,7 +48,10 @@ final class SchedulePages {
 		}, ctx -> "/schedules", ctx -> "/schedules");
 		site.form("/schedules/classes/{id}/change", PERM_SCHEDULES, ctx -> {
 			String id = schoolClass(ctx);
-			return id == null ? null : changeDay(classes().getMapForID(id).get(NAME));
+			if ( id == null ) return null;
+			FormDialogs.Spec spec = changeDay(classes().getMapForID(id).get(NAME));
+			String date = ctx.queryParam("date"); // opened from a day on the calendar
+			return date != null && date.matches("\\d{2}/\\d{2}/\\d{4}") ? spec.value("Date", date) : spec;
 		}, ctx -> "/schedules", ctx -> "/schedules");
 		site.form("/schedules/one-off", PERM_SCHEDULES, ctx -> oneOff(), ctx -> "/schedules", ctx -> "/schedules");
 		site.form("/schedules/new-rehearsal", PERM_SCHEDULES, ctx -> newRehearsal(), ctx -> "/schedules", ctx -> "/schedules");
@@ -101,15 +104,7 @@ final class SchedulePages {
 		view.add(View.Block.table("Classes", new View.Table(List.of("Class", "Days", "Time", "Studio", "Teacher", "Levels"), classRows, "No classes yet."),
 			   edit ? List.of(View.Action.link("Add a class", "/schedules/new-class"), View.Action.link("Add a one-off class", "/schedules/one-off")) : List.of()));
 
-		LocalDate date = StudentPages.date(ctx.queryParam("week"), LocalDate.now()), monday = date.minusDays(date.getDayOfWeek().getValue() - 1);
-		List<View.Row> week = new ArrayList<>();
-		for ( PdfSchedule.Slot s : PdfSchedule.slots(Map.of("date", monday.format(StudentPages.DAY), "view", PdfSchedule.WEEK)) )
-			week.add(new View.Row(List.of(View.Cell.of(s.date().getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH) + " " + s.date().format(java.time.format.DateTimeFormatter.ofPattern("MM/dd"))),
-				   View.Cell.of(StudentPages.time(s.start()) + " – " + StudentPages.time(s.end())), View.Cell.of(s.name()), View.Cell.of(s.kind()),
-				   View.Cell.of(s.studio()), View.Cell.of(s.teacher()), new View.Cell(s.note(), null, "Cancelled".equals(s.note()))), List.of()));
-		view.add(View.Block.table("Week of " + monday.format(StudentPages.DAY), new View.Table(List.of("Day", "Time", "What", "Kind", "Studio", "Teacher", "Change"), week, "Nothing scheduled this week."),
-			   List.of(View.Action.link("← Previous week", "/schedules?week=" + monday.minusWeeks(1).format(StudentPages.DAY)),
-				   View.Action.link("Next week →", "/schedules?week=" + monday.plusWeeks(1).format(StudentPages.DAY)))));
+		view.blocks().addFirst(calendar(ctx)); // the calendar first, the lists to change things below
 
 		List<View.Row> changeRows = new ArrayList<>();
 		for ( String id : changes().upcoming() )
@@ -125,6 +120,43 @@ final class SchedulePages {
 		view.add(View.Block.table("Upcoming rehearsals", new View.Table(List.of("Production", "Rehearsal", "Date", "Time", "Studio", "Teacher"), rehearsals, "No rehearsals coming."),
 			   edit ? List.of(View.Action.link("Add a rehearsal", "/schedules/new-rehearsal")) : List.of()));
 		Web.render(ctx, view);
+
+	}
+
+	/** The calendar block: filters, the month/week/day calendar, and printing the same view. */
+	private static View.Block calendar ( Context ctx ) {
+
+		Map<String, String> f = ScheduleCalendar.choices(ctx);
+		if ( ctx.queryParam("week") != null && ctx.queryParam("date") == null ) f.put("date", StudentPages.date(ctx.queryParam("week"), LocalDate.now()).format(StudentPages.DAY)); // older links
+		List<String> rooms = new ArrayList<>(List.of("")), levels = new ArrayList<>(List.of("")), staff = new ArrayList<>(List.of(""));
+		rooms.addAll(EntityMapper.get(StudiosRegistry.class).getAllStudioNames());
+		levels.addAll(EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class).getAllLevelNames());
+		staff.addAll(EntityMapper.get(TeachersRegistry.class).getAllTeacherNames());
+		List<View.Filter> filters = List.of(new View.Filter("view", "View", f.get("view"), List.of(PdfSchedule.MONTH, PdfSchedule.WEEK, PdfSchedule.DAY)),
+			   new View.Filter("date", "Date", f.get("date"), null), new View.Filter("room", "Studio", f.getOrDefault("room", ""), rooms),
+			   new View.Filter("level", "Level", f.getOrDefault("level", ""), levels), new View.Filter("teacher", "Teacher", f.getOrDefault("teacher", ""), staff),
+			   new View.Filter("show", "Show", f.getOrDefault("show", String.join("\n", PdfSchedule.KINDS)), List.of(PdfSchedule.KINDS), "checks"));
+		View.Calendar calendar = ScheduleCalendar.build("/schedules", f, PdfSchedule.slots(f), SchedulePages::opens);
+		return View.Block.calendar(filters, calendar, Session.allows(PERM_SCHEDULES)
+			   ? List.of(View.Action.link("Print this view", ScheduleCalendar.link("/print/schedule", f, "chosen", "1"))) : List.of());
+
+	}
+
+	/** What clicking a calendar item opens, when this admin may change it there; null: details only. */
+	private static String opens ( PdfSchedule.Slot s ) {
+
+		String day = s.date().format(StudentPages.DAY);
+		return switch ( s.kind() ) {
+			case PdfSchedule.CLASSES -> {
+				if ( !Session.allows(PERM_SCHEDULES) ) yield null;
+				String id = classes().getActiveClassIDs().stream().filter(c -> s.ref().equals(classes().getMapForID(c).get(NAME))).findFirst().orElse(null);
+				yield id == null ? null : "/schedules/classes/" + id + "/change?date=" + java.net.URLEncoder.encode(day, java.nio.charset.StandardCharsets.UTF_8);
+			}
+			case PdfSchedule.REHEARSALS, PdfSchedule.PERFORMANCES -> Session.allows(PERM_PRODUCTIONS) ? "/productions/" + java.net.URLEncoder.encode(s.ref(), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20") : null;
+			case PdfSchedule.BOOKINGS -> Session.allows(PERM_BOOKINGS) ? "/bookings" : null;
+			case PdfSchedule.AUDITIONS -> Session.allows(PERM_AUDITIONS) ? "/auditions/" + s.ref() : null;
+			default -> null; // a one-off class is removed from the list of one-day changes below
+		};
 
 	}
 

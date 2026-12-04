@@ -85,3 +85,44 @@ fieldset.field label.check { display: block; }
 body.embed { background: var(--paper); }
 body.embed main { padding: .5rem; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Schedule calendars (month, week, day): each kind's color matches the printed schedule; classes use the studio's color. */
+.k-classes { --k: var(--accent); } .k-one-off { --k: #1F7A70; } .k-rehearsals { --k: #B7791F; } .k-bookings { --k: #6B7080; }
+.k-performances { --k: #7A2E6B; } .k-auditions { --k: #3B7A2E; }
+.cal-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .75rem; }
+.cal-head h2 { margin: 0; flex: 1 1 auto; text-align: center; }
+.cal-zoom { display: flex; gap: .25rem; flex-basis: 100%; justify-content: center; }
+.cal-zoom a { padding: .2rem .7rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--ink); }
+.cal-zoom a.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cal table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.cal th, .cal td { border: 1px solid var(--line); vertical-align: top; padding: .3rem; }
+.cal th a { color: var(--ink); }
+.cal td.today, .cal th.today { background: var(--wash); }
+.cal-month td { height: 6.5rem; }
+.cal-month td.other { opacity: .45; }
+.cal-date { display: flex; justify-content: space-between; gap: .25rem; font-size: .8rem; }
+.cal-num { font-weight: 700; margin-left: auto; }
+.cal-week { color: var(--soft); }
+.cal-items { list-style: none; margin: .2rem 0 0; padding: 0; font-size: .78rem; }
+.cal-items li { border-left: 3px solid var(--k); padding-left: .3rem; margin: .15rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-card { border-left: 4px solid var(--k); background: color-mix(in srgb, var(--k) 10%, var(--paper)); padding: .3rem .4rem; margin-bottom: .35rem; border-radius: 3px; font-size: .82rem; }
+.cal-time { color: var(--soft); font-weight: 600; }
+.cal-name { font-weight: 700; color: var(--ink); display: block; }
+.cal-detail, .cal-note { color: var(--soft); font-size: .76rem; }
+.cancelled .cal-name, .cal-items li.cancelled, .cal-elsewhere li.cancelled { text-decoration: line-through; color: var(--soft); }
+.cal-elsewhere { list-style: none; padding: 0; }
+.cal-elsewhere li { border-left: 4px solid var(--k); padding-left: .5rem; margin: .25rem 0; }
+.cal-daywrap { overflow-x: auto; }
+.cal-day { max-width: 100%; height: auto; font-family: inherit; }
+.cal-day .cal-rule { stroke: var(--line); stroke-width: 1; }
+.cal-day .cal-room { font-weight: 700; font-size: 13px; fill: var(--ink); }
+.cal-day .cal-hour { font-size: 11px; fill: var(--soft); }
+.cal-day .cal-block { fill: color-mix(in srgb, var(--k) 14%, var(--paper)); }
+.cal-day .cal-edge { fill: var(--k); }
+.cal-day .cal-bname { font-size: 12px; font-weight: 700; fill: var(--ink); }
+.cal-day .cal-btime { font-size: 11px; fill: var(--soft); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: .75rem; font-size: .8rem; color: var(--soft); }
+.cal-legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .3rem; background: var(--k); vertical-align: -1px; }
+fieldset.checks { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
+fieldset.checks legend { float: left; margin-right: .5rem; }
+@media print { header.top, .filters, .cal-zoom, .cal-head .button, .sitefoot, .actions { display: none; } }

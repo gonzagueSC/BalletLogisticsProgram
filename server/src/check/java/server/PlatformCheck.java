@@ -122,6 +122,7 @@ final class PlatformCheck {
 	static void run ( StudioDirectory studios ) throws Exception {
 
 		parents(studios);
+		calendars(studios);
 		bookingsPermission(studios);
 		embeds(studios);
 		publicSite(studios.database() != null);
@@ -135,8 +136,11 @@ final class PlatformCheck {
 		String admin = signIn("alpha", "director", "pw").cookie();
 		String parent = invite("alpha", admin, "STUDENT-0001", "Pat@Example.com", "Pat Lopez", "a-long-password");
 		check(parent != null && get("alpha", "/parent", parent).body().contains("Ana Lopez"), "an invited parent signs up from the link and sees their child");
-		check(get("alpha", "/parent/children/STUDENT-0001", parent).status() == 200 && get("alpha", "/parent/children/STUDENT-0001", parent).body().contains("This week"),
+		check(get("alpha", "/parent/children/STUDENT-0001", parent).status() == 200 && get("alpha", "/parent/children/STUDENT-0001", parent).body().contains("class=\"cal-week\""),
 			   "a parent sees their child's week, messages and tuition");
+		Reply parentMonth = get("alpha", "/parent/children/STUDENT-0001?view=Month&date=11/30/2026", parent);
+		check(parentMonth.body().contains("class=\"cal-month\"") && !parentMonth.body().contains("/schedules/classes/") && !parentMonth.body().contains("/print/"),
+			   "a parent's calendar switches to a month, and opens nothing of the studio's");
 		check(get("alpha", "/parent/children/STUDENT-0002", parent).status() == 404 && get("alpha", "/parent/children/STUDENT-0002/medical", parent).status() == 404
 			   && get("alpha", "/parent/children/NOPE", parent).status() == 404, "a parent gets a 404 for any other student");
 		check(get("alpha", "/", parent).status() == 302 && get("alpha", "/students/STUDENT-0002", parent).status() == 302 && get("alpha", "/settings", parent).status() == 302,
@@ -177,6 +181,51 @@ final class PlatformCheck {
 		Matcher id = Pattern.compile("/students/STUDENT-0001/parents/(PARENT-\\d+)/remove").matcher(list.body());
 		check(id.find() && post("alpha", "/students/STUDENT-0001/parents/" + id.group(1) + "/remove", admin, "csrf=" + enc(token(list.body()))).status() == 302
 			   && get("alpha", "/parent/children/STUDENT-0001", right.cookie()).status() == 404, "once the studio removes a parent, the child's page is a 404 for them");
+
+	}
+
+	/** The schedule calendars: month, week and day, moving in and out, filtered, opening what can be changed; and printing the same choices. */
+	private static void calendars ( StudioDirectory studios ) throws Exception {
+
+		String director = signIn("alpha", "director", "pw").cookie(), teacher = signIn("alpha", "teacher", "pw5").cookie();
+		Reply week = get("alpha", "/schedules?date=11/30/2026", director);
+		check(week.status() == 200 && week.body().contains("class=\"cal-week\"") && calendar(week).contains("Ballet 1") && calendar(week).contains("Act 1 Party Scene")
+			   && week.body().contains("/change?date=11%2F30%2F2026"), "Schedules opens on a week calendar; a class opens its one-day change for that date");
+		Reply month = get("alpha", "/schedules?view=Month&date=11/30/2026", director);
+		check(month.body().contains("class=\"cal-month\"") && month.body().contains("view=Week&amp;date=11%2F30%2F2026") && month.body().contains("view=Day&amp;date=11%2F30%2F2026"),
+			   "the month links each week to its week view and each day to its day view");
+		Reply day = get("alpha", "/schedules?view=Day&date=11/30/2026", director);
+		check(day.body().contains("<svg class=\"cal-day\"") && calendar(day).contains("Ballet 1") && day.body().contains("view=Week&amp;date=11%2F30%2F2026")
+			   && day.body().contains("view=Month&amp;date=11%2F30%2F2026"), "the day view draws each studio's hours, and links back out to its week and month");
+		check(!calendar(get("alpha", "/schedules?date=11/30/2026&show=Rehearsals", director)).contains("Ballet 1"), "the calendar shows only the kinds ticked");
+		String[] audition = studios.find("alpha").run(() -> {
+			var a = EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class);
+			String id = a.newestFirst().getFirst();
+			return new String[]{ a.name(id), a.date(id).format(java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy")) };
+		});
+		check(calendar(get("alpha", "/schedules?view=Month&date=" + audition[1], director)).contains("k-auditions"), "auditions show on the calendar on their day");
+		Reply theirs = get("alpha", "/schedules?date=11/30/2026", teacher);
+		check(theirs.status() == 200 && calendar(theirs).contains("Ballet 1") && !calendar(theirs).contains("/schedules/classes/"), "staff who can't change schedules see the calendar without links to change it");
+		check(week.body().contains("/print/schedule?view=Week&amp;date=11%2F30%2F2026") && week.body().contains("chosen=1"), "Print this view carries the same choices to the print page");
+
+		String choice = "/print/schedule?chosen=1&view=Month&date=11%2F30%2F2026&show=Rehearsals";
+		Reply print = get("alpha", choice, director);
+		Reply pdf = get("alpha", choice.replace("/print/schedule?", "/print/schedule/pdf?"), director);
+		check(print.status() == 200 && print.body().contains("Choose what to print") && print.body().contains("value=\"Rehearsals\" checked") && print.body().contains("/print/schedule/pdf?chosen=1")
+			   && pdf.status() == 200 && pdf.body().startsWith("%PDF"), "the print page lets you choose the view, date, studio, level, teacher and kinds, and the PDF follows");
+		post("alpha", choice.replace("/print/schedule?", "/print/schedule/save?"), director, "csrf=" + enc(token(print.body())));
+		Reply saved = get("alpha", "/print/schedule", director);
+		check(saved.body().contains("value=\"Rehearsals\" checked") && !saved.body().contains("value=\"Classes\" checked"), "Save as my preset keeps those choices for next time");
+		post("alpha", "/print/schedule/save?chosen=1", director, "csrf=" + enc(token(print.body()))); // back to everything, for the checks after this
+
+	}
+
+	/** The calendar part of a Schedules page (before its lists). */
+	private static String calendar ( Reply page ) {
+
+		String body = page.body();
+		int from = body.indexOf("class=\"cal\""), to = body.indexOf("<h2>Classes</h2>");
+		return from < 0 ? "" : body.substring(from, to > from ? to : body.length());
 
 	}
 

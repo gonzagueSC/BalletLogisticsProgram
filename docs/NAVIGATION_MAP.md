@@ -322,7 +322,27 @@ Fields: Student (dropdown "Name · ID"); Family name.
 
 ## 5. Schedules — `/schedules`
 Title: Schedules. Any signed-in admin can view. Back → `/`.
-Four blocks: Classes, Week of <Monday>, Upcoming one-day changes, Upcoming rehearsals.
+Blocks: the calendar (first), Classes, Upcoming one-day changes, Upcoming rehearsals.
+
+### The calendar (top of `/schedules`)
+Filters (Show button reloads): View (Month / Week / Day), Date, Studio, Level, Teacher, Show (tick any of Classes, One-off
+classes, Rehearsals, Studio bookings, Performances, Auditions). Every link below keeps the filters.
+
+| Label | Goes to | Kind | Shown when |
+|---|---|---|---|
+| ← previous / next → (month, week or day) | the same view, one step back/forward | link | always |
+| Month · Week · Day · Today | the same date in that view / today | link | always |
+| Week of MM/dd (left of each month row) | that week's view | link | Month view |
+| Day number (month) · day heading (week) | that day's view | link | Month, Week |
+| A class | `/schedules/classes/{id}/change?date=…` (date filled in) | link | Schedules & Studios |
+| A rehearsal or performance | `/productions/{name}` | link | Productions & Costumes |
+| A studio booking | `/bookings` | link | Bookings |
+| An audition | `/auditions/{id}` | link | Auditions & Company |
+| A one-off class | (details only; remove it under Upcoming one-day changes) | — | — |
+| Print this view | `/print/schedule?…&chosen=1` with the same choices | link | Schedules & Studios |
+
+Day view: a column per studio, hours down the side; auditions (all day) and anything without a studio are listed above
+the grid; cancelled classes are listed, struck through.
 
 | Block | Label | Goes to | Kind | Shown when |
 |---|---|---|---|---|
@@ -331,8 +351,6 @@ Four blocks: Classes, Week of <Monday>, Upcoming one-day changes, Upcoming rehea
 | Classes (row) | End | POST `/schedules/classes/{id}/end` | asks to confirm: "End <class> from today? Past attendance is kept." | Schedules & Studios |
 | Classes | Add a class | `/schedules/new-class` | link | Schedules & Studios |
 | Classes | Add a one-off class | `/schedules/one-off` | link | Schedules & Studios |
-| Week | ← Previous week | `/schedules?week=<date>` | link | always |
-| Week | Next week → | `/schedules?week=<date>` | link | always |
 | One-day changes (row) | Remove | POST `/schedules/changes/{id}/remove` | asks to confirm: "Undo this change? Students in the class's levels will be told." | Schedules & Studios |
 | Rehearsals | Add a rehearsal | `/schedules/new-rehearsal` | link | Schedules & Studios |
 
@@ -471,6 +489,10 @@ Table "Report": one link per report the role may print. Note about presets.
 | Schedule | `/print/schedule` | link | Schedules & Studios |
 
 ### A report — `/print/{key}`
+"Choose what to print" (every report with choices): a form built from the report's own choices (for Schedule: View,
+Date, Studio, Level, Teacher, and a tick box per kind). Show reloads the preview with them; Download PDF uses them;
+"Save as my preset" (POST `/print/{key}/save`) keeps them as the admin's open preset (shared with the desktop).
+
 Title: the report's title (Spanish if the preset says so). The report's permission. Back → `/print`.
 Shows the report's tables, or "This report is a drawing; download the PDF to see it."
 
@@ -634,7 +656,9 @@ No Back. Table: Name (link), Level. Table "Family balance" (service only): Famil
 
 ### A child — `/parent/children/{id}`
 Title: "<First> <Last>". Back → `/parent`.
-Facts: Level, Email, Phone, Address, Medical notes. Tables: This week, Messages from the studio (latest 20), Tuition: <balance> (latest 15).
+Facts: Level, Email, Phone, Address, Medical notes. A calendar (Month / Week / Day, with previous/next and Today, view only):
+the child's classes and one-offs, and the rehearsals and performances of productions they're cast in. Tables: Messages from
+the studio (latest 20), Tuition: <balance> (latest 15).
 
 | Label | Goes to | Kind | Shown when |
 |---|---|---|---|
@@ -809,3 +833,5 @@ Facts only.
 - Rubric bands and judges can't be edited on the web (FormDialogs.editBand / editJudges have no route).
 - New Piece Type's measurement picker is a desktop dialog (unclear on the web: see FormDialogs.java:516).
 - There is no "add an admin" page.
+
+
