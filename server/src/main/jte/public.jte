@@ -40,11 +40,13 @@
                 <div class="device-view">
                     @for(var scene : scenes)
                         <div class="screen${scene.key().equals("kiosk") ? " on" : ""}" data-scene="${scene.key()}">
-                            @if(scene.view() == null)
+                            @if(scene.views().isEmpty())
                                 <div class="kiosk"><div id="app" data-studio="${server.Showcase.STUDIO}" data-demo=""><h1>${server.Showcase.STUDIO}</h1></div></div>
                             @else
                                 @template.top(frame = scene.frame())
-                                <div class="screen-main">@template.blocks(view = scene.view(), csrf = "")</div>
+                                @for(int i = 0; i < scene.views().size(); i++)
+                                    <div class="screen-main part${i == 0 ? " on" : ""}">@template.blocks(view = scene.views().get(i), csrf = "")</div>
+                                @endfor
                             @endif
                         </div>
                     @endfor
@@ -52,7 +54,7 @@
             </div>
         </div>
         <div class="chapters">
-            <div class="chapter intro" data-scene="kiosk">
+            <div class="chapter intro" data-scene="kiosk" data-still="">
                 <div class="chapter-copy">
                     <h1>Built with a ballet studio, for dance studios</h1>
                     <p class="lead">Check-in, schedules, tuition, parents, shows and printing, run from one place. What you see here is the real app, with sample data.</p>

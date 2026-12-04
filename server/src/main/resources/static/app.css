@@ -225,15 +225,22 @@ body.home > main { max-width: none; padding: 0; }
 .screen-main { padding: 24px 32px; }
 .screen .kiosk { height: 100%; display: flex; align-items: center; }
 .screen .kiosk #app { margin: 0 auto; width: 100%; padding: 0 32px; zoom: 1.45; } /* a kiosk fills a tablet; drawn larger so it reads that way */
-.screen.play :is(.block > *, tbody tr, .cal-card) { animation: rise .5s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 50ms + 120ms); }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.screen { scroll-behavior: smooth; }
+.screen .part { display: none; }
+.screen .part.on { display: block; }
+.screen .hid { display: none !important; }
+.screen .fx:not(.hid) { animation: rise .35s cubic-bezier(.22, 1, .36, 1) both; } /* plays each time the scroll brings it in */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.screen .pressed { transform: scale(.95); filter: brightness(1.3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); transition: transform .12s, filter .12s, box-shadow .12s; }
+.screen .fresh td { background: color-mix(in srgb, var(--accent) 22%, transparent); transition: background .4s; }
 .chapters { position: relative; margin-top: -100vh; }
-.chapter { min-height: 100vh; display: flex; align-items: center; padding: 0 40px; }
-.chapter-copy { max-width: 26rem; padding: 32px; border-radius: 16px; background: var(--wash); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.chapter { min-height: 220vh; padding: 20vh 40px 0; } /* long, so each screen has room to play out while its card holds still */
+.chapter-copy { position: sticky; top: 28vh; max-width: 26rem; padding: 32px; border-radius: 16px; background: var(--wash); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
 .chapter-copy h2 { font-size: 36px; line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 16px; text-wrap: balance; }
 .chapter-copy p { color: var(--soft); line-height: 1.6; margin: 0; font-size: 17px; }
 .chapter-copy .kicker { color: var(--link); font-size: 14px; font-weight: 500; margin: 0 0 12px; }
-.intro { min-height: calc(100vh - 61px); }
+.intro { min-height: calc(100vh - 61px); display: flex; align-items: center; padding-top: 0; }
+.intro .chapter-copy { position: static; }
 .intro .chapter-copy { max-width: 36rem; padding: 40px; }
 .intro h1 { font-size: 56px; line-height: 1.04; font-weight: 500; letter-spacing: -0.03em; margin: 0 0 20px; text-wrap: balance; }
 .intro .lead { margin-bottom: 32px; }
@@ -251,11 +258,13 @@ body.home > main > section:not(.story) { max-width: 1200px; margin: 0 auto; padd
 body.public .sitefoot { border-top: 1px solid var(--line); }
 @media (max-width: 60rem) { /* phones and tablets: the window sits at the top, the chapter cards come up from the bottom */
     .stage { align-items: flex-start; justify-content: center; padding: 64px 16px 0; }
-    .device { width: 100%; height: 52vh; }
+    .device { width: 100%; height: 46vh; }
     .screen .top { display: none; } /* too narrow for the app's bar; the page itself shows */
     .screen .kiosk { align-items: flex-start; padding-top: 16px; }
     .screen .kiosk #app { zoom: 1; }
-    .chapter { align-items: flex-end; padding: 0 16px 24px; }
+    .chapter { min-height: 200vh; padding: 50vh 16px 0; }
+    .chapter-copy { top: calc(64px + 46vh + 12px); }
+    .intro { min-height: calc(100vh - 61px); align-items: flex-end; padding: 0 16px 24px; }
     .chapter-copy { padding: 24px; }
     .chapter-copy h2 { font-size: 26px; }
     .chapter-copy p { font-size: 16px; }
@@ -271,5 +280,6 @@ body.public .sitefoot { border-top: 1px solid var(--line); }
 }
 @media (prefers-reduced-motion: reduce) {
     .screen, .screen.on { transition: none; }
-    .screen.play :is(.block > *, tbody tr, .cal-card) { animation: none; }
+    .screen .fx:not(.hid) { animation: none; }
+    .screen { scroll-behavior: auto; }
 }

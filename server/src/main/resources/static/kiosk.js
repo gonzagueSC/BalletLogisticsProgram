@@ -24,7 +24,7 @@ function el(tag, attrs = {}, ...children) {
 function show(...nodes) {
     app.replaceChildren(el("h1", {}, studio), ...nodes);
     clearTimeout(idle);
-    idle = setTimeout(home, 45000);
+    if (!demo) idle = setTimeout(home, 45000); // in the tour, the scroll position picks the screen
 }
 
 function localTime() {
