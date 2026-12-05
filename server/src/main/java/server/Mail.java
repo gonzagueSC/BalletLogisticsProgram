@@ -37,7 +37,12 @@ final class Mail {
 	private static final Duration[] WAITS = { Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofHours(2), Duration.ofHours(12) };
 	private static final Pattern ADDRESS = Pattern.compile("[^\\s@<>\",;]+@[^\\s@<>\",;]+\\.[^\\s@<>\",;]+");
 
-	record Message( String to, String replyTo, String subject, String text ) { }
+	/** An email; attachment and content (base64) are an optional file, like an acceptance letter. */
+	record Message( String to, String replyTo, String subject, String text, String attachment, String content ) {
+
+		Message ( String to, String replyTo, String subject, String text ) { this(to, replyTo, subject, text, null, null); }
+
+	}
 
 	/** Where messages go: Resend's API at base, sent from an address on our domain. */
 	record Sender( URI base, String apiKey, String from ) {
@@ -62,8 +67,8 @@ final class Mail {
 
 		if ( !isAddress(m.to()) || m.replyTo() != null && !isAddress(m.replyTo()) ) throw new IllegalArgumentException("Not an email address.");
 		String subject = m.subject().replaceAll("[\\r\\n]+", " ").strip();
-		Message clean = new Message(m.to(), m.replyTo(), subject.length() > 200 ? subject.substring(0, 200) : subject, m.text());
-		if ( clean.text().length() > 100_000 ) throw new IllegalArgumentException("That email is too long.");
+		Message clean = new Message(m.to(), m.replyTo(), subject.length() > 200 ? subject.substring(0, 200) : subject, m.text(), m.attachment(), m.content());
+		if ( clean.text().length() > 100_000 || clean.content() != null && clean.content().length() > 2_000_000 ) throw new IllegalArgumentException("That email is too long.");
 		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement(
 			   "insert into mail_outbox (studio_id, once, from_name, message) values (?, ?, ?, ?) on conflict (studio_id, once) do nothing") ) {
 			q.setLong(1, store.studio());
@@ -167,6 +172,7 @@ final class Mail {
 		body.put("subject", m.subject());
 		body.put("text", m.text());
 		if ( m.replyTo() != null ) body.put("reply_to", m.replyTo());
+		if ( m.attachment() != null && m.content() != null ) body.put("attachments", List.of(Map.of("filename", m.attachment(), "content", m.content())));
 		try {
 			HttpRequest request = HttpRequest.newBuilder(sender.base().resolve("emails")).timeout(Duration.ofSeconds(20))
 				   .header("Authorization", "Bearer " + sender.apiKey()).header("Content-Type", "application/json").header("Idempotency-Key", "pointehq-mail-" + id)

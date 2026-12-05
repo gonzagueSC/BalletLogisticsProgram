@@ -509,6 +509,7 @@ final class PlatformCheck {
 		recitalWizard(studios, database);
 		volunteers(studios, database);
 		showAuditions(studios, database);
+		intensives(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1073,6 +1074,89 @@ final class PlatformCheck {
 			   && get("alpha", "/parent/auditions", parent).body().contains("Cast: Clara"), "the cast list shows in the portal once published");
 		post("alpha", page + "/settings", admin, csrf + "&open=Closed&outside=Yes&fee=0&judges=" + enc("Ms. Ruiz") + "&details=x");
 		check(get("alpha", page + "/join", null).status() == 404 && get("alpha", base, parent).status() == 302, "closed sign-ups close the public link; parents can't open the studio's audition pages");
+
+	}
+
+	/** Summer intensives: set-up, the public application, judging, decisions with letters, the student and charge on acceptance, the portal. */
+	private static void intensives ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/intensives", admin).body()));
+		check(get("alpha", "/intensives", admin).status() == 200 && get("alpha", "/intensives", desk).status() == 403, "intensives need the Auditions permission");
+		String dates = "&by=" + enc("Video or in person") + "&price=1200&deposit=200&details=" + enc("June 1, Studio A");
+		check(post("alpha", "/intensives", admin, csrf + "&name=Summer&starts=07%2F10%2F2027&ends=07%2F01%2F2027&fee=0" + dates).status() == 400, "an intensive can't end before it starts");
+		Reply made = post("alpha", "/intensives", admin, csrf + "&name=Summer+intensive&starts=07%2F01%2F2027&ends=07%2F21%2F2027&fee=0" + dates);
+		String page = made.headers().firstValue("Location").orElse("");
+		check(made.status() == 302 && page.matches("/intensives/\\d+"), "an intensive is created");
+		long id = Long.parseLong(page.substring(page.lastIndexOf('/') + 1));
+		long audition = DatabaseCheck.count(database, "select audition_id from intensives where id = " + id);
+		check(!get("alpha", "/auditions/shows", admin).body().contains("Summer intensive auditions"), "an intensive's audition stays off the show auditions list");
+
+		check(post("alpha", page + "/levels", admin, csrf + "&level=Advanced&price=&capacity=0").status() == 400, "a level's places are a whole number above 0");
+		post("alpha", page + "/levels", admin, csrf + "&level=Advanced&price=900&capacity=1");
+		post("alpha", page + "/levels", admin, csrf + "&level=Intermediate&price=&capacity=");
+		check(post("alpha", page + "/sessions", admin, csrf + "&day=07%2F01%2F2027&time=9+AM&level=Nowhere&title=Class").status() == 400, "a session is for one of the intensive's levels, or every level");
+		post("alpha", page + "/sessions", admin, csrf + "&day=07%2F01%2F2027&time=9+AM&level=Advanced&title=Pointe+variations");
+		post("alpha", page + "/sessions", admin, csrf + "&day=07%2F02%2F2027&time=1+PM&level=Intermediate&title=Jazz+basics");
+		post("alpha", page + "/sessions", admin, csrf + "&day=07%2F03%2F2027&time=10+AM&level=" + enc("Every level") + "&title=Welcome+assembly");
+
+		String apply = page + "/apply";
+		Reply form = get("alpha", apply, null);
+		String acsrf = "csrf=" + enc(token(form.body())), person = "&last=Vale&birth=04%2F03%2F2012&parent=" + enc("Ida Vale") + "&email=nora%40apply.test&phone=555-0101&experience=Six+years";
+		check(form.status() == 200 && post("alpha", apply, form.cookie(), acsrf + "&first=Nora" + person + "&how=Video&video=" + enc("not a link")).status() == 400,
+			   "a video application needs an https link");
+		Reply sent = post("alpha", apply, form.cookie(), acsrf + "&first=Nora" + person + "&how=" + enc("In person"));
+		post("alpha", apply, form.cookie(), acsrf + "&first=Otto&last=Reyes&birth=09%2F09%2F2011&parent=&email=otto%40apply.test&phone=&experience=&how=Video&video=" + enc("https://video.test/otto"));
+		check(sent.status() == 200 && sent.body().contains("Thank you") && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'intensive-received:" + id + ":%'") == 2
+			   && DatabaseCheck.count(database, "select count(*) from intensive_applications where position(convert_to('Nora', 'UTF8') in first_name) > 0") == 0,
+			   "dancers apply on the public link, are numbered and emailed, and their details are encrypted");
+
+		long nora = DatabaseCheck.count(database, "select id from auditioners where audition_id = " + audition + " and number = 1");
+		long otto = DatabaseCheck.count(database, "select id from auditioners where audition_id = " + audition + " and number = 2");
+		String judging = "/auditions/shows/" + audition;
+		post("alpha", judging + "/settings", admin, csrf + "&open=Open&outside=Yes&fee=0&judges=" + enc("Ms. Ruiz") + "&details=x");
+		post("alpha", judging + "/judge/" + nora + "?judge=" + enc("Ms. Ruiz") + "&round=1", admin, csrf + "&c0=9&c1=9");
+		post("alpha", judging + "/judge/" + otto + "?judge=" + enc("Ms. Ruiz") + "&round=1", admin, csrf + "&c0=6&c1=5");
+		String overview = get("alpha", page, admin).body();
+		int noraRow = overview.indexOf("Nora Vale"), ottoRow = overview.indexOf("Otto Reyes");
+		check(noraRow > 0 && overview.indexOf("Advanced", noraRow) < ottoRow && overview.indexOf("Intermediate", ottoRow) > 0 && overview.contains("https://video.test/otto"),
+			   "the best score is suggested for the first (most advanced) level up to its places; the next one goes to the next level");
+
+		check(post("alpha", page + "/decide", admin, csrf + "&who=" + enc("#1 Nora Vale") + "&decision=Accept&level=Nowhere").status() == 400, "accepting needs one of the intensive's levels");
+		long mails = DatabaseCheck.count(database, "select count(*) from mail_outbox");
+		post("alpha", page + "/decide", admin, csrf + "&who=" + enc("#1 Nora Vale") + "&decision=Accept&level=Advanced");
+		post("alpha", page + "/decide", admin, csrf + "&who=" + enc("#1 Nora Vale") + "&decision=Accept&level=Advanced");
+		String student = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).findID("Nora Vale", "2012-04-03"));
+		double balance = student == null ? 0 : studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance(student));
+		check(student != null && balance == -900 && get("alpha", "/students/" + student, admin).body().contains("Intensive") && DatabaseCheck.count(database, "select count(*) from mail_outbox") == mails + 2,
+			   "accepting makes the dancer a student (status Intensive), charges the level's price once, and emails the letter");
+		post("alpha", page + "/decide", admin, csrf + "&who=" + enc("#2 Otto Reyes") + "&decision=Decline");
+		Reply letter = get("alpha", page + "/applications/" + otto + "/letter", admin);
+		check(letter.status() == 200 && letter.body().startsWith("%PDF") && get("alpha", page + "/applications/" + otto + "/letter", desk).status() == 403, "the decision letter downloads as a PDF, for Auditions only");
+
+		String parent = invite("alpha", admin, student, "nora@apply.test", "Ida Vale", "ida-long-password");
+		String portal = parent == null ? "" : get("alpha", "/parent/intensives", parent).body();
+		check(portal.contains("Pointe variations") && portal.contains("Welcome assembly") && !portal.contains("Jazz basics"), "the parent portal shows the dancer's level's sessions and those for every level");
+		check(get("alpha", page, parent).status() == 302, "parents can't open the studio's intensive pages");
+
+		PostgresStore store = (PostgresStore) studios.find("alpha").store();
+		long unpaid = studios.find("alpha").run(() -> {
+			long d = ShowAuditions.signUp(store, audition, null, null, "Pia Fee", "pia@apply.test", null, "https://video.test/pia", List.of(), false);
+			Sql.update(store, "insert into intensive_applications (auditioner_id, studio_id, intensive_id, first_name, last_name, birth, how) values (?, {studio}, ?, ?, ?, ?, 'video')", d, id,
+				   ShowAuditions.sealed(store, "Pia", "applicant"), ShowAuditions.sealed(store, "Fee", "applicant"), ShowAuditions.sealed(store, "2010-01-01", "applicant"));
+			return d;
+		});
+		Accounts.update(database, "update studios set stripe_account = 'acct_alpha' where subdomain = ?", "alpha");
+		String fee = event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"cs_int_1\",\"mode\":\"payment\",\"payment_status\":\"paid\","
+			   + "\"metadata\":{\"studio\":\"alpha\",\"kind\":\"intensive\",\"intensive\":\"" + id + "\",\"dancer\":\"" + unpaid + "\"}}");
+		webhook(fee, CONNECT, Instant.now());
+		webhook(fee, CONNECT, Instant.now());
+		Accounts.update(database, "update studios set stripe_account = null where subdomain = ?", "alpha");
+		check(DatabaseCheck.count(database, "select number from auditioners where id = " + unpaid) == 3 && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'intensive-received:" + id + ":" + unpaid + "'") == 1,
+			   "a paid application fee numbers the application and acknowledges it, once");
+
+		post("alpha", page + "/settings", admin, csrf + "&open=Closed&details=x");
+		check(get("alpha", apply, null).status() == 404, "a closed intensive's application link is gone");
 
 	}
 

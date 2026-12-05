@@ -178,7 +178,8 @@ public final class Importer {
 					   "delete from trainings where studio_id = ?", "delete from volunteer_shifts where studio_id = ?", "delete from volunteer_jobs where studio_id = ?",
 					   "delete from volunteer_requirements where studio_id = ?", "delete from show_venues where studio_id = ?", "delete from dressing_assignments where studio_id = ?",
 					   "delete from dressing_rooms where studio_id = ?", "delete from backstage_now where studio_id = ?", "delete from venues where studio_id = ?",
-					   "delete from background_check_roles where studio_id = ?", "delete from volunteers where studio_id = ?", "delete from callbacks where studio_id = ?",
+					   "delete from background_check_roles where studio_id = ?", "delete from volunteers where studio_id = ?", "delete from intensive_applications where studio_id = ?", "delete from intensive_sessions where studio_id = ?",
+					   "delete from intensive_levels where studio_id = ?", "delete from intensives where studio_id = ?", "delete from callbacks where studio_id = ?",
 					   "delete from audition_marks where studio_id = ?", "delete from auditioner_roles where studio_id = ?", "delete from auditioners where studio_id = ?",
 					   "delete from audition_roles where studio_id = ?", "delete from show_auditions where studio_id = ?", "delete from reports where studio_id = ?", "delete from families where studio_id = ?",
 					   "delete from signatures where studio_id = ?", "delete from files where studio_id = ?", "delete from documents where studio_id = ?", "delete from studios where id = ?") )

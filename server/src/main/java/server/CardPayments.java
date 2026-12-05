@@ -194,7 +194,9 @@ final class CardPayments {
 		boolean bank = Payments.BANK.equals(meta.path("method").asText()), autopay = "autopay".equals(meta.path("kind").asText());
 		switch ( event.path("type").asText() ) {
 			case "checkout.session.completed" -> {
-				if ( "audition".equals(meta.path("kind").asText()) ) {
+				if ( "intensive".equals(meta.path("kind").asText()) ) {
+					if ( "paid".equals(object.path("payment_status").asText()) ) IntensivePages.paid(site, key, meta.path("intensive").asLong(0), meta.path("dancer").asLong(0));
+				} else if ( "audition".equals(meta.path("kind").asText()) ) {
 					if ( "paid".equals(object.path("payment_status").asText()) ) ShowAuditionPages.paid(site, key, meta.path("audition").asLong(0), meta.path("dancer").asLong(0));
 				} else if ( "setup".equals(object.path("mode").asText()) ) Autopay.setUp(site, key, account.connected(), object);
 				else if ( "payment".equals(object.path("mode").asText()) ) {
