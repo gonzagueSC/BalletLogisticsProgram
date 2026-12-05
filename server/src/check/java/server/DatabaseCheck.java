@@ -231,7 +231,8 @@ public final class DatabaseCheck {
 			   && Ledger.balance(beta, tuition) == 0, "an entry can't touch another studio's accounts, and one studio's balances aren't another's");
 
 		java.util.Random random = new java.util.Random(20261201);
-		List<Long> accounts = Ledger.STANDARD.stream().map(a -> { try { return Ledger.account(alpha, a[0]); } catch ( java.sql.SQLException e ) { throw new IllegalStateException(e); } }).toList();
+		List<Long> accounts = Ledger.STANDARD.stream().filter(a -> !a[0].equals("cash")) // the tuition check below reads the cash account
+			   .map(a -> { try { return Ledger.account(alpha, a[0]); } catch ( java.sql.SQLException e ) { throw new IllegalStateException(e); } }).toList();
 		java.util.Map<Long, java.math.BigDecimal> expected = new java.util.HashMap<>();
 		Ledger.balances(alpha).forEach(( account, cents ) -> expected.put(account, java.math.BigDecimal.valueOf(cents, 2)));
 		for ( int i = 0; i < 2000; i++ ) {

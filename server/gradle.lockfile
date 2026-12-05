@@ -12,6 +12,7 @@ gg.jte:jte-extension-api:3.2.5=compileClasspath,runtimeClasspath,testCompileClas
 gg.jte:jte-runtime:3.2.5=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 gg.jte:jte:3.2.5=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 io.javalin:javalin:7.3.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+io.nayuki:qrcodegen:1.8.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 jakarta.annotation:jakarta.annotation-api:2.1.1=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 jakarta.enterprise:jakarta.enterprise.cdi-api:4.0.1=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 jakarta.enterprise:jakarta.enterprise.lang-model:4.0.1=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath

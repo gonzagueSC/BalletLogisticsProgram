@@ -101,6 +101,13 @@ final class PlatformCheck {
 				if ( declines ) ctx.status(402).contentType("application/json").result("{\"error\":{\"type\":\"card_error\",\"code\":\"card_declined\"}}");
 				else ctx.contentType("application/json").result("{\"id\":\"pi_auto_" + SESSIONS.incrementAndGet() + "\",\"status\":\"succeeded\"}");
 			});
+			config.routes.post("/v1/refunds", ctx -> {
+				Map<String, String> params = new LinkedHashMap<>();
+				ctx.formParamMap().forEach(( k, v ) -> params.put(k, v.getFirst()));
+				params.put("(once)", ctx.header("Idempotency-Key"));
+				CALLS.add(new Call(ctx.path(), params, ctx.header("Stripe-Account")));
+				ctx.contentType("application/json").result("{\"id\":\"re_" + SESSIONS.incrementAndGet() + "\",\"status\":\"succeeded\"}");
+			});
 			config.routes.post("/v1/account_links", ctx -> {
 				record.handle(ctx);
 				ctx.contentType("application/json").result("{\"url\":\"https://connect.stripe.test/onboard\"}");
@@ -510,6 +517,7 @@ final class PlatformCheck {
 		volunteers(studios, database);
 		showAuditions(studios, database);
 		intensives(studios, database);
+		ticketing(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1157,6 +1165,116 @@ final class PlatformCheck {
 
 		post("alpha", page + "/settings", admin, csrf + "&open=Closed&details=x");
 		check(get("alpha", apply, null).status() == 404, "a closed intensive's application link is gone");
+
+	}
+
+	/** Ticketing: set-up, holds and capacity, payment and booking, QR check-in, seats, the door list, refunds, comps, performers' free tickets. */
+	private static void ticketing ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		studios.find("alpha").run(() -> {
+			EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").addPerformance("Sunday", LocalDate.now().plusDays(10).atTime(14, 0));
+			return null;
+		});
+		PostgresStore store = (PostgresStore) studios.find("alpha").store();
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/tickets", admin).body()));
+		check(get("alpha", "/tickets", admin).status() == 200 && get("alpha", "/tickets", desk).status() == 403, "ticketing needs the Productions permission");
+		check(post("alpha", "/tickets", admin, csrf + "&production=Nope").status() == 400, "tickets are for one of the studio's shows");
+		Reply made = post("alpha", "/tickets", admin, csrf + "&production=" + enc("Spring Recital"));
+		String page = made.headers().firstValue("Location").orElse("");
+		check(made.status() == 302 && page.matches("/tickets/\\d+"), "ticketing is turned on for a show");
+		long event = Long.parseLong(page.substring(page.lastIndexOf('/') + 1));
+		String settings = "&open=" + enc("On sale") + "&fee=" + enc("The buyer (a service fee)") + "&tickets=" + enc("QR codes from PointeHQ") + "&refund_fee=2&comps=2&details=" + enc("Riverside Theater, doors at 6:30");
+		check(post("alpha", page + "/settings", admin, csrf + settings + "&refund_hours=soon").status() == 400, "refunds close a whole number of hours before the show");
+		post("alpha", page + "/settings", admin, csrf + settings + "&refund_hours=48");
+		check(post("alpha", page + "/capacity", admin, csrf + "&performance=Nope&capacity=3").status() == 400, "seats are set for the show's own performances");
+		post("alpha", page + "/capacity", admin, csrf + "&performance=Saturday&capacity=3");
+		post("alpha", page + "/capacity", admin, csrf + "&performance=Sunday&capacity=50");
+		post("alpha", page + "/types", admin, csrf + "&name=Adult&performance=" + enc("Every performance") + "&price=20&who=Anyone");
+		post("alpha", page + "/types", admin, csrf + "&name=Child&performance=Sunday&price=10&who=Anyone");
+		post("alpha", page + "/types", admin, csrf + "&name=Comp&performance=" + enc("Every performance") + "&price=0&who=" + enc("Staff only (comps)"));
+		long adult = DatabaseCheck.count(database, "select id from ticket_types where event_id = " + event + " and name = 'Adult'");
+		long child = DatabaseCheck.count(database, "select id from ticket_types where event_id = " + event + " and name = 'Child'");
+
+		String buy = page + "/buy";
+		Reply shop = get("alpha", buy, null);
+		String bcsrf = "csrf=" + enc(token(shop.body())), buyer = "&name=" + enc("Rosa Diaz") + "&email=rosa%40buyer.test&phone=555-0144";
+		check(shop.status() == 200 && shop.body().contains("Adult") && !shop.body().contains("Comp (") && post("alpha", buy, shop.cookie(), bcsrf + "&performance=Saturday&q" + adult + "=1" + buyer).status() == 400,
+			   "anyone can open the ticket page (staff-only comps aren't sold); paying needs the studio's card payments");
+		boolean cardsWere = DatabaseCheck.count(database, "select card_payments::int from studios where subdomain = 'alpha'") == 1;
+		Accounts.update(database, "update studios set stripe_account = 'acct_alpha', card_payments = true where subdomain = ?", "alpha");
+		check(post("alpha", buy, shop.cookie(), bcsrf + "&performance=Saturday&q" + child + "=1" + buyer).status() == 400, "a ticket type for one performance can't be bought for another");
+		check(post("alpha", buy, shop.cookie(), bcsrf + "&performance=Saturday&q" + adult + "=4" + buyer).status() == 400, "no more tickets than seats");
+		Reply checkout = post("alpha", buy, shop.cookie(), bcsrf + "&performance=Saturday&q" + adult + "=2" + buyer + "&seats=" + enc("2 together, on the aisle"));
+		Call session = last("/v1/checkout/sessions");
+		long fee = Payments.fee(Payments.CARD, 4000), first = Long.parseLong(session.params().getOrDefault("metadata[order]", "0"));
+		check(checkout.status() == 303 && "2000".equals(session.params().get("line_items[0][price_data][unit_amount]")) && "2".equals(session.params().get("line_items[0][quantity]"))
+			   && String.valueOf(fee).equals(session.params().get("line_items[1][price_data][unit_amount]")) && "tickets".equals(session.params().get("metadata[kind]")) && "acct_alpha".equals(session.account()),
+			   "buying goes to Checkout on the studio's own account, with the buyer's service fee added");
+		check(get("alpha", buy, null).body().contains("1 seats left") && post("alpha", buy, shop.cookie(), bcsrf + "&performance=Saturday&q" + adult + "=2" + buyer).status() == 400,
+			   "seats in Checkout are held, so the performance can't be oversold");
+
+		String sid = studios.find("alpha").run(() -> (String) Sql.rows(store, "select stripe_session from ticket_orders where studio_id = {studio} and id = ?", first).getFirst()[0]);
+		String paid = event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid + "\",\"mode\":\"payment\",\"payment_status\":\"paid\",\"payment_intent\":\"pi_tix_1\","
+			   + "\"metadata\":{\"studio\":\"alpha\",\"kind\":\"tickets\",\"order\":\"" + first + "\"}}");
+		webhook(paid, CONNECT, Instant.now());
+		webhook(paid, CONNECT, Instant.now());
+		long booked = studios.find("alpha").run(() -> Ledger.balance(store, Ledger.account(store, "tickets")));
+		check(DatabaseCheck.count(database, "select count(*) from ticket_orders where id = " + first + " and status = 'paid'") == 1 && booked == -(4000 + fee)
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'tickets:" + first + "'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from ticket_orders where position(convert_to('Rosa', 'UTF8') in name) > 0") == 0,
+			   "a paid Checkout marks the order paid once, books it as Recital tickets, emails the tickets, and keeps the buyer's details encrypted");
+
+		String code = studios.find("alpha").run(() -> (String) Sql.rows(store, "select code from tickets where studio_id = {studio} and order_id = ? order by id", first).getFirst()[0]);
+		String door = "/tickets/check/" + code;
+		check(get("alpha", door, desk).status() == 403 && get("alpha", door, null).status() == 302, "checking tickets in needs a signed-in staff member with Productions");
+		check(get("alpha", door, admin).body().contains("Valid ticket") && post("alpha", door, admin, csrf).body().contains("Admitted") && post("alpha", door, admin, csrf).body().contains("Already used")
+			   && get("alpha", "/tickets/check/" + "x".repeat(24), admin).body().contains("Not a valid ticket"), "a ticket's QR link admits it once; a second scan or a made-up code is refused");
+		check(io.nayuki.qrcodegen.QrCode.encodeText("https://alpha.pointehq.com" + door, io.nayuki.qrcodegen.QrCode.Ecc.MEDIUM).size <= 41, "a check-in link fits a QR code small enough to scan from a phone");
+
+		String order = page + "/orders/" + first;
+		long mails = DatabaseCheck.count(database, "select count(*) from mail_outbox");
+		check(get("alpha", order, admin).body().contains("2 together, on the aisle") && post("alpha", order + "/reply", admin, csrf + "&reply=" + enc("Row C, seats 4 and 5")).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox") == mails + 1, "the buyer's seat request shows on the order, and the answer is emailed");
+		Reply list = get("alpha", page + "/door?performance=Saturday", admin);
+		check(list.status() == 200 && list.body().startsWith("%PDF") && get("alpha", page + "/door?performance=Saturday", desk).status() == 403, "the door list prints as a PDF, for Productions");
+		check(post("alpha", order + "/refund", desk, csrf).status() == 403 && post("alpha", order + "/refund", admin, csrf).status() == 400, "refunds need Finances, and close the set hours before the show");
+
+		Reply sunday = post("alpha", buy, shop.cookie(), bcsrf + "&performance=Sunday&q" + child + "=1" + buyer);
+		long second = Long.parseLong(last("/v1/checkout/sessions").params().getOrDefault("metadata[order]", "0"));
+		String sid2 = studios.find("alpha").run(() -> (String) Sql.rows(store, "select stripe_session from ticket_orders where studio_id = {studio} and id = ?", second).getFirst()[0]);
+		webhook(event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid2 + "\",\"mode\":\"payment\",\"payment_status\":\"paid\",\"payment_intent\":\"pi_tix_2\","
+			   + "\"metadata\":{\"studio\":\"alpha\",\"kind\":\"tickets\",\"order\":\"" + second + "\"}}"), CONNECT, Instant.now());
+		long total2 = 1000 + Payments.fee(Payments.CARD, 1000);
+		check(sunday.status() == 303 && post("alpha", page + "/orders/" + second + "/refund", admin, csrf).status() == 302 && "pi_tix_2".equals(last("/v1/refunds").params().get("payment_intent"))
+			   && String.valueOf(total2 - 200).equals(last("/v1/refunds").params().get("amount")) && DatabaseCheck.count(database, "select count(*) from ticket_orders where id = " + second + " and status = 'refunded'") == 1
+			   && studios.find("alpha").run(() -> Ledger.balance(store, Ledger.account(store, "tickets"))) == -(4000 + fee) - 200,
+			   "a refund goes back to the card on the studio's account, less the refund fee, and comes off Recital tickets");
+		String refundedCode = studios.find("alpha").run(() -> (String) Sql.rows(store, "select code from tickets where studio_id = {studio} and order_id = ?", second).getFirst()[0]);
+		check(get("alpha", "/tickets/check/" + refundedCode, admin).body().contains("Not valid: refunded"), "a refunded ticket is refused at the door");
+
+		post("alpha", page + "/comps", admin, csrf + "&performance=Sunday&type=Comp&count=2&name=" + enc("Ms. Ruiz") + "&email=ruiz%40guest.test");
+		check(DatabaseCheck.count(database, "select count(*) from ticket_orders where kind = 'comp' and status = 'paid' and subtotal = 0") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once in (select 'tickets:' || id from ticket_orders where kind = 'comp')") == 1, "staff give comp tickets, emailed like any others");
+
+		String family = invite("alpha", admin, "STUDENT-0002", "bea.parent@parent.test", "Bea Parent", "bea-long-password");
+		String portal = family == null ? "" : get("alpha", "/parent/tickets", family).body();
+		String pcsrf = "csrf=" + enc(token(portal));
+		check(portal.contains("Free tickets for") && post("alpha", "/parent/tickets/" + event, family, pcsrf + "&performance=Sunday").status() == 302
+			   && post("alpha", "/parent/tickets/" + event, family, pcsrf + "&performance=Sunday").status() == 404
+			   && DatabaseCheck.count(database, "select count(*) from tickets t join ticket_orders o on o.id = t.order_id where o.kind = 'performer'") == 2,
+			   "a performer's family claims the show's free tickets once, in the portal");
+
+		post("alpha", buy, shop.cookie(), bcsrf + "&performance=Sunday&q" + adult + "=1" + buyer);
+		long third = Long.parseLong(last("/v1/checkout/sessions").params().getOrDefault("metadata[order]", "0"));
+		String sid3 = studios.find("alpha").run(() -> (String) Sql.rows(store, "select stripe_session from ticket_orders where studio_id = {studio} and id = ?", third).getFirst()[0]);
+		webhook(event("checkout.session.expired", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid3 + "\",\"metadata\":{\"studio\":\"alpha\",\"kind\":\"tickets\",\"order\":\"" + third + "\"}}"),
+			   CONNECT, Instant.now());
+		check(DatabaseCheck.count(database, "select count(*) from ticket_orders where id = " + third + " and status = 'cancelled'") == 1, "an abandoned Checkout gives its held seats back");
+		Accounts.update(database, "update studios set stripe_account = null, card_payments = " + cardsWere + " where subdomain = ?", "alpha");
+
+		post("alpha", page + "/settings", admin, csrf + settings.replace(enc("On sale"), enc("Not on sale")) + "&refund_hours=48");
+		check(get("alpha", buy, null).status() == 404 && get("alpha", page, family).status() == 302, "a show not on sale has no ticket page; parents can't open the studio's ticket pages");
 
 	}
 
