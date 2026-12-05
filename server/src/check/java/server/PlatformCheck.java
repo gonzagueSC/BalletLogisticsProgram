@@ -506,6 +506,7 @@ final class PlatformCheck {
 		formsAndDocuments(studios, database);
 		familiesAndBooks();
 		rostersOnTheWeb(studios);
+		recitalWizard(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -808,6 +809,82 @@ final class PlatformCheck {
 
 	}
 
+	/** The recital wizard at alpha: who may change it, pieces and roles, a quick change too tight until the order changes, pins, overrides, N, printouts. */
+	private static void recitalWizard ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		studios.find("alpha").run(() -> {
+			var productions = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class);
+			productions.createProduction("Spring Recital", "06/01/2027");
+			var p = productions.getProduction("Spring Recital");
+			for ( String role : List.of("Clara", "Snow", "Mouse") ) p.addRole(role);
+			p.addCast("Cast A");
+			p.addStudentToRole("STUDENT-0001", "Clara", new String[]{ "Cast A" });
+			p.addStudentToRole("STUDENT-0001", "Snow", new String[]{ "Cast A" });
+			p.addStudentToRole("STUDENT-0002", "Mouse", new String[]{ "Cast A" });
+			return null;
+		});
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String base = "/productions/Spring%20Recital/show", csrf = "csrf=" + enc(token(get("alpha", base, admin).body()));
+		check(get("alpha", base, null).status() == 302 && get("alpha", base, desk).status() == 200 && post("alpha", base + "/pieces", desk, "csrf=" + enc(token(get("alpha", base, desk).body())) + "&name=X").status() == 403,
+			   "the show needs signing in to see and the Productions permission to change");
+		check(post("alpha", base + "/pieces", admin, csrf + "&name=&kind=Dance+or+scene&long=No").status() == 400, "a piece needs a name");
+		for ( String[] piece : new String[][]{ { "Party", "No" }, { "Snow Scene", "No" }, { "Interlude", "Yes" }, { "Finale", "No" } } )
+			post("alpha", base + "/pieces", admin, csrf + "&name=" + enc(piece[0]) + "&kind=Dance+or+scene&long=" + piece[1]);
+		Map<String, Long> id = new LinkedHashMap<>();
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select name, id from show_pieces where production = 'Spring Recital' order by position") ) {
+			try ( ResultSet r = q.executeQuery() ) {
+				while ( r.next() ) id.put(r.getString(1), r.getLong(2));
+			}
+		}
+		post("alpha", base + "/pieces/" + id.get("Party") + "/roles", admin, csrf + "&role=Clara");
+		post("alpha", base + "/pieces/" + id.get("Snow Scene") + "/roles", admin, csrf + "&role=Snow");
+		post("alpha", base + "/pieces/" + id.get("Snow Scene") + "/roles", admin, csrf + "&role=Mouse");
+		post("alpha", base + "/pieces/" + id.get("Finale") + "/roles", admin, csrf + "&new=Bow");
+		check(id.size() == 4 && get("alpha", base, admin).body().contains("Clara") && studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class)
+			   .getProduction("Spring Recital").roleExists("Bow")), "pieces are added in order with their roles; a new role is made in the production");
+		check(post("alpha", base + "/pieces/" + id.get("Party") + "/roles", admin, csrf + "&role=Nobody").status() == 400, "only the production's roles go in a piece");
+
+		Reply tight = get("alpha", base + "/menu", admin);
+		check(tight.body().contains("Too tight") && tight.body().contains("Party · Clara") && get("alpha", base + "/order", admin).body().contains("very tight"),
+			   "a dancer in back-to-back pieces in different costumes is a quick change too tight, shown on the order and the show menu");
+		String reordered = csrf + "&order=" + id.get("Party") + "&order=" + id.get("Interlude") + "&order=" + id.get("Snow Scene") + "&order=" + id.get("Finale");
+		post("alpha", base + "/order", admin, reordered);
+		check(!get("alpha", base + "/menu", admin).body().contains("Too tight") && get("alpha", base + "/print/changes", admin).body().contains("Long piece between"),
+			   "a piece long enough for a change between makes it fine, still on the quick-change list for volunteers");
+		post("alpha", base + "/order", admin, csrf + "&pin=" + id.get("Finale"));
+		post("alpha", base + "/order", admin, csrf + "&order=" + id.get("Finale") + "&order=" + id.get("Party") + "&order=" + id.get("Snow Scene") + "&order=" + id.get("Interlude"));
+		check(DatabaseCheck.count(database, "select position from show_pieces where id = " + id.get("Finale")) == 3
+			   && DatabaseCheck.count(database, "select position from show_pieces where id = " + id.get("Snow Scene")) == 1, "a pinned piece keeps its place when the others are dragged around it");
+		String query = "?student=STUDENT-0001&from=" + id.get("Party") + "&to=" + id.get("Snow Scene");
+		check(get("alpha", base + "/menu", admin).body().contains("Too tight") && post("alpha", base + "/override" + query, desk, csrf).status() == 403
+			   && post("alpha", base + "/override" + query, admin, csrf).status() == 302 && get("alpha", base + "/menu", admin).body().contains("Overridden")
+			   && get("alpha", base + "/print/changes", admin).body().contains("Overridden: help needed"), "the director can override a tight change; it's kept and still on the list");
+		post("alpha", base + "/override" + query + "&do=undo", admin, csrf);
+		check(get("alpha", base + "/menu", admin).body().contains("Too tight"), "an override can be undone");
+		String[] same = studios.find("alpha").run(() -> { // one costume for both roles: nothing to change into
+			var costumes = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getCostumeAssignments();
+			return new String[]{ costumes.assign("Clara", "STUDENT-0001", "COSTUME-SAME", ""), costumes.assign("Snow", "STUDENT-0001", "COSTUME-SAME", "") };
+		});
+		boolean calm = !get("alpha", base + "/menu", admin).body().contains("Too tight");
+		studios.find("alpha").run(() -> {
+			var costumes = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getCostumeAssignments();
+			for ( String a : same ) costumes.unassign(a);
+			return null;
+		});
+		check(calm && get("alpha", base + "/menu", admin).body().contains("Too tight"), "the same costume in both pieces needs no change, so no warning");
+		check(post("alpha", base + "/gap", admin, csrf + "&gap=99").status() == 400 && post("alpha", base + "/gap", admin, csrf + "&gap=0").status() == 302
+			   && !get("alpha", base + "/menu", admin).body().contains("Too tight"), "N is from 0 to 20; with N at 0 nothing is tight");
+		post("alpha", base + "/gap", admin, csrf + "&gap=2");
+		Reply program = get("alpha", base + "/print/program", admin), chain = get("alpha", base + "/print/chain", admin);
+		check(program.status() == 200 && program.body().contains("Clara") && program.body().contains("Mouse") && chain.status() == 200 && chain.body().contains("into Snow costume")
+			   && get("alpha", base + "/print/nonsense", admin).status() == 404, "the program and the backstage chain print, the chain saying who changes into what");
+		check(post("alpha", base + "/pieces/" + id.get("Interlude") + "/remove", admin, csrf).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from show_pieces where production = 'Spring Recital'") == 3, "a piece can be taken out of the show");
+		check(get("alpha", "/productions/Spring%20Recital/show/pieces/999999", admin).status() == 404 && get("alpha", "/productions/Nope/show", admin).status() == 404,
+			   "an unknown piece or production is not found");
+
+	}
+
 	/** Rosters on the web: who may see and change them, a full class asks first, limits are checked, and the student page shows their classes. */
 	private static void rostersOnTheWeb ( StudioDirectory studios ) throws Exception {
 
@@ -863,7 +940,7 @@ final class PlatformCheck {
 			   "pdf", "w.pdf", "%PDF-1.4 gamma".getBytes(StandardCharsets.US_ASCII)); // a kept form file, which only erasing the whole studio removes
 		Reply export = get("gamma", "/settings/delete/export", owner);
 		check(export.status() == 200 && export.headers().firstValue("Content-Type").orElse("").startsWith("application/zip") && export.body().contains("gamma/config")
-			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv") && export.body().contains("gamma/Uploads/rosters.csv"),
+			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv") && export.body().contains("gamma/Uploads/rosters.csv") && export.body().contains("gamma/Uploads/payments.csv") && export.body().contains("gamma/Uploads/show-order.csv"),
 			   "the top role downloads the studio's data as a desktop data folder, with its uploaded files and signatures");
 
 		String csrf = "csrf=" + enc(token(get("gamma", "/settings/delete", owner).body()));

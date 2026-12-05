@@ -128,7 +128,9 @@ final class ProductionPages {
 				   edit ? List.of(View.Action.link("Add a role", back(ctx) + "/role"), View.Action.link("Cast a dancer", back(ctx) + "/casting"), View.Action.link("Add a cast", back(ctx) + "/cast")) : List.of()))
 			   .add(View.Block.facts("Casts", List.of(new View.Fact("Casts", p.getAllCasts().isEmpty() ? "None yet" : String.join(", ", p.getAllCasts()))), List.of()))
 			   .add(View.Block.table("Performances", new View.Table(List.of("Performance"), performances, "No performances yet."),
-				   edit ? List.of(View.Action.link("Add a performance", back(ctx) + "/performance")) : List.of())));
+				   edit ? List.of(View.Action.link("Add a performance", back(ctx) + "/performance")) : List.of()))
+			   .add(View.Block.note("The show", "The recital wizard: the pieces, their running order, quick changes and the printouts.",
+				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name))))));
 
 	}
 

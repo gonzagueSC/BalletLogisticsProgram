@@ -155,6 +155,7 @@ public final class Web {
 		SchedulePages.register(site);
 		TuitionPages.register(site);
 		BookingPages.register(site);
+		ShowPages.register(site); // before ProductionPages: /productions/{name}/show/... are its own pages
 		ProductionPages.register(site);
 		PrintPages.register(site);
 		SettingsPages.register(site);

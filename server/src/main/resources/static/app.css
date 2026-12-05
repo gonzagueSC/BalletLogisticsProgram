@@ -190,6 +190,18 @@ details summary:focus-visible { outline: 3px solid var(--link); outline-offset: 
 }
 @media print { header.top, .cal-filters, .cal-zoom, .cal-nav, .sitefoot, .actions { display: none; } .cal-week { grid-template-columns: repeat(7, 1fr); } }
 
+/* The recital wizard's running order: dragged into place, or moved with the arrows; pinned pieces stay put. */
+.order { list-style: none; counter-reset: piece; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
+.order li { counter-increment: piece; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.order li::before { content: counter(piece); min-width: 1.5em; color: var(--soft); font-variant-numeric: tabular-nums; }
+.order[data-reorder] li[draggable="true"] { cursor: grab; }
+.order li.dragging { opacity: .5; }
+.order li.pinned { background: var(--wash); }
+.order-name { font-weight: 500; }
+.order-buttons { margin-left: auto; display: flex; gap: 6px; }
+.order-buttons button { min-width: 36px; }
+.tag { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--raised); color: var(--soft); }
+
 /* The public site (pointehq.com): dark and quiet so the app window is the lit thing on the page, the plum kept for the
    main action and the kicker. The tour draws the app's real screens (Showcase.java) inside one fixed window. */
 body.public {
