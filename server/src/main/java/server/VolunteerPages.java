@@ -443,7 +443,8 @@ final class VolunteerPages {
 					boolean mine = here.stream().anyMatch(s -> s.account().equals(account)), full = j.needed() != null && here.size() >= j.needed();
 					String query = "?job=" + j.id() + "&performance=" + StudentPages.enc(performance);
 					grid.add(new View.Row(List.of(View.Cell.of(performance), View.Cell.of(j.name()), View.Cell.of(here.size() + (j.needed() == null ? "" : " of " + j.needed())), View.Cell.of(mine ? "You're on it" : "")),
-						   mine ? List.of(View.Action.danger("Cancel", "/parent/volunteer/shifts" + query + "&do=cancel", "Cancel this shift?"))
+						   mine ? List.of(View.Action.link("Backstage", "/parent/volunteer/backstage?production=" + StudentPages.enc(production) + "&performance=" + StudentPages.enc(performance)),
+							   View.Action.danger("Cancel", "/parent/volunteer/shifts" + query + "&do=cancel", "Cancel this shift?"))
 							   : notYet.isEmpty() && !full ? List.of(View.Action.post("Sign up", "/parent/volunteer/shifts" + query)) : List.of()));
 				}
 			view.add(View.Block.table(production, new View.Table(List.of("Performance", "Job", "Signed up", ""), grid, "No performances yet."), List.of()));
@@ -487,7 +488,7 @@ final class VolunteerPages {
 		forms.active().forEach(f -> formTitles.add(forms.title(f)));
 		View view = new View("Volunteers", "/productions")
 			   .add(View.Block.table("People", new View.Table(List.of("Name", "Phone", "For", "Status", "Trainings (every show)", "Background check"), people,
-				   "No volunteers yet. Share the sign-up page: " + ServerMain.studioKey(ctx) + "'s address + /volunteer."), List.of(View.Action.link("The sign-up page", "/volunteer"))))
+				   "No volunteers yet. Share the sign-up page (the button below) with families; it's your studio's address followed by /volunteer."), List.of(View.Action.link("The sign-up page", "/volunteer"))))
 			   .add(View.Block.table("Trainings", new View.Table(List.of("Training", "Kind", "For"), trainings, "No trainings yet."), List.of()))
 			   .add(View.Block.form("Add a training", "Sign a form (one of the studio's forms), read or watch something (a link), or an outside course (they upload proof, or staff mark it done).",
 				   new View.Inline("/volunteers/trainings", List.of(new View.Filter("name", "Name", "", null), new View.Filter("kind", "Kind", "Sign a form", List.of("Sign a form", "Read or watch", "Outside course")),

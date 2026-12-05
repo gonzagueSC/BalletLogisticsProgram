@@ -966,6 +966,34 @@ final class PlatformCheck {
 		Volunteers.remind(studios, LocalDate.now(), k -> "http://" + k + ".localhost");
 		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'shift-reminder:%'") == 1, "volunteers get one reminder the day before their shift");
 
+		// backstage: the venue's dressing rooms, who's where, the live page, and what volunteers see
+		String back = "/productions/Spring%20Recital/backstage", planner = signIn("alpha", "planner", "pw-planner").cookie();
+		check(get("alpha", back, null).status() == 302 && get("alpha", back + "/rooms", admin).body().contains("Set the show's venue first")
+			   && post("alpha", back + "/rooms", admin, acsrf + "&room=Room+A&capacity=1").status() == 400, "dressing rooms come with the show's venue, so it's set first");
+		post("alpha", show + "/venue", admin, acsrf + "&venue=&new=Capitol+Theatre");
+		check(post("alpha", back + "/rooms", desk, dcsrf + "&room=X").status() == 403 && post("alpha", back + "/rooms", admin, acsrf + "&room=Room+A&capacity=1").status() == 302,
+			   "adding dressing rooms needs the Productions permission");
+		String dancers = get("alpha", back + "/rooms", admin).body();
+		for ( String student : List.of("STUDENT-0001", "STUDENT-0002") ) {
+			Matcher label = Pattern.compile("value=\"([^\"]* · " + student + ")\"").matcher(dancers);
+			if ( label.find() ) post("alpha", back + "/assign?kind=dancer", admin, acsrf + "&person=" + enc(label.group(1).replace("&#39;", "'")) + "&room=Room+A");
+		}
+		Matcher jo2 = Pattern.compile("value=\"([^\"]* · " + jo + ")\"").matcher(dancers);
+		if ( jo2.find() ) post("alpha", back + "/assign?kind=volunteer", admin, acsrf + "&person=" + enc(jo2.group(1)) + "&room=" + enc(BackstagePages.GENERAL));
+		String rooms = get("alpha", back + "/rooms", admin).body();
+		check(rooms.contains("Over capacity") && rooms.contains("2 of 1") && rooms.contains(BackstagePages.GENERAL) && rooms.contains("Jo Helper"),
+			   "a room with more dancers than recommended is flagged; volunteers can be in general backstage without counting");
+		Reply live = get("alpha", back + "?for=Saturday", admin);
+		check(live.body().contains("On stage now") && live.body().contains("1. Party") && live.body().contains("Medical notes") && live.body().contains("555-0100"),
+			   "the live page shows what's on stage, the volunteers' phones and, for staff allowed medical notes, those too");
+		check(post("alpha", back + "/now?for=Saturday&move=next", desk, dcsrf).status() == 302 && get("alpha", back + "?for=Saturday", admin).body().contains("On stage now</dt><dd>2. Snow Scene"),
+			   "anyone running backstage moves the show along to the next piece");
+		check(!get("alpha", back + "?for=Saturday", planner).body().contains("Medical notes"), "staff without the Medical permission don't see medical notes backstage");
+		Reply theirs = get("alpha", "/parent/volunteer/backstage?production=Spring%20Recital&performance=Saturday", volunteer);
+		check(theirs.status() == 200 && theirs.body().contains("Lineup") && !theirs.body().contains("Emergency contacts") && !theirs.body().contains("555-0100")
+			   && get("alpha", "/parent/volunteer/backstage?production=Spring%20Recital&performance=Nope", volunteer).status() == 404,
+			   "a volunteer on shift sees the lineup and rooms, without phones, contacts or medical notes, and only for their performance");
+
 	}
 
 	/** Rosters on the web: who may see and change them, a full class asks first, limits are checked, and the student page shows their classes. */

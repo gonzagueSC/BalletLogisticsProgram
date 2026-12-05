@@ -130,7 +130,7 @@ final class ProductionPages {
 			   .add(View.Block.table("Performances", new View.Table(List.of("Performance"), performances, "No performances yet."),
 				   edit ? List.of(View.Action.link("Add a performance", back(ctx) + "/performance")) : List.of()))
 			   .add(View.Block.note("The show", "The recital wizard: the pieces, their running order, quick changes and the printouts.",
-				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers")))));
+				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers"), View.Action.link("Backstage", BackstagePages.base(name))))));
 
 	}
 
