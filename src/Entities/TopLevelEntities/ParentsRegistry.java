@@ -91,6 +91,34 @@ public class ParentsRegistry extends SimpleRegistry {
 
 	}
 
+	/**
+	 * A sign-in link for someone signing up to volunteer: a new account with no children, or a new link for one never set
+	 * up. Null when the email already has a working account (they sign in instead), so the link only ever reaches its owner.
+	 */
+	public String inviteVolunteer ( String email ) throws Exception {
+
+		String address = normal(email);
+		if ( !address.matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") || address.length() > 200 ) throw new FieldWarning("Email", "Enter your email address.");
+		String id = find(address);
+		if ( id != null && isActive(id) ) return null;
+		if ( id == null ) {
+			Map<EntityField, String> account = new HashMap<>();
+			account.put(EMAIL, address);
+			account.put(CHILDREN, "");
+			account.put(IS_ACTIVE, "false");
+			account.put(SELF, "");
+			id = createNewEntry(account);
+		}
+		byte[] bytes = new byte[32];
+		RANDOM.nextBytes(bytes);
+		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		changeRegisterValue(id, INVITE_HASH, sha256(token), true);
+		changeRegisterValue(id, INVITE_EXPIRES, LocalDateTime.now().plusDays(INVITE_DAYS).toString(), true);
+		save();
+		return token;
+
+	}
+
 	/** The parent a still-valid link token belongs to, or null. */
 	public String byInvite ( String token ) {
 

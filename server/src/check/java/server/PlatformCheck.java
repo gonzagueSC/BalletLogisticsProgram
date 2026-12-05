@@ -507,6 +507,7 @@ final class PlatformCheck {
 		familiesAndBooks();
 		rostersOnTheWeb(studios);
 		recitalWizard(studios, database);
+		volunteers(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -885,6 +886,88 @@ final class PlatformCheck {
 
 	}
 
+	/** Volunteers at alpha: the public sign-up and its emailed link, approval, a training, jobs and shifts, check-in, family hours and their fee, reminders. */
+	private static void volunteers ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		long alpha = studioID(database, "alpha");
+		studios.find("alpha").run(() -> {
+			EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").addPerformance("Saturday", LocalDate.now().plusDays(1).atTime(19, 0));
+			return null;
+		});
+		Reply page = get("alpha", "/volunteer", null);
+		String session = page.cookie(), csrf = "csrf=" + enc(token(page.body()));
+		check(page.status() == 200 && page.body().contains("Volunteer with") && post("alpha", "/volunteer", session, csrf + "&name=Jo&email=not-an-email").status() == 400,
+			   "anyone can open the volunteer sign-up; it needs a real email address");
+		long mails = DatabaseCheck.count(database, "select count(*) from mail_outbox where studio_id = " + alpha);
+		Reply signed = post("alpha", "/volunteer", session, csrf + "&name=Jo+Helper&email=jo%40helper.test&phone=555-0100&for=Ana");
+		String jo = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.ParentsRegistry.class).find("jo@helper.test"));
+		check(signed.body().contains("Check your email") && jo != null && !studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.ParentsRegistry.class).isActive(jo))
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where studio_id = " + alpha) == mails + 1
+			   && DatabaseCheck.count(database, "select count(*) from volunteers where status = 'pending' and position(convert_to('555-0100', 'UTF8') in phone) = 0") == 1,
+			   "signing up makes an account that waits for its emailed link, and a pending volunteer with the phone encrypted");
+		String link = null;
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select message from mail_outbox where studio_id = ? order by id desc limit 1") ) {
+			q.setLong(1, alpha);
+			try ( ResultSet r = q.executeQuery() ) {
+				if ( r.next() ) {
+					Matcher m = Pattern.compile("/parent/invite/([A-Za-z0-9_-]{20,})").matcher(new String(Keys.open(studios.keys().of(alpha), r.getBytes(1), alpha + ":mail"), StandardCharsets.UTF_8));
+					if ( m.find() ) link = "/parent/invite/" + m.group(1);
+				}
+			}
+		}
+		String linkSession = link == null ? null : get("alpha", link, null).cookie();
+		Reply accepted = link == null ? null : submit("alpha", link, linkSession, Map.of("Your name", "Jo Helper", "Password", "jo-long-password"));
+		String volunteer = accepted == null ? null : accepted.cookie();
+		check(volunteer != null && get("alpha", "/parent/volunteer", volunteer).body().contains("Waiting for approval"), "the emailed link sets a password, and the volunteer sees they're waiting for approval");
+		post("alpha", "/volunteer", session, csrf + "&name=Again&email=jo%40helper.test");
+		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where studio_id = " + alpha) == mails + 2
+			   && studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.ParentsRegistry.class).isActive(jo)), "signing up with an email that has an account sends a sign-in reminder and changes nothing");
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie(), teacher = signIn("alpha", "teacher", "pw5").cookie();
+		String acsrf = "csrf=" + enc(token(get("alpha", "/volunteers", admin).body()));
+		check(get("alpha", "/volunteers", admin).status() == 200 && get("alpha", "/volunteers", desk).status() == 403 && get("alpha", "/volunteers", volunteer).status() == 302,
+			   "managing volunteers needs the Productions permission");
+		check(post("alpha", "/volunteers/trainings", admin, acsrf + "&name=Rules&kind=Read+or+watch&for=Every+show&link=ftp%3A%2F%2Fx").status() == 400, "a read-or-watch training needs an https link");
+		post("alpha", "/volunteers/trainings", admin, acsrf + "&name=Backstage+rules&kind=Read+or+watch&for=Every+show&link=" + enc("https://example.com/rules"));
+		long training = DatabaseCheck.count(database, "select id from trainings where name = 'Backstage rules'");
+		String show = "/productions/Spring%20Recital/volunteers";
+		post("alpha", show + "/usual", admin, acsrf);
+		post("alpha", show + "/jobs", admin, acsrf + "&job=Usher&needed=1&hours=2");
+		long usher = DatabaseCheck.count(database, "select id from volunteer_jobs where name = 'Usher'");
+		check(DatabaseCheck.count(database, "select count(*) from volunteer_jobs where production = 'Spring Recital'") == 4 && post("alpha", show + "/jobs", admin, acsrf + "&job=X&needed=0&hours=2").status() == 400,
+			   "a show gets the usual jobs (costume changer, seamstress, chaperone) and its own, each with people per performance and hours");
+		String vcsrf = "csrf=" + enc(token(get("alpha", "/parent/volunteer", volunteer).body())), shift = "/parent/volunteer/shifts?job=" + usher + "&performance=Saturday";
+		check(post("alpha", shift, volunteer, vcsrf).status() == 409, "a volunteer waiting for approval can't sign up for shifts");
+		post("alpha", "/volunteers/people/" + jo + "/approve", admin, acsrf);
+		check(post("alpha", shift, volunteer, vcsrf).status() == 409 && get("alpha", "/parent/volunteer", volunteer).body().contains("Training to finish: Backstage rules"),
+			   "an approved volunteer still finishes the show's trainings first");
+		post("alpha", "/parent/volunteer/trainings/" + training + "/confirm", volunteer, vcsrf);
+		check(post("alpha", shift, volunteer, vcsrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from volunteer_shifts where job_id = " + usher) == 1,
+			   "approved and trained, the volunteer signs up for a shift");
+		check(post("alpha", "/volunteers/people/" + jo + "/check", teacher, "csrf=" + enc(token(get("alpha", "/students", teacher).body())) + "&on=01/04/2026").status() == 403
+			   && post("alpha", "/volunteers/people/" + jo + "/check", admin, acsrf + "&on=12/31/2999").status() == 400
+			   && post("alpha", "/volunteers/people/" + jo + "/check", admin, acsrf + "&on=" + LocalDate.now().format(StudentPages.DAY)).status() == 302
+			   && get("alpha", "/volunteers/people/" + jo, admin).body().contains("Checked " + LocalDate.now().format(StudentPages.DAY)), "the top role records a background check; a date in the future is refused");
+
+		String family = studios.find("alpha").run(() -> FamilyPages.name(Families.find((PostgresStore) studios.find("alpha").store(), Families.of((PostgresStore) studios.find("alpha").store(), "STUDENT-0001"))));
+		post("alpha", "/volunteers/people/" + jo + "/family", admin, acsrf + "&family=" + enc(family));
+		String dcsrf = "csrf=" + enc(token(get("alpha", "/students", desk).body()));
+		check(post("alpha", show + "/checkin?job=" + usher + "&performance=Saturday&account=" + jo, desk, dcsrf).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from volunteer_shifts where checked_in is not null") == 1, "anyone running the event can check a volunteer in");
+		post("alpha", show + "/requirement", admin, acsrf + "&hours=4&fee=10");
+		PostgresStore alphaStore = (PostgresStore) studios.find("alpha").store();
+		long anaFamily = Families.of(alphaStore, "STUDENT-0001"), before = Families.owes(alphaStore, anaFamily);
+		check(get("alpha", show, admin).body().contains("2 of 4"), "a family's checked-in hours count toward the show's requirement");
+		post("alpha", show + "/charge", admin, acsrf);
+		post("alpha", show + "/charge", admin, acsrf);
+		check(Families.owes(alphaStore, anaFamily) == before + 2000, "the fee for missing hours (2 hours at $10) is added to the family once, only when staff choose");
+
+		Volunteers.remind(studios, LocalDate.now(), k -> "http://" + k + ".localhost");
+		Volunteers.remind(studios, LocalDate.now(), k -> "http://" + k + ".localhost");
+		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'shift-reminder:%'") == 1, "volunteers get one reminder the day before their shift");
+
+	}
+
 	/** Rosters on the web: who may see and change them, a full class asks first, limits are checked, and the student page shows their classes. */
 	private static void rostersOnTheWeb ( StudioDirectory studios ) throws Exception {
 
@@ -940,7 +1023,7 @@ final class PlatformCheck {
 			   "pdf", "w.pdf", "%PDF-1.4 gamma".getBytes(StandardCharsets.US_ASCII)); // a kept form file, which only erasing the whole studio removes
 		Reply export = get("gamma", "/settings/delete/export", owner);
 		check(export.status() == 200 && export.headers().firstValue("Content-Type").orElse("").startsWith("application/zip") && export.body().contains("gamma/config")
-			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv") && export.body().contains("gamma/Uploads/rosters.csv") && export.body().contains("gamma/Uploads/payments.csv") && export.body().contains("gamma/Uploads/show-order.csv"),
+			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv") && export.body().contains("gamma/Uploads/rosters.csv") && export.body().contains("gamma/Uploads/payments.csv") && export.body().contains("gamma/Uploads/show-order.csv") && export.body().contains("gamma/Uploads/volunteers.csv"),
 			   "the top role downloads the studio's data as a desktop data folder, with its uploaded files and signatures");
 
 		String csrf = "csrf=" + enc(token(get("gamma", "/settings/delete", owner).body()));

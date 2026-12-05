@@ -174,7 +174,8 @@ final class ParentPages {
 				String[] info = StudentPages.info(child);
 				rows.add(new View.Row(List.of(View.Cell.link(info[0] + " " + info[1], "/parent/children/" + child), View.Cell.of(StudentPages.blank(info[2]))), List.of()));
 			}
-			view.add(View.Block.table(null, new View.Table(List.of("Name", "Level"), rows, "No children are linked to this account yet. Ask the studio."), List.of()));
+			view.add(View.Block.table(null, new View.Table(List.of("Name", "Level"), rows, "No children are linked to this account yet. Ask the studio."),
+				   Uploads.store() == null ? List.of() : List.of(View.Action.link("Volunteer", "/parent/volunteer"))));
 			PostgresStore store = Uploads.store();
 			if ( store != null ) { // one balance per family, as the studio bills it
 				List<View.Row> balances = new ArrayList<>();
@@ -342,7 +343,7 @@ final class ParentPages {
 
 	}
 
-	private static View outside ( Context ctx, View view ) {
+	static View outside ( Context ctx, View view ) {
 
 		ctx.attribute(Web.FRAME, frame(ctx, null));
 		return view;
@@ -372,7 +373,7 @@ final class ParentPages {
 	private static String fee ( long cents ) { return cents > 0 ? " (+" + Ledger.money(cents) + " fee)" : ""; }
 
 	/** The families of the signed-in parent's children. */
-	private static List<Long> families ( Context ctx, PostgresStore store ) throws java.sql.SQLException {
+	static List<Long> families ( Context ctx, PostgresStore store ) throws java.sql.SQLException {
 
 		List<Long> families = new ArrayList<>();
 		for ( String child : children(ctx) ) {

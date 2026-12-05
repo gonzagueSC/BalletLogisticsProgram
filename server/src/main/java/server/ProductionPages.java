@@ -104,7 +104,7 @@ final class ProductionPages {
 			rows.add(new View.Row(List.of(View.Cell.link(name, "/productions/" + seg(name)), View.Cell.of(row.substring(row.length() - 10))), List.of()));
 		}
 		Web.render(ctx, new View("Productions", "/").add(View.Block.table(null, new View.Table(List.of("Production", "Date"), rows, "No productions yet."),
-			   Session.allows(PERM_PRODUCTIONS) ? List.of(View.Action.link("Add a production", "/productions/new")) : List.of())));
+			   Session.allows(PERM_PRODUCTIONS) ? List.of(View.Action.link("Add a production", "/productions/new"), View.Action.link("Volunteers", "/volunteers")) : List.of())));
 
 	}
 
@@ -130,7 +130,7 @@ final class ProductionPages {
 			   .add(View.Block.table("Performances", new View.Table(List.of("Performance"), performances, "No performances yet."),
 				   edit ? List.of(View.Action.link("Add a performance", back(ctx) + "/performance")) : List.of()))
 			   .add(View.Block.note("The show", "The recital wizard: the pieces, their running order, quick changes and the printouts.",
-				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name))))));
+				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers")))));
 
 	}
 

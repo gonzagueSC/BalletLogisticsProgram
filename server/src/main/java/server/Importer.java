@@ -174,7 +174,10 @@ public final class Importer {
 					   "delete from class_limits where studio_id = ?", "delete from promotion_reviews where studio_id = ?", "delete from mail_outbox where studio_id = ?", "delete from autopay_runs where studio_id = ?",
 					   "delete from autopays where studio_id = ?", "delete from autopay_authorizations where studio_id = ?", "delete from stripe_payments where studio_id = ?",
 					   "delete from payment_settings where studio_id = ?", "delete from quick_change_overrides where studio_id = ?",
-					   "delete from piece_roles where studio_id = ?", "delete from show_pieces where studio_id = ?", "delete from show_settings where studio_id = ?", "delete from reports where studio_id = ?", "delete from families where studio_id = ?",
+					   "delete from piece_roles where studio_id = ?", "delete from show_pieces where studio_id = ?", "delete from show_settings where studio_id = ?", "delete from training_done where studio_id = ?",
+					   "delete from trainings where studio_id = ?", "delete from volunteer_shifts where studio_id = ?", "delete from volunteer_jobs where studio_id = ?",
+					   "delete from volunteer_requirements where studio_id = ?", "delete from show_venues where studio_id = ?", "delete from venues where studio_id = ?",
+					   "delete from background_check_roles where studio_id = ?", "delete from volunteers where studio_id = ?", "delete from reports where studio_id = ?", "delete from families where studio_id = ?",
 					   "delete from signatures where studio_id = ?", "delete from files where studio_id = ?", "delete from documents where studio_id = ?", "delete from studios where id = ?") )
 					try ( PreparedStatement q = c.prepareStatement(sql) ) {
 						q.setLong(1, id);
