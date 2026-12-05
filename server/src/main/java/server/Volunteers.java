@@ -65,37 +65,6 @@ final class Volunteers {
 
 	record Shift( long job, String performance, String account, boolean checkedIn ) { }
 
-	// ---- a small SQL helper: every query is per studio, written {studio} (our own number, never anything sent) ----
-
-	private static String scoped ( PostgresStore store, String sql ) { return sql.replace("{studio}", String.valueOf(store.studio())); }
-
-	static int update ( PostgresStore store, String sql, Object... values ) throws SQLException {
-
-		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement(scoped(store, sql)) ) {
-			for ( int i = 0; i < values.length; i++ ) q.setObject(i + 1, values[i]);
-			return q.executeUpdate();
-		}
-
-	}
-
-	static List<Object[]> rows ( PostgresStore store, String sql, Object... values ) throws SQLException {
-
-		List<Object[]> rows = new ArrayList<>();
-		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement(scoped(store, sql)) ) {
-			for ( int i = 0; i < values.length; i++ ) q.setObject(i + 1, values[i]);
-			try ( ResultSet r = q.executeQuery() ) {
-				int n = r.getMetaData().getColumnCount();
-				while ( r.next() ) {
-					Object[] row = new Object[n];
-					for ( int i = 0; i < n; i++ ) row[i] = r.getObject(i + 1);
-					rows.add(row);
-				}
-			}
-		}
-		return rows;
-
-	}
-
 	private static String opened ( PostgresStore store, Object sealed, String about ) {
 
 		return sealed == null ? "" : new String(store.open((byte[]) sealed, about), StandardCharsets.UTF_8);
@@ -123,7 +92,7 @@ final class Volunteers {
 
 	static Volunteer volunteer ( PostgresStore store, String account ) throws SQLException {
 
-		List<Object[]> rows = rows(store, VOLUNTEER + " and account = ?", account);
+		List<Object[]> rows = Sql.rows(store, VOLUNTEER + " and account = ?", account);
 		return rows.isEmpty() ? null : volunteer(store, rows.getFirst());
 
 	}
@@ -131,7 +100,7 @@ final class Volunteers {
 	static List<Volunteer> all ( PostgresStore store ) throws SQLException {
 
 		List<Volunteer> list = new ArrayList<>();
-		for ( Object[] r : rows(store, VOLUNTEER + " order by status = 'approved', joined") ) list.add(volunteer(store, r));
+		for ( Object[] r : Sql.rows(store, VOLUNTEER + " order by status = 'approved', joined") ) list.add(volunteer(store, r));
 		return list;
 
 	}
@@ -139,7 +108,7 @@ final class Volunteers {
 	/** Signs an account up to volunteer (pending until the studio approves); signing up again only updates the phone and who it's for. */
 	static void join ( PostgresStore store, String account, String phone, String forText, Long family ) throws SQLException {
 
-		update(store, """
+		Sql.update(store, """
 			   insert into volunteers (studio_id, account, phone, for_text, family_id) values ({studio}, ?, ?, ?, ?)
 			   on conflict (studio_id, account) do update set phone = coalesce(excluded.phone, volunteers.phone), for_text = coalesce(excluded.for_text, volunteers.for_text),
 			   family_id = coalesce(volunteers.family_id, excluded.family_id)""", account, sealed(store, phone, "volunteer-phone"), sealed(store, forText, "volunteer-for"), family);
@@ -148,21 +117,21 @@ final class Volunteers {
 
 	static void decide ( PostgresStore store, String account, String status, String admin ) throws SQLException {
 
-		update(store, "update volunteers set status = ?, decided_by = ?, decided = now() where studio_id = {studio} and account = ?",
+		Sql.update(store, "update volunteers set status = ?, decided_by = ?, decided = now() where studio_id = {studio} and account = ?",
 			   status, admin, account);
 
 	}
 
 	static void family ( PostgresStore store, String account, Long family ) throws SQLException {
 
-		update(store, "update volunteers set family_id = ? where studio_id = {studio} and account = ?", family, account);
+		Sql.update(store, "update volunteers set family_id = ? where studio_id = {studio} and account = ?", family, account);
 
 	}
 
 	/** Records a background check (on and expires), or clears it (on null). */
 	static void backgroundCheck ( PostgresStore store, String account, LocalDate on, LocalDate expires, String admin ) throws SQLException {
 
-		update(store, "update volunteers set checked_on = ?, check_expires = ?, checked_by = ? where studio_id = {studio} and account = ?",
+		Sql.update(store, "update volunteers set checked_on = ?, check_expires = ?, checked_by = ? where studio_id = {studio} and account = ?",
 			   on == null ? null : java.sql.Date.valueOf(on), expires == null ? null : java.sql.Date.valueOf(expires), on == null ? null : admin, account);
 
 	}
@@ -173,21 +142,21 @@ final class Volunteers {
 		String role = EntityMapper.get(AdminRegistry.class).roleOf(SignedIn.adminID());
 		if ( role == null ) return false;
 		if ( EntityMapper.get(AdminRolesRegistry.class).isTopRole(role) ) return true;
-		return !rows(store, "select 1 from background_check_roles where studio_id = {studio} and role_id = ?", role).isEmpty();
+		return !Sql.rows(store, "select 1 from background_check_roles where studio_id = {studio} and role_id = ?", role).isEmpty();
 
 	}
 
 	static Set<String> checkRoles ( PostgresStore store ) throws SQLException {
 
 		Set<String> roles = new LinkedHashSet<>();
-		for ( Object[] r : rows(store, "select role_id from background_check_roles where studio_id = {studio}") ) roles.add((String) r[0]);
+		for ( Object[] r : Sql.rows(store, "select role_id from background_check_roles where studio_id = {studio}") ) roles.add((String) r[0]);
 		return roles;
 
 	}
 
 	static void checkRole ( PostgresStore store, String role, boolean allowed ) throws SQLException {
 
-		update(store, allowed ? "insert into background_check_roles (studio_id, role_id) values ({studio}, ?) on conflict do nothing"
+		Sql.update(store, allowed ? "insert into background_check_roles (studio_id, role_id) values ({studio}, ?) on conflict do nothing"
 			   : "delete from background_check_roles where studio_id = {studio} and role_id = ?", role);
 
 	}
@@ -197,14 +166,14 @@ final class Volunteers {
 	static Map<Long, String> venues ( PostgresStore store ) throws SQLException {
 
 		Map<Long, String> venues = new LinkedHashMap<>();
-		for ( Object[] r : rows(store, "select id, name from venues where studio_id = {studio} order by name") ) venues.put(((Number) r[0]).longValue(), (String) r[1]);
+		for ( Object[] r : Sql.rows(store, "select id, name from venues where studio_id = {studio} order by name") ) venues.put(((Number) r[0]).longValue(), (String) r[1]);
 		return venues;
 
 	}
 
 	static Long venue ( PostgresStore store, String production ) throws SQLException {
 
-		List<Object[]> rows = rows(store, "select venue_id from show_venues where studio_id = {studio} and production = ?", production);
+		List<Object[]> rows = Sql.rows(store, "select venue_id from show_venues where studio_id = {studio} and production = ?", production);
 		return rows.isEmpty() ? null : ((Number) rows.getFirst()[0]).longValue();
 
 	}
@@ -212,9 +181,9 @@ final class Volunteers {
 	/** Sets the show's venue: one of the studio's (venue), or a new one by name. */
 	static void venue ( PostgresStore store, String production, Long venue, String newName ) throws SQLException {
 
-		if ( newName != null && !newName.isBlank() ) venue = ((Number) rows(store, "insert into venues (studio_id, name) values ({studio}, ?) returning id", newName.strip()).getFirst()[0]).longValue();
+		if ( newName != null && !newName.isBlank() ) venue = ((Number) Sql.rows(store, "insert into venues (studio_id, name) values ({studio}, ?) returning id", newName.strip()).getFirst()[0]).longValue();
 		if ( venue == null || !venues(store).containsKey(venue) ) return;
-		update(store, "insert into show_venues (studio_id, production, venue_id) values ({studio}, ?, ?) on conflict (studio_id, production) do update set venue_id = excluded.venue_id", production, venue);
+		Sql.update(store, "insert into show_venues (studio_id, production, venue_id) values ({studio}, ?, ?) on conflict (studio_id, production) do update set venue_id = excluded.venue_id", production, venue);
 
 	}
 
@@ -231,14 +200,14 @@ final class Volunteers {
 	static List<Training> trainings ( PostgresStore store ) throws SQLException {
 
 		List<Training> list = new ArrayList<>();
-		for ( Object[] r : rows(store, TRAINING + " order by id") ) list.add(training(r));
+		for ( Object[] r : Sql.rows(store, TRAINING + " order by id") ) list.add(training(r));
 		return list;
 
 	}
 
 	static Training training ( PostgresStore store, long id ) throws SQLException {
 
-		List<Object[]> rows = rows(store, TRAINING + " and id = ?", id);
+		List<Object[]> rows = Sql.rows(store, TRAINING + " and id = ?", id);
 		return rows.isEmpty() ? null : training(rows.getFirst());
 
 	}
@@ -254,7 +223,7 @@ final class Volunteers {
 
 	static long addTraining ( PostgresStore store, String name, String kind, String scope, String scopeName, String formId, String link, String instructions ) throws SQLException {
 
-		return ((Number) rows(store, "insert into trainings (studio_id, name, kind, scope, scope_name, form_id, link, instructions) values ({studio}, ?, ?, ?, ?, ?, ?, ?) returning id",
+		return ((Number) Sql.rows(store, "insert into trainings (studio_id, name, kind, scope, scope_name, form_id, link, instructions) values ({studio}, ?, ?, ?, ?, ?, ?, ?) returning id",
 			   name, kind, scope, scopeName, formId, link, instructions).getFirst()[0]).longValue();
 
 	}
@@ -263,21 +232,21 @@ final class Volunteers {
 	static Map<Long, String> done ( PostgresStore store, String account ) throws SQLException {
 
 		Map<Long, String> done = new HashMap<>();
-		for ( Object[] r : rows(store, "select training_id, how from training_done where studio_id = {studio} and account = ?", account) ) done.put(((Number) r[0]).longValue(), (String) r[1]);
+		for ( Object[] r : Sql.rows(store, "select training_id, how from training_done where studio_id = {studio} and account = ?", account) ) done.put(((Number) r[0]).longValue(), (String) r[1]);
 		return done;
 
 	}
 
 	static Long proof ( PostgresStore store, long training, String account ) throws SQLException {
 
-		List<Object[]> rows = rows(store, "select proof_file from training_done where studio_id = {studio} and training_id = ? and account = ? and proof_file is not null", training, account);
+		List<Object[]> rows = Sql.rows(store, "select proof_file from training_done where studio_id = {studio} and training_id = ? and account = ? and proof_file is not null", training, account);
 		return rows.isEmpty() ? null : ((Number) rows.getFirst()[0]).longValue();
 
 	}
 
 	static void finish ( PostgresStore store, long training, String account, String how, String typedName, Long proofFile, String admin ) throws SQLException {
 
-		update(store, """
+		Sql.update(store, """
 			   insert into training_done (studio_id, training_id, account, how, typed_name, proof_file, by_admin) values ({studio}, ?, ?, ?, ?, ?, ?)
 			   on conflict (training_id, account) do update set how = excluded.how, typed_name = excluded.typed_name, proof_file = excluded.proof_file, by_admin = excluded.by_admin, at = now()""",
 			   training, account, how, sealed(store, typedName, "training"), proofFile, admin);
@@ -303,7 +272,7 @@ final class Volunteers {
 	static List<Job> jobs ( PostgresStore store, String production ) throws SQLException {
 
 		List<Job> jobs = new ArrayList<>();
-		for ( Object[] r : rows(store, "select id, production, name, needed, hours from volunteer_jobs where studio_id = {studio} and production = ? order by id", production) )
+		for ( Object[] r : Sql.rows(store, "select id, production, name, needed, hours from volunteer_jobs where studio_id = {studio} and production = ? order by id", production) )
 			jobs.add(new Job(((Number) r[0]).longValue(), (String) r[1], (String) r[2], r[3] == null ? null : ((Number) r[3]).intValue(), ((Number) r[4]).doubleValue()));
 		return jobs;
 
@@ -311,7 +280,7 @@ final class Volunteers {
 
 	static Job job ( PostgresStore store, long id ) throws SQLException {
 
-		List<Object[]> rows = rows(store, "select production from volunteer_jobs where studio_id = {studio} and id = ?", id);
+		List<Object[]> rows = Sql.rows(store, "select production from volunteer_jobs where studio_id = {studio} and id = ?", id);
 		return rows.isEmpty() ? null : jobs(store, (String) rows.getFirst()[0]).stream().filter(j -> j.id() == id).findFirst().orElse(null);
 
 	}
@@ -319,7 +288,7 @@ final class Volunteers {
 	static List<Shift> shifts ( PostgresStore store, String production ) throws SQLException {
 
 		List<Shift> shifts = new ArrayList<>();
-		for ( Object[] r : rows(store, "select s.job_id, s.performance, s.account, s.checked_in is not null from volunteer_shifts s join volunteer_jobs j on j.id = s.job_id "
+		for ( Object[] r : Sql.rows(store, "select s.job_id, s.performance, s.account, s.checked_in is not null from volunteer_shifts s join volunteer_jobs j on j.id = s.job_id "
 			   + "where s.studio_id = {studio} and j.production = ? order by s.performance, j.id", production) )
 			shifts.add(new Shift(((Number) r[0]).longValue(), (String) r[1], (String) r[2], (Boolean) r[3]));
 		return shifts;
@@ -329,15 +298,15 @@ final class Volunteers {
 	/** Signs a volunteer up for a shift; false when the job's spots for that performance are taken. */
 	static boolean signUp ( PostgresStore store, Job job, String performance, String account ) throws SQLException {
 
-		if ( job.needed() != null && rows(store, "select 1 from volunteer_shifts where studio_id = {studio} and job_id = ? and performance = ?", job.id(), performance).size() >= job.needed() ) return false;
-		update(store, "insert into volunteer_shifts (studio_id, job_id, performance, account) values ({studio}, ?, ?, ?) on conflict do nothing", job.id(), performance, account);
+		if ( job.needed() != null && Sql.rows(store, "select 1 from volunteer_shifts where studio_id = {studio} and job_id = ? and performance = ?", job.id(), performance).size() >= job.needed() ) return false;
+		Sql.update(store, "insert into volunteer_shifts (studio_id, job_id, performance, account) values ({studio}, ?, ?, ?) on conflict do nothing", job.id(), performance, account);
 		return true;
 
 	}
 
 	static void checkIn ( PostgresStore store, long job, String performance, String account, String admin, boolean came ) throws SQLException {
 
-		update(store, "update volunteer_shifts set checked_in = " + (came ? "now()" : "null") + ", checked_by = ? where studio_id = {studio} and job_id = ? and performance = ? and account = ?",
+		Sql.update(store, "update volunteer_shifts set checked_in = " + (came ? "now()" : "null") + ", checked_by = ? where studio_id = {studio} and job_id = ? and performance = ? and account = ?",
 			   came ? admin : null, job, performance, account);
 
 	}
@@ -347,7 +316,7 @@ final class Volunteers {
 	/** hours each family owes for the show, fee per missing hour (cents), and whether it was charged. */
 	static Object[] requirement ( PostgresStore store, String production ) throws SQLException {
 
-		List<Object[]> rows = rows(store, "select hours, fee_per_hour, charged from volunteer_requirements where studio_id = {studio} and production = ?", production);
+		List<Object[]> rows = Sql.rows(store, "select hours, fee_per_hour, charged from volunteer_requirements where studio_id = {studio} and production = ?", production);
 		return rows.isEmpty() ? new Object[]{ 0.0, 0L, false } : new Object[]{ ((Number) rows.getFirst()[0]).doubleValue(), ((Number) rows.getFirst()[1]).longValue(), rows.getFirst()[2] != null };
 
 	}
@@ -356,7 +325,7 @@ final class Volunteers {
 	static Map<Long, Double> familyHours ( PostgresStore store, String production ) throws SQLException {
 
 		Map<Long, Double> hours = new HashMap<>();
-		for ( Object[] r : rows(store, "select v.family_id, sum(j.hours) from volunteer_shifts s join volunteer_jobs j on j.id = s.job_id join volunteers v on v.studio_id = s.studio_id and v.account = s.account "
+		for ( Object[] r : Sql.rows(store, "select v.family_id, sum(j.hours) from volunteer_shifts s join volunteer_jobs j on j.id = s.job_id join volunteers v on v.studio_id = s.studio_id and v.account = s.account "
 			   + "where s.studio_id = {studio} and j.production = ? and s.checked_in is not null and v.family_id is not null group by v.family_id", production) )
 			hours.put(((Number) r[0]).longValue(), ((Number) r[1]).doubleValue());
 		return hours;
@@ -390,7 +359,7 @@ final class Volunteers {
 			entries.adjust(f.students().getFirst(), false, Payments.dollars(cents), "Volunteer hours short for " + production + ": " + hours(owed - missing) + " of " + hours(owed) + " hours", admin);
 			charged++;
 		}
-		update(store, "update volunteer_requirements set charged = now() where studio_id = {studio} and production = ?", production);
+		Sql.update(store, "update volunteer_requirements set charged = now() where studio_id = {studio} and production = ?", production);
 		return charged;
 
 	}
@@ -430,7 +399,7 @@ final class Volunteers {
 		ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
 		ParentsRegistry parents = EntityMapper.get(ParentsRegistry.class);
 		String studioName = EntityMapper.get(ConfigEntity.class).studioName();
-		for ( Object[] r : rows(store, "select distinct j.production from volunteer_shifts s join volunteer_jobs j on j.id = s.job_id where s.studio_id = {studio}") ) {
+		for ( Object[] r : Sql.rows(store, "select distinct j.production from volunteer_shifts s join volunteer_jobs j on j.id = s.job_id where s.studio_id = {studio}") ) {
 			String production = (String) r[0];
 			if ( !productions.productionExists(production) ) continue;
 			ProductionEntity p = productions.getProduction(production);
@@ -455,10 +424,10 @@ final class Volunteers {
 		for ( Volunteer v : all(store) )
 			csv.append(String.join(",", Rosters.cell("volunteer"), Rosters.cell(v.account()), Rosters.cell(v.phone() + (v.family() == null ? "" : "; family " + v.family())),
 				   Rosters.cell(v.status() + "; " + v.check()), Rosters.cell(v.joined().toString()))).append('\n');
-		for ( Object[] r : rows(store, "select s.account, j.production || ': ' || j.name || ', ' || s.performance, case when s.checked_in is null then 'signed up' else 'checked in' end, "
+		for ( Object[] r : Sql.rows(store, "select s.account, j.production || ': ' || j.name || ', ' || s.performance, case when s.checked_in is null then 'signed up' else 'checked in' end, "
 			   + "coalesce(s.checked_in::text, '') from volunteer_shifts s join volunteer_jobs j on j.id = s.job_id where s.studio_id = {studio} order by 2") )
 			csv.append(String.join(",", Rosters.cell("shift"), Rosters.cell((String) r[0]), Rosters.cell((String) r[1]), Rosters.cell((String) r[2]), Rosters.cell((String) r[3]))).append('\n');
-		for ( Object[] r : rows(store, "select d.account, t.name, d.how, d.at::text from training_done d join trainings t on t.id = d.training_id where d.studio_id = {studio} order by 1, 2") )
+		for ( Object[] r : Sql.rows(store, "select d.account, t.name, d.how, d.at::text from training_done d join trainings t on t.id = d.training_id where d.studio_id = {studio} order by 1, 2") )
 			csv.append(String.join(",", Rosters.cell("training"), Rosters.cell((String) r[0]), Rosters.cell((String) r[1]), Rosters.cell((String) r[2]), Rosters.cell((String) r[3]))).append('\n');
 		return csv.toString();
 

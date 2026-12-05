@@ -194,7 +194,7 @@ final class ProductionPages {
 		for ( String id : auditions().newestFirst() )
 			rows.add(new View.Row(List.of(View.Cell.link(auditions().label(id), "/auditions/" + id), View.Cell.of(auditions().isPublished(id) ? "Published" : "Open")), List.of()));
 		Web.render(ctx, new View("Auditions", "/").add(View.Block.table(null, new View.Table(List.of("Audition", "Results"), rows, "No auditions yet."),
-			   List.of(View.Action.link("New audition", "/auditions/new")))));
+			   List.of(View.Action.link("New audition", "/auditions/new"), View.Action.link("Show auditions", "/auditions/shows")))));
 
 	}
 

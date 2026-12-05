@@ -155,6 +155,7 @@ public final class Web {
 		SchedulePages.register(site);
 		TuitionPages.register(site);
 		BookingPages.register(site);
+		ShowAuditionPages.register(site); // before ProductionPages: /auditions/shows isn't an audition ID
 		BackstagePages.register(site);
 		VolunteerPages.register(site); // before ProductionPages and ParentPages' {id} pages
 		ShowPages.register(site); // before ProductionPages: /productions/{name}/show/... are its own pages

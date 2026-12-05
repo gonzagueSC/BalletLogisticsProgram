@@ -133,7 +133,7 @@ final class VolunteerPages {
 				Web.notFound(ctx);
 				return;
 			}
-			if ( "cancel".equals(ctx.queryParam("do")) ) Volunteers.update(store, "delete from volunteer_shifts where studio_id = {studio} and job_id = ? and performance = ? and account = ? and checked_in is null",
+			if ( "cancel".equals(ctx.queryParam("do")) ) Sql.update(store, "delete from volunteer_shifts where studio_id = {studio} and job_id = ? and performance = ? and account = ? and checked_in is null",
 				   job.id(), performance, account);
 			else if ( !Volunteers.notYet(store, account, job.production()).isEmpty() || !Volunteers.signUp(store, job, performance, account) ) {
 				ctx.status(409);
@@ -219,7 +219,7 @@ final class VolunteerPages {
 		site.post("/volunteers/trainings/{training}/retire", ctx -> {
 			PostgresStore store = manage(ctx);
 			Volunteers.Training t = store == null ? null : training(store, ctx.pathParam("training"));
-			if ( t != null ) Volunteers.update(store, "update trainings set retired = true where studio_id = {studio} and id = ?", t.id());
+			if ( t != null ) Sql.update(store, "update trainings set retired = true where studio_id = {studio} and id = ?", t.id());
 			ctx.redirect("/volunteers");
 		});
 		site.post("/volunteers/check-roles", ctx -> {
@@ -259,17 +259,17 @@ final class VolunteerPages {
 						refuse(ctx, back, "A job needs a name, how many people each performance needs (or empty), and the hours a shift counts for (like 3 or 2.5).");
 						return;
 					}
-					Volunteers.update(store, "insert into volunteer_jobs (studio_id, production, name, needed, hours) values ({studio}, ?, ?, ?, ?)", name, job,
+					Sql.update(store, "insert into volunteer_jobs (studio_id, production, name, needed, hours) values ({studio}, ?, ?, ?, ?)", name, job,
 						   needed.isEmpty() ? null : Integer.parseInt(needed), new java.math.BigDecimal(hours));
 				}
 				case "usual" -> {
 					for ( String job : Volunteers.USUAL_JOBS )
 						if ( Volunteers.jobs(store, name).stream().noneMatch(j -> j.name().equals(job)) )
-							Volunteers.update(store, "insert into volunteer_jobs (studio_id, production, name) values ({studio}, ?, ?)", name, job);
+							Sql.update(store, "insert into volunteer_jobs (studio_id, production, name) values ({studio}, ?, ?)", name, job);
 				}
 				case "remove" -> {
 					Volunteers.Job job = job(store, ctx.queryParam("job"));
-					if ( job != null && job.production().equals(name) ) Volunteers.update(store, "delete from volunteer_jobs where studio_id = {studio} and id = ?", job.id());
+					if ( job != null && job.production().equals(name) ) Sql.update(store, "delete from volunteer_jobs where studio_id = {studio} and id = ?", job.id());
 				}
 				case "checkin" -> {
 					Volunteers.Job job = job(store, ctx.queryParam("job"));
@@ -291,7 +291,7 @@ final class VolunteerPages {
 						refuse(ctx, back, "Enter the hours each family owes (like 4) and the fee per missing hour (like 10, or 0 for none).");
 						return;
 					}
-					Volunteers.update(store, "insert into volunteer_requirements (studio_id, production, hours, fee_per_hour) values ({studio}, ?, ?, ?) "
+					Sql.update(store, "insert into volunteer_requirements (studio_id, production, hours, fee_per_hour) values ({studio}, ?, ?, ?) "
 						   + "on conflict (studio_id, production) do update set hours = excluded.hours, fee_per_hour = excluded.fee_per_hour", name, new java.math.BigDecimal(hours), cents);
 				}
 				case "charge" -> {

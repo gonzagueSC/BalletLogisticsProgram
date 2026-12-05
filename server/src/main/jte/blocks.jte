@@ -72,6 +72,10 @@
                             <label>${f.label()} <input type="password" name="${f.name()}" maxlength="200" autocomplete="current-password" required></label>
                         @elseif("checkbox".equals(f.type()))
                             <label class="check"><input type="checkbox" name="${f.name()}" required> ${f.label()}</label>
+                        @elseif("checks".equals(f.type()))
+                            <fieldset class="checks"><legend>${f.label()}</legend>
+                                @for(var o : f.options())<label class="check"><input type="checkbox" name="${f.name()}" value="${o}" checked="${java.util.List.of(f.value().split("\n")).contains(o)}"> ${o}</label>@endfor
+                            </fieldset>
                         @elseif(f.options() != null)
                             <label>${f.label()} <select name="${f.name()}">@for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o}</option>@endfor</select></label>
                         @else

@@ -508,6 +508,7 @@ final class PlatformCheck {
 		rostersOnTheWeb(studios);
 		recitalWizard(studios, database);
 		volunteers(studios, database);
+		showAuditions(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -996,6 +997,85 @@ final class PlatformCheck {
 
 	}
 
+	/** Show auditions at alpha: set-up, sign-ups and numbers (students, walk-ins, outside, a paid fee), judging with weights, callbacks, casting after review, publishing. */
+	private static void showAuditions ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/auditions/shows", admin).body())), base = "/auditions/shows";
+		check(get("alpha", base, admin).status() == 200 && get("alpha", base, desk).status() == 403, "show auditions need the Auditions permission");
+		Reply made = post("alpha", base, admin, csrf + "&name=Spring+auditions&production=Spring+Recital&date=01%2F15%2F2027&details=Studio+A%2C+10+AM");
+		String page = made.headers().firstValue("Location").orElse("");
+		long id = page.matches(".*/\\d+") ? Long.parseLong(page.substring(page.lastIndexOf('/') + 1)) : -1;
+		check(made.status() == 302 && id > 0, "a show audition is created for a show");
+		page = base + "/" + id;
+		post("alpha", page + "/settings", admin, csrf + "&open=Open&outside=Yes&fee=15&judges=" + enc("Ms. Ruiz, Mr. Okafor") + "&details=" + enc("Studio A, 10 AM"));
+		check(post("alpha", page + "/roles", admin, csrf + "&role=Nobody&spots=1").status() == 400 && post("alpha", page + "/roles", admin, csrf + "&role=Clara&spots=1&weights=Bogus%3D2").status() == 400,
+			   "only the show's roles, with weights for the rubric's own categories");
+		post("alpha", page + "/roles", admin, csrf + "&role=Clara&spots=1&weights=Performance%3D2");
+		post("alpha", page + "/roles", admin, csrf + "&role=Snow&spots=2&weights=");
+
+		String parent = invite("alpha", admin, "STUDENT-0001", "audrey@parent.test", "Audrey Parent", "audrey-long-password");
+		Reply portal = get("alpha", "/parent/auditions", parent);
+		String ana = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay("STUDENT-0001"));
+		String pcsrf = "csrf=" + enc(token(portal.body()));
+		check(portal.body().contains("Sign up for Spring auditions") && post("alpha", "/parent/auditions/" + id, parent, pcsrf + "&child=" + enc(ana) + "&roles=Clara&roles=Snow").status() == 302
+			   && post("alpha", "/parent/auditions/" + id, parent, pcsrf + "&child=" + enc(ana) + "&roles=Clara").status() == 400, "a parent signs their child up for roles, once");
+		String bea = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay("STUDENT-0002"));
+		post("alpha", page + "/dancers", admin, csrf + "&student=" + enc(bea + " · STUDENT-0002") + "&roles=Clara");
+		check(post("alpha", page + "/join", get("alpha", page + "/join", null).cookie(), "csrf=" + enc(token(get("alpha", page + "/join", null).body())) + "&name=X&email=x%40y.test&roles=Snow").status() >= 400,
+			   "with a fee and no card payments, outside sign-ups are refused (asked to contact the studio)");
+		post("alpha", page + "/settings", admin, csrf + "&open=Open&outside=Yes&fee=0&judges=" + enc("Ms. Ruiz, Mr. Okafor") + "&details=" + enc("Studio A, 10 AM"));
+		Reply join = get("alpha", page + "/join", null);
+		Reply joined = post("alpha", page + "/join", join.cookie(), "csrf=" + enc(token(join.body())) + "&name=Lila+Moon&email=lila%40moon.test&phone=555-0199&roles=Snow");
+		check(join.status() == 200 && joined.body().contains("is number 3") && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'audition-number:%'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from auditioners where position(convert_to('Lila', 'UTF8') in name) > 0") == 0,
+			   "an outside dancer signs up on the public link, gets the next number by email, and their details are encrypted");
+
+		PostgresStore store = (PostgresStore) studios.find("alpha").store();
+		long unpaid = studios.find("alpha").run(() -> ShowAuditions.signUp(store, id, null, null, "Remy Paid", "remy@paid.test", null, null, List.of("Snow"), false));
+		Accounts.update(database, "update studios set stripe_account = 'acct_alpha' where subdomain = ?", "alpha");
+		String fee = event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"cs_aud_1\",\"mode\":\"payment\",\"payment_status\":\"paid\","
+			   + "\"metadata\":{\"studio\":\"alpha\",\"kind\":\"audition\",\"audition\":\"" + id + "\",\"dancer\":\"" + unpaid + "\"}}");
+		long before = DatabaseCheck.count(database, "select count(*) from auditioners where number is null");
+		webhook(fee, CONNECT, Instant.now());
+		webhook(fee, CONNECT, Instant.now());
+		check(before == 1 && DatabaseCheck.count(database, "select number from auditioners where id = " + unpaid) == 4, "an outside dancer's number comes once their fee is paid, once");
+		Accounts.update(database, "update studios set stripe_account = null where subdomain = ?", "alpha");
+		check(get("alpha", page + "/numbers", admin).body().contains("#3") && get("alpha", page + "/numbers", admin).body().contains("Lila Moon"), "the numbers print for the door");
+
+		long anaId = DatabaseCheck.count(database, "select id from auditioners where audition_id = " + id + " and student_id = 'STUDENT-0001'");
+		long beaId = DatabaseCheck.count(database, "select id from auditioners where audition_id = " + id + " and student_id = 'STUDENT-0002'");
+		String ruiz = "?judge=" + enc("Ms. Ruiz") + "&round=1";
+		check(post("alpha", page + "/judge/" + anaId + ruiz, admin, csrf + "&c0=11&c1=5").status() == 400, "a mark can't be above the category's top mark");
+		post("alpha", page + "/judge/" + anaId + ruiz, admin, csrf + "&c0=5&c1=9");
+		post("alpha", page + "/judge/" + beaId + ruiz, admin, csrf + "&c0=9&c1=6");
+		Reply roles = get("alpha", page + "/roles", admin);
+		int clara = roles.body().indexOf("Clara (1 needed)"), first = roles.body().indexOf(ana, clara), second = roles.body().indexOf(bea, clara);
+		check(clara > 0 && first > 0 && first < second && roles.body().indexOf("Recommended (auditions)", clara) < second,
+			   "with Performance weighted double for Clara, the stronger performer is ranked first and recommended (unweighted, the other would lead)");
+
+		String anaLabel = "#1 " + ana + " · " + anaId, beaLabel = "#2 " + bea + " · " + beaId;
+		post("alpha", page + "/callbacks", admin, csrf + "&role=Clara&dancer=" + enc(anaLabel) + "&slot=" + enc("Sat 2 PM"));
+		check(get("alpha", page + "/judge?judge=" + enc("Ms. Ruiz") + "&round=2", admin).body().contains(ana) && !get("alpha", page + "/judge?judge=" + enc("Ms. Ruiz") + "&round=2", admin).body().contains("Lila"),
+			   "callbacks are a second round with only the dancers called back");
+		check(!get("alpha", "/parent/auditions", parent).body().contains("Callback: Clara"), "callbacks stay hidden until published");
+		post("alpha", page + "/callbacks/publish", admin, csrf);
+		check(get("alpha", "/parent/auditions", parent).body().contains("Callback: Clara at Sat 2 PM"), "the published callback list shows in the parent portal with its time");
+
+		Reply review = post("alpha", page + "/cast", admin, csrf + "&role=Clara&dancer=" + enc(beaLabel) + "&casts=" + enc("Cast A"));
+		boolean notYet = !studios.find("alpha").run(() -> java.util.Arrays.asList(EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getStudentsByRole("Clara")).contains("STUDENT-0002"));
+		post("alpha", page + "/cast?role=Clara&dancer=" + beaId + "&casts=" + enc("Cast A") + "&confirm=1", admin, csrf);
+		boolean cast = studios.find("alpha").run(() -> java.util.Arrays.asList(EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getStudentsByRole("Clara")).contains("STUDENT-0002"));
+		check(review.body().contains("Cast them") && notYet && cast, "casting from the audition asks to confirm first, then casts the dancer in the show (not only the recommended ones)");
+		long lila = DatabaseCheck.count(database, "select id from auditioners where audition_id = " + id + " and number = 3");
+		check(post("alpha", page + "/cast?role=Snow&dancer=" + lila + "&casts=" + enc("Cast A") + "&confirm=1", admin, csrf).status() == 400, "an outside dancer is added as a student before being cast");
+		check(!get("alpha", "/parent/auditions", parent).body().contains("Cast: ") && post("alpha", page + "/publish", admin, csrf).status() == 302
+			   && get("alpha", "/parent/auditions", parent).body().contains("Cast: Clara"), "the cast list shows in the portal once published");
+		post("alpha", page + "/settings", admin, csrf + "&open=Closed&outside=Yes&fee=0&judges=" + enc("Ms. Ruiz") + "&details=x");
+		check(get("alpha", page + "/join", null).status() == 404 && get("alpha", base, parent).status() == 302, "closed sign-ups close the public link; parents can't open the studio's audition pages");
+
+	}
+
 	/** Rosters on the web: who may see and change them, a full class asks first, limits are checked, and the student page shows their classes. */
 	private static void rostersOnTheWeb ( StudioDirectory studios ) throws Exception {
 
@@ -1051,7 +1131,7 @@ final class PlatformCheck {
 			   "pdf", "w.pdf", "%PDF-1.4 gamma".getBytes(StandardCharsets.US_ASCII)); // a kept form file, which only erasing the whole studio removes
 		Reply export = get("gamma", "/settings/delete/export", owner);
 		check(export.status() == 200 && export.headers().firstValue("Content-Type").orElse("").startsWith("application/zip") && export.body().contains("gamma/config")
-			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv") && export.body().contains("gamma/Uploads/rosters.csv") && export.body().contains("gamma/Uploads/payments.csv") && export.body().contains("gamma/Uploads/show-order.csv") && export.body().contains("gamma/Uploads/volunteers.csv"),
+			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv") && export.body().contains("gamma/Uploads/rosters.csv") && export.body().contains("gamma/Uploads/payments.csv") && export.body().contains("gamma/Uploads/show-order.csv") && export.body().contains("gamma/Uploads/volunteers.csv") && export.body().contains("gamma/Uploads/show-auditions.csv"),
 			   "the top role downloads the studio's data as a desktop data folder, with its uploaded files and signatures");
 
 		String csrf = "csrf=" + enc(token(get("gamma", "/settings/delete", owner).body()));

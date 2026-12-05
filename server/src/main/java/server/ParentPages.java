@@ -175,7 +175,7 @@ final class ParentPages {
 				rows.add(new View.Row(List.of(View.Cell.link(info[0] + " " + info[1], "/parent/children/" + child), View.Cell.of(StudentPages.blank(info[2]))), List.of()));
 			}
 			view.add(View.Block.table(null, new View.Table(List.of("Name", "Level"), rows, "No children are linked to this account yet. Ask the studio."),
-				   Uploads.store() == null ? List.of() : List.of(View.Action.link("Volunteer", "/parent/volunteer"))));
+				   Uploads.store() == null ? List.of() : List.of(View.Action.link("Auditions", "/parent/auditions"), View.Action.link("Volunteer", "/parent/volunteer"))));
 			PostgresStore store = Uploads.store();
 			if ( store != null ) { // one balance per family, as the studio bills it
 				List<View.Row> balances = new ArrayList<>();

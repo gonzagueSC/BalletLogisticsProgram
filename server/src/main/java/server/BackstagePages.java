@@ -56,7 +56,7 @@ final class BackstagePages {
 				return;
 			}
 			int last = Math.max(0, ShowOrder.pieces(store, name).size() - 1), at = Math.min(now(store, name, occasion) + ("back".equals(ctx.queryParam("move")) ? -1 : 1), last);
-			Volunteers.update(store, "insert into backstage_now (studio_id, production, performance, position) values ({studio}, ?, ?, ?) "
+			Sql.update(store, "insert into backstage_now (studio_id, production, performance, position) values ({studio}, ?, ?, ?) "
 				   + "on conflict (studio_id, production, performance) do update set position = excluded.position", name, occasion, Math.max(0, at));
 			ctx.redirect(base(name) + "?for=" + StudentPages.enc(occasion));
 		});
@@ -66,13 +66,13 @@ final class BackstagePages {
 			String room = form(ctx, "room"), capacity = form(ctx, "capacity");
 			if ( venue == null ) return refuse(ctx, name, "Set the show's venue first, on its Volunteers page; the rooms are kept with the venue.");
 			if ( room.isEmpty() || room.length() > 60 || !capacity.matches("|[1-9]\\d{0,3}") ) return refuse(ctx, name, "A room needs a name and, if you like, a recommended capacity (a whole number).");
-			Volunteers.update(store, "insert into dressing_rooms (studio_id, venue_id, name, capacity) values ({studio}, ?, ?, ?)", venue, room, capacity.isEmpty() ? null : Integer.parseInt(capacity));
+			Sql.update(store, "insert into dressing_rooms (studio_id, venue_id, name, capacity) values ({studio}, ?, ?, ?)", venue, room, capacity.isEmpty() ? null : Integer.parseInt(capacity));
 			return rooms(name);
 		}));
 		site.post("/productions/{name}/backstage/rooms/{room}/remove", ctx -> manage(ctx, ( store, name ) -> {
 			Room room = room(store, name, ctx.pathParam("room"));
 			if ( room == null ) return null;
-			Volunteers.update(store, "delete from dressing_rooms where studio_id = {studio} and id = ?", room.id());
+			Sql.update(store, "delete from dressing_rooms where studio_id = {studio} and id = ?", room.id());
 			return rooms(name);
 		}));
 		site.post("/productions/{name}/backstage/assign", ctx -> manage(ctx, ( store, name ) -> {
@@ -82,12 +82,12 @@ final class BackstagePages {
 			Room room = null;
 			for ( Room r : venueRooms(store, name) ) if ( r.name().equals(ctx.formParam("room")) ) room = r;
 			if ( person == null || room == null && !(kind.equals("volunteer") && GENERAL.equals(ctx.formParam("room"))) ) return refuse(ctx, name, "Choose who and which room.");
-			Volunteers.update(store, "insert into dressing_assignments (studio_id, production, kind, person, room_id) values ({studio}, ?, ?, ?, ?) "
+			Sql.update(store, "insert into dressing_assignments (studio_id, production, kind, person, room_id) values ({studio}, ?, ?, ?, ?) "
 				   + "on conflict (studio_id, production, kind, person) do update set room_id = excluded.room_id", name, kind, person, room == null ? null : room.id());
 			return rooms(name);
 		}));
 		site.post("/productions/{name}/backstage/unassign", ctx -> manage(ctx, ( store, name ) -> {
-			Volunteers.update(store, "delete from dressing_assignments where studio_id = {studio} and production = ? and kind = ? and person = ?", name, ctx.queryParam("kind"), ctx.queryParam("person"));
+			Sql.update(store, "delete from dressing_assignments where studio_id = {studio} and production = ? and kind = ? and person = ?", name, ctx.queryParam("kind"), ctx.queryParam("person"));
 			return rooms(name);
 		}));
 
@@ -157,7 +157,7 @@ final class BackstagePages {
 
 	private static int now ( PostgresStore store, String name, String occasion ) throws Exception {
 
-		List<Object[]> rows = Volunteers.rows(store, "select position from backstage_now where studio_id = {studio} and production = ? and performance = ?", name, occasion);
+		List<Object[]> rows = Sql.rows(store, "select position from backstage_now where studio_id = {studio} and production = ? and performance = ?", name, occasion);
 		return rows.isEmpty() ? 0 : ((Number) rows.getFirst()[0]).intValue();
 
 	}
@@ -167,7 +167,7 @@ final class BackstagePages {
 		Long venue = Volunteers.venue(store, name);
 		List<Room> rooms = new ArrayList<>();
 		if ( venue == null ) return rooms;
-		for ( Object[] r : Volunteers.rows(store, "select id, name, capacity from dressing_rooms where studio_id = {studio} and venue_id = ? order by name", venue) )
+		for ( Object[] r : Sql.rows(store, "select id, name, capacity from dressing_rooms where studio_id = {studio} and venue_id = ? order by name", venue) )
 			rooms.add(new Room(((Number) r[0]).longValue(), (String) r[1], r[2] == null ? null : ((Number) r[2]).intValue()));
 		return rooms;
 
@@ -183,7 +183,7 @@ final class BackstagePages {
 	private static Map<String, Long> assignments ( PostgresStore store, String name ) throws Exception {
 
 		Map<String, Long> where = new HashMap<>();
-		for ( Object[] r : Volunteers.rows(store, "select kind, person, room_id from dressing_assignments where studio_id = {studio} and production = ?", name) )
+		for ( Object[] r : Sql.rows(store, "select kind, person, room_id from dressing_assignments where studio_id = {studio} and production = ?", name) )
 			where.put(r[0] + ":" + r[1], r[2] == null ? null : ((Number) r[2]).longValue());
 		return where;
 
