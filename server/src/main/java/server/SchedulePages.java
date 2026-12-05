@@ -91,17 +91,23 @@ final class SchedulePages {
 		View view = new View("Schedules", "/");
 
 		List<View.Row> classRows = new ArrayList<>();
+		Map<String, Rosters.SchoolClass> named = Rosters.classes();
+		Map<String, String> levels = Rosters.activeLevels();
+		Map<String, Map<String, Boolean>> changed = Rosters.changes(Uploads.store());
+		Rosters.Limits limits = Rosters.limits(Uploads.store());
 		for ( String id : classes().getActiveClassIDs() ) {
 			Map<Core.Utilities.EntityField, String> c = classes().getMapForID(id);
+			Rosters.SchoolClass sc = named.get(c.get(NAME));
+			Rosters.Count count = Rosters.count(sc, Rosters.roster(sc, levels, changed).size(), limits);
 			long coming = changes().upcomingFor(c.get(NAME));
-			List<View.Action> actions = edit ? List.of(View.Action.link("Change one day…", "/schedules/classes/" + id + "/change"),
+			List<View.Action> actions = edit ? List.of(View.Action.link("Roster", "/schedules/classes/" + sc.id() + "/roster"), View.Action.link("Change one day…", "/schedules/classes/" + id + "/change"),
 				   View.Action.link("Pause…", "/schedules/classes/" + id + "/pause"),
-				   View.Action.danger("End", "/schedules/classes/" + id + "/end", "End " + c.get(NAME) + " from today? Past attendance is kept.")) : List.of();
+				   View.Action.danger("End", "/schedules/classes/" + id + "/end", "End " + c.get(NAME) + " from today? Past attendance is kept.")) : List.of(View.Action.link("Roster", "/schedules/classes/" + sc.id() + "/roster"));
 			classRows.add(new View.Row(List.of(View.Cell.of(c.get(NAME) + (coming == 0 ? "" : " · " + coming + (coming == 1 ? " change coming" : " changes coming"))),
 				   View.Cell.of(c.get(DAYS_OF_THE_WEEK)), View.Cell.of(SchedulesRegistry.displayTime(c.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(c.get(END_TIME))),
-				   View.Cell.of(c.get(LOCATION)), View.Cell.of(c.get(TEACHER)), View.Cell.of(c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", "))), actions));
+				   View.Cell.of(c.get(LOCATION)), View.Cell.of(c.get(TEACHER)), View.Cell.of(c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", ")), new View.Cell(count.text(), null, count.over())), actions));
 		}
-		view.add(View.Block.table("Classes", new View.Table(List.of("Class", "Days", "Time", "Studio", "Teacher", "Levels"), classRows, "No classes yet."),
+		view.add(View.Block.table("Classes", new View.Table(List.of("Class", "Days", "Time", "Studio", "Teacher", "Levels", "Students"), classRows, "No classes yet."),
 			   edit ? List.of(View.Action.link("Add a class", "/schedules/new-class"), View.Action.link("Add a one-off class", "/schedules/one-off")) : List.of()));
 
 		view.blocks().addFirst(calendar(ctx)); // the calendar first, the lists to change things below

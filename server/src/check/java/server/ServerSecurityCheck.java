@@ -253,7 +253,7 @@ public final class ServerSecurityCheck {
 		check(api("alpha", "/kiosk/api/signin", key, "{\"name\":\"Ana Lopez\",\"pin\":\"9999\"}").status() == 401, "a wrong PIN is refused");
 		Reply signed = api("alpha", "/kiosk/api/signin", key, "{\"name\":\"ana lopez\",\"pin\":\"1234\"}");
 		String token = field(signed.body(), "token");
-		check(signed.status() == 200 && token != null && signed.body().contains("Open Practice"), "a student signs in with name and PIN and sees today's classes");
+		check(signed.status() == 200 && token != null && signed.body().contains("Open Practice") && signed.body().contains("\"others\":"), "a student signs in with name and PIN and sees today's classes (their own first, others apart)");
 
 		String checkIn = "{\"token\":\"" + token + "\",\"className\":\"Open Practice\",\"id\":\"visit-1\"}";
 		check(api("alpha", "/kiosk/api/checkin", key, checkIn).status() == 200, "a student checks in");

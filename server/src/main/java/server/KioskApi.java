@@ -95,9 +95,18 @@ final class KioskApi {
 			reply.put("firstName", info[0]);
 			reply.put("checkedIn", AttendanceRegistry.isStudentIn(student));
 			reply.put("choosePin", EntityMapper.get(StudentPinsRegistry.class).isStarter(student)); // the studio's starting PIN: the kiosk asks for their own
-			List<String> classes = new ArrayList<>(EntityMapper.get(SchedulesRegistry.class).getUpcomingClassNamesToday(info[2]));
+			// their own classes first; the rest of today's at their level or below behind "Another class" (all of them if they're in none today)
+			SchedulesRegistry schedules = EntityMapper.get(SchedulesRegistry.class);
+			List<String> mine = Rosters.classesOf(Uploads.store(), student).stream().map(Rosters.SchoolClass::name).toList();
+			List<String> classes = new ArrayList<>(schedules.getUpcomingClassNamesToday(null).stream().filter(mine::contains).toList());
+			List<String> others = new ArrayList<>(schedules.getUpcomingClassNamesToday(info[2]).stream().filter(c -> !classes.contains(c)).toList());
+			if ( classes.isEmpty() ) {
+				classes.addAll(others);
+				others.clear();
+			}
 			classes.add(AttendanceRegistry.OPEN_PRACTICE);
 			reply.put("classes", classes);
+			reply.put("others", others);
 			ok(ctx, reply);
 		}, true));
 

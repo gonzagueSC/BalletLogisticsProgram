@@ -75,6 +75,15 @@ public final class ServerMain {
 					LOG.log(java.util.logging.Level.SEVERE, "Deleting studios failed; tried again in an hour", e);
 				}
 			}, 1, 60, java.util.concurrent.TimeUnit.MINUTES);
+			Mail.Sender mail = Mail.Sender.fromEnvironment(env("BASE_DOMAIN", "pointehq.com"));
+			if ( mail == null ) LOG.warning("RESEND_API_KEY isn't set: emails are recorded (see /ops), not sent");
+			java.util.concurrent.Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().factory()).scheduleWithFixedDelay(() -> {
+				try {
+					Mail.flush(database, keys, mail);
+				} catch ( Exception e ) {
+					LOG.log(java.util.logging.Level.SEVERE, "Sending emails failed; tried again shortly", e);
+				}
+			}, 10, 30, java.util.concurrent.TimeUnit.SECONDS);
 		}
 		create(studios, env("BASE_DOMAIN", "pointehq.com"), !"false".equals(env("SECURE", "true")), stripe).start(port);
 

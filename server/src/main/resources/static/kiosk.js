@@ -119,6 +119,8 @@ function signedIn(data, name, pin) {
         data.checkedIn ? el("div", { class: "actions" }, el("button", { type: "button", class: "primary", onclick: () => attend("checkout", { token: data.token }, name, pin) }, "Check out")) : "",
         el("p", {}, data.checkedIn ? "Or check in to another class:" : "Which class are you here for?"),
         el("div", { class: "actions" }, ...buttons),
+        data.others && data.others.length ? el("div", { class: "actions" }, el("button", { type: "button", class: "quiet", onclick: (e) => e.target.parentNode.replaceChildren(
+            ...data.others.map((c) => el("button", { type: "button", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c))) }, "Another class")) : "",
         el("div", { class: "actions" },
             el("button", { type: "button", onclick: () => mine(data.token) }, "My week and messages"),
             el("button", { type: "button", class: "quiet", onclick: () => home() }, "Done")));

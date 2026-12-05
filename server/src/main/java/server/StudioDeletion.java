@@ -104,6 +104,9 @@ final class StudioDeletion {
 				zip.putNextEntry(new ZipEntry(key + "/" + Importer.UPLOADS + "signatures.csv"));
 				zip.write(Signatures.csv(store).getBytes(StandardCharsets.UTF_8));
 				zip.closeEntry();
+				zip.putNextEntry(new ZipEntry(key + "/" + Importer.UPLOADS + "rosters.csv"));
+				zip.write(Rosters.csv(store).getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
 			}
 		});
 

@@ -489,6 +489,7 @@ final class PlatformCheck {
 		pilot(database);
 		formsAndDocuments(studios, database);
 		familiesAndBooks();
+		rostersOnTheWeb(studios);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -684,6 +685,50 @@ final class PlatformCheck {
 	private static long count ( DataSource database, String sql ) throws Exception { return DatabaseCheck.count(database, sql); }
 
 	/** Deleting gamma: top role only, its data downloadable, the subscription cancelled at once, 30 days read-only (can be undone), then key and data gone. */
+	/** Rosters on the web: who may see and change them, a full class asks first, limits are checked, and the student page shows their classes. */
+	private static void rostersOnTheWeb ( StudioDirectory studios ) throws Exception {
+
+		String[] picked = studios.find("alpha").run(() -> { // a class with at least two students
+			Map<String, String> levels = Rosters.activeLevels();
+			for ( Rosters.SchoolClass c : Rosters.classes().values() ) {
+				List<String> roster = Rosters.roster(c, levels, Map.of());
+				if ( roster.size() >= 2 ) return new String[]{ c.id(), c.name(), roster.get(1) };
+			}
+			return null;
+		});
+		if ( picked == null ) {
+			check(false, "the sample has a class with two students");
+			return;
+		}
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie(), planner = signIn("alpha", "planner", "pw-planner").cookie();
+		String path = "/schedules/classes/" + picked[0], csrf = "csrf=" + enc(token(get("alpha", "/students", admin).body())), link = "/students/" + picked[2] + "\"";
+		check(get("alpha", path + "/roster", null).status() == 302 && get("alpha", path + "/roster", desk).status() == 403 && get("alpha", path + "/roster", planner).status() == 200,
+			   "a roster needs signing in and a role with Schedules, Students or Attendance");
+		String plannerCsrf = "csrf=" + enc(token(get("alpha", "/schedules", planner).body()));
+		check(post("alpha", path + "/roster/" + picked[2] + "/remove", planner, plannerCsrf).status() == 403 && post("alpha", path + "/limit", planner, plannerCsrf + "&limit=3").status() == 302,
+			   "changing a roster needs Students; a class's limit needs Schedules");
+		check(post("alpha", path + "/roster/" + picked[2] + "/remove", admin, csrf).status() == 302 && !get("alpha", path + "/roster", admin).body().contains(link), "a student can be taken out of their level's class");
+		check(post("alpha", path + "/limit", admin, csrf + "&limit=abc").status() == 400 && post("alpha", path + "/limit", admin, csrf + "&limit=0").status() == 400, "a limit must be a whole number of 1 or more");
+		post("alpha", path + "/limit", admin, csrf + "&limit=1");
+		check(get("alpha", path + "/roster", admin).body().contains("(from this class)") && get("alpha", "/schedules", admin).body().contains("of 1"), "a class's own limit shows on its roster and the schedules page");
+		Reply full = post("alpha", path + "/roster/add?student=" + picked[2], admin, csrf);
+		check(full.status() == 409 && full.body().contains("Enroll anyway") && !get("alpha", path + "/roster", admin).body().contains(link), "adding to a full class asks first and changes nothing");
+		check(post("alpha", path + "/roster/add?student=" + picked[2] + "&anyway=1", admin, csrf).status() == 302 && get("alpha", path + "/roster", admin).body().contains(link)
+			   && get("alpha", "/students/" + picked[2], admin).body().contains(picked[1]), "Enroll anyway adds them, and the class shows on the student's page");
+		check(post("alpha", path + "/roster/STUDENT-9999/remove", admin, csrf).status() == 404 && post("alpha", path + "/roster/add?student=STUDENT-9999", admin, csrf).status() == 404,
+			   "a student who isn't one of this studio's active students is refused");
+		check(post("alpha", "/students/" + picked[2] + "/promotion-review", admin, csrf).status() == 302 && get("alpha", "/students/" + picked[2], admin).body().contains("In review for promotion"),
+			   "a student can be marked in review for promotion");
+		post("alpha", "/students/" + picked[2] + "/promotion-review", admin, csrf);
+		String room = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudiosRegistry.class).getOrderedIDs().getFirst());
+		String teacher = signIn("alpha", "teacher", "pw5").cookie();
+		check(get("alpha", "/settings/studios/" + room + "/limit", admin).status() == 200 && get("alpha", "/settings/studios/" + room + "/limit", teacher).status() == 403
+			   && get("alpha", "/settings/studios/NOPE-1/limit", admin).status() == 404, "room limits are set with Schedules, for the studio's own rooms");
+		post("alpha", path + "/limit", admin, csrf + "&limit=");
+		check(get("alpha", path + "/roster", admin).body().contains("<dd>None</dd>") || !get("alpha", path + "/roster", admin).body().contains("(from this class)"), "an empty limit clears the class's own limit");
+
+	}
+
 	private static void deletion ( StudioDirectory studios, DataSource database, long gamma, String owner ) throws Exception {
 
 		String teacher = signIn("alpha", "teacher", "pw5").cookie();
@@ -695,7 +740,7 @@ final class PlatformCheck {
 			   "pdf", "w.pdf", "%PDF-1.4 gamma".getBytes(StandardCharsets.US_ASCII)); // a kept form file, which only erasing the whole studio removes
 		Reply export = get("gamma", "/settings/delete/export", owner);
 		check(export.status() == 200 && export.headers().firstValue("Content-Type").orElse("").startsWith("application/zip") && export.body().contains("gamma/config")
-			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv"),
+			   && export.body().contains("gamma/Uploads/form/") && export.body().contains("gamma/Uploads/signatures.csv") && export.body().contains("gamma/Uploads/rosters.csv"),
 			   "the top role downloads the studio's data as a desktop data folder, with its uploaded files and signatures");
 
 		String csrf = "csrf=" + enc(token(get("gamma", "/settings/delete", owner).body()));
@@ -721,6 +766,7 @@ final class PlatformCheck {
 		check(StudioDeletion.finishDue(studios, stripe(stripePort), Instant.now().plus(StudioDeletion.WAIT).plusSeconds(60)) == 1
 			   && studios.keys().find(gamma) == null && DatabaseCheck.count(database, "select count(*) from documents where studio_id = " + gamma) == 0
 			   && DatabaseCheck.count(database, "select count(*) from files where studio_id = " + gamma) == 0
+			   && DatabaseCheck.count(database, "select count(*) from class_limits where studio_id = " + gamma) == 0
 			   && Accounts.account(database, "gamma") == null && studios.find("gamma") == null && get("gamma", "/login", null).status() == 404
 			   && CALLS.stream().anyMatch(c -> c.path().equals("/v1/customers/cus_gamma")), "after 30 days the studio's key, data, row and Stripe customer are gone, and it isn't served");
 

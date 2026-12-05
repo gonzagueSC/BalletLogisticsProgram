@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -118,6 +119,8 @@ public final class DatabaseCheck {
 
 		ledger(database, (PostgresStore) a.store(), (PostgresStore) b.store());
 		tuitionInLedger(database, keys, a, ana);
+		mail(database, keys, (PostgresStore) a.store());
+		rosters(a, (PostgresStore) a.store());
 
 		// documents are per studio, and paths can't leave the studio
 		File betaRoot = b.folder();
@@ -324,6 +327,110 @@ public final class DatabaseCheck {
 		} catch ( Exception refused ) {
 			return true;
 		}
+
+	}
+
+	/** Email: queued once, stored encrypted, sent as the studio via PointeHQ, cleared once sent, retried after a failure, stopped by a refusal, recorded without an email service. */
+	private static void mail ( DataSource database, Keys keys, PostgresStore alpha ) throws Exception {
+
+		List<String> seen = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+		java.util.Queue<Integer> answers = new java.util.concurrent.ConcurrentLinkedQueue<>();
+		com.sun.net.httpserver.HttpServer resend = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+		resend.createContext("/emails", exchange -> {
+			seen.add(new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8) + " " + exchange.getRequestHeaders().getFirst("Authorization")
+				   + " " + exchange.getRequestHeaders().getFirst("Idempotency-Key"));
+			Integer code = answers.poll();
+			exchange.sendResponseHeaders(code == null ? 200 : code, -1);
+			exchange.close();
+		});
+		resend.start();
+		try {
+			Mail.Sender sender = new Mail.Sender(java.net.URI.create("http://127.0.0.1:" + resend.getAddress().getPort() + "/"), "re_check", "notices@pointehq.test");
+			boolean first = Mail.queue(alpha, "Riverside \"Ballet\"", new Mail.Message("laura@example.com", "office@riverside.test", "Auto-pay\r\nBcc: x", "Hello"), "check:1");
+			boolean again = Mail.queue(alpha, "Riverside Ballet", new Mail.Message("laura@example.com", null, "Auto-pay", "Hello"), "check:1");
+			check(first && !again, "the same email is queued only once");
+			check(count(database, "select count(*) from mail_outbox where position(convert_to('laura@example.com', 'UTF8') in message) > 0") == 0, "a waiting email is stored encrypted");
+			check(refused(() -> Mail.queue(alpha, "x", new Mail.Message("not an address", null, "s", "t"), null)), "an email to something that isn't an address is refused");
+			int sent = Mail.flush(database, keys, sender);
+			String body = seen.isEmpty() ? "" : seen.getFirst();
+			check(sent == 1 && body.contains("\"from\":\"\\\"Riverside Ballet via PointeHQ\\\" <notices@pointehq.test>\"") && body.contains("\"reply_to\":\"office@riverside.test\"")
+				   && body.contains("\"subject\":\"Auto-pay Bcc: x\"") && body.contains("Bearer re_check") && body.contains("pointehq-mail-"),
+				   "an email goes out as the studio via PointeHQ, replies go to the studio, and the subject stays one line: " + body);
+			check(count(database, "select count(*) from mail_outbox where once = 'check:1' and status = 'sent' and message is null") == 1, "a sent email's contents are cleared");
+			check(Mail.flush(database, keys, sender) == 0 && seen.size() == 1, "a sent email isn't sent again");
+
+			answers.add(500);
+			Mail.queue(alpha, "Riverside Ballet", new Mail.Message("b@example.com", null, "Retry", "x"), "check:2");
+			Mail.flush(database, keys, sender);
+			check(count(database, "select count(*) from mail_outbox where once = 'check:2' and status = 'queued' and tries = 1 and next_try > now()") == 1, "a failed send waits and tries again later");
+			execute(database, "update mail_outbox set next_try = now() where once = 'check:2'");
+			Mail.flush(database, keys, sender);
+			check(count(database, "select count(*) from mail_outbox where once = 'check:2' and status = 'sent'") == 1, "the next try sends it");
+
+			answers.add(422);
+			Mail.queue(alpha, "Riverside Ballet", new Mail.Message("c@example.com", null, "Refused", "x"), "check:3");
+			Mail.flush(database, keys, sender);
+			check(count(database, "select count(*) from mail_outbox where once = 'check:3' and status = 'failed' and message is null") == 1, "a refused email stops at once and keeps nothing");
+
+			Mail.queue(alpha, "Riverside Ballet", new Mail.Message("d@example.com", null, "Recorded", "x"), "check:4");
+			Mail.flush(database, keys, null);
+			check(count(database, "select count(*) from mail_outbox where once = 'check:4' and status = 'skipped' and message is not null") == 1
+				   && Mail.recent(database, keys, 10).stream().anyMatch(r -> r[5].equals("d@example.com · Recorded")), "without an email service, emails are recorded (readable on /ops) and not sent");
+		} finally {
+			resend.stop(0);
+			execute(database, "delete from mail_outbox");
+		}
+
+	}
+
+	/** Rosters: by level, changed by hand (and a change back is forgotten), limits from the class, level and room, and the levels a student may join. */
+	private static void rosters ( Studio a, PostgresStore store ) throws Exception {
+
+		a.run(() -> {
+			Map<String, String> levels = Rosters.activeLevels();
+			Rosters.SchoolClass c = Rosters.classes().values().stream().filter(x -> x.levels().size() == 1).findFirst().orElse(null);
+			if ( c == null ) {
+				check(false, "the sample has a single-level class for the roster checks");
+				return null;
+			}
+			List<String> byLevel = levels.entrySet().stream().filter(e -> c.levels().contains(e.getValue())).map(Map.Entry::getKey).toList();
+			check(Rosters.roster(c, levels, Rosters.changes(store)).equals(byLevel) && !byLevel.isEmpty(), "a class's roster starts as the active students at its level: " + byLevel);
+			String inside = byLevel.getFirst();
+			Rosters.enroll(store, c, inside, false);
+			boolean out = !Rosters.roster(c, levels, Rosters.changes(store)).contains(inside) && !Rosters.classesOf(store, inside).contains(c);
+			Rosters.enroll(store, c, inside, true);
+			check(out && Rosters.roster(c, levels, Rosters.changes(store)).contains(inside) && count(store.database(), "select count(*) from roster_changes") == 0,
+				   "taking a student out of their level's class works, and putting them back leaves no change behind");
+			Rosters.SchoolClass other = new Rosters.SchoolClass("x", "Another level's class", List.of("Another level"), c.room(), "", "", "");
+			Rosters.enroll(store, other, inside, true);
+			check(Rosters.roster(other, levels, Rosters.changes(store)).equals(List.of(inside)), "a student can be added to a class of another level");
+			Rosters.limit(store, Rosters.ROOM, c.room(), 30);
+			Rosters.limit(store, Rosters.LEVEL_LIMIT, c.levels().getFirst(), 2);
+			Rosters.Count level = Rosters.count(c, 3, Rosters.limits(store));
+			Rosters.limit(store, Rosters.CLASS, c.name(), 5);
+			Rosters.Count own = Rosters.count(c, 3, Rosters.limits(store));
+			Rosters.SchoolClass combined = new Rosters.SchoolClass("x", "Combined", List.of(c.levels().getFirst(), "Another level"), c.room(), "", "", "");
+			Rosters.Count room = Rosters.count(combined, 31, Rosters.limits(store));
+			check(level.most() == 2 && level.over() && own.most() == 5 && !own.full() && room.most() == 30 && room.over() && room.from().equals(c.room()),
+				   "a class's own limit wins; a single-level class takes the smaller of its level's and room's; a class of several levels just has to fit the room");
+			Rosters.limit(store, Rosters.CLASS, c.name(), null);
+			check(Rosters.limits(store).of(Rosters.CLASS, c.name()) == null, "an empty limit clears it");
+
+			var levelsRegistry = EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class);
+			String added = levelsRegistry.createLevel("Check Level Up", 1, 1); // the sample has one level; a second one to climb to
+			List<String> order = Rosters.levelOrder();
+			check(order.size() >= 2 && order.getLast().equals("Check Level Up"), "levels are ordered lowest first: " + order);
+			if ( order.size() >= 2 ) check(Rosters.allowedLevels(order.getFirst(), false).equals(List.of(order.getFirst())) && Rosters.allowedLevels(order.getFirst(), true).equals(order.subList(0, 2))
+				   && Rosters.allowedLevels(order.getLast(), false).equals(order), "students may join classes at their level or below, and one level up while in review for promotion");
+			levelsRegistry.deleteLevel(added);
+			Rosters.review(store, inside, true);
+			boolean reviewing = Rosters.inReview(store, inside);
+			Rosters.review(store, inside, false);
+			check(reviewing && !Rosters.inReview(store, inside), "the promotion review mark is set and cleared");
+			check(Rosters.csv(store).contains("\"roster\",\"Another level's class\",\"" + inside + "\",\"added\"") && Rosters.csv(store).contains("room limit"), "the data download includes roster changes and limits");
+			execute(store.database(), "delete from roster_changes; delete from class_limits");
+			return null;
+		});
 
 	}
 

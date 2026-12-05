@@ -37,14 +37,22 @@ final class EmbedPages {
 		site.config().routes.get("/embed/schedule", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			if ( !turnedOn(ctx, SCHEDULE) ) return;
 			List<Map<String, Object>> days = new ArrayList<>();
+			Map<String, Rosters.SchoolClass> named = Rosters.classes(); // to mark full classes
+			Map<String, String> levels = Rosters.activeLevels();
+			Map<String, Map<String, Boolean>> changed = Rosters.changes(Uploads.store());
+			Rosters.Limits limits = Rosters.limits(Uploads.store());
 			for ( int i = 0; i < 7; i++ ) {
 				LocalDate date = LocalDate.now().plusDays(i);
 				List<String[]> classes = new ArrayList<>();
 				List<Map<Core.Utilities.EntityField, String>> held = new ArrayList<>(EntityMapper.get(SchedulesRegistry.class).getClassesOn(date));
 				held.sort(Comparator.comparing(c -> time(c.get(START_TIME)), Comparator.nullsLast(Comparator.naturalOrder())));
-				for ( var c : held )
+				for ( var c : held ) {
+					Rosters.SchoolClass sc = named.get(c.get(NAME));
+					boolean full = sc != null && Rosters.count(sc, Rosters.roster(sc, levels, changed).size(), limits).full();
+					String note = c.get(CHANGE_NOTE) == null ? "" : c.get(CHANGE_NOTE);
 					classes.add(new String[]{ SchedulesRegistry.displayTime(c.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(c.get(END_TIME)), c.get(NAME),
-						   c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", "), c.get(CHANGE_NOTE) == null ? "" : c.get(CHANGE_NOTE) });
+						   c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", "), full ? (note.isEmpty() ? "Full" : note + " · Full") : note });
+				}
 				days.add(Map.of("day", date.format(DAY), "classes", classes));
 			}
 			page(ctx, SCHEDULE, days, Map.of(), null, false);

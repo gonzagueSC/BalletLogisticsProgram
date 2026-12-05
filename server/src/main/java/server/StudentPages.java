@@ -132,6 +132,7 @@ final class StudentPages {
 		if ( Session.allows(PERM_FINANCES) && Uploads.store() != null ) actions.add(View.Action.link("Family", "/students/families/" + Families.of(Uploads.store(), id)));
 
 		View view = new View(info[0] + " " + info[1], "/students").add(View.Block.facts(null, facts, actions));
+		RosterPages.forStudent(id).forEach(view::add);
 		if ( Session.allows(PERM_STUDENTS) ) { // medical notes only for roles that manage students
 			view.add(View.Block.facts("Medical conditions", List.of(new View.Fact("Conditions", blank(info[5]).isBlank() ? "None noted" : blank(info[5]))), List.of()));
 			List<View.Fact> sizes = new ArrayList<>();

@@ -193,9 +193,12 @@ final class ReportPages {
 		List<String> columns = List.of("Sent", "Studio", "What", "Page", "Message");
 		List<View.Row> errors = new ArrayList<>();
 		for ( String[] e : Alerts.recent(database, 50) ) errors.add(new View.Row(List.of(View.Cell.of(e[0]), View.Cell.of(e[1]), View.Cell.of(e[2]), View.Cell.of(e[3])), List.of()));
+		List<View.Row> mail = new ArrayList<>();
+		for ( String[] m : Mail.recent(database, keys, 50) ) mail.add(new View.Row(java.util.Arrays.stream(m).map(View.Cell::of).toList(), List.of()));
 		Web.render(ctx, new View("Pilot Reports", null)
 			   .add(View.Block.table("Open", new View.Table(columns, open, "Nothing open."), List.of()))
 			   .add(View.Block.table("Recent errors", new View.Table(List.of("What", "Times", "First", "Last"), errors, "No errors."), List.of()))
+			   .add(View.Block.table("Recent emails", new View.Table(List.of("Queued", "Studio", "Status", "Tries", "Problem", "Recorded (not sent)"), mail, "No emails yet."), List.of()))
 			   .add(View.Block.table("Done lately", new View.Table(columns, closed, "None yet."), List.of())));
 
 	}

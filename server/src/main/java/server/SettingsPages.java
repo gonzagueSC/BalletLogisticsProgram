@@ -58,18 +58,31 @@ final class SettingsPages {
 
 	}
 
-	private static void settings ( Context ctx ) {
+	private static void settings ( Context ctx ) throws Exception {
 
 		View view = new View("System Settings", "/");
-		boolean schedules = Session.allows(PERM_SCHEDULES);
-		view.add(View.Block.facts("Levels", List.of(new View.Fact("Levels", join(EntityMapper.get(LevelsRegistry.class).getAllLevelNames()))),
+		boolean schedules = Session.allows(PERM_SCHEDULES), limits = schedules && Uploads.store() != null;
+		Rosters.Limits most = Rosters.limits(Uploads.store());
+		LevelsRegistry levels = EntityMapper.get(LevelsRegistry.class);
+		List<View.Row> levelRows = new ArrayList<>();
+		for ( String id : levels.getOrderedIDs() ) {
+			String name = levels.getFieldValue(id, NAME);
+			levelRows.add(new View.Row(List.of(View.Cell.of(name), View.Cell.of(most.of(Rosters.LEVEL_LIMIT, name) == null ? "None" : String.valueOf(most.of(Rosters.LEVEL_LIMIT, name)))),
+				   limits ? List.of(View.Action.link("Class size…", "/settings/levels/" + id + "/limit")) : List.of()));
+		}
+		view.add(View.Block.table("Levels", new View.Table(List.of("Level", "Class size limit"), levelRows, "No levels yet."),
 			   schedules ? List.of(View.Action.link("Add a level", "/settings/new-level")) : List.of()));
 
 		StudiosRegistry studios = EntityMapper.get(StudiosRegistry.class);
 		List<View.Row> studioRows = new ArrayList<>();
-		for ( String id : studios.getOrderedIDs() )
-			studioRows.add(new View.Row(List.of(View.Cell.of(studios.getFieldValue(id, NAME))), schedules ? List.of(View.Action.link("Hourly rate…", "/settings/studios/" + id + "/rate")) : List.of()));
-		view.add(View.Block.table("Studios", new View.Table(List.of("Studio"), studioRows, "No studios yet."), schedules ? List.of(View.Action.link("Add a studio", "/settings/new-studio")) : List.of()));
+		for ( String id : studios.getOrderedIDs() ) {
+			String name = studios.getFieldValue(id, NAME);
+			List<View.Action> actions = new ArrayList<>();
+			if ( schedules ) actions.add(View.Action.link("Hourly rate…", "/settings/studios/" + id + "/rate"));
+			if ( limits ) actions.add(View.Action.link("Room limit…", "/settings/studios/" + id + "/limit"));
+			studioRows.add(new View.Row(List.of(View.Cell.of(name), View.Cell.of(most.of(Rosters.ROOM, name) == null ? "None" : String.valueOf(most.of(Rosters.ROOM, name)))), actions));
+		}
+		view.add(View.Block.table("Studios", new View.Table(List.of("Studio", "Room limit"), studioRows, "No studios yet."), schedules ? List.of(View.Action.link("Add a studio", "/settings/new-studio")) : List.of()));
 		view.add(View.Block.facts("Teachers", List.of(new View.Fact("Teachers", join(EntityMapper.get(TeachersRegistry.class).getAllTeacherNames()))),
 			   schedules ? List.of(View.Action.link("Add a teacher", "/settings/new-teacher")) : List.of()));
 
