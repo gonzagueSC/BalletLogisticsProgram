@@ -64,11 +64,22 @@ final class FamilyPages {
 			View view = new View(name(f), BASE).add(View.Block.facts(null, List.of(new View.Fact("Students", String.join(", ", f.students().stream().map(students::getDisplay).toList())),
 				   new View.Fact("Balance", owes(Families.owes(store, f.id())).text())), List.of()))
 				   .add(View.Block.table("Statement", new View.Table(List.of("Date", "Student", "What", "Amount"), lines, "Nothing yet."), List.of()));
+			Autopay.Running autopay = Autopay.running(store, f.id());
+			if ( autopay != null ) view.add(View.Block.note("Auto-pay", "On: " + autopay.label() + ", set up by " + ParentPages.parents().name(autopay.parent()) + " on "
+				   + autopay.started().format(StudentPages.DAY) + ". The family's balance is charged each month.", List.of(View.Action.danger("Turn off auto-pay", BASE + "/" + f.id() + "/autopay/off",
+				   "Turn off auto-pay for this family? Their parent can set it up again."))));
 			if ( !others.isEmpty() ) view.add(View.Block.form("Add a student", "Moves the student into this family; what they owe (or their credit) comes along.",
 				   new View.Inline(BASE + "/" + f.id() + "/add", List.of(new View.Filter("student", "Student", "", others)), "Add to this family")));
 			view.add(View.Block.form("Name", "Leave blank to name it after its students.", new View.Inline(BASE + "/" + f.id() + "/name",
 				   List.of(new View.Filter("name", "Family name", f.name() == null ? "" : f.name(), null)), "Save")));
 			Web.render(ctx, view);
+		});
+		site.post(BASE + "/{family}/autopay/off", ctx -> {
+			PostgresStore store = store(ctx);
+			Families.Family f = store == null ? null : family(ctx, store);
+			if ( f == null ) return;
+			if ( Autopay.end(store, f.id(), "admin:" + SignedIn.adminID()) ) ServerMain.LOG.info("Auto-pay turned off by an admin: studio=" + ServerMain.studioKey(ctx) + " family=" + f.id());
+			ctx.redirect(BASE + "/" + f.id());
 		});
 		site.post(BASE + "/{family}/add", ctx -> {
 			PostgresStore store = store(ctx);

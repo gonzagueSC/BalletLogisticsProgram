@@ -74,6 +74,12 @@ public final class ServerMain {
 				} catch ( Exception e ) {
 					LOG.log(java.util.logging.Level.SEVERE, "Deleting studios failed; tried again in an hour", e);
 				}
+				try {
+					String base = env("BASE_DOMAIN", "pointehq.com"), scheme = "false".equals(env("SECURE", "true")) ? "http://" : "https://";
+					Autopay.run(inDatabase, stripe, java.time.LocalDate.now(), key -> scheme + key + "." + base);
+				} catch ( Exception e ) {
+					LOG.log(java.util.logging.Level.SEVERE, "Auto-pay failed; tried again in an hour", e);
+				}
 			}, 1, 60, java.util.concurrent.TimeUnit.MINUTES);
 			Mail.Sender mail = Mail.Sender.fromEnvironment(env("BASE_DOMAIN", "pointehq.com"));
 			if ( mail == null ) LOG.warning("RESEND_API_KEY isn't set: emails are recorded (see /ops), not sent");

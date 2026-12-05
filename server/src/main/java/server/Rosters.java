@@ -295,7 +295,7 @@ final class Rosters {
 	}
 
 	/** A CSV cell: quoted, and never read as a formula by a spreadsheet. */
-	private static String cell ( String value ) {
+	static String cell ( String value ) {
 
 		String v = value == null ? "" : value;
 		if ( !v.isEmpty() && "=+-@".indexOf(v.charAt(0)) >= 0 ) v = "'" + v;

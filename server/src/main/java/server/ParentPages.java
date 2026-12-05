@@ -178,9 +178,20 @@ final class ParentPages {
 			PostgresStore store = Uploads.store();
 			if ( store != null ) { // one balance per family, as the studio bills it
 				List<View.Row> balances = new ArrayList<>();
-				for ( long family : children(ctx).stream().map(c -> { try { return Families.of(store, c); } catch ( java.sql.SQLException e ) { throw new IllegalStateException(e); } }).distinct().toList() )
-					balances.add(new View.Row(List.of(View.Cell.of(FamilyPages.name(Families.find(store, family))), FamilyPages.owes(Families.owes(store, family))), List.of()));
-				if ( !balances.isEmpty() ) view.add(View.Block.table("Family balance", new View.Table(List.of("Family", "Balance"), balances, ""), List.of()));
+				Payments.Settings pay = Payments.settings(store.database(), store.studio());
+				boolean autopay = pay.autopay() && CardPayments.available(site, ctx);
+				for ( long family : families(ctx, store) ) {
+					List<View.Cell> cells = new ArrayList<>(List.of(View.Cell.of(FamilyPages.name(Families.find(store, family))), FamilyPages.owes(Families.owes(store, family))));
+					List<View.Action> actions = List.of();
+					if ( autopay ) {
+						Autopay.Running on = Autopay.running(store, family);
+						cells.add(View.Cell.of(on == null ? "Off" : "On: " + on.label() + ", the " + Autopay.ordinal(pay.autopayDay()) + " of each month"));
+						actions = on == null ? List.of(View.Action.link("Set up auto-pay", "/parent/families/" + family + "/autopay"))
+							   : List.of(View.Action.danger("Turn off auto-pay", "/parent/families/" + family + "/autopay/off", "Turn off auto-pay? You can set it up again any time."));
+					}
+					balances.add(new View.Row(cells, actions));
+				}
+				if ( !balances.isEmpty() ) view.add(View.Block.table("Family balance", new View.Table(autopay ? List.of("Family", "Balance", "Auto-pay") : List.of("Family", "Balance"), balances, ""), List.of()));
 			}
 			Web.render(ctx, view);
 		}));
@@ -201,7 +212,39 @@ final class ParentPages {
 				ctx.redirect(back(ctx));
 				return;
 			}
-			CardPayments.pay(site, ctx, id, owed, back(ctx));
+			CardPayments.pay(site, ctx, id, owed, back(ctx), "bank".equals(ctx.queryParam("by")) ? Payments.BANK : Payments.CARD);
+		}));
+
+		// ---- auto-pay: the agreement, Stripe's page to save the card or bank account, and turning it off ----
+		site.config().routes.get("/parent/families/{family}/autopay", parentPage(site, false, ctx -> autopayPage(site, ctx, null)));
+		site.config().routes.post("/parent/families/{family}/autopay", parentPage(site, true, ctx -> {
+			Long family = ownFamily(ctx);
+			if ( family == null || !autopayOpen(site, ctx) ) return;
+			PostgresStore store = Uploads.store();
+			Payments.Settings pay = Payments.settings(store.database(), store.studio());
+			String method = "Card".equals(ctx.formParam("method")) && pay.cardAutopay() ? Payments.CARD : Payments.BANK;
+			String name = ctx.formParam("name") == null ? "" : ctx.formParam("name").strip();
+			if ( name.length() < 2 || name.length() > 100 || !"on".equals(ctx.formParam("agree")) ) {
+				ctx.status(422);
+				autopayPage(site, ctx, "Type your full name and tick the box to agree.");
+				return;
+			}
+			String studioName = EntityMapper.get(ConfigEntity.class).studioName(), key = ServerMain.studioKey(ctx), parent = signedIn(ctx);
+			long agreement = Autopay.agree(store, family, parent, method, name, Autopay.wording(studioName, method, pay.autopayDay()), ctx.ip());
+			ServerMain.LOG.info("Auto-pay agreed: studio=" + key + " family=" + family + " method=" + method);
+			String account = Accounts.account(site.studios().database(), key).connected(), back = site.origin(ctx) + "/parent";
+			BillingPages.redirectTo(ctx, () -> Autopay.checkout(site.stripe(), account, key, family, parent, method, agreement, back));
+		}));
+		site.config().routes.post("/parent/families/{family}/autopay/off", parentPage(site, true, ctx -> {
+			Long family = ownFamily(ctx);
+			if ( family == null ) return;
+			PostgresStore store = Uploads.store();
+			if ( Autopay.end(store, family, "parent:" + signedIn(ctx)) ) {
+				ServerMain.LOG.info("Auto-pay turned off by a parent: studio=" + ServerMain.studioKey(ctx) + " family=" + family);
+				Payments.toStudio(store, ServerMain.studioKey(ctx), "Auto-pay turned off", parents().name(signedIn(ctx)) + " turned off auto-pay for "
+					   + FamilyPages.name(Families.find(store, family)) + ". Their balance won't be charged automatically any more.", null);
+			}
+			ctx.redirect("/parent");
 		}));
 
 	}
@@ -326,6 +369,62 @@ final class ParentPages {
 
 	static String back ( Context ctx ) { return "/parent/children/" + ctx.pathParam("id"); }
 
+	private static String fee ( long cents ) { return cents > 0 ? " (+" + Ledger.money(cents) + " fee)" : ""; }
+
+	/** The families of the signed-in parent's children. */
+	private static List<Long> families ( Context ctx, PostgresStore store ) throws java.sql.SQLException {
+
+		List<Long> families = new ArrayList<>();
+		for ( String child : children(ctx) ) {
+			long family = Families.of(store, child);
+			if ( !families.contains(family) ) families.add(family);
+		}
+		return families;
+
+	}
+
+	/** The family in the path when it's one of the parent's; otherwise answers 404 and null. */
+	private static Long ownFamily ( Context ctx ) throws java.sql.SQLException {
+
+		String id = ctx.pathParam("family");
+		PostgresStore store = Uploads.store();
+		if ( store != null && id.matches("\\d{1,18}") && families(ctx, store).contains(Long.parseLong(id)) ) return Long.parseLong(id);
+		Web.notFound(ctx);
+		return null;
+
+	}
+
+	/** True when the studio offers auto-pay; otherwise answers 404. */
+	private static boolean autopayOpen ( Web.Site site, Context ctx ) throws java.sql.SQLException {
+
+		PostgresStore store = Uploads.store();
+		if ( store != null && CardPayments.available(site, ctx) && Payments.settings(store.database(), store.studio()).autopay() ) return true;
+		Web.notFound(ctx);
+		return false;
+
+	}
+
+	/** The agreement page: what auto-pay does, the exact wording signed, card or bank, typed name and "I agree". */
+	private static void autopayPage ( Web.Site site, Context ctx, String error ) throws Exception {
+
+		Long family = ownFamily(ctx);
+		if ( family == null || !autopayOpen(site, ctx) ) return;
+		PostgresStore store = Uploads.store();
+		Payments.Settings pay = Payments.settings(store.database(), store.studio());
+		String studioName = EntityMapper.get(ConfigEntity.class).studioName();
+		View view = new View("Set up auto-pay", "/parent").add(View.Block.note(null, "Your family's whole balance is charged on the " + Autopay.ordinal(pay.autopayDay())
+			   + " of each month, after an email 3 days before. Next, Stripe's page asks for the bank account or card (it never reaches PointeHQ).", List.of()));
+		view.add(View.Block.note(pay.cardAutopay() ? "What you agree to (bank account)" : "What you agree to", Autopay.wording(studioName, Payments.BANK, pay.autopayDay()), List.of()));
+		if ( pay.cardAutopay() ) view.add(View.Block.note("What you agree to (card)", Autopay.wording(studioName, Payments.CARD, pay.autopayDay()), List.of()));
+		if ( error != null ) view.add(View.Block.note(null, error, List.of()));
+		List<String> methods = pay.cardAutopay() ? List.of("Bank account", "Card") : List.of("Bank account");
+		view.add(View.Block.form("Agree", "Typing your full name and ticking the box is your signature.", new View.Inline("/parent/families/" + family + "/autopay",
+			   List.of(new View.Filter("method", "Pay with", methods.getFirst(), methods), new View.Filter("name", "Your full name", "", null),
+				   View.Filter.checkbox("agree", "I have read this and agree to it")), "Continue to Stripe")));
+		Web.render(ctx, view);
+
+	}
+
 	private static void child ( Web.Site site, Context ctx ) throws Exception {
 
 		if ( !ownChild(ctx) ) return;
@@ -349,13 +448,20 @@ final class ParentPages {
 		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
 		double balance = entries.balance(id);
 		List<View.Row> rows = new ArrayList<>();
+		java.util.Set<String> pending = Payments.pending(Uploads.store());
 		for ( String e : entries.forStudent(id) ) {
 			double amount = entries.amount(e);
-			rows.add(new View.Row(List.of(View.Cell.of(entries.date(e).format(StudentPages.DAY)), View.Cell.of(entries.kind(e)),
+			rows.add(new View.Row(List.of(View.Cell.of(entries.date(e).format(StudentPages.DAY)), View.Cell.of(entries.kind(e) + (pending.contains(e) ? " (pending)" : "")),
 				   View.Cell.of((amount > 0 ? "+" : "−") + Web.money(Math.abs(amount)))), List.of()));
 		}
 		Collections.reverse(rows);
-		List<View.Action> pay = balance <= -0.5 && CardPayments.available(site, ctx) ? List.of(View.Action.post("Pay " + Web.money(-balance) + " by card", back(ctx) + "/pay")) : List.of();
+		List<View.Action> pay = new ArrayList<>();
+		if ( balance <= -0.5 && CardPayments.available(site, ctx) ) {
+			Payments.Settings settings = Payments.settings(Uploads.store().database(), Uploads.store().studio());
+			long cents = Math.round(-balance * 100);
+			pay.add(View.Action.post("Pay " + Web.money(-balance) + " by card" + fee(settings.fee(Payments.CARD, cents)), back(ctx) + "/pay"));
+			if ( settings.bank() ) pay.add(View.Action.post("Pay " + Web.money(-balance) + " by bank account" + fee(settings.fee(Payments.BANK, cents)), back(ctx) + "/pay?by=bank"));
+		}
 		view.add(View.Block.table("Tuition: " + TuitionEntriesRegistry.balanceText(balance), new View.Table(List.of("Date", "Item", "Amount"), rows.stream().limit(15).toList(), "No tuition entries yet."), pay));
 		View.Block forms = FormPages.forChild(ctx, id);
 		if ( forms != null ) {

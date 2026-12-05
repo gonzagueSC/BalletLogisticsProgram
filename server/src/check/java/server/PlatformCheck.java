@@ -17,6 +17,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +54,7 @@ final class PlatformCheck {
 	private static final Map<String, String> SUBSCRIPTIONS = new java.util.concurrent.ConcurrentHashMap<>();
 	private static final Map<String, Long> STARTS = new java.util.concurrent.ConcurrentHashMap<>(); // subscription start dates (epoch seconds); unset: now
 	private static final java.util.Set<String> COUPONS = java.util.concurrent.ConcurrentHashMap.newKeySet();
-	private static volatile boolean chargesEnabled = false, expires = true;
+	private static volatile boolean chargesEnabled = false, expires = true, declines = false; // declines: the stand-in refuses auto-pay charges, as a card can
 	private static final java.util.concurrent.atomic.AtomicInteger SESSIONS = new java.util.concurrent.atomic.AtomicInteger();
 
 	static int stripePort;
@@ -85,6 +86,20 @@ final class PlatformCheck {
 			config.routes.post("/v1/accounts", ctx -> {
 				record.handle(ctx);
 				ctx.contentType("application/json").result("{\"id\":\"acct_check\"}");
+			});
+			config.routes.post("/v1/customers", ctx -> {
+				record.handle(ctx);
+				ctx.contentType("application/json").result("{\"id\":\"cus_auto_" + SESSIONS.incrementAndGet() + "\"}");
+			});
+			config.routes.get("/v1/setup_intents/{id}", ctx -> ctx.contentType("application/json").result("{\"id\":\"" + ctx.pathParam("id")
+				   + "\",\"customer\":\"cus_auto\",\"mandate\":null,\"payment_method\":{\"id\":\"pm_auto\",\"type\":\"card\",\"card\":{\"brand\":\"visa\",\"last4\":\"4242\"}}}"));
+			config.routes.post("/v1/payment_intents", ctx -> {
+				Map<String, String> params = new LinkedHashMap<>();
+				ctx.formParamMap().forEach(( k, v ) -> params.put(k, v.getFirst()));
+				params.put("(once)", ctx.header("Idempotency-Key"));
+				CALLS.add(new Call(ctx.path(), params, ctx.header("Stripe-Account")));
+				if ( declines ) ctx.status(402).contentType("application/json").result("{\"error\":{\"type\":\"card_error\",\"code\":\"card_declined\"}}");
+				else ctx.contentType("application/json").result("{\"id\":\"pi_auto_" + SESSIONS.incrementAndGet() + "\",\"status\":\"succeeded\"}");
 			});
 			config.routes.post("/v1/account_links", ctx -> {
 				record.handle(ctx);
@@ -480,6 +495,7 @@ final class PlatformCheck {
 		webhook(event("checkout.session.completed", now, "acct_someone_else", "{\"id\":\"cs_card_2\",\"mode\":\"payment\",\"payment_status\":\"paid\",\"amount_total\":9900,"
 			   + "\"metadata\":{\"studio\":\"delta\",\"student\":\"" + ana + "\"}}"), CONNECT, Instant.now());
 		check(balance(studios, ana) == 0, "a payment from another Stripe account can't land in this studio's tuition");
+		bankAndAutopay(studios, database, deltaAdmin, parent, ana);
 
 		// a studio's own address
 		Accounts.update(database, "update studios set custom_domain = 'portal.gamma.test' where id = ?", gamma);
@@ -685,6 +701,113 @@ final class PlatformCheck {
 	private static long count ( DataSource database, String sql ) throws Exception { return DatabaseCheck.count(database, sql); }
 
 	/** Deleting gamma: top role only, its data downloadable, the subscription cancelled at once, 30 days read-only (can be undone), then key and data gone. */
+	/** Bank payments and auto-pay at delta: settings, the fee on top, pending then voided when it bounces, the agreement, the monthly run, one retry, turning it off. */
+	private static void bankAndAutopay ( StudioDirectory studios, DataSource database, String admin, String parent, String ana ) throws Exception {
+
+		post("delta", "/settings/card-payments/on", admin, "csrf=" + enc(token(get("delta", "/settings/card-payments", admin).body())));
+		Reply settings = get("delta", "/settings/card-payments", admin);
+		String csrf = "csrf=" + enc(token(settings.body()));
+		String save = csrf + "&bank=On&card_fee=Studio+pays&bank_fee=Family+pays&returned_fee=15&autopay=On&card_autopay=Allowed&day=";
+		check(settings.body().contains("Bank payments and auto-pay") && post("delta", "/settings/payments", parent, csrf + "&day=10").status() == 403
+			   && post("delta", "/settings/payments", admin, save + "29").status() == 400 && post("delta", "/settings/payments", admin, save.replace("returned_fee=15", "returned_fee=-1") + "10").status() == 400,
+			   "payment settings need an admin, a day from 1 to 28 and a fee of $0 or more");
+		check(post("delta", "/settings/payments", admin, save + "10").status() == 302, "an admin turns on bank payments and auto-pay");
+
+		// a bank payment: the family pays the fee on top; it counts at once (pending), and bouncing voids it and adds the returned-payment fee
+		studios.find("delta").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).adjust(ana, false, "40", "Check charge", "check"));
+		long fee = Payments.fee(Payments.BANK, 4000);
+		Reply child = get("delta", "/parent/children/" + ana, parent);
+		check(child.body().contains("Pay $40.00 by bank account (+" + Ledger.money(fee) + " fee)") && child.body().contains("Pay $40.00 by card</button>"),
+			   "parents can pay by bank, with the fee on top when the family pays it, and by card with no fee when the studio pays it");
+		check(post("delta", "/parent/children/" + ana + "/pay?by=bank", parent, "csrf=" + enc(token(child.body()))).status() == 303, "paying by bank goes to Stripe");
+		Call bank = last("/v1/checkout/sessions");
+		check("us_bank_account".equals(bank.params().get("payment_method_types[0]")) && "4000".equals(bank.params().get("line_items[0][price_data][unit_amount]"))
+			   && String.valueOf(fee).equals(bank.params().get("line_items[1][price_data][unit_amount]")) && "4000".equals(bank.params().get("metadata[tuition]")),
+			   "a bank payment asks Stripe for the tuition plus a separate processing fee line");
+		long now = Instant.now().getEpochSecond();
+		String started = event("checkout.session.completed", now, "acct_check", "{\"id\":\"cs_bank_1\",\"mode\":\"payment\",\"payment_status\":\"unpaid\",\"amount_total\":"
+			   + (4000 + fee) + ",\"metadata\":{\"studio\":\"delta\",\"student\":\"" + ana + "\",\"method\":\"bank\",\"tuition\":\"4000\"}}");
+		webhook(started, CONNECT, Instant.now());
+		webhook(started, CONNECT, Instant.now());
+		check(balance(studios, ana) == 0 && get("delta", "/parent/children/" + ana, parent).body().contains("(pending)"), "a bank payment counts as soon as it starts, once, marked pending");
+		webhook(event("checkout.session.async_payment_failed", now, "acct_check", "{\"id\":\"cs_bank_1\",\"mode\":\"payment\",\"metadata\":{\"studio\":\"delta\",\"method\":\"bank\"}}"), CONNECT, Instant.now());
+		check(Math.abs(balance(studios, ana) + 55) < 0.005 && !get("delta", "/parent/children/" + ana, parent).body().contains("(pending)")
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'bounce:cs_bank_1'") == 1,
+			   "a bounced bank payment is voided, the returned-payment fee added, and the studio emailed");
+		webhook(event("checkout.session.completed", now, "acct_check", "{\"id\":\"cs_bank_2\",\"mode\":\"payment\",\"payment_status\":\"unpaid\",\"amount_total\":5500,"
+			   + "\"metadata\":{\"studio\":\"delta\",\"student\":\"" + ana + "\",\"method\":\"bank\",\"tuition\":\"5500\"}}"), CONNECT, Instant.now());
+		webhook(event("checkout.session.async_payment_succeeded", now, "acct_check", "{\"id\":\"cs_bank_2\",\"mode\":\"payment\",\"metadata\":{\"studio\":\"delta\",\"method\":\"bank\"}}"), CONNECT, Instant.now());
+		check(balance(studios, ana) == 0 && DatabaseCheck.count(database, "select count(*) from stripe_payments where stripe_id = 'cs_bank_2' and status = 'paid'") == 1,
+			   "a bank payment that clears is no longer pending");
+
+		// auto-pay: the agreement, Stripe's page, the saved card
+		Reply home = get("delta", "/parent", parent);
+		Matcher link = Pattern.compile("/parent/families/(\\d+)/autopay").matcher(home.body());
+		if ( !link.find() ) {
+			check(false, "a parent sees Set up auto-pay once the studio offers it");
+			return;
+		}
+		String family = link.group(1), path = "/parent/families/" + family + "/autopay";
+		check(get("delta", "/parent/families/" + (Long.parseLong(family) + 999) + "/autopay", parent).status() == 404, "a parent can't set up auto-pay for another family");
+		String page = get("delta", path, parent).body(), pcsrf = "csrf=" + enc(token(page));
+		check(page.contains("I authorize ") && page.contains(" to charge my card, through Stripe") && post("delta", path, parent, pcsrf + "&method=Card&name=Rosa+Lopez").status() == 422,
+			   "auto-pay shows the exact agreement and needs the box ticked");
+		Reply agreed = post("delta", path, parent, pcsrf + "&method=Card&name=Rosa+Lopez&agree=on");
+		Call setup = last("/v1/checkout/sessions");
+		check(agreed.status() == 303 && "setup".equals(setup.params().get("mode")) && "card".equals(setup.params().get("payment_method_types[0]")) && "acct_check".equals(setup.account())
+			   && setup.params().get("customer").startsWith("cus_auto_"), "agreeing goes to Stripe's page to save the card, in the studio's own account");
+		check(DatabaseCheck.count(database, "select count(*) from autopay_authorizations where position(convert_to('Rosa Lopez', 'UTF8') in typed_name) > 0") == 0
+			   && DatabaseCheck.count(database, "select count(*) from autopay_authorizations") == 1, "the agreement is kept, the typed name encrypted");
+		try {
+			execute(database, "update autopay_authorizations set wording = 'changed'");
+			check(false, "an auto-pay agreement can't be changed");
+		} catch ( Exception refused ) {
+			check(true, "an auto-pay agreement can't be changed");
+		}
+		String saved = event("checkout.session.completed", now, "acct_check", "{\"id\":\"cs_setup_1\",\"mode\":\"setup\",\"setup_intent\":\"seti_check_1\",\"metadata\":{\"studio\":\"delta\","
+			   + "\"family\":\"" + family + "\",\"parent\":\"" + setup.params().get("metadata[parent]") + "\",\"method\":\"card\",\"authorization\":\"" + setup.params().get("metadata[authorization]") + "\"}}");
+		webhook(saved, CONNECT, Instant.now());
+		webhook(saved, CONNECT, Instant.now());
+		check(DatabaseCheck.count(database, "select count(*) from autopays where ended is null and label = 'Visa ending 4242'") == 1 && get("delta", "/parent", parent).body().contains("On: Visa ending 4242"),
+			   "once Stripe saves the card, auto-pay is on (once, however often Stripe says so)");
+
+		// the monthly run: next month, so the agreement is older than the notice
+		Stripe stripe = stripe(stripePort);
+		java.util.function.Function<String, String> origin = k -> "http://" + k + ".localhost";
+		LocalDate due = LocalDate.now().plusMonths(1).withDayOfMonth(10);
+		studios.find("delta").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).adjust(ana, false, "30", "Check charge", "check"));
+		Autopay.run(studios, stripe, due.minusDays(4), origin);
+		long before = DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'autopay-notice:%'");
+		Autopay.run(studios, stripe, due.minusDays(3), origin);
+		Autopay.run(studios, stripe, due.minusDays(3), origin);
+		check(before == 0 && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'autopay-notice:%'") == 1, "the parent is emailed once, 3 days before the charge");
+		Autopay.run(studios, stripe, due, origin);
+		Call charge = last("/v1/payment_intents");
+		Autopay.run(studios, stripe, due, origin);
+		check(charge != null && "3000".equals(charge.params().get("amount")) && "pm_auto".equals(charge.params().get("payment_method")) && "true".equals(charge.params().get("off_session"))
+			   && "acct_check".equals(charge.account()) && charge.params().get("(once)").endsWith("-1") && balance(studios, ana) == 0
+			   && CALLS.stream().filter(c -> c.path().equals("/v1/payment_intents")).count() == 1, "on the day, the family's balance is charged once to the saved card and recorded");
+
+		LocalDate next = due.plusMonths(1);
+		studios.find("delta").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).adjust(ana, false, "20", "Check charge", "check"));
+		declines = true;
+		Autopay.run(studios, stripe, next, origin);
+		Autopay.run(studios, stripe, next.plusDays(1), origin);
+		long tries = CALLS.stream().filter(c -> c.path().equals("/v1/payment_intents")).count();
+		Autopay.run(studios, stripe, next.plusDays(3), origin);
+		declines = false;
+		check(tries == 2 && CALLS.stream().filter(c -> c.path().equals("/v1/payment_intents")).count() == 3
+			   && DatabaseCheck.count(database, "select count(*) from autopay_runs where status = 'failed'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'autopay-failed%'") == 2, "a declined charge is tried once more 3 days later, then the parent and the studio are emailed");
+
+		check(post("delta", "/students/families/" + family + "/autopay/off", parent, pcsrf).status() == 403, "a parent can't use the studio's turn-off");
+		long mails = DatabaseCheck.count(database, "select count(*) from mail_outbox");
+		check(post("delta", path + "/off", parent, pcsrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from autopays where ended is null") == 0
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox") == mails + 1 && get("delta", "/parent", parent).body().contains("Set up auto-pay"),
+			   "a parent turns auto-pay off in one step, and the studio is emailed");
+
+	}
+
 	/** Rosters on the web: who may see and change them, a full class asks first, limits are checked, and the student page shows their classes. */
 	private static void rostersOnTheWeb ( StudioDirectory studios ) throws Exception {
 

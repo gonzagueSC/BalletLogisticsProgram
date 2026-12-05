@@ -2,9 +2,7 @@ package server;
 
 import Core.Databases.EntityMapper;
 import Core.Databases.SignedIn;
-import Core.Databases.Studio;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
-import Entities.TopLevelEntities.TuitionEntriesRegistry;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.javalin.http.Context;
 
@@ -24,7 +22,6 @@ final class CardPayments {
 	private CardPayments () { }
 
 	static final String METHOD = "Card";
-	private static final String BY = "Online card payment";
 
 	static void register ( Web.Site site ) {
 
@@ -39,6 +36,19 @@ final class CardPayments {
 			if ( account.cardPayments() ) view.add(View.Block.note("On", "Parents can pay their balance by card from their PointeHQ page. Payments go to the studio's own "
 				   + "Stripe account and appear in tuition as card payments.", List.of(View.Action.post("Open Stripe setup", "/settings/card-payments/connect"),
 				   View.Action.danger("Turn off", "/settings/card-payments/off", "Stop taking card payments? Parents won't see the Pay button. The Stripe account isn't changed."))));
+			if ( account.cardPayments() ) {
+				Payments.Settings s = Payments.settings(site.studios().database(), account.id());
+				List<String> days = java.util.stream.IntStream.rangeClosed(1, 28).mapToObj(String::valueOf).toList();
+				view.add(View.Block.form("Bank payments and auto-pay", "Bank payments (ACH) cost the studio 0.8% at Stripe (at most $5), cards about 2.9% + 30¢. Turn on ACH Direct Debit in the "
+					   + "studio's Stripe Dashboard (Settings → Payment methods) before turning bank payments on. Many US states limit card surcharges; check yours before families pay the card fee.",
+					   new View.Inline("/settings/payments", List.of(new View.Filter("bank", "Bank payments", s.bank() ? "On" : "Off", List.of("Off", "On")),
+						   new View.Filter("card_fee", "Card processing fee", s.cardFeeFamily() ? "Family pays" : "Studio pays", List.of("Studio pays", "Family pays")),
+						   new View.Filter("bank_fee", "Bank processing fee", s.bankFeeFamily() ? "Family pays" : "Studio pays", List.of("Studio pays", "Family pays")),
+						   new View.Filter("returned_fee", "Returned bank payment fee ($)", Payments.dollars(s.returnedFee()), null),
+						   new View.Filter("autopay", "Auto-pay", s.autopay() ? "On" : "Off", List.of("Off", "On")),
+						   new View.Filter("day", "Auto-pay charges on day", String.valueOf(s.autopayDay()), days),
+						   new View.Filter("card_autopay", "Auto-pay by card", s.cardAutopay() ? "Allowed" : "Bank accounts only", List.of("Allowed", "Bank accounts only"))), "Save")));
+			}
 			else if ( account.connected() != null ) view.add(View.Block.note("Off", "The studio's Stripe account is connected. Finish Stripe's setup (business and bank details), "
 				   + "then turn card payments on.", List.of(View.Action.post("Open Stripe setup", "/settings/card-payments/connect"), View.Action.post("Turn on", "/settings/card-payments/on"))));
 			else view.add(View.Block.note("Not connected", "Connect the studio's own Stripe account (or create one) so parents can pay their balance by card. The money goes "
@@ -81,6 +91,33 @@ final class CardPayments {
 			ServerMain.LOG.info("Card payments on: studio=" + ServerMain.studioKey(ctx) + " admin=" + SignedIn.adminID());
 			ctx.redirect("/settings/card-payments");
 		});
+		site.post("/settings/payments", ctx -> {
+			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
+			Accounts.Account account = Accounts.account(site.studios().database(), ServerMain.studioKey(ctx));
+			if ( account == null || !account.cardPayments() ) {
+				Web.notFound(ctx);
+				return;
+			}
+			long returned;
+			int day;
+			try {
+				returned = Ledger.cents(ctx.formParamAsClass("returned_fee", String.class).getOrDefault("0").strip().replace("$", ""));
+				day = Integer.parseInt(ctx.formParamAsClass("day", String.class).getOrDefault(""));
+			} catch ( RuntimeException e ) {
+				returned = -1;
+				day = 0;
+			}
+			if ( returned < 0 || returned > 100_000 || day < 1 || day > 28 ) {
+				ctx.status(400);
+				Web.render(ctx, new View("Not saved", "/settings/card-payments").add(View.Block.note(null, "The returned payment fee is an amount from $0 to $1,000, and the day is from 1 to 28.",
+					   List.of(View.Action.link("Back", "/settings/card-payments")))));
+				return;
+			}
+			Payments.save(site.studios().database(), account.id(), new Payments.Settings("On".equals(ctx.formParam("bank")), "Family pays".equals(ctx.formParam("card_fee")),
+				   "Family pays".equals(ctx.formParam("bank_fee")), returned, "On".equals(ctx.formParam("autopay")), day, !"Bank accounts only".equals(ctx.formParam("card_autopay"))));
+			ServerMain.LOG.info("Payment settings changed: studio=" + ServerMain.studioKey(ctx) + " admin=" + SignedIn.adminID());
+			ctx.redirect("/settings/card-payments");
+		});
 		site.post("/settings/card-payments/off", ctx -> {
 			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
 			Accounts.Account account = Accounts.account(site.studios().database(), ServerMain.studioKey(ctx));
@@ -100,24 +137,39 @@ final class CardPayments {
 
 	}
 
-	/** Sends a parent to Stripe to pay amount (dollars) of student's tuition to the studio's own account. */
-	static void pay ( Web.Site site, Context ctx, String student, double amount, String back ) {
+	/** Sends a parent to Stripe to pay amount (dollars) of student's tuition by card or bank to the studio's own account, plus the processing fee when the family pays it. */
+	static void pay ( Web.Site site, Context ctx, String student, double amount, String back, String method ) throws Exception {
 
 		Accounts.Account account = Accounts.account(site.studios().database(), ServerMain.studioKey(ctx));
 		if ( account == null || account.connected() == null || !account.cardPayments() || site.stripe() == null ) {
 			Web.notFound(ctx);
 			return;
 		}
+		Payments.Settings settings = Payments.settings(site.studios().database(), account.id());
+		if ( method.equals(Payments.BANK) && !settings.bank() ) {
+			Web.notFound(ctx);
+			return;
+		}
 		String name = EntityMapper.get(StudentsRegistryEntity.class).getDisplay(student);
+		long cents = Math.round(amount * 100), fee = settings.fee(method, cents);
 		BillingPages.redirectTo(ctx, () -> {
 			Map<String, String> params = new LinkedHashMap<>();
 			params.put("mode", "payment");
+			params.put("payment_method_types[0]", method.equals(Payments.BANK) ? "us_bank_account" : "card");
 			params.put("line_items[0][price_data][currency]", "usd"); // shortcut: US dollars only; add a studio currency setting for studios elsewhere
-			params.put("line_items[0][price_data][unit_amount]", String.valueOf(Math.round(amount * 100)));
+			params.put("line_items[0][price_data][unit_amount]", String.valueOf(cents));
 			params.put("line_items[0][price_data][product_data][name]", "Tuition: " + name);
 			params.put("line_items[0][quantity]", "1");
+			if ( fee > 0 ) {
+				params.put("line_items[1][price_data][currency]", "usd");
+				params.put("line_items[1][price_data][unit_amount]", String.valueOf(fee));
+				params.put("line_items[1][price_data][product_data][name]", "Processing fee");
+				params.put("line_items[1][quantity]", "1");
+			}
 			params.put("metadata[studio]", ServerMain.studioKey(ctx));
 			params.put("metadata[student]", student);
+			params.put("metadata[method]", method);
+			params.put("metadata[tuition]", String.valueOf(cents));
 			params.put("success_url", site.origin(ctx) + back);
 			params.put("cancel_url", site.origin(ctx) + back);
 			return site.stripe().post("v1/checkout/sessions", params, account.connected()).path("url").asText();
@@ -125,34 +177,35 @@ final class CardPayments {
 
 	}
 
-	/** A signed event from a studio's own Stripe account: a paid Checkout becomes a card payment in tuition, once. */
+	/**
+	 * A signed event from a studio's own Stripe account, and only from that studio's: a finished Checkout records a card
+	 * payment (or a bank payment, pending) or starts auto-pay; later events clear or bounce a bank payment.
+	 */
 	static void received ( Web.Site site, JsonNode event ) throws Exception {
 
-		JsonNode session = event.path("data").path("object");
-		if ( !event.path("type").asText().equals("checkout.session.completed") || !"payment".equals(session.path("mode").asText())
-			   || !"paid".equals(session.path("payment_status").asText()) ) return;
-		String key = session.path("metadata").path("studio").asText(), student = session.path("metadata").path("student").asText(), id = session.path("id").asText();
+		JsonNode object = event.path("data").path("object"), meta = object.path("metadata");
+		String key = meta.path("studio").asText(), id = object.path("id").asText();
+		if ( key.isEmpty() ) return; // not one of ours
 		Accounts.Account account = Accounts.account(site.studios().database(), key);
 		if ( account == null || !event.path("account").asText().equals(account.connected()) ) { // only the studio's own account can pay into its tuition
-			ServerMain.LOG.warning("Card payment ignored: account " + event.path("account").asText() + " isn't studio " + key + "'s (session " + id + ")");
+			ServerMain.LOG.warning("Stripe event ignored: account " + event.path("account").asText() + " isn't studio " + key + "'s (" + id + ")");
 			return;
 		}
-		Studio studio = site.studios().find(key);
-		if ( studio == null ) throw new IllegalStateException("A card payment arrived for studio " + key + ", which isn't being served; Stripe will send it again.");
-		String amount = String.format(java.util.Locale.US, "%.2f", session.path("amount_total").asLong() / 100.0);
-		synchronized ( studio ) { // one request at a time per studio (ServerMain.inStudio), so a repeat sees the first
-			studio.run(() -> SignedIn.run(null, () -> {
-				if ( !EntityMapper.get(StudentsRegistryEntity.class).getOrderedIDs().contains(student) ) {
-					ServerMain.LOG.warning("Card payment for an unknown student: studio=" + key + " session=" + id);
-					return null;
+		boolean bank = Payments.BANK.equals(meta.path("method").asText()), autopay = "autopay".equals(meta.path("kind").asText());
+		switch ( event.path("type").asText() ) {
+			case "checkout.session.completed" -> {
+				if ( "setup".equals(object.path("mode").asText()) ) Autopay.setUp(site, key, account.connected(), object);
+				else if ( "payment".equals(object.path("mode").asText()) ) {
+					boolean paid = "paid".equals(object.path("payment_status").asText());
+					long cents = meta.path("tuition").asText().matches("\\d{1,9}") ? Long.parseLong(meta.path("tuition").asText()) : object.path("amount_total").asLong();
+					if ( paid || bank ) Payments.received(site, key, id, bank ? Payments.BANK : Payments.CARD, paid, cents, meta.path("student").asText(), null);
 				}
-				TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
-				String note = "Stripe " + id;
-				if ( entries.forStudent(student).stream().anyMatch(e -> note.equals(entries.getFieldValue(e, NOTES))) ) return null; // already recorded
-				entries.recordPayment(student, amount, null, METHOD, note, BY);
-				ServerMain.LOG.info("Card payment recorded: studio=" + key + " student=" + student + " amount=" + amount);
-				return null;
-			}));
+			}
+			case "checkout.session.async_payment_succeeded" -> Payments.cleared(site, key, id);
+			case "checkout.session.async_payment_failed" -> Payments.bounced(site, key, id);
+			case "payment_intent.succeeded" -> { if ( autopay ) Payments.cleared(site, key, id); }
+			case "payment_intent.payment_failed" -> { if ( autopay ) Payments.bounced(site, key, id); }
+			default -> { }
 		}
 
 	}

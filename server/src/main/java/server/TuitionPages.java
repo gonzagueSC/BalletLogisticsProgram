@@ -58,12 +58,13 @@ final class TuitionPages {
 		}
 		List<String> ordered = entries().forStudent(id);
 		List<View.Row> rows = new ArrayList<>();
+		java.util.Set<String> pending = Payments.pending(Uploads.store());
 		double running = 0;
 		for ( String entry : ordered ) {
 			running += entries().amount(entry);
 			String kind = entries().kind(entry), method = entries().getFieldValue(entry, METHOD), note = entries().getFieldValue(entry, NOTES);
 			boolean voided = PAYMENT.equals(kind) && entries().voidOf(entry) != null;
-			String item = kind + (method == null ? "" : " (" + method.toLowerCase() + ")") + (note == null || note.isBlank() ? "" : ": " + note) + (voided ? " (voided)" : "");
+			String item = kind + (method == null ? "" : " (" + method.toLowerCase() + ")") + (note == null || note.isBlank() ? "" : ": " + note) + (voided ? " (voided)" : pending.contains(entry) ? " (pending)" : "");
 			double amount = entries().amount(entry);
 			List<View.Action> actions = PAYMENT.equals(kind) && !voided ? List.of(View.Action.link("Void…", "/students/" + id + "/void/" + entry)) : List.of();
 			rows.add(new View.Row(List.of(View.Cell.of(entries().date(entry).format(StudentPages.DAY)), View.Cell.of(item),

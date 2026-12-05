@@ -60,10 +60,15 @@ final class Stripe {
 	}
 
 	/** POSTs form parameters to a Stripe API path ("v1/checkout/sessions"); account acts on a studio's own Stripe account. */
-	JsonNode post ( String path, Map<String, String> params, String account ) throws IOException, InterruptedException {
+	JsonNode post ( String path, Map<String, String> params, String account ) throws IOException, InterruptedException { return post(path, params, account, null); }
+
+	/** As post; once (Stripe's Idempotency-Key) makes a repeat of the same call return the first answer instead of acting twice. */
+	JsonNode post ( String path, Map<String, String> params, String account, String once ) throws IOException, InterruptedException {
 
 		String body = params.entrySet().stream().map(e -> enc(e.getKey()) + "=" + enc(e.getValue())).collect(Collectors.joining("&"));
-		return send(path, HttpRequest.newBuilder(api.resolve(path)).header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)), account);
+		HttpRequest.Builder request = HttpRequest.newBuilder(api.resolve(path)).header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body));
+		if ( once != null ) request.header("Idempotency-Key", once);
+		return send(path, request, account);
 
 	}
 

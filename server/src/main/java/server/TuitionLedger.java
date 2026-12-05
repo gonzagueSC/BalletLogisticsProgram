@@ -30,6 +30,7 @@ import static Core.Utilities.DataConstants.*;
 final class TuitionLedger {
 
 	static final String PATH = "Data/.AdminDetails/tuition";
+	static final String ACH = "ACH"; // a bank payment through Stripe: lands with card payments, at Stripe
 	private static final ObjectMapper JSON = new ObjectMapper();
 	private static final String HEADER = "TYPE:COMPJSON\n";
 
@@ -153,7 +154,7 @@ final class TuitionLedger {
 			Map<String, String> payment = link == null ? null : entries.get(link);
 			return counter(PAYMENT, payment == null ? null : payment.get(METHOD.getName()), null, -cents);
 		}
-		if ( PAYMENT.equals(kind) ) return "Cash".equalsIgnoreCase(method) ? "cash" : "Card".equalsIgnoreCase(method) ? "card" : "bank";
+		if ( PAYMENT.equals(kind) ) return "Cash".equalsIgnoreCase(method) ? "cash" : "Card".equalsIgnoreCase(method) || ACH.equalsIgnoreCase(method) ? "card" : "bank";
 		if ( CLASS_CHARGE.equals(kind) ) return "tuition";
 		if ( STUDIO_CHARGE.equals(kind) || REFUND.equals(kind) ) return "rental";
 		if ( STARTING.equals(kind) ) return "opening";
