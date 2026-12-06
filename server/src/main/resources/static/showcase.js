@@ -43,17 +43,17 @@
     const SCENES = {
         kiosk(s, p) { // name and PIN typed, Sign in, "Hi, Maya!", Ballet 3 tapped, checked in
             const stage = p < 0.42 ? 0 : p < 0.7 ? 1 : 2;
-            if (typeof home !== "function" || typeof DEMO === "undefined") return;
+            if (typeof home !== "function" || typeof checkedIn !== "function" || typeof DEMO === "undefined") return;
             if (s.dataset.stage !== String(stage)) {
                 s.dataset.stage = stage;
                 if (stage === 0) home();
                 else if (stage === 1) signedIn(DEMO.signin, "Maya Castillo", "4817");
-                else home({ text: "Checked in. Have a great class!" });
+                else checkedIn("You're checked in. Have a great class!");
             }
             if (stage === 0) {
                 type($(s, "#sname"), "Maya Castillo", seg(p, 0.06, 0.26));
                 type($(s, "#pin"), "4817", seg(p, 0.28, 0.36));
-                press($(s, "#app form button"), p, 0.42);
+                press($(s, "#app form button[type=submit]"), p, 0.42);
             } else if (stage === 1) press(control(s, "Ballet 3"), p, 0.7);
         },
         schedules(s, p) { // the month fills in, Week, the week's cards, Day, the day's blocks

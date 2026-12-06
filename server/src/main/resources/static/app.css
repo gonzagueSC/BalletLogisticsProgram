@@ -1,90 +1,175 @@
-/* PointeHQ web admin. The studio's color arrives as --accent from /theme.css; everything else is here. */
+/* PointeHQ. The studio's color arrives as --accent from /theme.css; everything else is here.
+   The app follows the device's light or dark setting, in the landing page's warm palette. Everything is sized for every
+   age, the same for an eight-year-old and an eighty-year-old: 18px text, controls at least 48px tall, borders you can
+   see, and the studio's color kept for the one main action. */
 :root {
     --accent: #7A4F69;
-    --link: var(--accent); /* links and outlined buttons; lighter in dark mode so they read on the dark background */
-    --ink: #18181B;     /* a neutral graphite ramp: the content and the studio's color carry the color (unslop pass) */
-    --soft: #55555C;
-    --line: rgba(24, 24, 27, .11);
-    --paper: #FFFFFF;
-    --wash: #F5F5F6;
-    --raised: #EFEFF1;
-    --danger: #B42318;
-    --warn-bg: #FFF4D6; --warn-ink: #5C4400;
+    --link: color-mix(in srgb, var(--accent) 85%, #000);  /* links and the current place; darker so it reads on light paper */
+    --ink: #1C1A17; --soft: #5C564E;                         /* 7:1 on paper */
+    --line: rgba(28, 26, 23, .12);                           /* dividers */
+    --control: color-mix(in srgb, var(--ink) 42%, var(--paper));  /* button and field edges: 3:1, so a box looks like a box */
+    --paper: #FFFFFF; --wash: #F6F4F0; --raised: #EFEBE5;
+    --danger: #A8201A; --warn-bg: #FFF2CC; --warn-ink: #5C4400;
+    --side: 272px;
     font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
-    color: var(--ink);
-    background: var(--wash);
+    font-size: 112.5%;
+    color: var(--ink); background: var(--wash); color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-    :root { --ink: #EDEDED; --soft: #A6A6AC; --line: rgba(237, 237, 237, .11); --paper: #1B1B1D; --wash: #141415; --raised: #252527; --danger: #FF8A80; --warn-bg: #3D3214; --warn-ink: #F5DFA0;
-        --link: color-mix(in srgb, var(--accent) 50%, #fff); }
+    :root { --ink: #F1ECE4; --soft: #B5AEA4; --line: rgba(241, 236, 228, .11); --paper: #181715; --wash: #0E0D0C; --raised: #26241F;
+        --danger: #FF8F86; --warn-bg: #3A2F12; --warn-ink: #F5DFA0; --link: color-mix(in srgb, var(--accent) 42%, #fff); color-scheme: dark; }
 }
+html:has(> body.public) { font-size: 100%; } /* the landing page keeps its own sizes */
 * { box-sizing: border-box; }
-body { margin: 0; line-height: 1.45; }
-a { color: var(--link); }
+body { margin: 0; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+a { color: var(--link); text-underline-offset: .18em; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+main { max-width: 1120px; margin: 0 auto; padding: 36px 40px 48px; }
+
+/* The public site's header (the landing page, pricing, sign-up). */
 .top { display: flex; align-items: center; gap: 8px 24px; padding: 0 24px; min-height: 56px; background: var(--paper); border-bottom: 1px solid var(--line); }
 .top .studio { font-weight: 600; color: var(--ink); text-decoration: none; font-size: 16px; white-space: nowrap; }
-.top nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; scrollbar-width: none; align-self: stretch; } /* one row: scrolls sideways when narrow instead of wrapping */
-.top nav a { display: flex; align-items: center; padding: 0 10px; text-decoration: none; color: var(--soft); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color .15s cubic-bezier(.22, 1, .36, 1), box-shadow .15s cubic-bezier(.22, 1, .36, 1); }
+.top nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; scrollbar-width: none; align-self: stretch; }
+.top nav a { display: flex; align-items: center; padding: 0 10px; text-decoration: none; color: var(--soft); white-space: nowrap; }
 .top nav a:hover { color: var(--ink); }
-.top nav a.current { color: var(--ink); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent); }
-@media (max-width: 64rem) { /* below laptop width the menu gets its own row, so no section hides off the edge */
-    body:not(.public) .top { flex-wrap: wrap; padding-top: 8px; }
-    body:not(.public) .top .signout { margin-left: auto; }
-    body:not(.public) .top nav { order: 3; flex-basis: 100%; flex-wrap: wrap; margin: 0 -10px; } /* wraps, never hides a section */
-    body:not(.public) .top nav a { min-height: 40px; }
-}
 .signout { margin: 0; }
-main { max-width: 1440px; margin: 0 auto; padding: 24px 32px; }
-.pagehead { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
-h1 { font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; margin: 8px 0 20px; }
-h2 { font-size: 17px; font-weight: 600; margin: 0 0 12px; }
-.block { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
-.note { color: var(--soft); margin: .25rem 0 .75rem; }
-.sitefoot { display: flex; gap: 1rem; justify-content: center; padding: 2rem 1rem; color: var(--soft); font-size: .9rem; }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .75rem; }
+
+/* The app's menu: a sidebar on computers; on phones a bar at the top, the groups along the bottom, and the open group's
+   places as a row of chips. Every place has an icon and a word. */
+body.app { padding-left: var(--side); }
+.side { position: fixed; inset: 0 auto 0 0; z-index: 5; width: var(--side); display: flex; flex-direction: column; padding: 24px 16px 20px; background: var(--paper);
+    border-right: 1px solid var(--line); overflow-y: auto; }
+.side .studio { display: block; padding: 4px 12px 24px; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+.side nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.side-link { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border-radius: 12px; color: var(--ink); text-decoration: none; font-weight: 500; }
+.side-link .icon { flex: none; color: var(--soft); }
+.side-link:hover { background: var(--raised); }
+.side-link.open { background: var(--raised); }
+.side-link.open .icon { color: var(--link); }
+.side-items { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px 50px; }
+.side-items a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--soft); text-decoration: none; }
+.side-items a:hover { color: var(--ink); background: var(--raised); }
+.side-items a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); border-radius: 0 10px 10px 0; }
+.side .signout { margin-top: 20px; padding: 16px 14px 0; border-top: 1px solid var(--line); }
+.side .who { margin: 0 0 10px; color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
+.side .signout button { width: 100%; }
+.phonebar, .tabbar, .subnav { display: none; }
+@media (max-width: 64rem) {
+    body.app { padding-left: 0; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .side { display: none; }
+    .phonebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 5; min-height: 64px; padding: 8px 16px;
+        background: var(--paper); border-bottom: 1px solid var(--line); }
+    .phonebar .studio { font-size: 19px; font-weight: 600; color: var(--ink); text-decoration: none; line-height: 1.2; }
+    .phonebar button { min-height: 44px; padding: 0 14px; font-size: 16px; }
+    .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line); }
+    .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 64px; border-radius: 12px; color: var(--soft);
+        text-decoration: none; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; }
+    .tabbar a span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+    .tabbar a[aria-current] { color: var(--ink); background: var(--raised); }
+    .tabbar a[aria-current] .icon { color: var(--link); }
+    .subnav { display: flex; gap: 8px; overflow-x: auto; padding: 16px 16px 0; scrollbar-width: none; }
+    .subnav a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--control);
+        background: var(--paper); color: var(--ink); text-decoration: none; }
+    .subnav a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600; }
+    main { padding: 20px 16px 32px; }
+}
+
+/* Pages: a title, then calm cards. */
+.pagehead { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 0 28px; }
+.back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px 0 10px; margin-left: -10px; border-radius: 10px; color: var(--soft); text-decoration: none; font-weight: 500; }
+.back:hover { background: var(--raised); color: var(--ink); }
+h1 { font-size: 36px; line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 14px; }
+.block { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 24px 28px; margin-bottom: 20px; }
+.note { color: var(--soft); margin: 0 0 16px; max-width: 46rem; }
+.block > :last-child { margin-bottom: 0; }
+.sitefoot { display: flex; gap: 1rem; justify-content: center; padding: 24px 16px 32px; color: var(--soft); font-size: 16px; }
+.facts { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: 10px 28px; margin: 0 0 8px; }
 .facts dt { color: var(--soft); }
-.facts dd { margin: 0; }
-.tablewrap { overflow-x: auto; }
+.facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.tablewrap { overflow-x: auto; margin: 0 -8px; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--soft); font-weight: 500; font-size: 13px; }
+th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--soft); font-weight: 500; font-size: 15px; padding-top: 0; }
+tbody tr:last-child td { border-bottom: 0; }
+td a { font-weight: 500; }
 td.flagged { color: var(--danger); font-weight: 600; }
 .rowactions { white-space: nowrap; text-align: right; }
-.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-/* Secondary actions stay quiet (a hairline and the text color); the studio's color is for the main action only. */
-button, .button { font: inherit; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink);
-    cursor: pointer; text-decoration: none; transition: background-color .15s cubic-bezier(.22, 1, .36, 1), border-color .15s cubic-bezier(.22, 1, .36, 1); }
+.rowactions button, .rowactions .button { min-height: 44px; padding: 0 16px; font-size: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.notice { margin: 0; padding: 14px 20px; background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid var(--line); }
+
+/* Buttons: every one looks like a button, big enough for any finger. The studio's color is only for the main action. */
+button, .button { font: inherit; font-size: 17px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px;
+    border-radius: 10px; border: 1px solid var(--control); background: var(--paper); color: var(--ink); cursor: pointer; text-decoration: none; text-align: center;
+    transition: background-color .15s cubic-bezier(.22, 1, .36, 1), border-color .15s cubic-bezier(.22, 1, .36, 1); }
 button:hover, .button:hover { background: var(--raised); }
 button:active, .button:active { transform: scale(.98); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button.primary:hover, .button.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover, .button.primary:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
 button.danger { border-color: var(--danger); color: var(--danger); }
-button.quiet { border-color: var(--line); color: var(--soft); }
-.button.primary:not(button) { background: var(--accent); border-color: var(--accent); color: #fff; }
-button:focus-visible, .button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-form.inline { display: inline; margin: 0 .25rem 0 0; }
-.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 12px; }
-.filters label { display: flex; flex-direction: column; font-size: .9rem; color: var(--soft); }
-.form { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 24px; max-width: 36rem; }
-.field { margin-bottom: 16px; }
-.field label { display: block; font-weight: 500; margin-bottom: 4px; }
-.field label.check { font-weight: 400; }
-input, select, textarea { font: inherit; min-height: 36px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--ink) 47%, var(--paper)); /* 3:1 against the field, so the box is visible */ border-radius: 8px; background: var(--paper); color: var(--ink); width: 100%; max-width: 32rem; }
-.filters input, .filters select { width: auto; }
-input[type=checkbox], input[type=radio] { width: auto; min-height: 0; }
+button.quiet { color: var(--soft); }
+form.inline { display: inline-flex; margin: 0 6px 0 0; }
+
+/* Fields: large text, labels you can read, boxes you can see. */
+input, select, textarea { font: inherit; font-size: 18px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--control); border-radius: 10px; background: var(--paper); color: var(--ink);
+    width: 100%; max-width: 32rem; }
+input[type=checkbox], input[type=radio] { width: 24px; height: 24px; min-height: 0; padding: 0; flex: none; accent-color: var(--accent); }
+input[type=file] { padding: 12px; }
+label.check { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.filters { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin: 0 0 16px; }
+.filters label { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 500; color: var(--ink); }
+.filters input, .filters select { width: 16rem; max-width: 100%; }
+.filters label.check { flex-direction: row; font-weight: 400; }
+.form { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 32px; max-width: 40rem; }
+.field { margin-bottom: 20px; }
+.field label { display: block; font-weight: 500; margin-bottom: 8px; }
+.field label.check { display: flex; font-weight: 400; }
+.form > button.primary { margin-top: 4px; min-width: 12rem; }
 .req { color: var(--danger); }
-.error { color: var(--danger); margin: .25rem 0 0; }
-.form > .error { margin: 0 0 16px; } /* the form-level problem, set apart from the first field */
-.login { max-width: 24rem; margin: 10vh auto; }
-@media (max-width: 40rem) { .facts { grid-template-columns: 1fr; } .facts dt { margin-top: .4rem; } }
-/* The kiosk: big, simple targets for students. */
-body.kiosk main, .kiosk #app { max-width: 40rem; text-align: center; }
-.kiosk .form { margin: 0 auto; text-align: left; }
-.kiosk button { font-size: 1.15rem; padding: .8rem 1.2rem; }
-.kiosk .actions { justify-content: center; }
+.error { color: var(--danger); margin: 8px 0 0; font-weight: 500; }
+.form > .error { margin: 0 0 20px; }
+fieldset.field { border: 0; padding: 0; }
+fieldset.field legend { font-weight: 600; margin-bottom: 8px; }
+fieldset.field label.check { display: flex; }
+@media (max-width: 40rem) {
+    .facts { grid-template-columns: 1fr; gap: 2px; } .facts dt { margin-top: 12px; } .facts dt:first-child { margin-top: 0; }
+    .block { padding: 20px; border-radius: 14px; }
+    .filters label { flex-basis: 100%; } .filters input, .filters select { width: 100%; }
+    .filters > button, .form > button.primary { width: 100%; }
+    .form { padding: 24px 20px; }
+    h1 { font-size: 30px; }
+}
+
+/* Sign-in: the studio's name, two fields and one button. */
+.login { max-width: 28rem; margin: 12vh auto 48px; padding: 0 16px; }
+.login h1 { margin-bottom: 6px; }
+.login > .note { margin-bottom: 24px; }
+.login .form { max-width: none; }
+.login .form button.primary { width: 100%; }
+.login > p:last-child { margin-top: 20px; }
+
+/* The kiosk: everything larger still, for small hands and tired eyes at the studio door. */
+body.kiosk main, .kiosk #app { max-width: 44rem; text-align: center; }
+.kiosk h1 { font-size: 40px; margin-bottom: 8px; }
+.kiosk h2 { font-size: 30px; font-weight: 500; letter-spacing: -0.01em; margin: 8px 0 20px; }
+.kiosk .form { margin: 0 auto; text-align: left; padding: 32px; }
+.kiosk .field label { font-size: 20px; }
+.kiosk input { font-size: 24px; min-height: 64px; }
+.kiosk button { font-size: 22px; min-height: 64px; padding: 0 28px; border-radius: 14px; }
+.kiosk .form button.primary { width: 100%; }
+.kiosk .actions { justify-content: center; gap: 14px; }
 .kiosk ul { text-align: left; }
-.notice { margin: 0; padding: .6rem 1rem; background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid var(--line); }
+.kiosk p { font-size: 20px; }
+.kiosk .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; max-width: 24rem; }
+.kiosk .keypad button { min-height: 68px; font-size: 26px; font-weight: 600; padding: 0; }
+.kiosk .keypad button.quiet { font-size: 19px; font-weight: 500; }
+.kiosk .choices { display: grid; gap: 12px; max-width: 30rem; margin: 0 auto 16px; }
+.kiosk .choices button { width: 100%; min-height: 72px; font-size: 24px; }
+.kiosk .done-mark { margin: 24px 0 0; font-size: 64px; line-height: 1; color: var(--link); }
+
 /* The public site at the bare domain. */
 .hero { padding: 2rem 0 1rem; max-width: 44rem; }
 .hero h1 { font-size: 2.2rem; }
@@ -97,10 +182,6 @@ body.kiosk main, .kiosk #app { max-width: 40rem; text-align: center; }
 .legal mark { background: var(--warn-bg); color: var(--warn-ink); padding: 0 .15em; }
 .legal table { border-collapse: collapse; margin: .5rem 0; }
 .legal th, .legal td { border: 1px solid var(--line); padding: .3rem .6rem; text-align: left; }
-.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-fieldset.field { border: 0; padding: 0; }
-fieldset.field legend { font-weight: 600; margin-bottom: .25rem; }
-fieldset.field label.check { display: block; }
 /* Embeds shown inside a studio's own website. */
 body.embed { background: var(--paper); }
 body.embed main { padding: .5rem; }
@@ -234,10 +315,13 @@ body.home > main { max-width: none; padding: 0; }
 .screen { position: absolute; top: 0; left: 0; width: var(--w, 100%); height: var(--h, 100%); overflow: hidden; transform: scale(var(--zoom, 1)); transform-origin: 0 0;
     visibility: hidden; background: var(--wash); } /* no fade of its own: the scroll drives every change (showcase.js) */
 .screen.on { visibility: visible; }
-.screen-main { padding: 24px 32px; }
+.screen-main { padding: 24px 32px; margin-left: 330px; }
+.screen > .side { position: absolute; display: flex; width: 330px; padding-left: 110px; z-index: 1; } /* starts clear of the chapter card, which overlaps the window's left edge */
+.screen > .phonebar, .screen > .tabbar, .screen > .subnav { display: none !important; }
 .spot { position: absolute; left: 0; top: 0; opacity: 0; border-radius: 8px; pointer-events: none; } /* the transitions' spotlight (showcase.js) */
 .screen .kiosk { height: 100%; display: flex; align-items: center; }
-.screen .kiosk #app { margin: 0 auto; width: 100%; padding: 0 32px; zoom: 1.45; } /* a kiosk fills a tablet; drawn larger so it reads that way */
+.screen .kiosk #app { margin: 0 auto; width: 100%; padding: 0 32px; zoom: 1.3; } /* a kiosk fills a tablet; drawn larger so it reads that way */
+.screen .kiosk .keypad { display: none; } /* the tour types the PIN; the window has no room for the keys */
 .screen { scroll-behavior: smooth; }
 .screen .part { display: none; }
 .screen .part.on { display: block; animation: part-in .45s cubic-bezier(.22, 1, .36, 1) both; } /* the next view zooms in slightly */
@@ -273,9 +357,10 @@ body.public .sitefoot { border-top: 1px solid var(--line); }
 @media (max-width: 60rem) { /* phones and tablets: the window sits at the top, the chapter cards come up from the bottom */
     .stage { align-items: flex-start; justify-content: center; padding: 64px 16px 0; }
     .device { width: 100%; height: 46vh; }
-    .screen .top { display: none; } /* too narrow for the app's bar; the page itself shows */
+    .screen > .side { display: none; } /* too narrow for the app's menu; the page itself shows */
+    .screen-main { margin-left: 0; }
     .screen .kiosk { align-items: flex-start; padding-top: 16px; }
-    .screen .kiosk #app { zoom: 1; }
+    .screen .kiosk #app { zoom: .8; }
     .chapter { min-height: 200vh; padding: 50vh 16px 0; }
     .chapter-copy { top: calc(64px + 46vh + 12px); }
     .intro { min-height: calc(100vh - 61px); align-items: flex-end; padding: 0 16px 24px; }

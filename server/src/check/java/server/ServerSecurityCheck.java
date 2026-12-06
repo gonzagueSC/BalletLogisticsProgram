@@ -121,7 +121,7 @@ public final class ServerSecurityCheck {
 		String alphaSession = signedIn.cookie();
 		check(signedIn.status() == 302 && alphaSession != null && !alphaSession.equals(session), "signing in works and issues a new session ID");
 		Reply alphaHome = get("alpha", "/", alphaSession);
-		check(alphaHome.status() == 200 && alphaHome.body().contains("Sign out (director)"), "signed in, the home page shows the admin");
+		check(alphaHome.status() == 200 && alphaHome.body().contains("Signed in as director"), "signed in, the home page shows the admin");
 
 		// studio separation: alpha's session means nothing at beta
 		Reply crossed = get("beta", "/", alphaSession);
@@ -145,7 +145,7 @@ public final class ServerSecurityCheck {
 			return null;
 		});
 		Reply again = signIn("beta", "frontdesk", "pw2");
-		check(get("beta", "/", again.cookie()).body().contains("Sign out (frontdesk)"), "a second admin signs in");
+		check(get("beta", "/", again.cookie()).body().contains("Signed in as frontdesk"), "a second admin signs in");
 		studios.find("beta").run(() -> {
 			AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
 			String id = admins.getAdminID("frontdesk");

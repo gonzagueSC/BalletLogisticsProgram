@@ -31,14 +31,88 @@ public final class Web {
 
 	static final TemplateEngine PAGES = TemplateEngine.createPrecompiled(ContentType.Html); // escapes HTML by default
 
-	/**
-	 * Around every page: the studio, who's signed in (null: nobody, so no menu), the form token, the menu and which part
-	 * of it is open, where Sign out posts, and a warning to show on every page (null: none).
-	 */
-	public record Frame( String studioName, String who, String csrf, String section, String[][] sections, String signOut, String notice ) {
+	/** One place in the menu: its label, where it goes, and other paths that belong to it ("/intensives" under Auditions). */
+	public record NavItem( String label, String href, List<String> also ) {
 
-		public static final String[][] SECTIONS = { { "Home", "/" }, { "Students", "/students" }, { "Schedules", "/schedules" }, { "Bookings", "/bookings" },
-			   { "Productions", "/productions" }, { "Auditions", "/auditions" }, { "Costumes", "/costumes" }, { "Print", "/print" }, { "Books", "/books" }, { "Settings", "/settings" } };
+		NavItem ( String label, String href, String... also ) { this(label, href, List.of(also)); }
+
+		/** How closely path falls under this item: the length of the longest prefix it matches, or -1. */
+		int match ( String path ) {
+
+			int best = -1;
+			for ( String p : concat(href, also) ) if ( path.equals(p) || !p.equals("/") && path.startsWith(p + "/") ) best = Math.max(best, p.length());
+			return best;
+
+		}
+
+		private static List<String> concat ( String first, List<String> rest ) {
+
+			List<String> all = new ArrayList<>(rest);
+			all.addFirst(first);
+			return all;
+
+		}
+
+	}
+
+	/** A group of the menu (Students, Classes…): an icon and its places, the first being where the group opens. */
+	public record NavGroup( String label, String icon, List<NavItem> items ) {
+
+		public String href () { return items.getFirst().href(); }
+
+	}
+
+	/**
+	 * Around every page: the studio, who's signed in (null: nobody, so no menu), the form token, the menu and the place in
+	 * it that's open (its href), where Sign out posts, and a warning to show on every page (null: none). Computers get a
+	 * sidebar; phones a bottom bar of the first groups and More (the whole menu) when there are more than five.
+	 */
+	public record Frame( String studioName, String who, String csrf, String current, List<NavGroup> nav, String signOut, String notice ) {
+
+		public static final List<NavGroup> STAFF = List.of(
+			   new NavGroup("Today", "today", List.of(new NavItem("Today", "/"))),
+			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families"), new NavItem("Trial classes", "/trials"),
+				   new NavItem("Forms", "/students/forms"), new NavItem("Kiosk PINs", "/students/pins"))),
+			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings"), new NavItem("Masterclasses", "/masterclasses"))),
+			   new NavGroup("Shows", "shows", List.of(new NavItem("Productions", "/productions"), new NavItem("Auditions", "/auditions", "/intensives"), new NavItem("Costumes", "/costumes"),
+				   new NavItem("Tickets", "/tickets"), new NavItem("Volunteers", "/volunteers"))),
+			   new NavGroup("Money", "money", List.of(new NavItem("Books", "/books"), new NavItem("Printing", "/print"))),
+			   new NavGroup("Settings", "settings", List.of(new NavItem("Settings", "/settings"))));
+
+		/** The href of the place path falls under (the closest match), or "" when none does. */
+		static String place ( List<NavGroup> nav, String path ) {
+
+			String best = "";
+			int length = -1;
+			for ( NavGroup g : nav )
+				for ( NavItem i : g.items() ) {
+					int m = i.match(path);
+					if ( m > length ) {
+						length = m;
+						best = i.href();
+					}
+				}
+			return best;
+
+		}
+
+		/** The open group, or null. */
+		public NavGroup group () {
+
+			for ( NavGroup g : nav ) for ( NavItem i : g.items() ) if ( i.href().equals(current) ) return g;
+			return null;
+
+		}
+
+		public boolean more () { return nav.size() > 5; }
+
+		/** The phone's bottom bar: every group, or the first four and More. */
+		public List<NavGroup> tabs () { return more() ? nav.subList(0, 4) : nav; }
+
+		/** Whether the open group is one only More reaches on a phone. */
+		public boolean inMore () { return more() && group() != null && !tabs().contains(group()); }
+
+		public String menu () { return signOut.startsWith("/parent") ? "/parent/menu" : "/menu"; }
 
 	}
 
@@ -155,6 +229,7 @@ public final class Web {
 		SchedulePages.register(site);
 		TuitionPages.register(site);
 		BookingPages.register(site);
+		site.get("/menu", ctx -> render(ctx, menu(frame(ctx))));
 		CopyPages.register(site);
 		MasterclassPages.register(site);
 		TrialPages.register(site);
@@ -188,16 +263,19 @@ public final class Web {
 
 	// ---- rendering ----
 
+	/** The whole menu as one page of big links: what More opens on a phone. */
+	static View menu ( Frame frame ) {
+
+		View view = new View("Menu", null);
+		for ( NavGroup g : frame.nav() ) view.add(View.Block.note(g.label(), null, g.items().stream().map(i -> View.Action.link(i.label(), i.href())).toList()));
+		return view;
+
+	}
+
 	static Frame frame ( Context ctx ) {
 
-		String path = ctx.path(), section = "/";
-		for ( String[] s : Frame.SECTIONS ) if ( !s[1].equals("/") && (path.equals(s[1]) || path.startsWith(s[1] + "/")) ) section = s[1];
-		if ( path.equals("/intensives") || path.startsWith("/intensives/") ) section = "/auditions"; // intensives live under Auditions
-		if ( path.equals("/tickets") || path.startsWith("/tickets/") ) section = "/productions";
-		if ( path.equals("/trials") || path.startsWith("/trials/") ) section = "/students";
-		if ( path.equals("/masterclasses") || path.startsWith("/masterclasses/") ) section = "/schedules";
 		String who = SignedIn.adminID() == null ? null : Session.adminName();
-		return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), who, ServerMain.csrf(ctx), section, Frame.SECTIONS, "/logout", who == null ? null : ServerMain.notice(ctx));
+		return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), who, ServerMain.csrf(ctx), Frame.place(Frame.STAFF, ctx.path()), Frame.STAFF, "/logout", who == null ? null : ServerMain.notice(ctx));
 
 	}
 

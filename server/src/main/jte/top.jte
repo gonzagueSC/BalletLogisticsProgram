@@ -1,14 +1,44 @@
 @import server.Web.Frame
+@import server.Icons
 @param Frame frame
-<header class="top">
-    <a class="studio" href="${frame.sections()[0][1]}">${frame.studioName()}</a>
+!{var open = frame.group();}
+<aside class="side" aria-label="Menu">
+    <a class="studio" href="${frame.nav().getFirst().href()}">${frame.studioName()}</a>
     <nav aria-label="Sections">
-        @for(var section : frame.sections())
-            <a href="${section[1]}" class="${frame.section().equals(section[1]) ? "current" : ""}">${section[0]}</a>
+        @for(var g : frame.nav())
+            <a class="side-link${g == open ? " open" : ""}" href="${g.href()}" aria-current="${g.items().size() == 1 && g == open ? "page" : null}">$unsafe{Icons.svg(g.icon())}<span>${g.label()}</span></a>
+            @if(g == open && g.items().size() > 1)
+                <div class="side-items">
+                    @for(var i : g.items())<a href="${i.href()}" aria-current="${i.href().equals(frame.current()) ? "page" : null}">${i.label()}</a>@endfor
+                </div>
+            @endif
         @endfor
     </nav>
     <form method="post" action="${frame.signOut()}" class="signout">
         <input type="hidden" name="csrf" value="${frame.csrf()}">
-        <button type="submit" class="quiet">Sign out (${frame.who()})</button>
+        <p class="who">Signed in as ${frame.who()}</p>
+        <button type="submit">Sign out</button>
+    </form>
+</aside>
+<header class="phonebar">
+    <a class="studio" href="${frame.nav().getFirst().href()}">${frame.studioName()}</a>
+    <form method="post" action="${frame.signOut()}" class="signout">
+        <input type="hidden" name="csrf" value="${frame.csrf()}">
+        <button type="submit">Sign out</button>
     </form>
 </header>
+@if(frame.nav().size() > 1)
+<nav class="tabbar" aria-label="Sections">
+    @for(var g : frame.tabs())
+        <a href="${g.href()}" aria-current="${g == open ? "page" : null}">$unsafe{Icons.svg(g.icon())}<span>${g.label()}</span></a>
+    @endfor
+    @if(frame.more())
+        <a href="${frame.menu()}" aria-current="${frame.inMore() ? "page" : null}">$unsafe{Icons.svg("more")}<span>More</span></a>
+    @endif
+</nav>
+@endif
+@if(open != null && open.items().size() > 1)
+<nav class="subnav" aria-label="${open.label()}">
+    @for(var i : open.items())<a href="${i.href()}" aria-current="${i.href().equals(frame.current()) ? "page" : null}">${i.label()}</a>@endfor
+</nav>
+@endif

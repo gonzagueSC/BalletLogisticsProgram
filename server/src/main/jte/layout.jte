@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/theme.css">
     <script src="/static/app.js" defer></script>
 </head>
-<body>
+<body class="${frame.who() != null ? "app" : null}">
 @if(frame.who() != null)
 @template.top(frame = frame)
 @endif

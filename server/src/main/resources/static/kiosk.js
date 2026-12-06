@@ -69,16 +69,35 @@ function pairScreen(message) {
 function home(message) {
     if (!demo && !localStorage.getItem(KEY)) return pairScreen();
     const name = el("input", { id: "sname", autocomplete: "off", maxlength: "100", required: "" });
-    const pin = el("input", { id: "pin", type: "password", inputmode: "numeric", maxlength: "4", autocomplete: "off", required: "" });
+    const pin = el("input", { id: "pin", type: "password", inputmode: "numeric", maxlength: "4", pattern: "[0-9]{4}", autocomplete: "off", required: "" });
     const waiting = queued().length;
-    show(el("h2", {}, "Welcome! Sign in to check in."),
+    const form = el("form", { class: "form", onsubmit: (e) => { e.preventDefault(); signIn(name.value.trim(), pin.value.trim()); } },
+        el("div", { class: "field" }, el("label", { for: "sname" }, "Your first and last name"), name),
+        el("div", { class: "field" }, el("label", { for: "pin" }, "Your 4-digit PIN"), pin, keypad(pin, () => { if (name.value.trim()) signIn(name.value.trim(), pin.value.trim()); })),
+        el("button", { type: "submit", class: "primary" }, "Sign in"));
+    show(el("h2", {}, "Hello! Let's check you in."),
         message ? el("p", { class: message.error ? "error" : "note", role: "alert" }, message.text) : "",
-        el("form", { class: "form", onsubmit: (e) => { e.preventDefault(); signIn(name.value.trim(), pin.value.trim()); } },
-            el("div", { class: "field" }, el("label", { for: "sname" }, "Your full name"), name),
-            el("div", { class: "field" }, el("label", { for: "pin" }, "Your 4-digit PIN"), pin),
-            el("button", { type: "submit", class: "primary" }, "Sign in")),
+        form,
         waiting ? el("p", { class: "note" }, `${waiting} check-in${waiting === 1 ? "" : "s"} waiting to be sent.`) : "");
     if (!demo) name.focus();
+}
+
+/** Big number keys for the PIN, so nobody needs the tablet's small keyboard; full makes the 4th digit sign in. */
+function keypad(input, full) {
+    const press = (digit) => { if (input.value.length < 4) { input.value += digit; if (input.value.length === 4 && !demo) full(); } };
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => el("button", { type: "button", onclick: () => press(d) }, d));
+    return el("div", { class: "keypad", role: "group", "aria-label": "Number keys" }, ...keys,
+        el("button", { type: "button", class: "quiet", onclick: () => { input.value = ""; } }, "Clear"),
+        el("button", { type: "button", onclick: () => press("0") }, "0"),
+        el("button", { type: "button", class: "quiet", onclick: () => { input.value = input.value.slice(0, -1); } }, "Back"));
+}
+
+/** The check-in went through: a big, clear confirmation, then back to the start. */
+function checkedIn(text) {
+    show(el("p", { class: "done-mark", "aria-hidden": "true" }, "✓"), el("h2", {}, text),
+        el("div", { class: "actions" }, el("button", { type: "button", class: "primary", onclick: () => home() }, "Done")));
+    clearTimeout(idle);
+    if (!demo) idle = setTimeout(home, 6000);
 }
 
 async function signIn(name, pin) {
@@ -114,15 +133,15 @@ function choosePin(data, name, message) {
 }
 
 function signedIn(data, name, pin) {
-    const buttons = data.classes.map((c) => el("button", { type: "button", class: "primary", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c));
+    const buttons = data.classes.map((c) => el("button", { type: "button", class: data.checkedIn ? "" : "primary", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c));
     show(el("h2", {}, data.birthday ? `Happy birthday, ${data.firstName}!` : `Hi, ${data.firstName}!`),
-        data.checkedIn ? el("div", { class: "actions" }, el("button", { type: "button", class: "primary", onclick: () => attend("checkout", { token: data.token }, name, pin) }, "Check out")) : "",
-        el("p", {}, data.checkedIn ? "Or check in to another class:" : "Which class are you here for?"),
-        el("div", { class: "actions" }, ...buttons),
+        data.checkedIn ? el("div", { class: "choices" }, el("button", { type: "button", class: "primary", onclick: () => attend("checkout", { token: data.token }, name, pin) }, "Check out")) : "",
+        el("p", {}, data.checkedIn ? "Or check in to another class:" : "Tap the class you're here for."),
+        el("div", { class: "choices" }, ...buttons),
         data.others && data.others.length ? el("div", { class: "actions" }, el("button", { type: "button", class: "quiet", onclick: (e) => e.target.parentNode.replaceChildren(
             ...data.others.map((c) => el("button", { type: "button", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c))) }, "Another class")) : "",
         el("div", { class: "actions" },
-            el("button", { type: "button", onclick: () => mine(data.token) }, "My week and messages"),
+            el("button", { type: "button", onclick: () => mine(data.token) }, "My week"),
             el("button", { type: "button", class: "quiet", onclick: () => home() }, "Done")));
 }
 
@@ -133,7 +152,7 @@ async function attend(kind, body, name, pin) {
     const item = { ...body, id };
     try {
         await api(`/kiosk/api/${kind}`, item);
-        home({ text: kind === "checkin" ? "Checked in. Have a great class!" : "Checked out. See you next time!" });
+        checkedIn(kind === "checkin" ? "You're checked in. Have a great class!" : "You're checked out. See you next time!");
     } catch (error) {
         if (error.status) return home({ text: error.message, error: true });
         const saved = queued();

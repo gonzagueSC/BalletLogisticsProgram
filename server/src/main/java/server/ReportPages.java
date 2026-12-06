@@ -205,7 +205,7 @@ final class ReportPages {
 
 	private static Web.Frame frame ( Context ctx, String who ) {
 
-		return new Web.Frame("PointeHQ operations", who, ServerMain.csrf(ctx), "/ops", new String[][]{ { "Reports", "/ops" } }, "/ops/logout", null);
+		return new Web.Frame("PointeHQ operations", who, ServerMain.csrf(ctx), "/ops", List.of(new Web.NavGroup("Reports", "report", List.of(new Web.NavItem("Reports", "/ops")))), "/ops/logout", null);
 
 	}
 

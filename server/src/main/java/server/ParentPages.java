@@ -38,7 +38,13 @@ final class ParentPages {
 	private ParentPages () { }
 
 	private static final String WRONG = "The email or password is incorrect.";
-	private static final String[][] SECTIONS = { { "My children", "/parent" } };
+	/** The parent's menu: their home, and (with the PointeHQ service) the studio's events. */
+	static final List<Web.NavGroup> NAV = List.of(new Web.NavGroup("Home", "today", List.of(new Web.NavItem("Home", "/parent", "/parent/children"))),
+		   new Web.NavGroup("Tickets", "shows", List.of(new Web.NavItem("Tickets", "/parent/tickets"))),
+		   new Web.NavGroup("Masterclasses", "star", List.of(new Web.NavItem("Masterclasses", "/parent/masterclasses"))),
+		   new Web.NavGroup("Auditions", "clipboard", List.of(new Web.NavItem("Auditions", "/parent/auditions"))),
+		   new Web.NavGroup("Volunteer", "heart", List.of(new Web.NavItem("Volunteer", "/parent/volunteer"))),
+		   new Web.NavGroup("Summer intensives", "sun", List.of(new Web.NavItem("Summer intensives", "/parent/intensives"))));
 
 	static ParentsRegistry parents () { return EntityMapper.get(ParentsRegistry.class); }
 
@@ -167,15 +173,16 @@ final class ParentPages {
 		site.config().routes.post("/parent/invite/{token}", invite);
 
 		// ---- the parent's own pages ----
+		site.config().routes.get("/parent/menu", parentPage(site, false, ctx -> Web.render(ctx, Web.menu(frame(ctx, signedIn(ctx))))));
 		site.config().routes.get("/parent", parentPage(site, false, ctx -> {
-			View view = new View("My children", null);
-			List<View.Row> rows = new ArrayList<>();
-			for ( String child : children(ctx) ) {
+			View view = new View("Your family", null);
+			List<String> kids = children(ctx);
+			if ( kids.isEmpty() ) view.add(View.Block.note(null, "No children are linked to this account yet. Please ask the studio.", List.of()));
+			for ( String child : kids ) { // one card per dancer, with one clear way in (tickets, masterclasses and the rest are in the menu)
 				String[] info = StudentPages.info(child);
-				rows.add(new View.Row(List.of(View.Cell.link(info[0] + " " + info[1], "/parent/children/" + child), View.Cell.of(StudentPages.blank(info[2]))), List.of()));
+				view.add(View.Block.facts(info[0] + " " + info[1], List.of(new View.Fact("Level", StudentPages.blank(info[2]).isEmpty() ? "Not set yet" : info[2])),
+					   List.of(View.Action.link("Classes, balance and forms", "/parent/children/" + child))));
 			}
-			view.add(View.Block.table(null, new View.Table(List.of("Name", "Level"), rows, "No children are linked to this account yet. Ask the studio."),
-				   Uploads.store() == null ? List.of() : List.of(View.Action.link("Auditions", "/parent/auditions"), View.Action.link("Summer intensives", "/parent/intensives"), View.Action.link("Tickets", "/parent/tickets"), View.Action.link("Masterclasses", "/parent/masterclasses"), View.Action.link("Volunteer", "/parent/volunteer"))));
 			PostgresStore store = Uploads.store();
 			if ( store != null ) { // one balance per family, as the studio bills it
 				List<View.Row> balances = new ArrayList<>();
@@ -339,7 +346,8 @@ final class ParentPages {
 
 	private static Web.Frame frame ( Context ctx, String parent ) {
 
-		return new Web.Frame(EntityMapper.get(ConfigEntity.class).studioName(), parent == null ? null : parents().name(parent), ServerMain.csrf(ctx), "/parent", SECTIONS, "/parent/logout", null);
+		List<Web.NavGroup> nav = Uploads.store() == null ? NAV.subList(0, 1) : NAV;
+		return new Web.Frame(EntityMapper.get(ConfigEntity.class).studioName(), parent == null ? null : parents().name(parent), ServerMain.csrf(ctx), Web.Frame.place(nav, ctx.path()), nav, "/parent/logout", null);
 
 	}
 
@@ -432,20 +440,6 @@ final class ParentPages {
 		String id = ctx.pathParam("id");
 		String[] info = StudentPages.info(id);
 		View view = new View(info[0] + " " + info[1], "/parent");
-		view.add(View.Block.facts(null, List.of(new View.Fact("Level", StudentPages.blank(info[2])), new View.Fact("Email", StudentPages.blank(info[3])),
-			   new View.Fact("Phone", StudentPages.blank(info[4])), new View.Fact("Address", StudentPages.blank(info[9])),
-			   new View.Fact("Medical notes", StudentPages.blank(info[5]).isEmpty() ? "None noted" : StudentPages.blank(info[5]))),
-			   List.of(View.Action.link("Edit contact details", back(ctx) + "/contact"), View.Action.link("Edit medical notes", back(ctx) + "/medical"))));
-
-		view.add(View.Block.calendar(List.of(), childCalendar(ctx, id, info[2]), List.of()));
-
-		InboxRegistry inbox = EntityMapper.get(InboxRegistry.class);
-		List<View.Row> messages = new ArrayList<>();
-		for ( String m : inbox.forStudent(id).stream().limit(20).toList() )
-			messages.add(new View.Row(List.of(View.Cell.of(String.valueOf((Object) inbox.getFieldValue(m, DATE))), View.Cell.of(inbox.getFieldValue(m, INBOX_KIND)),
-				   View.Cell.of(inbox.getFieldValue(m, MESSAGE))), List.of()));
-		view.add(View.Block.table("Messages from the studio", new View.Table(List.of("Date", "About", "Message"), messages, "No messages."), List.of()));
-
 		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
 		double balance = entries.balance(id);
 		List<View.Row> rows = new ArrayList<>();
@@ -460,16 +454,32 @@ final class ParentPages {
 		if ( balance <= -0.5 && CardPayments.available(site, ctx) ) {
 			Payments.Settings settings = Payments.settings(Uploads.store().database(), Uploads.store().studio());
 			long cents = Math.round(-balance * 100);
-			pay.add(View.Action.post("Pay " + Web.money(-balance) + " by card" + fee(settings.fee(Payments.CARD, cents)), back(ctx) + "/pay"));
+			pay.add(View.Action.post("Pay " + Web.money(-balance) + " by card" + fee(settings.fee(Payments.CARD, cents)), back(ctx) + "/pay").asMain());
 			if ( settings.bank() ) pay.add(View.Action.post("Pay " + Web.money(-balance) + " by bank account" + fee(settings.fee(Payments.BANK, cents)), back(ctx) + "/pay?by=bank"));
 		}
-		view.add(View.Block.table("Tuition: " + TuitionEntriesRegistry.balanceText(balance), new View.Table(List.of("Date", "Item", "Amount"), rows.stream().limit(15).toList(), "No tuition entries yet."), pay));
+		View.Block tuition = View.Block.table("Tuition: " + TuitionEntriesRegistry.balanceText(balance), new View.Table(List.of("Date", "Item", "Amount"), rows.stream().limit(15).toList(), "No tuition entries yet."), pay);
 		View.Block forms = FormPages.forChild(ctx, id);
-		if ( forms != null ) {
-			view.add(forms);
-			if ( parents().selfOf(signedIn(ctx)).isEmpty() || adult(id) )
-				view.add(View.Block.note("Medical documents", "Doctors' notes and restrictions for the studio, seen only by staff allowed to.", List.of(View.Action.link("Medical documents", back(ctx) + "/medical-documents"))));
+		if ( balance <= -0.5 ) view.add(tuition); // something to pay comes first
+		if ( forms != null ) view.add(forms);
+
+		view.add(View.Block.calendar(List.of(), childCalendar(ctx, id, info[2]), List.of()));
+
+		InboxRegistry inbox = EntityMapper.get(InboxRegistry.class);
+		List<View.Row> messages = new ArrayList<>();
+		for ( String m : inbox.forStudent(id).stream().limit(20).toList() ) {
+			LocalDate on = Core.Utilities.Chronos.birthDate(inbox.getFieldValue(m, DATE)); // any saved date, read the same way
+			messages.add(new View.Row(List.of(View.Cell.of(on == null ? String.valueOf((Object) inbox.getFieldValue(m, DATE)) : on.format(StudentPages.DAY)), View.Cell.of(inbox.getFieldValue(m, INBOX_KIND)),
+				   View.Cell.of(inbox.getFieldValue(m, MESSAGE))), List.of()));
 		}
+		view.add(View.Block.table("Messages from the studio", new View.Table(List.of("Date", "About", "Message"), messages, "No messages."), List.of()));
+		if ( balance > -0.5 ) view.add(tuition);
+
+		view.add(View.Block.facts("Contact and medical details", List.of(new View.Fact("Level", StudentPages.blank(info[2])), new View.Fact("Email", StudentPages.blank(info[3])),
+			   new View.Fact("Phone", StudentPages.blank(info[4])), new View.Fact("Address", StudentPages.blank(info[9])),
+			   new View.Fact("Medical notes", StudentPages.blank(info[5]).isEmpty() ? "None noted" : StudentPages.blank(info[5]))),
+			   List.of(View.Action.link("Edit contact details", back(ctx) + "/contact"), View.Action.link("Edit medical notes", back(ctx) + "/medical"))));
+		if ( forms != null && (parents().selfOf(signedIn(ctx)).isEmpty() || adult(id)) )
+			view.add(View.Block.note("Medical documents", "Doctors' notes and restrictions for the studio, seen only by staff allowed to.", List.of(View.Action.link("Medical documents", back(ctx) + "/medical-documents"))));
 		Web.render(ctx, view);
 
 	}

@@ -27,20 +27,19 @@ public final class Showcase {
 	/** Studios' words about PointeHQ, {quote, who}; the section shows once there's one. */
 	public static final List<String[]> QUOTES = List.of();
 
-	private static final String[][] PARENT = { { "My children", "/parent" } };
 
 	static List<Scene> scenes ( LocalDate today ) {
 
 		return List.of(new Scene("kiosk", null, List.of()),
 			   new Scene("schedules", admin("/schedules"), schedules(today)),
 			   new Scene("books", admin("/books"), List.of(books(today))),
-			   new Scene("parents", new Web.Frame(STUDIO, "Laura Castillo", "", "/parent", PARENT, "/parent/logout", null), parents(today)),
+			   new Scene("parents", new Web.Frame(STUDIO, "Laura Castillo", "", "/parent", ParentPages.NAV, "/parent/logout", null), parents(today)),
 			   new Scene("shows", admin("/productions"), List.of(shows())),
 			   new Scene("printing", admin("/print"), List.of(printing(today))));
 
 	}
 
-	private static Web.Frame admin ( String section ) { return new Web.Frame(STUDIO, "director", "", section, Web.Frame.SECTIONS, "/logout", null); }
+	private static Web.Frame admin ( String section ) { return new Web.Frame(STUDIO, "director", "", section, Web.Frame.STAFF, "/logout", null); }
 
 	private static LocalDate monday ( LocalDate day ) { return day.minusDays(day.getDayOfWeek().getValue() - 1); }
 

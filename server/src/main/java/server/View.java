@@ -14,9 +14,14 @@ public record View( String title, String back, List<Block> blocks ) {
 	public View add ( Block block ) { blocks.add(block); return this; }
 
 	/** A button: a plain link, or a POST form (with the CSRF token) for anything that changes data. */
-	public record Action( String label, String href, boolean post, boolean danger, String confirm ) {
+	public record Action( String label, String href, boolean post, boolean danger, String confirm, boolean primary ) {
+
+		public Action ( String label, String href, boolean post, boolean danger, String confirm ) { this(label, href, post, danger, confirm, false); }
 
 		public static Action link ( String label, String href ) { return new Action(label, href, false, false, null); }
+
+		/** The screen's main thing to do, drawn in the studio's color (one per screen). */
+		public Action asMain () { return new Action(label, href, post, danger, confirm, true); }
 
 		public static Action post ( String label, String href ) { return new Action(label, href, true, false, null); }
 

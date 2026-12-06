@@ -6,9 +6,9 @@
     @if(a.post())
         <form method="post" action="${a.href()}" class="inline" data-confirm="${a.confirm()}">
             <input type="hidden" name="csrf" value="${csrf}">
-            <button type="submit" class="${a.danger() ? "danger" : ""}">${a.label()}</button>
+            <button type="submit" class="${a.danger() ? "danger" : a.primary() ? "primary" : ""}">${a.label()}</button>
         </form>
     @else
-        <a class="button" href="${a.href()}">${a.label()}</a>
+        <a class="${a.primary() ? "button primary" : "button"}" href="${a.href()}">${a.label()}</a>
     @endif
 @endfor
