@@ -21,8 +21,8 @@ import static Core.Utilities.DataConstants.*;
 
 /**
  * Embeds for the studio's own website (Wix, Squarespace, WordPress): the week's class schedule and a trial-class request
- * form, each shown in an iframe from this server, only when the studio turns it on. They carry no session and show no
- * student data. Trial requests land in Students > Trial requests.
+ * button (opening the studio's trial booking page), each shown in an iframe from this server, only when the studio turns
+ * it on. They carry no session and show no student data.
  */
 final class EmbedPages {
 
@@ -33,7 +33,6 @@ final class EmbedPages {
 
 	static void register ( Web.Site site ) {
 
-		LoginLimiter requests = new LoginLimiter();
 		site.config().routes.get("/embed/schedule", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			if ( !turnedOn(ctx, SCHEDULE) ) return;
 			List<Map<String, Object>> days = new ArrayList<>();
@@ -60,44 +59,13 @@ final class EmbedPages {
 		site.config().routes.get("/embed/trial", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			if ( turnedOn(ctx, TRIAL) ) page(ctx, TRIAL, List.of(), Map.of(), null, false);
 		}));
-		// No form token: it's a public form with nothing signed in to protect; a hidden field and a per-address limit keep bots out.
-		site.config().routes.post("/embed/trial", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
-			if ( !turnedOn(ctx, TRIAL) ) return;
-			Map<String, String> sent = new HashMap<>();
-			for ( String name : new String[]{ "name", "email", "phone", "student", "message" } ) {
-				String value = ctx.formParam(name);
-				sent.put(name, value == null ? "" : value.strip());
-			}
-			String address = ServerMain.studioKey(ctx) + "@" + ctx.ip(), trap = ctx.formParam("website");
-			String problem = requests.waitSeconds(address) > 0 ? "Too many requests from here. Please try again later."
-				   : EntityMapper.get(TrialRequestsRegistry.class).newCount() >= 500 ? "The studio can't take more requests online right now. Please call or email them."
-				   : sent.get("name").isEmpty() || sent.get("name").length() > 80 ? "Enter your name."
-				   : !sent.get("email").matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") || sent.get("email").length() > 200 ? "Enter a valid email address."
-				   : sent.get("phone").length() > 30 ? "That phone number is too long."
-				   : sent.get("student").isEmpty() || sent.get("student").length() > 120 ? "Enter the dancer's name and age."
-				   : sent.get("message").length() > 1000 ? "Please keep the message under 1,000 characters."
-				   : null;
-			if ( problem != null ) {
-				ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
-				page(ctx, TRIAL, List.of(), sent, problem, false);
-				return;
-			}
-			requests.failed(address); // each request counts toward this address's limit
-			if ( trap == null || trap.isEmpty() ) { // a bot that fills every field is thanked and ignored
-				String details = "Dancer: " + sent.get("student") + (sent.get("message").isEmpty() ? "" : ". " + sent.get("message"));
-				EntityMapper.get(TrialRequestsRegistry.class).add(sent.get("name"), sent.get("email"), sent.get("phone"), details);
-				ServerMain.LOG.info("Trial request: studio=" + ServerMain.studioKey(ctx));
-			}
-			page(ctx, TRIAL, List.of(), Map.of(), null, true);
-		}));
-
 		site.get("/settings/embeds", ctx -> {
 			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
 			List<String> on = EntityMapper.get(ConfigEntity.class).embeds();
 			String origin = site.origin(ctx);
 			View view = new View("Website Embeds", "/settings");
 			for ( String[] embed : new String[][]{ { SCHEDULE, "Class schedule", "This week's classes, with one-day changes. No student details.", "700" },
-				   { TRIAL, "Trial-class form", "Families ask for a trial class; requests appear under Students > Trial requests.", "640" } } ) {
+				   { TRIAL, "Trial-class booking", "Families book a trial class from the levels that take trial students; bookings appear under Students > Trial classes.", "320" } } ) {
 				boolean shown = on.contains(embed[0]);
 				String code = "<iframe src=\"" + origin + "/embed/" + embed[0] + "\" title=\"" + embed[1] + "\" style=\"width:100%;height:" + embed[3] + "px;border:0\"></iframe>";
 				view.add(new View.Block(embed[1], embed[2], shown ? List.of(new View.Fact("Status", "On"), new View.Fact("Paste into your website", code)) : List.of(new View.Fact("Status", "Off")),
@@ -132,7 +100,7 @@ final class EmbedPages {
 					   open ? List.of(View.Action.post("Mark handled", "/students/trials/" + id + "/handled")) : List.of()));
 			}
 			Web.render(ctx, new View("Trial Requests", "/students").add(View.Block.table(null, new View.Table(List.of("Date", "Name", "Contact", "Details", "Status"), rows,
-				   "No trial requests yet. Turn on the trial-class form under Settings > Website embeds."), List.of())));
+				   "No earlier trial requests. New trials are booked under Students > Trial classes."), List.of())));
 		});
 		site.post("/students/trials/{id}/handled", ctx -> {
 			if ( !Web.allowed(ctx, PERM_STUDENTS) ) return;

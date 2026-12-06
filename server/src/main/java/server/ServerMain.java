@@ -78,6 +78,7 @@ public final class ServerMain {
 					String base = env("BASE_DOMAIN", "pointehq.com"), scheme = "false".equals(env("SECURE", "true")) ? "http://" : "https://";
 					Autopay.run(inDatabase, stripe, java.time.LocalDate.now(), key -> scheme + key + "." + base);
 					Volunteers.remind(inDatabase, java.time.LocalDate.now(), key -> scheme + key + "." + base);
+					TrialPages.followUp(inDatabase, java.time.LocalDate.now());
 				} catch ( Exception e ) {
 					LOG.log(java.util.logging.Level.SEVERE, "Auto-pay failed; tried again in an hour", e);
 				}

@@ -82,6 +82,25 @@ public final class PostgresStore implements Store {
 
 	byte[] open ( byte[] sealed, String about ) { return Keys.open(key, sealed, studio + ":" + about); }
 
+	/**
+	 * A keyed fingerprint of text (hex HMAC-SHA256), to find matching sealed details without opening them: the same
+	 * text gives the same fingerprint in this studio only, and it can't be reversed or guessed without the studio's key.
+	 * The HMAC key is derived from the studio's key, so the encryption key itself is never used for two jobs.
+	 */
+	String fingerprint ( String text ) {
+
+		try {
+			javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+			mac.init(new javax.crypto.spec.SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+			byte[] derived = mac.doFinal(("fingerprint:" + studio).getBytes(StandardCharsets.UTF_8));
+			mac.init(new javax.crypto.spec.SecretKeySpec(derived, "HmacSHA256"));
+			return java.util.HexFormat.of().formatHex(mac.doFinal(text.getBytes(StandardCharsets.UTF_8)));
+		} catch ( java.security.GeneralSecurityException e ) {
+			throw new IllegalStateException("HMAC-SHA256 isn't available", e);
+		}
+
+	}
+
 	static byte[] seal ( SecretKey key, long studio, String path, String text ) { return Keys.seal(key, text.getBytes(StandardCharsets.UTF_8), about(studio, path)); }
 
 	static String open ( SecretKey key, long studio, String path, byte[] sealed ) { return new String(Keys.open(key, sealed, about(studio, path)), StandardCharsets.UTF_8); }

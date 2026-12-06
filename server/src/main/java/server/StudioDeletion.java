@@ -125,6 +125,9 @@ final class StudioDeletion {
 				zip.putNextEntry(new ZipEntry(key + "/" + Importer.UPLOADS + "tickets.csv"));
 				zip.write(TicketPages.csv(store).getBytes(StandardCharsets.UTF_8));
 				zip.closeEntry();
+				zip.putNextEntry(new ZipEntry(key + "/" + Importer.UPLOADS + "trials.csv"));
+				zip.write(TrialPages.csv(store).getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
 			}
 		});
 

@@ -35,20 +35,12 @@
             @endif
         </section>
     @endfor
-@elseif(thanks)
-    <section class="block"><h2>Thank you!</h2><p>${studioName} will be in touch soon to find a class.</p></section>
 @else
-    <form method="post" action="/embed/trial" class="form">
-        <h2>Book a trial class at ${studioName}</h2>
-        @if(error != null)<p class="error" role="alert">${error}</p>@endif
-        <div class="field"><label for="name">Your name</label><input id="name" name="name" value="${sent.getOrDefault("name", "")}" maxlength="80" autocomplete="name" required></div>
-        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" value="${sent.getOrDefault("email", "")}" maxlength="200" autocomplete="email" required></div>
-        <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="${sent.getOrDefault("phone", "")}" maxlength="30" autocomplete="tel"></div>
-        <div class="field"><label for="student">Dancer's name and age</label><input id="student" name="student" value="${sent.getOrDefault("student", "")}" maxlength="120" required></div>
-        <div class="field"><label for="message">Anything we should know? <span class="note">(optional)</span></label><input id="message" name="message" value="${sent.getOrDefault("message", "")}" maxlength="1000"></div>
-        <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
-        <button type="submit" class="primary">Send</button>
-    </form>
+    <section class="block">
+        <h2>Try a class at ${studioName}</h2>
+        <p>Pick a class that fits your dancer's age and book a trial in a minute.</p>
+        <p><a class="button primary" href="/trial" target="_top">Book a trial class</a></p>
+    </section>
 @endif
 </main>
 </body>

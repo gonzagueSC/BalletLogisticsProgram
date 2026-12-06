@@ -2,7 +2,6 @@ package server;
 
 import Core.Databases.EntityMapper;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
-import Entities.TopLevelEntities.TrialRequestsRegistry;
 import Entities.TopLevelEntities.TuitionEntriesRegistry;
 import io.javalin.Javalin;
 
@@ -306,12 +305,10 @@ final class PlatformCheck {
 			   "the schedule embed may be framed by any website and sets no cookie");
 		check(get("alpha", "/settings/embeds", admin).body().contains("&lt;iframe src="), "the settings page gives the code to paste");
 
-		String request = "name=Rosa+Diaz&email=rosa%40example.com&phone=&student=Lia%2C+6&message=";
-		check(post("alpha", "/embed/trial", null, request.replace("rosa%40", "rosa")).status() == 422, "a trial request needs a valid email");
-		check(post("alpha", "/embed/trial", null, request).body().contains("Thank you"), "a family can ask for a trial class");
-		check(post("alpha", "/embed/trial", null, request + "&website=spam").body().contains("Thank you"), "a bot filling the hidden field is thanked");
-		long saved = studios.find("alpha").run(() -> (long) EntityMapper.get(TrialRequestsRegistry.class).getOrderedIDs().size());
-		check(saved == 1 && get("alpha", "/students/trials", admin).body().contains("Rosa Diaz"), "the request reaches the studio's list, and the bot's doesn't");
+		Reply trialEmbed = get("alpha", "/embed/trial", null);
+		check(trialEmbed.status() == 200 && trialEmbed.body().contains("href=\"/trial\"") && trialEmbed.body().contains("target=\"_top\"") && post("alpha", "/embed/trial", null, "name=x").status() >= 400,
+			   "the trial embed opens the studio's booking page (the old request form is gone)");
+		check(get("alpha", "/students/trials", admin).status() == 200, "earlier trial requests stay readable");
 		String desk = signIn("alpha", "desk", "pw3").cookie();
 		check(get("alpha", "/settings/embeds", desk).status() == 403 && get("alpha", "/students/trials", desk).status() == 403, "a role without permission can't see embeds or trial requests");
 
@@ -518,6 +515,7 @@ final class PlatformCheck {
 		showAuditions(studios, database);
 		intensives(studios, database);
 		ticketing(studios, database);
+		trials(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1275,6 +1273,113 @@ final class PlatformCheck {
 
 		post("alpha", page + "/settings", admin, csrf + settings.replace(enc("On sale"), enc("Not on sale")) + "&refund_hours=48");
 		check(get("alpha", buy, null).status() == 404 && get("alpha", page, family).status() == 302, "a show not on sale has no ticket page; parents can't open the studio's ticket pages");
+
+	}
+
+	/** The first class offered on the public trial page for a child born on birth, or null. */
+	private static String firstSlot ( String birth ) throws Exception {
+
+		Reply page = get("alpha", "/trial", null);
+		Reply shown = post("alpha", "/trial", page.cookie(), "csrf=" + enc(token(page.body())) + "&birth=" + enc(birth));
+		Matcher m = Pattern.compile("name=\"slot\"><option value=\"([^\"]+)\"").matcher(shown.body());
+		return m.find() ? m.group(1).replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", "\"") : null;
+
+	}
+
+	/** Trial classes: levels and ages, the public booking, the newcomer limit, caps, the waiver, payment, the roster, the follow-up and the outcome. */
+	private static void trials ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/trials", admin).body()));
+		check(get("alpha", "/trials", admin).status() == 200 && get("alpha", "/trials", desk).status() == 403, "trial bookings need the Students permission");
+		String seven = LocalDate.now().minusYears(7).minusDays(10).format(StudentPages.DAY), adult = LocalDate.now().minusYears(30).format(StudentPages.DAY);
+		check(firstSlot(seven) == null, "with no levels taking trial students, nothing can be booked");
+		List<String> levels = studios.find("alpha").run(Rosters::levelOrder);
+		check(!levels.isEmpty() && post("alpha", "/trials/levels", admin, csrf + "&level=" + enc(levels.getFirst()) + "&min=9&max=4").status() == 400, "a level's youngest age can't be above its oldest");
+		for ( String l : levels ) post("alpha", "/trials/levels", admin, csrf + "&level=" + enc(l) + "&min=4&max=12");
+		String slot = firstSlot(seven);
+		check(slot != null && firstSlot(adult) == null, "the trial page offers the classes of levels whose ages fit the child, and none when no level fits");
+		if ( slot == null ) return;
+		String className = slot.substring(slot.indexOf(": ") + 2);
+
+		Reply page = get("alpha", "/trial", null);
+		String tcsrf = "csrf=" + enc(token(page.body())), cookie = page.cookie();
+		String family = "&slot=" + enc(slot) + "&birth=" + enc(seven) + "&last=Moon&experience=&parent=" + enc("Ida Moon") + "&email=ida%40newcomer.test&phone=555-0177&heard=" + enc("A friend");
+		check(post("alpha", "/trial", cookie, tcsrf + family.replace("&parent=" + enc("Ida Moon"), "&parent=") + "&first=Lia").status() == 400, "a booking needs the parent's name");
+		Reply booked = post("alpha", "/trial", cookie, tcsrf + family + "&first=Lia");
+		long lia = DatabaseCheck.count(database, "select max(id) from trials");
+		check(booked.status() == 200 && booked.body().contains("is booked") && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'trial-booked:" + lia + "'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from trials where position(convert_to('Lia', 'UTF8') in first_name) > 0") == 0,
+			   "a free trial is booked at once, the family is emailed, and the details are encrypted");
+		check(post("alpha", "/trial", cookie, tcsrf + family + "&first=lia").status() == 400
+			   && post("alpha", "/trial", cookie, tcsrf + family.replace("ida%40newcomer", "other%40newcomer") + "&first=Lia").status() == 400,
+			   "the same child (same first name, with the same email or the same phone) can't book more trials than the studio allows");
+		check(post("alpha", "/trial", cookie, tcsrf + family + "&first=Noa").status() == 200, "a sibling (another first name) can book their own trial");
+
+		String classId = studios.find("alpha").run(() -> Rosters.classes().get(className).id());
+		String roster = get("alpha", "/schedules/classes/" + classId + "/roster", admin).body();
+		check(roster.contains("Trial students") && roster.contains("Lia Moon") && roster.contains("555-0177"), "trials show on the class roster with a Trial tag and the parent's phone");
+		int enrolled = studios.find("alpha").run(() -> Rosters.roster(Rosters.classes().get(className), Rosters.activeLevels(), Rosters.changes(Uploads.store())).size());
+		post("alpha", "/schedules/classes/" + classId + "/limit", admin, csrf + "&limit=" + (enrolled + 2));
+		check(!slot.equals(firstSlot(seven)), "a class that's full that day (its students plus its trials) isn't offered");
+		post("alpha", "/schedules/classes/" + classId + "/limit", admin, csrf + "&limit=");
+
+		String waiver = studios.find("alpha").run(() -> {
+			Entities.TopLevelEntities.FormsRegistry forms = EntityMapper.get(Entities.TopLevelEntities.FormsRegistry.class);
+			return forms.active().isEmpty() ? null : forms.title(forms.active().getFirst());
+		});
+		check(waiver != null, "the sample has a form to use as the trial waiver");
+		post("alpha", "/trials/settings", admin, csrf + "&price=0&max=1&ahead=21&waiver=" + enc(String.valueOf(waiver)));
+		Reply withWaiver = get("alpha", "/trial", null);
+		String wcsrf = "csrf=" + enc(token(withWaiver.body())), other = family.replace("ida%40newcomer", "kim%40newcomer").replace("555-0177", "555-0188");
+		check(get("alpha", "/trial/waiver", null).status() == 200 && post("alpha", "/trial", withWaiver.cookie(), wcsrf + other + "&first=Kai").status() == 400
+			   && post("alpha", "/trial", withWaiver.cookie(), wcsrf + other + "&first=Kai&signature=" + enc("Kim Moon") + "&agree=on").status() == 200
+			   && DatabaseCheck.count(database, "select count(*) from trials where waiver_signed is not null and waiver_version is not null") == 1,
+			   "with a waiver set, the family reads it and signs with a typed name before booking");
+
+		boolean cardsWere = DatabaseCheck.count(database, "select card_payments::int from studios where subdomain = 'alpha'") == 1;
+		Accounts.update(database, "update studios set stripe_account = 'acct_alpha', card_payments = true where subdomain = ?", "alpha");
+		post("alpha", "/trials/settings", admin, csrf + "&price=15&max=1&ahead=21&waiver=None");
+		String paying = family.replace("ida%40newcomer", "pay%40newcomer").replace("555-0177", "555-0199");
+		Reply checkout = post("alpha", "/trial", cookie, tcsrf + paying + "&first=Uma");
+		Call session = last("/v1/checkout/sessions");
+		long uma = Long.parseLong(session.params().getOrDefault("metadata[trial]", "0"));
+		check(checkout.status() == 303 && "1500".equals(session.params().get("line_items[0][price_data][unit_amount]")) && "trial".equals(session.params().get("metadata[kind]")),
+			   "a paid trial goes to Checkout on the studio's own account");
+		PostgresStore store = (PostgresStore) studios.find("alpha").store();
+		String sid = studios.find("alpha").run(() -> (String) Sql.rows(store, "select stripe_session from trials where studio_id = {studio} and id = ?", uma).getFirst()[0]);
+		long tuitionBefore = studios.find("alpha").run(() -> Ledger.balance(store, Ledger.account(store, "tuition")));
+		String paid = event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid + "\",\"mode\":\"payment\",\"payment_status\":\"paid\",\"payment_intent\":\"pi_trial_1\","
+			   + "\"metadata\":{\"studio\":\"alpha\",\"kind\":\"trial\",\"trial\":\"" + uma + "\"}}");
+		webhook(paid, CONNECT, Instant.now());
+		webhook(paid, CONNECT, Instant.now());
+		check(DatabaseCheck.count(database, "select count(*) from trials where id = " + uma + " and status = 'booked'") == 1
+			   && studios.find("alpha").run(() -> Ledger.balance(store, Ledger.account(store, "tuition"))) == tuitionBefore - 1500
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'trial-booked:" + uma + "'") == 1, "once paid, the trial is booked once and the money is in the books");
+		check(post("alpha", "/trials/" + uma + "/cancel", desk, csrf).status() == 403 && post("alpha", "/trials/" + uma + "/cancel", admin, csrf).status() == 302
+			   && "1500".equals(last("/v1/refunds").params().get("amount")) && DatabaseCheck.count(database, "select count(*) from trials where id = " + uma + " and status = 'cancelled'") == 1,
+			   "cancelling a paid trial refunds it and emails the family");
+		Reply abandoned = post("alpha", "/trial", cookie, tcsrf + paying.replace("pay%40", "gone%40").replace("555-0199", "555-0111") + "&first=Ivy");
+		long ivy = Long.parseLong(last("/v1/checkout/sessions").params().getOrDefault("metadata[trial]", "0"));
+		String sid2 = studios.find("alpha").run(() -> (String) Sql.rows(store, "select stripe_session from trials where studio_id = {studio} and id = ?", ivy).getFirst()[0]);
+		webhook(event("checkout.session.expired", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid2 + "\",\"metadata\":{\"studio\":\"alpha\",\"kind\":\"trial\",\"trial\":\"" + ivy + "\"}}"),
+			   CONNECT, Instant.now());
+		check(abandoned.status() == 303 && DatabaseCheck.count(database, "select count(*) from trials where id = " + ivy + " and status = 'cancelled'") == 1, "an abandoned Checkout gives the place back");
+		Accounts.update(database, "update studios set stripe_account = null, card_payments = " + cardsWere + " where subdomain = ?", "alpha");
+		post("alpha", "/trials/settings", admin, csrf + "&price=0&max=1&ahead=21&waiver=None");
+
+		check(post("alpha", "/trials/" + lia + "/outcome", admin, csrf + "&outcome=" + enc("Make them a student")).status() == 400, "what happened is recorded on or after the trial's day");
+		studios.find("alpha").run(() -> Sql.update(store, "update trials set class_date = current_date - 1 where studio_id = {studio} and id = ?", lia));
+		TrialPages.followUp(studios, LocalDate.now());
+		TrialPages.followUp(studios, LocalDate.now());
+		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'trial-followup:" + lia + "'") == 1, "the family gets one follow-up email the day after the trial");
+		Reply made = post("alpha", "/trials/" + lia + "/outcome", admin, csrf + "&outcome=" + enc("Make them a student"));
+		String student = made.headers().firstValue("Location").orElse("");
+		check(student.startsWith("/students/STUDENT-") && get("alpha", student, admin).body().contains("Lia") && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'trial-welcome:" + lia + "'") == 1
+			   && post("alpha", "/trials/" + lia + "/outcome", admin, csrf + "&outcome=" + enc("Didn't come")).status() == 400,
+			   "\"Make them a student\" fills the new student in from the trial, invites the parent, and is recorded once");
+		check(post("alpha", "/trial", cookie, tcsrf + family.replace("ida%40newcomer", "lia2%40newcomer") + "&first=Lia").status() == 400, "a dancer who became a student can't book trials again");
+		check(get("alpha", "/trials", invite("alpha", admin, "STUDENT-0003", "trial.parent@parent.test", "Tess Parent", "tess-long-password")).status() == 302, "parents can't open the studio's trial bookings");
 
 	}
 
