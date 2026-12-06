@@ -93,6 +93,7 @@ final class KioskApi {
 			Map<String, Object> reply = new LinkedHashMap<>();
 			reply.put("token", token);
 			reply.put("firstName", info[0]);
+			reply.put("birthday", Core.Utilities.Chronos.isBirthday(Core.Utilities.Chronos.birthDate(EntityMapper.get(StudentsRegistryEntity.class).getFieldValue(student, DATE_OF_BIRTH)), java.time.LocalDate.now()));
 			reply.put("checkedIn", AttendanceRegistry.isStudentIn(student));
 			reply.put("choosePin", EntityMapper.get(StudentPinsRegistry.class).isStarter(student)); // the studio's starting PIN: the kiosk asks for their own
 			// their own classes first; the rest of today's at their level or below behind "Another class" (all of them if they're in none today)

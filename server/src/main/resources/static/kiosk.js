@@ -115,7 +115,7 @@ function choosePin(data, name, message) {
 
 function signedIn(data, name, pin) {
     const buttons = data.classes.map((c) => el("button", { type: "button", class: "primary", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c));
-    show(el("h2", {}, `Hi, ${data.firstName}!`),
+    show(el("h2", {}, data.birthday ? `Happy birthday, ${data.firstName}!` : `Hi, ${data.firstName}!`),
         data.checkedIn ? el("div", { class: "actions" }, el("button", { type: "button", class: "primary", onclick: () => attend("checkout", { token: data.token }, name, pin) }, "Check out")) : "",
         el("p", {}, data.checkedIn ? "Or check in to another class:" : "Which class are you here for?"),
         el("div", { class: "actions" }, ...buttons),
@@ -128,7 +128,9 @@ function signedIn(data, name, pin) {
 
 /** Check in or out now (the server's time); offline, it's saved with this moment's time and the student's name and PIN, and sent later. */
 async function attend(kind, body, name, pin) {
-    const item = { ...body, id: crypto.randomUUID() };
+    // randomUUID needs HTTPS (and a newer Safari); getRandomValues works everywhere
+    const id = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const item = { ...body, id };
     try {
         await api(`/kiosk/api/${kind}`, item);
         home({ text: kind === "checkin" ? "Checked in. Have a great class!" : "Checked out. See you next time!" });

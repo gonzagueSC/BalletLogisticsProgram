@@ -121,6 +121,27 @@ public class Chronos {
 	}
 	
 	@SuppressWarnings("unused")
+	/** Whether day is the birthday of someone born on born; a February 29 birthday is kept on February 28 in other years. */
+	public static boolean isBirthday ( LocalDate born, LocalDate day ) {
+
+		if ( born == null || day == null || born.isAfter(day) ) return false;
+		if ( born.getMonthValue() == 2 && born.getDayOfMonth() == 29 && !day.isLeapYear() ) return day.getMonthValue() == 2 && day.getDayOfMonth() == 28;
+		return born.getMonthValue() == day.getMonthValue() && born.getDayOfMonth() == day.getDayOfMonth();
+
+	}
+
+	/** A saved date of birth (a LocalDate, or its ISO text) as a date; null when missing or unreadable. */
+	public static LocalDate birthDate ( Object saved ) {
+
+		if ( saved instanceof LocalDate day ) return day;
+		try {
+			return saved == null || String.valueOf(saved).isBlank() ? null : LocalDate.parse(String.valueOf(saved).strip());
+		} catch ( java.time.format.DateTimeParseException e ) {
+			return null;
+		}
+
+	}
+
 	public static String standardizeDate ( LocalDate date ) {
 		
 		return date.format(standardizedDate);

@@ -266,7 +266,8 @@ final class RosterPages {
 		List<String[]> sorted = new ArrayList<>();
 		for ( String s : roster ) {
 			Map<EntityField, String> f = students().getMapForID(s);
-			sorted.add(new String[]{ s, f.get(LAST_NAME) + ", " + f.get(FIRST_NAME), levels.get(s) });
+			boolean birthday = Core.Utilities.Chronos.isBirthday(Core.Utilities.Chronos.birthDate(students().getFieldValue(s, DATE_OF_BIRTH)), java.time.LocalDate.now());
+			sorted.add(new String[]{ s, f.get(LAST_NAME) + ", " + f.get(FIRST_NAME) + (birthday ? " · Birthday today" : ""), levels.get(s) });
 		}
 		sorted.sort((a, b) -> a[1].compareToIgnoreCase(b[1]));
 		for ( String[] s : sorted )

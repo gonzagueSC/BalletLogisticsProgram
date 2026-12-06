@@ -345,7 +345,9 @@ public final class PickerDialogs {
 			}
 			holder[0].close();
 			after.run();
-			PromptsService.SuccessPrompt("Checked in.");
+			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+			boolean birthday = Core.Utilities.Chronos.isBirthday(Core.Utilities.Chronos.birthDate(students.getFieldValue(studentID, Core.Utilities.DataConstants.DATE_OF_BIRTH)), java.time.LocalDate.now());
+			PromptsService.SuccessPrompt(birthday ? "Checked in. Happy birthday, " + students.<String>getFieldValue(studentID, Core.Utilities.DataConstants.FIRST_NAME) + "!" : "Checked in.");
 			Main.Router.showDynamicView(ViewConstants.STUDENT_VIEW);
 			return true;
 		});

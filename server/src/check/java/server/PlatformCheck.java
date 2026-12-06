@@ -519,6 +519,7 @@ final class PlatformCheck {
 		trials(studios, database);
 		masterclasses(studios, database);
 		copying(studios, database);
+		birthdays(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1276,6 +1277,47 @@ final class PlatformCheck {
 
 		post("alpha", page + "/settings", admin, csrf + settings.replace(enc("On sale"), enc("Not on sale")) + "&refund_hours=48");
 		check(get("alpha", buy, null).status() == 404 && get("alpha", page, family).status() == 302, "a show not on sale has no ticket page; parents can't open the studio's ticket pages");
+
+	}
+
+	/** Birthdays: the rule (February 29 kept on the 28th), the roster's mark on the day, and the Monday email to each teacher, once. */
+	private static void birthdays ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		check(Core.Utilities.Chronos.isBirthday(LocalDate.of(2016, 2, 29), LocalDate.of(2027, 2, 28)) && !Core.Utilities.Chronos.isBirthday(LocalDate.of(2016, 2, 29), LocalDate.of(2028, 2, 28))
+			   && Core.Utilities.Chronos.isBirthday(LocalDate.of(2016, 2, 29), LocalDate.of(2028, 2, 29)) && Core.Utilities.Chronos.isBirthday(LocalDate.of(2018, 12, 6), LocalDate.of(2026, 12, 6))
+			   && !Core.Utilities.Chronos.isBirthday(LocalDate.of(2027, 12, 6), LocalDate.of(2026, 12, 6)), "a birthday falls on its day, a February 29 one on the 28th in other years");
+		PostgresStore store = (PostgresStore) studios.find("alpha").store();
+		String admin = signIn("alpha", "director", "pw").cookie();
+		Object born = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).getFieldValue("STUDENT-0001", DATE_OF_BIRTH));
+		studios.find("alpha").run(() -> {
+			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0001", DATE_OF_BIRTH, LocalDate.now().minusYears(9).toString(), false);
+			return null;
+		});
+		String[] picked = studios.find("alpha").run(() -> {
+			List<Rosters.SchoolClass> mine = Rosters.classesOf(store, "STUDENT-0001");
+			if ( mine.isEmpty() ) return null;
+			Rosters.SchoolClass c = mine.getFirst();
+			var teachers = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class);
+			for ( String id : teachers.getOrderedIDs() )
+				if ( id.equals(c.teacher()) || (teachers.getFieldValue(id, FIRST_NAME) + " " + teachers.getFieldValue(id, LAST_NAME)).equalsIgnoreCase(c.teacher().strip()) )
+					teachers.editTeacherData(id, EMAIL, "teacher.birthdays@studio.test");
+			return new String[]{ c.id(), Rosters.teacherEmail(c.teacher()) };
+		});
+		check(picked != null && picked[1] != null, "the sample has a class for Ana with a teacher on file");
+		if ( picked == null || picked[1] == null ) return;
+		check(get("alpha", "/schedules/classes/" + picked[0] + "/roster", admin).body().contains("Birthday today"), "the roster marks a student's birthday on the day");
+		LocalDate monday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+		Map<String, List<String>> lists = studios.find("alpha").run(() -> Birthdays.lists(store, monday));
+		check(lists.getOrDefault(picked[1], List.of()).stream().anyMatch(l -> l.contains("turning 9")), "each teacher's week lists the birthdays in their classes, with the age they turn");
+		Birthdays.weekly(studios, monday.plusDays(1));
+		long tuesday = DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'birthdays:%'");
+		Birthdays.weekly(studios, monday);
+		Birthdays.weekly(studios, monday);
+		check(tuesday == 0 && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'birthdays:" + picked[1] + ":" + monday + "'") == 1, "the birthday email goes out on Mondays, once per teacher and week");
+		studios.find("alpha").run(() -> {
+			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0001", DATE_OF_BIRTH, String.valueOf(born), false);
+			return null;
+		});
 
 	}
 

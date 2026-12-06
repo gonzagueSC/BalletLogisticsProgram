@@ -254,6 +254,17 @@ public final class ServerSecurityCheck {
 		Reply signed = api("alpha", "/kiosk/api/signin", key, "{\"name\":\"ana lopez\",\"pin\":\"1234\"}");
 		String token = field(signed.body(), "token");
 		check(signed.status() == 200 && token != null && signed.body().contains("Open Practice") && signed.body().contains("\"others\":"), "a student signs in with name and PIN and sees today's classes (their own first, others apart)");
+		Object born = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getFieldValue("STUDENT-0001", Core.Utilities.DataConstants.DATE_OF_BIRTH));
+		studios.find("alpha").run(() -> {
+			EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0001", Core.Utilities.DataConstants.DATE_OF_BIRTH, java.time.LocalDate.now().minusYears(9).toString(), false);
+			return null;
+		});
+		Reply birthday = api("alpha", "/kiosk/api/signin", key, "{\"name\":\"ana lopez\",\"pin\":\"1234\"}");
+		studios.find("alpha").run(() -> {
+			EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0001", Core.Utilities.DataConstants.DATE_OF_BIRTH, String.valueOf(born), false);
+			return null;
+		});
+		check(!signed.body().contains("\"birthday\":true") && birthday.body().contains("\"birthday\":true"), "on their birthday, the kiosk is told to wish the student a happy birthday");
 
 		String checkIn = "{\"token\":\"" + token + "\",\"className\":\"Open Practice\",\"id\":\"visit-1\"}";
 		check(api("alpha", "/kiosk/api/checkin", key, checkIn).status() == 200, "a student checks in");

@@ -9,7 +9,6 @@ import Entities.TopLevelEntities.FormsRegistry;
 import Entities.TopLevelEntities.ParentsRegistry;
 import Entities.TopLevelEntities.SchedulesRegistry;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
-import Entities.TopLevelEntities.TeachersRegistry;
 import control.Session;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -274,7 +273,7 @@ final class TrialPages {
 			   "Hello " + t.parent() + ",\n\n" + t.first() + " is booked for a trial class: " + when + "." + (t.price() > 0 ? " Paid: " + Ledger.money(t.price()) + "." : "")
 			   + "\n\nPlease arrive a few minutes early. Reply to this email if anything changes."), "trial-booked:" + id);
 		Rosters.SchoolClass c = Rosters.classes().get(t.className());
-		String teacher = c == null ? null : teacherEmail(c.teacher());
+		String teacher = c == null ? null : Rosters.teacherEmail(c.teacher());
 		if ( teacher != null )
 			Mail.queue(store, studioName(), new Mail.Message(teacher, null, "Trial student: " + t.className() + ", " + t.date().format(StudentPages.DAY),
 				   t.child() + " (age " + Period.between(t.birth(), t.date()).getYears() + ") is coming for a trial class: " + when + "."
@@ -431,19 +430,6 @@ final class TrialPages {
 				   t.student() == null ? "" : t.student()).map(Rosters::cell).toList())).append('\n');
 		}
 		return csv.toString();
-
-	}
-
-	/** The teacher's email, from the class's teacher (an ID or a full name), or null. */
-	private static String teacherEmail ( String teacher ) {
-
-		if ( teacher == null || teacher.isBlank() ) return null;
-		TeachersRegistry teachers = EntityMapper.get(TeachersRegistry.class);
-		for ( String id : teachers.getOrderedIDs() ) {
-			String name = teachers.getFieldValue(id, FIRST_NAME) + " " + teachers.getFieldValue(id, LAST_NAME), email = teachers.getFieldValue(id, EMAIL);
-			if ( (id.equals(teacher) || name.equalsIgnoreCase(teacher.strip())) && Mail.isAddress(email) ) return email;
-		}
-		return null;
 
 	}
 
