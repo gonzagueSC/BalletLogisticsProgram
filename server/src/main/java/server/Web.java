@@ -155,6 +155,7 @@ public final class Web {
 		SchedulePages.register(site);
 		TuitionPages.register(site);
 		BookingPages.register(site);
+		MasterclassPages.register(site);
 		TrialPages.register(site);
 		TicketPages.register(site);
 		IntensivePages.register(site);
@@ -193,6 +194,7 @@ public final class Web {
 		if ( path.equals("/intensives") || path.startsWith("/intensives/") ) section = "/auditions"; // intensives live under Auditions
 		if ( path.equals("/tickets") || path.startsWith("/tickets/") ) section = "/productions";
 		if ( path.equals("/trials") || path.startsWith("/trials/") ) section = "/students";
+		if ( path.equals("/masterclasses") || path.startsWith("/masterclasses/") ) section = "/schedules";
 		String who = SignedIn.adminID() == null ? null : Session.adminName();
 		return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), who, ServerMain.csrf(ctx), section, Frame.SECTIONS, "/logout", who == null ? null : ServerMain.notice(ctx));
 

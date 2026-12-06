@@ -52,6 +52,7 @@ final class EmbedPages {
 					classes.add(new String[]{ SchedulesRegistry.displayTime(c.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(c.get(END_TIME)), c.get(NAME),
 						   c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", "), full ? (note.isEmpty() ? "Full" : note + " · Full") : note });
 				}
+				classes.addAll(MasterclassPages.forEmbed(Uploads.store(), date));
 				days.add(Map.of("day", date.format(DAY), "classes", classes));
 			}
 			page(ctx, SCHEDULE, days, Map.of(), null, false);

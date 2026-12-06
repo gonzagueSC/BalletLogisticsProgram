@@ -31,7 +31,7 @@ final class Ledger {
 		   new String[]{ "tickets", "INCOME", "Recital tickets" },
 		   new String[]{ "discounts", "INCOME", "Discounts and credits" },
 		   new String[]{ "rent", "EXPENSE", "Rent" }, new String[]{ "payroll", "EXPENSE", "Payroll" }, new String[]{ "supplies", "EXPENSE", "Costumes and supplies" },
-		   new String[]{ "card_fees", "EXPENSE", "Card fees" }, new String[]{ "other_expenses", "EXPENSE", "Other expenses" },
+		   new String[]{ "card_fees", "EXPENSE", "Card fees" }, new String[]{ "guest_teachers", "EXPENSE", "Guest teacher fees" }, new String[]{ "other_expenses", "EXPENSE", "Other expenses" },
 		   new String[]{ "opening", "EQUITY", "Opening balance" }, new String[]{ "owner", "EQUITY", "Owner's money in and out" });
 
 	/** One line of an entry: an account, cents (positive: debit, money arriving in an asset or spent on an expense), and the student it was for (or null). */

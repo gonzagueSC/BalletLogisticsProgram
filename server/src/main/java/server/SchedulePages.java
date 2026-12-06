@@ -108,7 +108,7 @@ final class SchedulePages {
 				   View.Cell.of(c.get(LOCATION)), View.Cell.of(c.get(TEACHER)), View.Cell.of(c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", ")), new View.Cell(count.text(), null, count.over())), actions));
 		}
 		view.add(View.Block.table("Classes", new View.Table(List.of("Class", "Days", "Time", "Studio", "Teacher", "Levels", "Students"), classRows, "No classes yet."),
-			   edit ? List.of(View.Action.link("Add a class", "/schedules/new-class"), View.Action.link("Add a one-off class", "/schedules/one-off")) : List.of()));
+			   edit ? List.of(View.Action.link("Add a class", "/schedules/new-class"), View.Action.link("Add a one-off class", "/schedules/one-off"), View.Action.link("Masterclasses", "/masterclasses")) : List.of()));
 
 		view.blocks().addFirst(calendar(ctx)); // the calendar first, the lists to change things below
 

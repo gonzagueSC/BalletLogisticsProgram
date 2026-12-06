@@ -516,6 +516,7 @@ final class PlatformCheck {
 		intensives(studios, database);
 		ticketing(studios, database);
 		trials(studios, database);
+		masterclasses(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1273,6 +1274,98 @@ final class PlatformCheck {
 
 		post("alpha", page + "/settings", admin, csrf + settings.replace(enc("On sale"), enc("Not on sale")) + "&refund_hours=48");
 		check(get("alpha", buy, null).status() == 404 && get("alpha", page, family).status() == 302, "a show not on sale has no ticket page; parents can't open the studio's ticket pages");
+
+	}
+
+	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	private static void masterclasses ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		PostgresStore store = (PostgresStore) studios.find("alpha").store();
+		long proof = studios.find("alpha").run(() -> Uploads.save(store, "proof", null, "course.pdf", "%PDF-1.4 proof".getBytes(StandardCharsets.UTF_8), "application/pdf", "check"));
+		check(proof > 0, "a volunteer's course proof can be stored (the files table allows it)");
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/masterclasses", admin).body()));
+		check(get("alpha", "/masterclasses", admin).status() == 200 && get("alpha", "/masterclasses", desk).status() == 403, "masterclasses need the Schedules permission");
+		post("alpha", "/masterclasses/guests", admin, csrf + "&name=" + enc("Mara Lind") + "&email=mara%40guest.test&bio=" + enc("Principal, Riverside Ballet"));
+		long guest = DatabaseCheck.count(database, "select max(id) from guest_teachers");
+		byte[] png = new byte[64];
+		System.arraycopy(new byte[]{ (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' }, 0, png, 0, 8);
+		check(upload("alpha", "/masterclasses/guests/" + guest + "/photo", admin, Map.of("csrf", token(get("alpha", "/masterclasses/guests", admin).body())), "photo", "mara.pdf", "%PDF-1.4".getBytes(StandardCharsets.UTF_8)).status() == 400
+			   && upload("alpha", "/masterclasses/guests/" + guest + "/photo", admin, Map.of("csrf", token(get("alpha", "/masterclasses/guests", admin).body())), "photo", "mara.png", png).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from guest_teachers where id = " + guest + " and photo_file is not null") == 1, "a guest teacher gets a bio and a photo (JPG or PNG only)");
+
+		String day = LocalDate.now().plusDays(3).format(StudentPages.DAY), make = "&starts=" + enc("10:00 AM") + "&ends=" + enc("12:00 PM") + "&room=" + enc("No room") + "&price=30&capacity=2&guest=" + enc("Mara Lind") + "&fee=200";
+		check(post("alpha", "/masterclasses", admin, csrf + "&title=" + enc("Pointe with Mara") + "&day=soon" + make).status() == 400, "a masterclass needs a real day");
+		Reply made = post("alpha", "/masterclasses", admin, csrf + "&title=" + enc("Pointe with Mara") + "&day=" + enc(day) + make);
+		String page = made.headers().firstValue("Location").orElse("");
+		check(made.status() == 302 && page.matches("/masterclasses/\\d+") && get("alpha", page + "/join", null).status() == 404 && get("alpha", "/masterclasses/guests/" + guest + "/photo", null).status() == 404,
+			   "a new masterclass isn't open yet: no public sign-up, and the guest's photo stays private");
+		post("alpha", page + "/settings", admin, csrf + "&open=" + enc("Open for sign-ups") + "&outside=Yes&waitlist=Yes&details=" + enc("Bring pointe shoes"));
+
+		double anaBefore = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0001"));
+		String ana = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay("STUDENT-0001"));
+		post("alpha", page + "/students", admin, csrf + "&student=" + enc(ana + " · STUDENT-0001"));
+		double anaAfter = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0001"));
+		check(anaAfter == anaBefore - 30 && post("alpha", page + "/students", admin, csrf + "&student=" + enc(ana + " · STUDENT-0001")).status() == 400,
+			   "staff sign a student up once, and the price goes on the balance");
+
+		String parent = invite("alpha", admin, "STUDENT-0002", "mc.parent@parent.test", "Mo Parent", "mo-long-password");
+		String bea = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay("STUDENT-0002"));
+		Reply portal = get("alpha", "/parent/masterclasses", parent);
+		long id = Long.parseLong(page.substring(page.lastIndexOf('/') + 1));
+		check(portal.body().contains("Pointe with Mara with Mara Lind") && post("alpha", "/parent/masterclasses/" + id, parent, "csrf=" + enc(token(portal.body())) + "&child=" + enc(bea)).status() == 302
+			   && get("alpha", "/parent/masterclasses", parent).body().contains(bea + ": signed up"), "a parent signs their child up in the portal");
+
+		Reply join = get("alpha", page + "/join", null);
+		String jcsrf = "csrf=" + enc(token(join.body()));
+		Reply waiting = post("alpha", page + "/join", join.cookie(), jcsrf + "&name=" + enc("Nell Guest") + "&email=nell%40outside.test&phone=");
+		long nell = DatabaseCheck.count(database, "select max(id) from masterclass_signups");
+		check(join.body().contains("Principal, Riverside Ballet") && waiting.body().contains("waitlist") && DatabaseCheck.count(database, "select count(*) from masterclass_signups where id = " + nell + " and status = 'waitlist'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'masterclass-waitlist:" + nell + "'") == 1
+			   && get("alpha", "/masterclasses/guests/" + guest + "/photo", null).status() == 200, "when it's full, an outside dancer joins the waitlist; the open masterclass shows its guest");
+		check(get("alpha", "/embed/schedule", null).body().contains("Pointe with Mara") && get("alpha", "/embed/schedule", null).body().contains("Masterclass with Mara Lind · Full"), "open masterclasses show on the website schedule, marked full");
+
+		long beaSignup = DatabaseCheck.count(database, "select id from masterclass_signups where masterclass_id = " + id + " and student_id = 'STUDENT-0002' and status = 'in'");
+		double beaBefore = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0002"));
+		post("alpha", page + "/signups/" + beaSignup + "/cancel", admin, csrf);
+		double beaAfter = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0002"));
+		check(beaAfter == beaBefore + 30, "cancelling a student's sign-up credits the charge back");
+		post("alpha", page + "/signups/" + nell + "/admit", admin, csrf);
+		String token = studios.find("alpha").run(() -> (String) Sql.rows(store, "select pay_token from masterclass_signups where studio_id = {studio} and id = ?", nell).getFirst()[0]);
+		check(token != null && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'masterclass-offer:" + nell + "'") == 1
+			   && get("alpha", "/embed/schedule", null).body().contains("Masterclass with Mara Lind · Full"), "moving an outside dancer in from the waitlist emails them a link to pay, and holds their place");
+
+		boolean cardsWere = DatabaseCheck.count(database, "select card_payments::int from studios where subdomain = 'alpha'") == 1;
+		Accounts.update(database, "update studios set stripe_account = 'acct_alpha', card_payments = true where subdomain = ?", "alpha");
+		Reply pay = get("alpha", "/masterclasses/pay/" + token, null);
+		Call session = last("/v1/checkout/sessions");
+		check(pay.status() == 303 && "3000".equals(session.params().get("line_items[0][price_data][unit_amount]")) && "masterclass".equals(session.params().get("metadata[kind]"))
+			   && String.valueOf(nell).equals(session.params().get("metadata[signup]")), "the pay link goes to Checkout on the studio's own account");
+		String sid = studios.find("alpha").run(() -> (String) Sql.rows(store, "select stripe_session from masterclass_signups where studio_id = {studio} and id = ?", nell).getFirst()[0]);
+		String paid = event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid + "\",\"mode\":\"payment\",\"payment_status\":\"paid\",\"payment_intent\":\"pi_mc_1\","
+			   + "\"metadata\":{\"studio\":\"alpha\",\"kind\":\"masterclass\",\"signup\":\"" + nell + "\"}}");
+		webhook(paid, CONNECT, Instant.now());
+		webhook(paid, CONNECT, Instant.now());
+		check(DatabaseCheck.count(database, "select count(*) from masterclass_signups where id = " + nell + " and status = 'in' and paid = 3000") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'masterclass-in:" + nell + "'") == 1, "once paid, the outside dancer is in, once, and emailed");
+
+		check(post("alpha", page + "/guest-paid", admin, csrf + "&from=Bank").status() == 302 && post("alpha", page + "/guest-paid", admin, csrf + "&from=Bank").status() == 400
+			   && studios.find("alpha").run(() -> Ledger.balance(store, Ledger.account(store, "guest_teachers"))) == 20000, "the guest's fee is booked once as Guest teacher fees");
+		check(post("alpha", page + "/signups/" + nell + "/cancel", admin, csrf).status() == 302 && "3000".equals(last("/v1/refunds").params().get("amount"))
+			   && "pi_mc_1".equals(last("/v1/refunds").params().get("payment_intent")), "cancelling an outside dancer refunds their card");
+
+		Reply again = get("alpha", page + "/join", null);
+		post("alpha", page + "/join", again.cookie(), "csrf=" + enc(token(again.body())) + "&name=" + enc("Ola Gone") + "&email=ola%40outside.test&phone=");
+		long ola = Long.parseLong(last("/v1/checkout/sessions").params().getOrDefault("metadata[signup]", "0"));
+		String sid2 = studios.find("alpha").run(() -> (String) Sql.rows(store, "select stripe_session from masterclass_signups where studio_id = {studio} and id = ?", ola).getFirst()[0]);
+		webhook(event("checkout.session.expired", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid2 + "\",\"metadata\":{\"studio\":\"alpha\",\"kind\":\"masterclass\",\"signup\":\"" + ola + "\"}}"),
+			   CONNECT, Instant.now());
+		check(DatabaseCheck.count(database, "select count(*) from masterclass_signups where id = " + ola + " and status = 'cancelled'") == 1, "an abandoned Checkout gives the place back");
+		Accounts.update(database, "update studios set stripe_account = null, card_payments = " + cardsWere + " where subdomain = ?", "alpha");
+
+		post("alpha", page + "/settings", admin, csrf + "&open=" + enc("Not open") + "&outside=Yes&waitlist=Yes&details=x");
+		check(get("alpha", page + "/join", null).status() == 404 && get("alpha", page, parent).status() == 302, "a closed masterclass has no sign-up page; parents can't open the studio's masterclass pages");
 
 	}
 

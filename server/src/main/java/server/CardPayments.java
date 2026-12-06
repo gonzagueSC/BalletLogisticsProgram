@@ -194,7 +194,9 @@ final class CardPayments {
 		boolean bank = Payments.BANK.equals(meta.path("method").asText()), autopay = "autopay".equals(meta.path("kind").asText());
 		switch ( event.path("type").asText() ) {
 			case "checkout.session.completed" -> {
-				if ( "trial".equals(meta.path("kind").asText()) ) {
+				if ( "masterclass".equals(meta.path("kind").asText()) ) {
+					if ( "paid".equals(object.path("payment_status").asText()) ) MasterclassPages.paid(site, key, meta.path("signup").asLong(0), id, object.path("payment_intent").asText(""));
+				} else if ( "trial".equals(meta.path("kind").asText()) ) {
 					if ( "paid".equals(object.path("payment_status").asText()) ) TrialPages.paid(site, key, meta.path("trial").asLong(0), id, object.path("payment_intent").asText(""));
 				} else if ( "tickets".equals(meta.path("kind").asText()) ) {
 					if ( "paid".equals(object.path("payment_status").asText()) ) TicketPages.paid(site, key, meta.path("order").asLong(0), id, object.path("payment_intent").asText(""));
@@ -212,6 +214,7 @@ final class CardPayments {
 			case "checkout.session.expired" -> {
 				if ( "tickets".equals(meta.path("kind").asText()) ) TicketPages.expired(site, key, meta.path("order").asLong(0), id);
 				else if ( "trial".equals(meta.path("kind").asText()) ) TrialPages.expired(site, key, meta.path("trial").asLong(0), id);
+				else if ( "masterclass".equals(meta.path("kind").asText()) ) MasterclassPages.expired(site, key, meta.path("signup").asLong(0), id);
 			}
 			case "checkout.session.async_payment_succeeded" -> Payments.cleared(site, key, id);
 			case "checkout.session.async_payment_failed" -> Payments.bounced(site, key, id);
