@@ -112,6 +112,16 @@ public class AuditionsRegistry extends SimpleRegistry {
 
 	}
 
+	/** A new audition with another's judges and rubric (categories and bands), and no dancers or scores. */
+	public String copyAudition ( String from, String name, String dateText ) throws Exception {
+
+		ValidateID(from);
+		String id = createAudition(name, dateText, String.join(", ", judges(from)));
+		changeRegisterValue(id, RUBRIC, String.valueOf((Object) getFieldValue(from, RUBRIC)), false);
+		return id;
+
+	}
+
 	public void setJudges ( String id, String judges ) throws Exception {
 
 		mustBeOpen(id);

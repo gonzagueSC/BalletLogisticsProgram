@@ -125,7 +125,8 @@ final class ProductionPages {
 		for ( String line : p.getPerformanceLines() ) performances.add(new View.Row(List.of(View.Cell.of(line)), List.of()));
 		Web.render(ctx, new View(name, "/productions")
 			   .add(View.Block.table("Roles and casting", new View.Table(List.of("Role", "Dancers"), roles, "No roles yet."),
-				   edit ? List.of(View.Action.link("Add a role", back(ctx) + "/role"), View.Action.link("Cast a dancer", back(ctx) + "/casting"), View.Action.link("Add a cast", back(ctx) + "/cast")) : List.of()))
+				   edit ? List.of(View.Action.link("Add a role", back(ctx) + "/role"), View.Action.link("Cast a dancer", back(ctx) + "/casting"), View.Action.link("Add a cast", back(ctx) + "/cast"),
+					   View.Action.link("Copy to a new production", back(ctx) + "/copy")) : List.of()))
 			   .add(View.Block.facts("Casts", List.of(new View.Fact("Casts", p.getAllCasts().isEmpty() ? "None yet" : String.join(", ", p.getAllCasts()))), List.of()))
 			   .add(View.Block.table("Performances", new View.Table(List.of("Performance"), performances, "No performances yet."),
 				   edit ? List.of(View.Action.link("Add a performance", back(ctx) + "/performance")) : List.of()))
@@ -222,7 +223,8 @@ final class ProductionPages {
 			   .add(View.Block.table("Dancers", new View.Table(List.of("Dancer", "Total", "Place"), rows, "No dancers added yet."),
 				   open ? List.of(View.Action.link("Add a dancer", "/auditions/" + id + "/participant"),
 					   View.Action.danger("Publish results", "/auditions/" + id + "/publish", "Publish these results? Dancers will see them, and the scores can't change after.")) : List.of()))
-			   .add(View.Block.facts("Rubric", rubric, open ? List.of(View.Action.link("Add a category", "/auditions/" + id + "/category")) : List.of()));
+			   .add(View.Block.facts("Rubric", rubric, Session.allows(PERM_AUDITIONS) ? (open ? List.of(View.Action.link("Add a category", "/auditions/" + id + "/category"),
+				   View.Action.link("Copy to a new audition", "/auditions/" + id + "/copy")) : List.of(View.Action.link("Copy to a new audition", "/auditions/" + id + "/copy"))) : List.of()));
 		if ( !open ) view.add(View.Block.note(null, "Results are published, so this audition can no longer change.", List.of()));
 		Web.render(ctx, view);
 

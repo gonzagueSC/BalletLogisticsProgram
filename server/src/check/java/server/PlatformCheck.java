@@ -1,6 +1,7 @@
 package server;
 
 import Core.Databases.EntityMapper;
+import Entities.TopLevelEntities.AuditionsRegistry;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.TuitionEntriesRegistry;
 import io.javalin.Javalin;
@@ -517,6 +518,7 @@ final class PlatformCheck {
 		ticketing(studios, database);
 		trials(studios, database);
 		masterclasses(studios, database);
+		copying(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1274,6 +1276,79 @@ final class PlatformCheck {
 
 		post("alpha", page + "/settings", admin, csrf + settings.replace(enc("On sale"), enc("Not on sale")) + "&refund_hours=48");
 		check(get("alpha", buy, null).status() == 404 && get("alpha", page, family).status() == 302, "a show not on sale has no ticket page; parents can't open the studio's ticket pages");
+
+	}
+
+	/** Copying: a production (roles, running order, rehearsals by weeks; no cast), an audition's rubric, a show audition for another show, and a new season. */
+	private static void copying ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/productions", admin).body())), from = "/productions/Spring%20Recital";
+		LocalDate opening = LocalDate.now().plusDays(1), rehearsal = opening.with(java.time.DayOfWeek.MONDAY).minusWeeks(2).with(java.time.DayOfWeek.WEDNESDAY);
+		studios.find("alpha").run(() -> {
+			EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").addRehearsal("Act 1 run", rehearsal.toString(), "4:00 PM", "5:00 PM", "Studio A", "", new String[]{ "Clara" });
+			return null;
+		});
+		LocalDate newOpening = opening.plusWeeks(52).plusDays(3);
+		check(get("alpha", from + "/copy", desk).status() == 403 && post("alpha", from + "/copy", admin, csrf + "&name=" + enc("Spring Recital") + "&opening=" + enc(newOpening.format(StudentPages.DAY))).status() == 400,
+			   "copying a production needs Productions, and a name not already used");
+		Reply copied = post("alpha", from + "/copy", admin, csrf + "&name=" + enc("Spring Recital 2027") + "&opening=" + enc(newOpening.format(StudentPages.DAY)));
+		Object[] result = studios.find("alpha").run(() -> {
+			var all = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class);
+			var old = all.getProduction("Spring Recital");
+			var copy = all.getProduction("Spring Recital 2027");
+			boolean uncast = copy.getAllRoles().stream().allMatch(r -> copy.getStudentsByRole(r).length == 0);
+			var r = copy.getRehearsalsRegistry();
+			LocalDate day = r.getOrderedIDs().isEmpty() ? null : LocalDate.parse(r.getMapForID(r.getOrderedIDs().getFirst()).get(DATE));
+			return new Object[]{ copy.getAllRoles().equals(old.getAllRoles()), uncast, copy.getAllPerformances().isEmpty() && copy.getAllCasts().isEmpty(), day,
+				   copy.getCostumeAssignments().getOrderedIDs().isEmpty() };
+		});
+		LocalDate moved = (LocalDate) result[3];
+		check(copied.status() == 302 && (boolean) result[0] && (boolean) result[1] && (boolean) result[2] && (boolean) result[4], "the copy has the same roles, uncast, with no casts, performances or costumes");
+		check(moved != null && moved.getDayOfWeek() == java.time.DayOfWeek.WEDNESDAY && java.time.temporal.ChronoUnit.WEEKS.between(moved.with(java.time.DayOfWeek.MONDAY), newOpening.with(java.time.DayOfWeek.MONDAY)) == 2,
+			   "a rehearsal two weeks before opening, on a Wednesday, is copied to the Wednesday two weeks before the new opening: " + moved);
+		check(CopyPages.moved(LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 19), LocalDate.of(2027, 12, 18)).equals(LocalDate.of(2027, 12, 2))
+			   && CopyPages.moved(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 19), LocalDate.of(2027, 12, 18)).equals(LocalDate.of(2027, 12, 20)), "rehearsals before and after opening keep their week and weekday");
+		check(DatabaseCheck.count(database, "select count(*) from show_pieces where production = 'Spring Recital 2027'") == DatabaseCheck.count(database, "select count(*) from show_pieces where production = 'Spring Recital'")
+			   && DatabaseCheck.count(database, "select count(*) from show_pieces where production = 'Spring Recital'") > 0
+			   && DatabaseCheck.count(database, "select count(*) from piece_roles p join show_pieces s on s.id = p.piece_id where s.production = 'Spring Recital 2027'")
+			   == DatabaseCheck.count(database, "select count(*) from piece_roles p join show_pieces s on s.id = p.piece_id where s.production = 'Spring Recital'"), "the show's running order and its pieces' roles are copied");
+
+		String audition = studios.find("alpha").run(() -> {
+			AuditionsRegistry a = EntityMapper.get(AuditionsRegistry.class);
+			String id = a.createAudition("Company auditions", "01/10/2027", "Ms. Ruiz, Mr. Okafor");
+			a.saveCategory(id, null, "Turns", "10");
+			a.saveBand(id, "Turns", -1, "8", "10", "Clean doubles");
+			return id;
+		});
+		Reply auditionCopy = post("alpha", "/auditions/" + audition + "/copy", admin, csrf + "&name=" + enc("Company auditions 2028") + "&date=01%2F10%2F2028");
+		String copyId = auditionCopy.headers().firstValue("Location").orElse("").replace("/auditions/", "");
+		boolean sameRubric = studios.find("alpha").run(() -> {
+			AuditionsRegistry a = EntityMapper.get(AuditionsRegistry.class);
+			return a.getOrderedIDs().contains(copyId) && a.rubric(copyId).equals(a.rubric(audition)) && a.judges(copyId).equals(a.judges(audition));
+		});
+		check(auditionCopy.status() == 302 && sameRubric && get("alpha", "/auditions/" + audition + "/copy", desk).status() == 403, "an audition is copied with its judges and rubric (Auditions only)");
+
+		long show = DatabaseCheck.count(database, "select id from show_auditions where name = 'Spring auditions'");
+		Reply showCopy = post("alpha", "/auditions/shows/" + show + "/copy", admin, csrf + "&name=" + enc("Spring auditions 2027") + "&production=" + enc("Spring Recital 2027") + "&date=");
+		long newShow = DatabaseCheck.count(database, "select id from show_auditions where name = 'Spring auditions 2027'");
+		check(showCopy.status() == 302 && DatabaseCheck.count(database, "select count(*) from show_auditions a, show_auditions b where a.id = " + show + " and b.id = " + newShow
+			   + " and a.rubric = b.rubric and a.judges = b.judges") == 1 && DatabaseCheck.count(database, "select count(*) from audition_roles where audition_id = " + newShow)
+			   == DatabaseCheck.count(database, "select count(*) from audition_roles where audition_id = " + show) && DatabaseCheck.count(database, "select count(*) from auditioners where audition_id = " + newShow) == 0,
+			   "a show audition is copied for another show with its rubric, judges and role weights, and no dancers");
+
+		int running = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class).getActiveClassIDs().size());
+		LocalDate last = LocalDate.now().plusDays(60), first = last.plusDays(10);
+		check(post("alpha", "/schedules/new-season", admin, csrf + "&last=" + enc(first.format(StudentPages.DAY)) + "&first=" + enc(last.format(StudentPages.DAY))).status() == 400
+			   && post("alpha", "/schedules/new-season", desk, csrf + "&last=x&first=y").status() == 403, "a new season starts after the old one ends, and needs Schedules");
+		post("alpha", "/schedules/new-season", admin, csrf + "&last=" + enc(last.format(StudentPages.DAY)) + "&first=" + enc(first.format(StudentPages.DAY)));
+		int[] after = studios.find("alpha").run(() -> {
+			var schedules = EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class);
+			int ending = (int) schedules.getOrderedIDs().stream().filter(id -> last.toString().equals(String.valueOf((Object) schedules.getFieldValue(id, END_DATE)))).count();
+			int inBreak = (int) schedules.getWeeklyClassesOn(last.plusDays(5)).size();
+			return new int[]{ schedules.getActiveClassIDs().size(), ending, inBreak };
+		});
+		check(running > 0 && after[0] == running && after[1] == running && after[2] == 0, "a new season continues every running class from its first day, with no classes in the break");
 
 	}
 

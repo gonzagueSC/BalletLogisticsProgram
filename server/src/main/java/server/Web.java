@@ -155,6 +155,7 @@ public final class Web {
 		SchedulePages.register(site);
 		TuitionPages.register(site);
 		BookingPages.register(site);
+		CopyPages.register(site);
 		MasterclassPages.register(site);
 		TrialPages.register(site);
 		TicketPages.register(site);

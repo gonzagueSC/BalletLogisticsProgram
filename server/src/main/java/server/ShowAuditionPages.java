@@ -414,7 +414,9 @@ final class ShowAuditionPages {
 				   new View.Fact("Date", a.heldOn() == null ? "Not set" : a.heldOn().format(StudentPages.DAY)), new View.Fact("When and where", a.details().isEmpty() ? "Not set" : a.details()),
 				   new View.Fact("Judges", a.judges().isEmpty() ? "None yet" : String.join(", ", a.judges())), new View.Fact("Sign-ups", (a.open() ? "Open" : "Closed")
 					   + (a.outside() ? "; outside dancers too, on " + page(a) + "/join" + (a.fee() > 0 ? " (fee " + Ledger.money(a.fee()) + ")" : "") : "; students only"))),
-				   List.of(View.Action.link("Numbers for the door", page(a) + "/numbers"), View.Action.link("Judge", page(a) + "/judge"), View.Action.link("Roles, callbacks and casting", page(a) + "/roles"))));
+				   a.production() == null ? List.of(View.Action.link("Numbers for the door", page(a) + "/numbers"), View.Action.link("Judge", page(a) + "/judge"))
+				   : List.of(View.Action.link("Numbers for the door", page(a) + "/numbers"), View.Action.link("Judge", page(a) + "/judge"), View.Action.link("Roles, callbacks and casting", page(a) + "/roles"),
+					   View.Action.link("Copy for a show", page(a) + "/copy"))));
 			List<View.Row> dancers = new ArrayList<>();
 			var marks = ShowAuditions.marks(store, a.id());
 			for ( ShowAuditions.Auditioner d : ShowAuditions.auditioners(store, a.id()) ) {
