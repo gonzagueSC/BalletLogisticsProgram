@@ -51,16 +51,17 @@ body.app { padding-left: var(--side); }
 .side-items a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--soft); text-decoration: none; }
 .side-items a:hover { color: var(--ink); background: var(--raised); }
 .side-items a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); border-radius: 0 10px 10px 0; }
-/* A group's pages appear beside the sidebar while the pointer is on its way there (app.js); keyboard focus opens it too. */
-.flyout { display: none; position: fixed; z-index: 20; min-width: 220px; padding: 10px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .08); }
-.flyout.show { display: flex; flex-direction: column; gap: 2px; animation: flyout-in .14s cubic-bezier(.22, 1, .36, 1); }
-@keyframes flyout-in { from { opacity: 0; transform: translateX(-4px); } }
-.flyout-title { margin: 4px 12px 6px; font-size: 14px; font-weight: 600; color: var(--soft); }
-.flyout a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--ink); text-decoration: none; }
-.flyout a:hover, .flyout a:focus-visible { background: var(--raised); }
-.screen .flyout { display: none !important; }
-@media (prefers-reduced-motion: reduce) { .flyout.show { animation: none; } }
+/* Another group's pages open underneath it while the pointer is on the group (or it has keyboard focus), the same way
+   the open group's do, and fold away a moment after the pointer leaves, so passing over the menu doesn't make it jump. */
+.side-items.peek { display: grid; grid-template-rows: 0fr; margin-top: 0; margin-bottom: 0; visibility: hidden;
+    transition: grid-template-rows .22s cubic-bezier(.22, 1, .36, 1) .18s, margin .22s cubic-bezier(.22, 1, .36, 1) .18s, visibility 0s .4s; }
+.side-items.peek > div { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.side-group:hover .side-items.peek, .side-group:focus-within .side-items.peek { grid-template-rows: 1fr; margin-top: 4px; margin-bottom: 10px; visibility: visible;
+    transition: grid-template-rows .22s cubic-bezier(.22, 1, .36, 1) .08s, margin .22s cubic-bezier(.22, 1, .36, 1) .08s, visibility 0s .08s; }
+.side-group:hover > .side-link:not(.open) { background: var(--raised); }
+@media (hover: none) { .side-group:hover .side-items.peek { grid-template-rows: 0fr; visibility: hidden; } } /* touch: a tap opens the group's page instead */
+@media (prefers-reduced-motion: reduce) { .side-items.peek, .side-group:hover .side-items.peek, .side-group:focus-within .side-items.peek { transition: none; } }
+.screen .side-items.peek { display: none; }
 .side .signout { margin-top: 20px; padding: 16px 14px 0; border-top: 1px solid var(--line); }
 .side .who { margin: 0 0 10px; color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
 .side .signout button { width: 100%; }
