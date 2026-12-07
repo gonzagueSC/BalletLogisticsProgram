@@ -5,8 +5,8 @@ accounts, money, signatures or hands on real devices. Work top to bottom; each s
 added no new libraries: Stripe is called over its plain web API.
 
 ## 1. Decisions and approvals (no money yet)
-- [ ] Approve the server's base image `eclipse-temurin:26-jre` / `26-jdk` (in `Dockerfile`; the same Java the checks use).
-      "Image" here means the packaged Java runtime the server runs on, not a picture.
+- [x] Approve the server's base image `eclipse-temurin:26-jre` / `26-jdk` (in `Dockerfile`; the same Java the checks use).
+      Approved 2026-12-07.
 - [x] Approve `org.slf4j:slf4j-jdk14` (approved and added 2026-12-01).
 - [x] Push `master` and `Migration`, and tag `v1.0.1` (builds the installers).
 - [ ] Check the v1.0.1 build finished on GitHub (Actions tab) and the Release has the three files. Then install 1.0.0 on
