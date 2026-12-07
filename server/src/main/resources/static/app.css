@@ -168,6 +168,45 @@ label.money span { color: var(--soft); font-weight: 500; }
 label.money input { width: 9rem; text-align: right; font-variant-numeric: tabular-nums; }
 .pricing > button.primary { min-width: 14rem; }
 
+/* Charts (Charts.java): series colours validated for these surfaces (light: blue, orange, aqua on white; dark: their dark
+   steps on the dark paper), recessive hairline grids, thin rounded bars, 2px lines with ringed dots, and one-hue shades. */
+.chart { margin: 8px 0 0; --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --q0: #eef4fd; --q1: #cde2fb; --q2: #9ec5f4; --q3: #6da7ec; --q4: #3987e5; --q5: #256abf; --q6: #184f95; }
+@media (prefers-color-scheme: dark) { .chart { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --q0: #23272e; --q1: #184f95; --q2: #1c5cab; --q3: #256abf; --q4: #3987e5; --q5: #6da7ec; --q6: #9ec5f4; } }
+.chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-svg .gridline { stroke: var(--line); stroke-width: 1; }
+.chart-svg .baseline { stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-width: 1; }
+.chart-svg .ax { fill: var(--soft); font-size: 13px; font-family: inherit; }
+.chart-svg .bar.s1, .chart-svg .dot.s1 { fill: var(--s1); } .chart-svg .bar.s2, .chart-svg .dot.s2 { fill: var(--s2); } .chart-svg .bar.s3, .chart-svg .dot.s3 { fill: var(--s3); }
+.chart-svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-svg .line.s1 { stroke: var(--s1); } .chart-svg .line.s2 { stroke: var(--s2); } .chart-svg .line.s3 { stroke: var(--s3); }
+.chart-svg .dot { stroke: var(--paper); stroke-width: 2; }
+.chart-svg .hit { fill: transparent; cursor: default; outline: none; }
+.chart-svg .hit:hover, .chart-svg .hit:focus-visible, .chart-svg .hit.hot { fill: color-mix(in srgb, var(--ink) 6%, transparent); }
+.chart-svg .cell { stroke: none; outline: none; }
+.chart-svg .cell:hover, .chart-svg .cell:focus-visible { stroke: var(--ink); stroke-width: 2; }
+.chart-svg .q0, .chart .swatch.q0 { fill: var(--q0); background: var(--q0); } .chart-svg .q1, .chart .swatch.q1 { fill: var(--q1); background: var(--q1); }
+.chart-svg .q2, .chart .swatch.q2 { fill: var(--q2); background: var(--q2); } .chart-svg .q3, .chart .swatch.q3 { fill: var(--q3); background: var(--q3); }
+.chart-svg .q4, .chart .swatch.q4 { fill: var(--q4); background: var(--q4); } .chart-svg .q5, .chart .swatch.q5 { fill: var(--q5); background: var(--q5); }
+.chart-svg .q6, .chart .swatch.q6 { fill: var(--q6); background: var(--q6); }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin: 12px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 15px; }
+.legend li { display: inline-flex; align-items: center; gap: 8px; }
+.legend .key { display: inline-block; flex: none; }
+.legend .bar-key { width: 12px; height: 12px; border-radius: 3px; }
+.legend .line-key { width: 18px; height: 2px; border-radius: 2px; }
+.legend .s1 { background: var(--s1); } .legend .s2 { background: var(--s2); } .legend .s3 { background: var(--s3); }
+.legend .swatch { width: 18px; height: 12px; border-radius: 3px; }
+p.legend { gap: 4px; }
+.chart-table { margin-top: 12px; }
+.chart-table summary { cursor: pointer; color: var(--link); font-size: 16px; min-height: 44px; display: inline-flex; align-items: center; }
+.chart-table td, .chart-table th { font-variant-numeric: tabular-nums; }
+.tiles { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0 0 8px; }
+.tiles dt { color: var(--soft); font-size: 15px; }
+.tiles dd { margin: 2px 0 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; }
+.chart-tip { position: fixed; z-index: 30; pointer-events: none; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 15px;
+    line-height: 1.4; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); max-width: 18rem; }
+.chart-tip strong { display: block; font-weight: 600; }
+.chart-tip span { display: block; opacity: .85; }
+
 /* Sign-in: the studio's name, two fields and one button. */
 .login { max-width: 28rem; margin: 12vh auto 48px; padding: 0 16px; }
 .login h1 { margin-bottom: 6px; }

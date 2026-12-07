@@ -48,7 +48,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 	/** A finished or open visit, read back from a day file. */
 	public record Visit( LocalDate date, String studentID, String className, LocalTime in, LocalTime out ) {
 
-		int minutes () { return out == null ? 0 : (int) Duration.between(in, out).toMinutes(); }
+		public int minutes () { return out == null ? 0 : (int) Duration.between(in, out).toMinutes(); }
 
 	}
 
@@ -186,15 +186,23 @@ public class AttendanceRegistry extends SimpleRegistry {
 	 */
 	public static double getComplianceScoreOverRange ( LocalDate start, LocalDate end, String studentID ) throws Exception {
 
+		return getComplianceScoreOverRange(start, end, studentID, visits(start, end, studentID));
+
+	}
+
+	/** As above, from visits already read (any that fall outside the dates or belong to others are ignored), for many students at once. */
+	public static double getComplianceScoreOverRange ( LocalDate start, LocalDate end, String studentID, List<Visit> read ) throws Exception {
+
 		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
-		double classesPerWeek = EntityMapper.get(LevelsRegistry.class)
-			   .getRequiredClasses(students.<String>getFieldValue(studentID, LEVEL));
+		LevelsRegistry levels = EntityMapper.get(LevelsRegistry.class);
+		String level = students.getFieldValue(studentID, LEVEL);
+		double classesPerWeek = level == null || !levels.getAllLevelNames().contains(level) ? 0 : levels.getRequiredClasses(level); // no level, nothing required
 
 		long days = ChronoUnit.DAYS.between(start, end) + 1 - daysAway(start, end, students.getStudent(studentID).getAllRecords());
 		double required = days / 7.0 * classesPerWeek;
 		if ( required <= 0 ) return 100.0;
 
-		long classesTaken = visits(start, end, studentID).stream().filter(v -> !OPEN_PRACTICE.equals(v.className())).count();
+		long classesTaken = read.stream().filter(v -> studentID.equals(v.studentID()) && !v.date().isBefore(start) && !v.date().isAfter(end) && !OPEN_PRACTICE.equals(v.className())).count();
 		return classesTaken / required * 100;
 
 	}

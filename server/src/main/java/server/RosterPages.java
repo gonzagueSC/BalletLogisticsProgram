@@ -277,6 +277,7 @@ final class RosterPages {
 				   edit ? List.of(View.Action.danger("Take out", path + "/" + s[0] + "/remove", "Take " + s[1] + " out of " + c.name() + "?")) : List.of()));
 		view.add(View.Block.table("Roster", new View.Table(List.of("Student", "Level", "How"), rows, "No students in this class."), List.of()));
 		if ( store != null ) view.add(TrialPages.forRoster(store, c.name()));
+		if ( Session.allows(PERM_ATTENDANCE) ) view.add(StatsPages.forClass(ctx, c, roster.size()));
 		if ( edit ) {
 			List<String> options = new ArrayList<>(choices(c).keySet());
 			if ( !options.isEmpty() ) view.add(View.Block.form("Add a student", "Students are in every class of their level already; add one from another level here.",

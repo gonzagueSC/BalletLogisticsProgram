@@ -68,6 +68,21 @@ public record View( String title, String back, List<Block> blocks ) {
 
 	}
 
+	/**
+	 * A chart drawn on the page as SVG, always with a legend (two or more series) and the same numbers as a table.
+	 * kind: "bars" (series side by side per column), "line", or "grid" (each series a row of shaded cells, for many rows).
+	 * unit says how values read: "count", "percent", "hours" or "money" (cents).
+	 */
+	public record Chart( String kind, List<String> columns, List<Series> series, String unit ) {
+
+		public record Series( String name, List<Double> values ) { }
+
+		public String svg () { return Charts.svg(this); }
+
+		public String value ( double v ) { return Charts.format(unit, v); }
+
+	}
+
 	/** A small POST form inside a block (with the form token): fields and one button. */
 	public record Inline( String action, List<Filter> fields, String button ) {
 
@@ -75,11 +90,18 @@ public record View( String title, String back, List<Block> blocks ) {
 
 	}
 
-	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar ) {
+	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar, Chart chart ) {
+
+		public Block ( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar ) {
+			this(heading, note, facts, actions, filters, table, inline, calendar, null);
+		}
 
 		public Block ( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline ) {
-			this(heading, note, facts, actions, filters, table, inline, null);
+			this(heading, note, facts, actions, filters, table, inline, null, null);
 		}
+
+		/** A chart with a short note, facts (stat tiles) above it and actions (its period switch) below. */
+		public static Block chart ( String heading, String note, List<Fact> facts, Chart chart, List<Action> actions ) { return new Block(heading, note, facts, actions, List.of(), null, null, null, chart); }
 
 		public static Block facts ( String heading, List<Fact> facts, List<Action> actions ) { return new Block(heading, null, facts, actions, List.of(), null, null); }
 

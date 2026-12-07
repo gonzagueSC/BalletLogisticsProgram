@@ -33,10 +33,39 @@
                     <button type="submit">Show</button>
                 </form>
             @endif
-            @if(!block.facts().isEmpty())
+            @if(!block.facts().isEmpty() && block.chart() != null)
+                <dl class="tiles">
+                    @for(var fact : block.facts())<div><dt>${fact.label()}</dt><dd>${fact.value()}</dd></div>@endfor
+                </dl>
+            @elseif(!block.facts().isEmpty())
                 <dl class="facts">
                     @for(var fact : block.facts())<dt>${fact.label()}</dt><dd>${fact.value()}</dd>@endfor
                 </dl>
+            @endif
+            @if(block.chart() != null)
+                !{var ch = block.chart();}
+                <figure class="chart">
+                    $unsafe{ch.svg()}
+                    @if("grid".equals(ch.kind()))
+                        <p class="legend"><span>Less</span>@for(int q = 0; q <= 6; q++)<span class="swatch q${q}" aria-hidden="true"></span>@endfor<span>More</span></p>
+                    @elseif(ch.series().size() > 1)
+                        <ul class="legend">
+                            @for(int i = 0; i < ch.series().size(); i++)<li><span class="key ${"line".equals(ch.kind()) ? "line-key" : "bar-key"} s${i + 1}" aria-hidden="true"></span>${ch.series().get(i).name()}</li>@endfor
+                        </ul>
+                    @endif
+                    <details class="chart-table">
+                        <summary>Show as a table</summary>
+                        <div class="tablewrap"><table>
+                            @if("grid".equals(ch.kind()))
+                                <thead><tr><th scope="col"></th>@for(var col : ch.columns())<th scope="col">${col}</th>@endfor</tr></thead>
+                                <tbody>@for(var row : ch.series())<tr><th scope="row">${row.name()}</th>@for(var v : row.values())<td>${ch.value(v)}</td>@endfor</tr>@endfor</tbody>
+                            @else
+                                <thead><tr><th scope="col"></th>@for(var se : ch.series())<th scope="col">${se.name()}</th>@endfor</tr></thead>
+                                <tbody>@for(int i = 0; i < ch.columns().size(); i++)<tr><th scope="row">${ch.columns().get(i)}</th>@for(var se : ch.series())<td>${ch.value(se.values().get(i))}</td>@endfor</tr>@endfor</tbody>
+                            @endif
+                        </table></div>
+                    </details>
+                </figure>
             @endif
             @if(block.table() != null)
                 @if(block.table().rows().isEmpty())

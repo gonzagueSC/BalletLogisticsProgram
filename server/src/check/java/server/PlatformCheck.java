@@ -523,6 +523,7 @@ final class PlatformCheck {
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
 		tuitionByClasses(studios, database);
+		stats();
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1349,6 +1350,31 @@ final class PlatformCheck {
 			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0002", TUITION_PLAN, "-1", false);
 			return null;
 		});
+
+	}
+
+	/** Metrics over time: who sees which charts, every chart by week, month and year, the columns each period has, and names drawn safely. */
+	private static void stats () throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		check(get("alpha", "/stats", desk).status() == 403, "the Stats page needs a role that may see at least one of its charts");
+		boolean every = true;
+		for ( String by : List.of("week", "month", "year") ) {
+			String page = get("alpha", "/stats?by=" + by + "&at=2026-12-07", admin).body();
+			for ( String chart : List.of("Check-ins", "Busiest days and hours", "Compliance by level", "Late arrivals", "New students and trials", "Tuition charged and paid", "What families owe", "Tickets and masterclasses") )
+				every &= page.contains(chart);
+			every &= page.contains("class=\"chart-svg\"") && page.contains("Show as a table");
+		}
+		check(every && get("alpha", "/stats?by=decade&at=nonsense", admin).status() == 200, "every chart shows by week, month and year (anything else falls back to this month)");
+		check(get("alpha", "/students/STUDENT-0001?by=year", admin).body().contains("Compliance score") && get("alpha", "/students/STUDENT-0001", desk).status() == 200
+			   && !get("alpha", "/students/STUDENT-0001", desk).body().contains("Compliance score"), "a student's page charts their attendance, for roles with Attendance");
+		StatsPages.Period december = new StatsPages.Period("month", LocalDate.of(2026, 12, 7));
+		check(december.buckets().size() == 5 && december.labels().getFirst().equals("Dec 1–6") && december.labels().getLast().equals("Dec 28–31")
+			   && new StatsPages.Period("year", LocalDate.of(2026, 5, 1)).buckets().size() == 12 && new StatsPages.Period("week", LocalDate.of(2026, 12, 9)).labels().getFirst().equals("Mon 7"),
+			   "a month reads by its weeks (clipped to the month), a year by its months, a week by its days");
+		check(Charts.nice(13) == 20 && Charts.nice(3) == 4 && Charts.nice(480) == 500, "the axis tops out at the next round number");
+		String svg = Charts.svg(new View.Chart("grid", List.of("Jan"), List.of(new View.Chart.Series("<b onclick=x>Level</b>", List.of(1.0))), "count"));
+		check(!svg.contains("<b") && svg.contains("&lt;b onclick=x&gt;"), "names drawn in a chart are escaped");
 
 	}
 

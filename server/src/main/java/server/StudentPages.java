@@ -122,6 +122,7 @@ final class StudentPages {
 		View view = new View(info[0] + " " + info[1], "/students").add(View.Block.facts(null, facts, Session.allows(PERM_STUDENTS)
 			   ? List.of(View.Action.link("Edit details", at + "/profile").asMain(), View.Action.link("Enrollment", at + "/enrollment")) : List.of()));
 		RosterPages.forStudent(id).forEach(view::add);
+		if ( Session.allows(PERM_ATTENDANCE) ) view.add(StatsPages.forStudent(ctx, id));
 		if ( Session.allows(PERM_FINANCES) ) {
 			List<View.Action> money = new ArrayList<>(List.of(View.Action.link("Tuition", at + "/tuition")));
 			if ( Uploads.store() != null ) money.add(View.Action.link("Family", "/students/families/" + Families.of(Uploads.store(), id)));

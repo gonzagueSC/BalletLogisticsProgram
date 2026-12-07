@@ -38,3 +38,31 @@ for (const list of document.querySelectorAll("[data-reorder]")) {
     });
 }
 
+// Charts: hovering or tabbing to a column (or cell) shows its numbers in a small readout that follows it. The text is
+// set with textContent; every number is also in the chart's table.
+(() => {
+    const marks = document.querySelectorAll(".chart [data-tip]");
+    if (!marks.length) return;
+    const tip = document.createElement("div");
+    tip.className = "chart-tip";
+    tip.hidden = true;
+    tip.setAttribute("role", "status");
+    document.body.append(tip);
+    const show = (mark, x, y) => {
+        const [title, ...lines] = mark.getAttribute("data-tip").split("|");
+        const head = document.createElement("strong");
+        head.textContent = title;
+        tip.replaceChildren(head, ...lines.map((line) => { const s = document.createElement("span"); s.textContent = line; return s; }));
+        tip.hidden = false;
+        const left = Math.min(x + 14, innerWidth - tip.offsetWidth - 8), top = Math.max(8, y - tip.offsetHeight - 14);
+        tip.style.left = left + "px";
+        tip.style.top = top + "px";
+    };
+    for (const mark of marks) {
+        mark.addEventListener("pointermove", (e) => show(mark, e.clientX, e.clientY));
+        mark.addEventListener("pointerleave", () => { tip.hidden = true; });
+        mark.addEventListener("focus", () => { const r = mark.getBoundingClientRect(); show(mark, r.left + r.width / 2, r.top + 20); });
+        mark.addEventListener("blur", () => { tip.hidden = true; });
+    }
+    addEventListener("scroll", () => { tip.hidden = true; }, { passive: true });
+})();
