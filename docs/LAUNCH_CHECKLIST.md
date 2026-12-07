@@ -6,8 +6,8 @@ added no new libraries: Stripe is called over its plain web API.
 
 ## 1. Decisions and approvals (no money yet)
 - [ ] Approve the server's base image `eclipse-temurin:26-jre` / `26-jdk` (in `Dockerfile`; the same Java the checks use).
-- [ ] Approve or decline `org.slf4j:slf4j-jdk14` (sends the web server's own messages to the log; without it, Javalin's
-      startup and error messages are dropped and only PointeHQ's own log lines show).
+      "Image" here means the packaged Java runtime the server runs on, not a picture.
+- [x] Approve `org.slf4j:slf4j-jdk14` (approved and added 2026-12-01).
 - [x] Push `master` and `Migration`, and tag `v1.0.1` (builds the installers).
 - [ ] Check the v1.0.1 build finished on GitHub (Actions tab) and the Release has the three files. Then install 1.0.0 on
       a Windows PC and check that it offers 1.0.1 and upgrades without losing data.
@@ -58,9 +58,12 @@ Copy from `server/.env.example`:
 | `STRIPE_WEBHOOK_SECRET` / `STRIPE_CONNECT_WEBHOOK_SECRET` | the two webhook endpoints' signing secrets (`whsec_…`) |
 | `CHAT_WEBHOOK_URL` | a Google Chat incoming webhook (in the Chat space: Apps & integrations > Webhooks > Add; it starts `https://chat.googleapis.com/`). Server errors and pilot reports post there, with no personal data. Leave unset for no messages. |
 | `OPS_PASSWORD` | a long random password (`openssl rand -base64 24`) for the operator's page `https://pointehq.com/ops` (pilot reports and recent errors). Keep it in your password manager. Unset: the page doesn't exist. |
+| `RESEND_API_KEY` | Resend's sending key (`re_…`), see section 4c. Unset: emails are recorded at `/ops` but not sent, so password resets and invites don't arrive. |
+| `MAIL_FROM` | optional; an address on the domain verified in Resend (defaults to `notices@BASE_DOMAIN`) |
 | `TZ` | the studio's time zone, e.g. `America/Denver`: "today" and online check-in times use the server's clock (offline ones keep the kiosk's). One server serves studios in one time zone until studios get their own zone setting. |
 
-- [ ] Deploy from the repository with the `Dockerfile`. Health check path: `/health`.
+- [ ] Deploy from the repository with the `Dockerfile`. Health check path: `/health`. The web server lives on the
+      `Migration` branch: point staging at `Migration`; merge it into `master` before production and point production at `master`.
 - [ ] First start creates the tables (Flyway). Check the log says the server started and shows no errors.
 
 ## 4b. Stripe (test mode on staging first, then the same in live mode for production)
@@ -82,11 +85,23 @@ Copy from `server/.env.example`:
       `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`,
       `customer.subscription.deleted`, `invoice.upcoming`. Its signing
       secret is `STRIPE_WEBHOOK_SECRET`.
-- [ ] Webhook endpoint for **connected accounts** (tuition card payments): the same URL, event
-      `checkout.session.completed`. Its signing secret is `STRIPE_CONNECT_WEBHOOK_SECRET`.
+- [ ] Webhook endpoint for **connected accounts** (tuition, autopay, tickets, trials, masterclasses, intensives and
+      audition fees): the same URL, events `checkout.session.completed`, `checkout.session.expired` (frees held seats
+      and places), `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+      `payment_intent.succeeded`, `payment_intent.payment_failed`. Its signing secret is `STRIPE_CONNECT_WEBHOOK_SECRET`.
+- [ ] Bank payments (ACH): Settings > Connect > Payment methods, turn on **ACH Direct Debit** (US bank account) for
+      connected accounts. Without it, only cards are offered.
 - [ ] The key: the secret key works; a restricted key is safer if it can write Checkout Sessions, Customer portal
       sessions, Accounts, Account links and Subscriptions, and read Accounts.
 - [ ] Stripe's dashboard > Webhooks > "Send test event" with a made-up signature is refused (400) and shows in the log.
+
+## 4c. Email (Resend): password resets, admin invites, receipts and reminders
+- [ ] Open a Resend account (2-step sign-in on) and add the domain `pointehq.com`.
+- [ ] Add the DNS records Resend shows (an SPF TXT and MX on its sending subdomain, and a DKIM TXT) in Cloudflare, set to
+      **DNS only**, and wait until Resend says Verified. Add a DMARC record too: TXT `_dmarc` → `v=DMARC1; p=none;`.
+- [ ] Create an API key with **Sending access** only, restricted to `pointehq.com`. Put it in `RESEND_API_KEY` (one key
+      per environment, so a leaked staging key can be revoked alone).
+- [ ] On staging: Forgot your password? with your own address arrives, and the link works once.
 
 ## 5. DNS and HTTPS
 - [ ] In Cloudflare DNS: `*.pointehq.com` → the platform's address (CNAME), as the platform's custom-domain page says;
@@ -208,8 +223,7 @@ DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/
 The studio logo isn't on the server; add it again in the desktop's settings.
 
 ## 10. Later
-- [ ] An email service (Postmark, SES or similar), if studios want PointeHQ to send parent links itself instead of
-      from their own mail.
+- [ ] Send parent sign-in links through Resend too (today "Email it" opens the admin's own mail).
 - [ ] Per-studio time zone and currency, before taking a studio outside the server's zone or outside the US.
 - [ ] Code signing (Apple developer program, a Windows certificate) if the desktop app is still sent out.
 - [ ] Desktop kiosk mode and `/updates/latest`, only if a studio needs kiosks without a browser.
