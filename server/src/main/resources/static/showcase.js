@@ -63,7 +63,7 @@
             if (i === 2) fill($$(v, "svg.cal-day g, .cal-elsewhere li"), seg(p, 0.7, 0.9));
         },
         books(s, p) { // ticket sales typed into Money in, Record, the entry lands and Checking goes up
-            const done = p >= 0.56, form = block(s, "Money in");
+            const done = p >= 0.56, form = block(s, "Record money in");
             type($(form, "input[name=amount]"), done ? "" : "1240.00", seg(p, 0.06, 0.16));
             const from = $(form, "select[name=from]");
             if (from) from.value = !done && p >= 0.22 ? "Recital tickets" : "";

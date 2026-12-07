@@ -43,11 +43,11 @@ final class BooksPages {
 				if ( kind.equals("asset") ) rows.add(new View.Row(List.of(View.Cell.link("Owed by families", "/students/families"), View.Cell.of(Ledger.money(familiesOwe(store, balances)))), List.of()));
 				if ( !rows.isEmpty() ) view.add(View.Block.table(HEADINGS.get(k), new View.Table(List.of("Account", "Balance"), rows, ""), List.of()));
 			}
-			view.add(View.Block.form("Money out", "An expense: rent, payroll, costumes, card fees…", new View.Inline(BASE + "/out", List.of(
+			view.add(View.Block.form("Record money out", "An expense: rent, payroll, costumes, card fees…", new View.Inline(BASE + "/out", List.of(
 				   new View.Filter("date", "Date", LocalDate.now().format(StudentPages.DAY), null), new View.Filter("amount", "Amount", "", null),
 				   new View.Filter("from", "Paid from", "Bank", names(accounts, "asset")), new View.Filter("to", "For", "", names(accounts, "expense", "equity")),
 				   new View.Filter("note", "Note", "", null)), "Record")));
-			view.add(View.Block.form("Money in", "Income that isn't a family's tuition, or the owner putting money in.", new View.Inline(BASE + "/in", List.of(
+			view.add(View.Block.form("Record money in", "Income that isn't a family's tuition, or the owner putting money in.", new View.Inline(BASE + "/in", List.of(
 				   new View.Filter("date", "Date", LocalDate.now().format(StudentPages.DAY), null), new View.Filter("amount", "Amount", "", null),
 				   new View.Filter("to", "Into", "Bank", names(accounts, "asset")), new View.Filter("from", "From", "", names(accounts, "income", "equity")),
 				   new View.Filter("note", "Note", "", null)), "Record")));

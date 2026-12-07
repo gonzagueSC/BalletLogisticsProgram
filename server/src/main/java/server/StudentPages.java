@@ -91,11 +91,11 @@ final class StudentPages {
 
 		List<String> levels = new ArrayList<>(List.of(""));
 		levels.addAll(EntityMapper.get(LevelsRegistry.class).getAllLevelNames());
-		List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Add a student", "/students/new"), View.Action.link("Kiosk PINs", "/students/pins"), View.Action.link("Trial classes", "/trials"), View.Action.link("Forms", "/students/forms"), View.Action.link("Families", "/students/families")));
+		List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Add a student", "/students/new").asMain()));
 		String filters = "&q=" + enc(q) + "&level=" + enc(level) + "&status=" + enc(status);
 		if ( page > 0 ) actions.add(View.Action.link("← Previous", "/students?page=" + (page - 1) + filters));
 		if ( (long) (page + 1) * PAGE < rows.size() ) actions.add(View.Action.link("Next →", "/students?page=" + (page + 1) + filters));
-		Web.render(ctx, new View("Student Directory", "/").add(View.Block.filtered(rows.size() + (rows.size() == 1 ? " student" : " students"),
+		Web.render(ctx, new View("Students", null).add(View.Block.filtered(rows.size() + (rows.size() == 1 ? " student" : " students"),
 			   List.of(new View.Filter("q", "Name", q, null), new View.Filter("level", "Level", level, levels), new View.Filter("status", "Status", status, STATUSES)),
 			   new View.Table(List.of("Name", "Level", "Status", "Age"), table, "No students match."), actions)));
 
@@ -111,34 +111,37 @@ final class StudentPages {
 		String[] info = info(id);
 		List<View.Fact> facts = new ArrayList<>(List.of(
 			   new View.Fact("Level", blank(info[2])), new View.Fact("Status", blank(info[10])),
-			   new View.Fact("Date of birth", blank(info[6]) + (age(info[6]).isEmpty() ? "" : " (age " + age(info[6]) + ")")),
+			   new View.Fact("Date of birth", day(info[6]) + (age(info[6]).isEmpty() ? "" : " (age " + age(info[6]) + ")")),
 			   new View.Fact("Gender", blank(info[7])), new View.Fact("Email", blank(info[3])), new View.Fact("Phone", blank(info[4])),
-			   new View.Fact("Address", blank(info[9])), new View.Fact("Joined", blank(info[8]))));
+			   new View.Fact("Address", blank(info[9])), new View.Fact("Joined", day(info[8]))));
 		Object rank = students().getStudent(id).getFieldValue(COMPANY_RANK);
 		if ( rank != null && !String.valueOf(rank).isBlank() ) facts.add(new View.Fact("Company rank", String.valueOf(rank)));
+		String at = "/students/" + id;
 
-		List<View.Action> actions = new ArrayList<>();
-		if ( Session.allows(PERM_STUDENTS) ) {
-			actions.add(View.Action.link("Edit profile", "/students/" + id + "/profile"));
-			actions.add(View.Action.link("Enrollment", "/students/" + id + "/enrollment"));
-			actions.add(View.Action.link("Medical conditions", "/students/" + id + "/medical"));
-			actions.add(View.Action.link("Measurements", "/students/" + id + "/measurements"));
-		}
-		if ( Session.allows(PERM_FINANCES) ) actions.add(View.Action.link("Tuition", "/students/" + id + "/tuition"));
-		if ( Session.allows(PERM_ATTENDANCE) ) actions.add(View.Action.link("Attendance", "/students/" + id + "/attendance"));
-		if ( Session.allows(PERM_STUDENTS) ) actions.add(View.Action.link("Kiosk PIN", "/students/" + id + "/pin"));
-		if ( Session.allows(PERM_STUDENTS) ) actions.add(View.Action.link("Parents", "/students/" + id + "/parents"));
-		if ( Session.allows(PERM_MEDICAL) ) actions.add(View.Action.link("Medical documents", "/students/" + id + "/medical-documents"));
-		if ( Session.allows(PERM_FINANCES) && Uploads.store() != null ) actions.add(View.Action.link("Family", "/students/families/" + Families.of(Uploads.store(), id)));
-
-		View view = new View(info[0] + " " + info[1], "/students").add(View.Block.facts(null, facts, actions));
+		// a few buttons per card, each card about one thing, instead of ten buttons in a row
+		View view = new View(info[0] + " " + info[1], "/students").add(View.Block.facts(null, facts, Session.allows(PERM_STUDENTS)
+			   ? List.of(View.Action.link("Edit details", at + "/profile").asMain(), View.Action.link("Enrollment", at + "/enrollment")) : List.of()));
 		RosterPages.forStudent(id).forEach(view::add);
+		if ( Session.allows(PERM_FINANCES) ) {
+			List<View.Action> money = new ArrayList<>(List.of(View.Action.link("Tuition", at + "/tuition")));
+			if ( Uploads.store() != null ) money.add(View.Action.link("Family", "/students/families/" + Families.of(Uploads.store(), id)));
+			view.add(View.Block.facts("Money", List.of(new View.Fact("Tuition", Entities.TopLevelEntities.TuitionEntriesRegistry.balanceText(
+				   EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance(id)))), money));
+		}
+		List<View.Action> visits = new ArrayList<>();
+		if ( Session.allows(PERM_ATTENDANCE) ) visits.add(View.Action.link("Attendance", at + "/attendance"));
+		if ( Session.allows(PERM_STUDENTS) ) visits.add(View.Action.link("Kiosk PIN", at + "/pin"));
+		if ( Session.allows(PERM_STUDENTS) ) visits.add(View.Action.link("Parents", at + "/parents"));
+		if ( !visits.isEmpty() ) view.add(View.Block.note("Check-ins and parents", "Attendance at the kiosk, the student's kiosk PIN, and the parents' accounts.", visits));
 		if ( Session.allows(PERM_STUDENTS) ) { // medical notes only for roles that manage students
-			view.add(View.Block.facts("Medical conditions", List.of(new View.Fact("Conditions", blank(info[5]).isBlank() ? "None noted" : blank(info[5]))), List.of()));
+			view.add(View.Block.facts("Medical conditions", List.of(new View.Fact("Conditions", blank(info[5]).isBlank() ? "None noted" : blank(info[5]))),
+				   Session.allows(PERM_MEDICAL) ? List.of(View.Action.link("Edit", at + "/medical"), View.Action.link("Medical documents", at + "/medical-documents"))
+					   : List.of(View.Action.link("Edit", at + "/medical"))));
 			List<View.Fact> sizes = new ArrayList<>();
 			for ( int i = 13; i <= 22; i++ ) if ( !blank(info[i]).isEmpty() ) sizes.add(new View.Fact(Globals.StudentInfo[i], blank(info[i])));
-			if ( !sizes.isEmpty() ) view.add(View.Block.facts("Measurements", sizes, List.of()));
-		}
+			view.add(sizes.isEmpty() ? View.Block.note("Measurements", "None yet.", List.of(View.Action.link("Add measurements", at + "/measurements")))
+				   : View.Block.facts("Measurements", sizes, List.of(View.Action.link("Edit", at + "/measurements"))));
+		} else if ( Session.allows(PERM_MEDICAL) ) view.add(View.Block.note("Medical documents", null, List.of(View.Action.link("Medical documents", at + "/medical-documents"))));
 		Web.render(ctx, view);
 
 	}
@@ -164,6 +167,14 @@ final class StudentPages {
 			   .add(View.Block.filtered(from.format(DAY) + " to " + to.format(DAY) + " · compliance " + Math.round(compliance) + "%",
 				   List.of(new View.Filter("from", "From", from.format(DAY), null), new View.Filter("to", "To", to.format(DAY), null)),
 				   new View.Table(List.of("Date", "Class", "In", "Out"), rows, "No check-ins in these dates."), List.of())));
+
+	}
+
+	/** A saved date ("2015-03-01") as people read it (03/01/2015); anything else as it is. */
+	static String day ( String saved ) {
+
+		LocalDate d = Core.Utilities.Chronos.birthDate(blank(saved));
+		return d == null ? blank(saved) : d.format(DAY);
 
 	}
 

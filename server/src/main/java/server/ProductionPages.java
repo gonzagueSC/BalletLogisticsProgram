@@ -46,6 +46,11 @@ final class ProductionPages {
 		site.form("/productions/{name}/casting", PERM_PRODUCTIONS, ctx -> withProduction(ctx, ProductionPages::casting), ProductionPages::back, ProductionPages::back);
 
 		site.get("/costumes", ProductionPages::costumes);
+		site.get("/costumes/add", ctx -> { // the first step of adding a costume: what kind it is
+			if ( !Web.allowed(ctx, PERM_PRODUCTIONS) ) return;
+			List<View.Action> kinds = EntityMapper.get(PieceTypesRegistry.class).getTypeNames().stream().map(t -> View.Action.link(t, "/costumes/new?type=" + StudentPages.enc(t))).toList();
+			Web.render(ctx, new View("Add a costume", "/costumes").add(View.Block.note("What kind of piece is it?", null, kinds)));
+		});
 		site.form("/costumes/new", PERM_PRODUCTIONS, ctx -> {
 			String type = ctx.queryParam("type");
 			return type != null && EntityMapper.get(PieceTypesRegistry.class).getTypeNames().contains(type) ? FormDialogs.capture(() -> FormDialogs.costumeForm(type, null)) : null;
@@ -103,8 +108,8 @@ final class ProductionPages {
 			String name = row.substring(0, row.length() - 11);
 			rows.add(new View.Row(List.of(View.Cell.link(name, "/productions/" + seg(name)), View.Cell.of(row.substring(row.length() - 10))), List.of()));
 		}
-		Web.render(ctx, new View("Productions", "/").add(View.Block.table(null, new View.Table(List.of("Production", "Date"), rows, "No productions yet."),
-			   Session.allows(PERM_PRODUCTIONS) ? List.of(View.Action.link("Add a production", "/productions/new"), View.Action.link("Volunteers", "/volunteers"), View.Action.link("Tickets", "/tickets")) : List.of())));
+		Web.render(ctx, new View("Productions", null).add(View.Block.table(null, new View.Table(List.of("Production", "Date"), rows, "No productions yet."),
+			   Session.allows(PERM_PRODUCTIONS) ? List.of(View.Action.link("Add a production", "/productions/new").asMain()) : List.of())));
 
 	}
 
@@ -164,10 +169,10 @@ final class ProductionPages {
 		View.Table table = PrintPages.table(report.table(report.defaultSettings()), "No costumes yet.");
 		List<View.Action> actions = new ArrayList<>();
 		if ( Session.allows(PERM_PRODUCTIONS) ) {
-			for ( String type : EntityMapper.get(PieceTypesRegistry.class).getTypeNames() ) actions.add(View.Action.link("New " + type.toLowerCase(), "/costumes/new?type=" + StudentPages.enc(type)));
+			actions.add(View.Action.link("Add a costume", "/costumes/add").asMain());
 			actions.add(View.Action.link("Add a piece type", "/costumes/new-type"));
 		}
-		Web.render(ctx, new View("Costumes", "/").add(View.Block.table("Inventory", table, actions)));
+		Web.render(ctx, new View("Costumes", null).add(View.Block.table("Inventory", table, actions)));
 
 	}
 
@@ -194,8 +199,8 @@ final class ProductionPages {
 		List<View.Row> rows = new ArrayList<>();
 		for ( String id : auditions().newestFirst() )
 			rows.add(new View.Row(List.of(View.Cell.link(auditions().label(id), "/auditions/" + id), View.Cell.of(auditions().isPublished(id) ? "Published" : "Open")), List.of()));
-		Web.render(ctx, new View("Auditions", "/").add(View.Block.table(null, new View.Table(List.of("Audition", "Results"), rows, "No auditions yet."),
-			   List.of(View.Action.link("New audition", "/auditions/new"), View.Action.link("Show auditions", "/auditions/shows"), View.Action.link("Summer intensives", "/intensives")))));
+		Web.render(ctx, new View("Auditions", null).add(View.Block.table(null, new View.Table(List.of("Audition", "Results"), rows, "No auditions yet."),
+			   List.of(View.Action.link("New audition", "/auditions/new").asMain(), View.Action.link("Show auditions", "/auditions/shows"), View.Action.link("Summer intensives", "/intensives")))));
 
 	}
 

@@ -88,7 +88,7 @@ final class SchedulePages {
 	private static void schedules ( Context ctx ) throws Exception {
 
 		boolean edit = Session.allows(PERM_SCHEDULES);
-		View view = new View("Schedules", "/");
+		View view = new View("Schedule", null);
 
 		List<View.Row> classRows = new ArrayList<>();
 		Map<String, Rosters.SchoolClass> named = Rosters.classes();
@@ -100,15 +100,13 @@ final class SchedulePages {
 			Rosters.SchoolClass sc = named.get(c.get(NAME));
 			Rosters.Count count = Rosters.count(sc, Rosters.roster(sc, levels, changed).size(), limits);
 			long coming = changes().upcomingFor(c.get(NAME));
-			List<View.Action> actions = edit ? List.of(View.Action.link("Roster", "/schedules/classes/" + sc.id() + "/roster"), View.Action.link("Change one day…", "/schedules/classes/" + id + "/change"),
-				   View.Action.link("Pause…", "/schedules/classes/" + id + "/pause"),
-				   View.Action.danger("End", "/schedules/classes/" + id + "/end", "End " + c.get(NAME) + " from today? Past attendance is kept.")) : List.of(View.Action.link("Roster", "/schedules/classes/" + sc.id() + "/roster"));
-			classRows.add(new View.Row(List.of(View.Cell.of(c.get(NAME) + (coming == 0 ? "" : " · " + coming + (coming == 1 ? " change coming" : " changes coming"))),
+			// one link per class: its page has the roster and the changes (one day, pause, end)
+			classRows.add(new View.Row(List.of(View.Cell.link(c.get(NAME) + (coming == 0 ? "" : " · " + coming + (coming == 1 ? " change coming" : " changes coming")), "/schedules/classes/" + sc.id() + "/roster"),
 				   View.Cell.of(c.get(DAYS_OF_THE_WEEK)), View.Cell.of(SchedulesRegistry.displayTime(c.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(c.get(END_TIME))),
-				   View.Cell.of(c.get(LOCATION)), View.Cell.of(c.get(TEACHER)), View.Cell.of(c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", ")), new View.Cell(count.text(), null, count.over())), actions));
+				   View.Cell.of(c.get(LOCATION)), View.Cell.of(c.get(TEACHER)), View.Cell.of(c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", ")), new View.Cell(count.text(), null, count.over())), List.of()));
 		}
 		view.add(View.Block.table("Classes", new View.Table(List.of("Class", "Days", "Time", "Studio", "Teacher", "Levels", "Students"), classRows, "No classes yet."),
-			   edit ? List.of(View.Action.link("Add a class", "/schedules/new-class"), View.Action.link("Add a one-off class", "/schedules/one-off"), View.Action.link("Masterclasses", "/masterclasses"), View.Action.link("Copy into a new season", "/schedules/new-season")) : List.of()));
+			   edit ? List.of(View.Action.link("Add a class", "/schedules/new-class").asMain(), View.Action.link("Add a one-off class", "/schedules/one-off"), View.Action.link("Copy into a new season", "/schedules/new-season")) : List.of()));
 
 		view.blocks().addFirst(calendar(ctx)); // the calendar first, the lists to change things below
 
@@ -121,7 +119,7 @@ final class SchedulePages {
 		List<View.Row> rehearsals = new ArrayList<>();
 		for ( String line : EntityMapper.get(ProductionsRegistryEntity.class).getAllUpcomingRehearsals() ) {
 			String[] r = line.split(", "); // production, name, date, start, end, studio, teacher, roles
-			rehearsals.add(new View.Row(List.of(View.Cell.of(r[0]), View.Cell.of(r[1]), View.Cell.of(r[2]), View.Cell.of(r[3] + " – " + r[4]), View.Cell.of(r[5]), View.Cell.of(r.length > 6 ? r[6] : "")), List.of()));
+			rehearsals.add(new View.Row(List.of(View.Cell.of(r[0]), View.Cell.of(r[1]), View.Cell.of(StudentPages.day(r[2])), View.Cell.of(r[3] + " – " + r[4]), View.Cell.of(r[5]), View.Cell.of(r.length > 6 ? r[6] : "")), List.of()));
 		}
 		view.add(View.Block.table("Upcoming rehearsals", new View.Table(List.of("Production", "Rehearsal", "Date", "Time", "Studio", "Teacher"), rehearsals, "No rehearsals coming."),
 			   edit ? List.of(View.Action.link("Add a rehearsal", "/schedules/new-rehearsal")) : List.of()));

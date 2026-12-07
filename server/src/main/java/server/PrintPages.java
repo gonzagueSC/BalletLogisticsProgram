@@ -104,7 +104,7 @@ final class PrintPages {
 		List<View.Row> rows = new ArrayList<>();
 		for ( Report<?> r : ReportCatalog.REPORTS.values() )
 			if ( Session.allows(r.permission) ) rows.add(new View.Row(List.of(View.Cell.link(r.english, "/print/" + r.key)), List.of()));
-		Web.render(ctx, new View("Print", "/").add(View.Block.table(null, new View.Table(List.of("Report"), rows, "Your role can't print any reports."), List.of())
+		Web.render(ctx, new View("Printing", null).add(View.Block.table(null, new View.Table(List.of("Report"), rows, "Your role can't print any reports."), List.of())
 			   ).add(View.Block.note(null, "Each report lets you choose what it includes before you print; \"Save as my preset\" keeps your choices. Columns, sorting and style come from your report presets, the same ones the desktop app uses.", List.of())));
 
 	}

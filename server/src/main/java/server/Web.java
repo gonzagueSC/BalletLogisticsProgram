@@ -201,7 +201,7 @@ public final class Web {
 	/** Registers every admin page. */
 	static void register ( Site site ) {
 
-		io.javalin.http.Handler home = site.adminPage(Web::home); // "/" is the public site on the bare domain, the admin home on a studio's
+		io.javalin.http.Handler home = site.adminPage(TodayPages::home); // "/" is the public site on the bare domain, the admin home on a studio's
 		site.config().routes.get("/", ctx -> {
 			if ( PublicSite.isPublicHost(ctx, site.baseDomain()) ) PublicSite.home(site, ctx);
 			else home.handle(ctx);
@@ -245,21 +245,6 @@ public final class Web {
 
 	}
 
-	/** The admin home: the same five areas as the desktop's sidebar, with what needs attention. */
-	private static void home ( Context ctx ) {
-
-		long pending = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class).pendingCount();
-		long trials = EntityMapper.get(Entities.TopLevelEntities.TrialRequestsRegistry.class).newCount();
-		render(ctx, new View(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d", java.util.Locale.ENGLISH)), null) // the day, not a greeting: who is signed in shows in the top bar
-			   .add(View.Block.note("Students", trials == 0 ? "The directory, profiles, attendance and tuition." : trials + (trials == 1 ? " trial-class request is" : " trial-class requests are") + " waiting.",
-				   List.of(View.Action.link("Student directory", "/students"), View.Action.link("Add a student", "/students/new"), View.Action.link("Trial requests", "/students/trials"))))
-			   .add(View.Block.note("Schedules & Bookings", pending == 0 ? "Classes, rehearsals and one-day changes." : pending + (pending == 1 ? " booking request is" : " booking requests are") + " waiting.",
-				   List.of(View.Action.link("Schedules", "/schedules"), View.Action.link("Bookings", "/bookings"))))
-			   .add(View.Block.note("Productions", "Shows, casting, costumes and auditions.", List.of(View.Action.link("Productions", "/productions"), View.Action.link("Costumes", "/costumes"), View.Action.link("Auditions", "/auditions"))))
-			   .add(View.Block.note("Print", "Reports and statements as PDFs.", List.of(View.Action.link("Print", "/print"))))
-			   .add(View.Block.note("System Settings", "Levels, studios, teachers, admins, pricing and studio info.", List.of(View.Action.link("Settings", "/settings")))));
-
-	}
 
 	// ---- rendering ----
 

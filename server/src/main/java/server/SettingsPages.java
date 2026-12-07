@@ -60,7 +60,7 @@ final class SettingsPages {
 
 	private static void settings ( Context ctx ) throws Exception {
 
-		View view = new View("System Settings", "/");
+		View view = new View("Settings", null);
 		boolean schedules = Session.allows(PERM_SCHEDULES), limits = schedules && Uploads.store() != null;
 		Rosters.Limits most = Rosters.limits(Uploads.store());
 		LevelsRegistry levels = EntityMapper.get(LevelsRegistry.class);

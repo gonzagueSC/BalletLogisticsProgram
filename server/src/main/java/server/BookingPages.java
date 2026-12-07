@@ -64,7 +64,7 @@ final class BookingPages {
 			approved.add(new View.Row(List.of(View.Cell.of(students.getDisplay(bookings().getFieldValue(id, STUDENT))), View.Cell.of(bookings().describe(id))),
 				   List.of(View.Action.link("Cancel…", "/bookings/" + id + "/cancel"))));
 		}
-		Web.render(ctx, new View("Bookings", "/")
+		Web.render(ctx, new View("Room bookings", null)
 			   .add(View.Block.table("Waiting for a decision", new View.Table(List.of("Student", "Booking"), pending, "No requests waiting."), List.of()))
 			   .add(View.Block.table("Coming up", new View.Table(List.of("Student", "Booking"), approved, "No approved bookings coming up."), List.of())));
 

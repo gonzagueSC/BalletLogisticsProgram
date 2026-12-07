@@ -111,7 +111,7 @@ public final class Showcase {
 		return new View("Books", null)
 			   .add(View.Block.table("What the studio has", new View.Table(List.of("Account", "Balance"), rows(
 				   new String[]{ "Checking", "$18,420.00" }, new String[]{ "Stripe balance", "$2,315.50" }, new String[]{ "Petty cash", "$150.00" }), ""), List.of()))
-			   .add(View.Block.form("Money in", "Income that isn't a family's tuition, or the owner putting money in.", new View.Inline("/books/in", List.of(
+			   .add(View.Block.form("Record money in", "Income that isn't a family's tuition, or the owner putting money in.", new View.Inline("/books/in", List.of(
 				   new View.Filter("date", "Date", today.format(StudentPages.DAY), null), new View.Filter("amount", "Amount", "", null),
 				   new View.Filter("to", "Into", "Checking", List.of("Checking", "Stripe balance", "Petty cash")),
 				   new View.Filter("from", "From", "", List.of("", "Recital tickets", "Costume fees", "Owner")), new View.Filter("note", "Note", "", null)), "Record")))
