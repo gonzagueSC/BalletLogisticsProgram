@@ -99,13 +99,35 @@ final class PrintPages {
 	/** path with this request's query string (the choices), so the PDF and saving use what's on the page. */
 	private static String query ( Context ctx, String path ) { return ctx.queryString() == null || ctx.queryString().isBlank() ? path : path + "?" + ctx.queryString(); }
 
+	/** The reports by area, each with what it's for, so the right one is easy to find. */
+	private static final List<String[]> GROUPS = List.of(
+		   new String[]{ "Students", "students", "Your students, with their level, age and contact details.", "medical", "Students' medical conditions, for teachers, trips and shows." },
+		   new String[]{ "Attendance", "attendance", "Hours and classes attended over a period, for each student.", "history", "Every check-in and check-out over a period." },
+		   new String[]{ "Shows and costumes", "casting", "Who dances each role, for each show and cast.", "costume-assignments", "Which dancer wears which costume, for each show.",
+			   "costumes", "Every costume piece in the inventory." },
+		   new String[]{ "Auditions", "auditions", "Scores and places for an audition.", "audition-pages", "A feedback page for each dancer, with their marks." },
+		   new String[]{ "Money", "statements", "Tuition statements for families, with what each owes." },
+		   new String[]{ "Schedule", "schedule", "The week's classes, ready to post on the wall." });
+
 	private static void list ( Context ctx ) {
 
-		List<View.Row> rows = new ArrayList<>();
+		View view = new View("Printing", null).add(View.Block.note(null, "Pick a report, choose what it includes, then download it as a PDF to print or email.", List.of()));
+		List<String> listed = new ArrayList<>();
+		for ( String[] g : GROUPS ) {
+			List<View.Row> rows = new ArrayList<>();
+			for ( int i = 1; i + 1 < g.length; i += 2 ) {
+				Report<?> r = ReportCatalog.REPORTS.get(g[i]);
+				listed.add(g[i]);
+				if ( r != null && Session.allows(r.permission) ) rows.add(new View.Row(List.of(View.Cell.link(r.english, "/print/" + r.key), View.Cell.of(g[i + 1])), List.of()));
+			}
+			if ( !rows.isEmpty() ) view.add(View.Block.table(g[0], new View.Table(List.of("Report", "What it prints"), rows, ""), List.of()));
+		}
+		List<View.Row> others = new ArrayList<>(); // a report added later still shows, until it's given a place above
 		for ( Report<?> r : ReportCatalog.REPORTS.values() )
-			if ( Session.allows(r.permission) ) rows.add(new View.Row(List.of(View.Cell.link(r.english, "/print/" + r.key)), List.of()));
-		Web.render(ctx, new View("Printing", null).add(View.Block.table(null, new View.Table(List.of("Report"), rows, "Your role can't print any reports."), List.of())
-			   ).add(View.Block.note(null, "Each report lets you choose what it includes before you print; \"Save as my preset\" keeps your choices. Columns, sorting and style come from your report presets, the same ones the desktop app uses.", List.of())));
+			if ( !listed.contains(r.key) && Session.allows(r.permission) ) others.add(new View.Row(List.of(View.Cell.link(r.english, "/print/" + r.key), View.Cell.of("")), List.of()));
+		if ( !others.isEmpty() ) view.add(View.Block.table("Other reports", new View.Table(List.of("Report", "What it prints"), others, ""), List.of()));
+		if ( view.blocks().size() == 1 ) view.add(View.Block.note(null, "Your role can't print any reports.", List.of()));
+		Web.render(ctx, view);
 
 	}
 
@@ -123,13 +145,14 @@ final class PrintPages {
 			   : saved.with(saved.columns(), chosen(ctx, report, saved.filters()), saved.sort(), saved.descending(), saved.group(), saved.spanish());
 		String title = report.title(settings.spanish()), subtitle = Printing.subtitle(report, settings);
 		if ( !pdf ) {
+			// in the order people work: what to include, download, then the preview of exactly what prints
 			View view = new View(title, "/print");
-			if ( !report.filters.isEmpty() ) view.add(new View.Block("Choose what to print", null, List.of(), List.of(View.Action.post("Save as my preset", query(ctx, "/print/" + key + "/save"))),
-				   choices(report, settings.filters()), null, null));
-			if ( report.isDrawn() ) view.add(View.Block.note(subtitle, "This report is a drawing; download the PDF to see it.", List.of()));
+			if ( !report.filters.isEmpty() ) view.add(new View.Block("What to include", "Tick what the report should cover, then Show to update the preview below.", List.of(),
+				   List.of(View.Action.post("Keep these choices for next time", query(ctx, "/print/" + key + "/save"))), choices(report, settings.filters()), null, null));
+			view.add(View.Block.note("Ready to print", subtitle, List.of(View.Action.link("Download PDF", query(ctx, "/print/" + key + "/pdf")).asMain())));
+			if ( report.isDrawn() ) view.add(View.Block.note("Preview", "This report is drawn as a picture: download the PDF to see it.", List.of()));
 			else for ( Report.Part part : report.parts(settings) )
-				view.add(View.Block.table(part.section() == null ? subtitle : part.section().heading(), table(part.table(), "Nothing to show."), List.of()));
-			view.blocks().addFirst(View.Block.note(null, subtitle, List.of(View.Action.link("Download PDF", query(ctx, "/print/" + key + "/pdf")))));
+				view.add(View.Block.table(part.section() == null ? "Preview" : part.section().heading(), table(part.table(), "Nothing matches these choices."), List.of()));
 			Web.render(ctx, view);
 			return;
 		}

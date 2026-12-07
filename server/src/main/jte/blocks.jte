@@ -16,7 +16,7 @@
                             <input type="hidden" name="${f.name()}" value="${f.value()}">
                         @elseif("checks".equals(f.type()))
                             <fieldset class="checks"><legend>${f.label()}</legend>
-                                @for(var o : f.options())<label class="check"><input type="checkbox" name="${f.name()}" value="${o}" checked="${java.util.List.of(f.value().split("\n")).contains(o)}"> ${o}</label>@endfor
+                                @for(var o : f.options())<label class="check"><input type="checkbox" name="${f.name()}" value="${o}" checked="${java.util.List.of(f.value().split("\n")).contains(o)}"> ${server.View.label(o)}</label>@endfor
                             </fieldset>
                         @else
                         <label>${f.label()}
@@ -24,7 +24,7 @@
                                 <input name="${f.name()}" value="${f.value()}">
                             @else
                                 <select name="${f.name()}">
-                                    @for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o.isEmpty() ? "All" : o}</option>@endfor
+                                    @for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o.isEmpty() ? "All" : server.View.label(o)}</option>@endfor
                                 </select>
                             @endif
                         </label>
@@ -74,7 +74,7 @@
                             <label class="check"><input type="checkbox" name="${f.name()}" required> ${f.label()}</label>
                         @elseif("checks".equals(f.type()))
                             <fieldset class="checks"><legend>${f.label()}</legend>
-                                @for(var o : f.options())<label class="check"><input type="checkbox" name="${f.name()}" value="${o}" checked="${java.util.List.of(f.value().split("\n")).contains(o)}"> ${o}</label>@endfor
+                                @for(var o : f.options())<label class="check"><input type="checkbox" name="${f.name()}" value="${o}" checked="${java.util.List.of(f.value().split("\n")).contains(o)}"> ${server.View.label(o)}</label>@endfor
                             </fieldset>
                         @elseif(f.options() != null)
                             <label>${f.label()} <select name="${f.name()}">@for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o}</option>@endfor</select></label>

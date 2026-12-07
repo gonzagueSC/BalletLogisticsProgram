@@ -233,11 +233,11 @@ final class PlatformCheck {
 		String choice = "/print/schedule?chosen=1&view=Month&date=11%2F30%2F2026&show=Rehearsals";
 		Reply print = get("alpha", choice, director);
 		Reply pdf = get("alpha", choice.replace("/print/schedule?", "/print/schedule/pdf?"), director);
-		check(print.status() == 200 && print.body().contains("Choose what to print") && print.body().contains("value=\"Rehearsals\" checked") && print.body().contains("/print/schedule/pdf?chosen=1")
+		check(print.status() == 200 && print.body().contains("What to include") && print.body().contains("value=\"Rehearsals\" checked") && print.body().contains("/print/schedule/pdf?chosen=1")
 			   && pdf.status() == 200 && pdf.body().startsWith("%PDF"), "the print page lets you choose the view, date, studio, level, teacher and kinds, and the PDF follows");
 		post("alpha", choice.replace("/print/schedule?", "/print/schedule/save?"), director, "csrf=" + enc(token(print.body())));
 		Reply saved = get("alpha", "/print/schedule", director);
-		check(saved.body().contains("value=\"Rehearsals\" checked") && !saved.body().contains("value=\"Classes\" checked"), "Save as my preset keeps those choices for next time");
+		check(saved.body().contains("value=\"Rehearsals\" checked") && !saved.body().contains("value=\"Classes\" checked"), "Keep these choices for next time saves them as the preset");
 		post("alpha", "/print/schedule/save?chosen=1", director, "csrf=" + enc(token(print.body()))); // back to everything, for the checks after this
 
 	}

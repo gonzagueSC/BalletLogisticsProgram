@@ -122,6 +122,7 @@ label.check { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .filters { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin: 0 0 16px; }
 .filters label { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 500; color: var(--ink); }
 .filters input, .filters select { width: 16rem; max-width: 100%; }
+.filters input[type=checkbox], .filters input[type=radio] { width: 24px; } /* a box, not a field-wide strip */
 .filters label.check { flex-direction: row; font-weight: 400; }
 .form { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 32px; max-width: 40rem; }
 .field { margin-bottom: 20px; }
@@ -137,7 +138,7 @@ fieldset.field label.check { display: flex; }
 @media (max-width: 40rem) {
     .facts { grid-template-columns: 1fr; gap: 2px; } .facts dt { margin-top: 12px; } .facts dt:first-child { margin-top: 0; }
     .block { padding: 20px; border-radius: 14px; }
-    .filters label { flex-basis: 100%; } .filters input, .filters select { width: 100%; }
+    .filters label:not(.check) { flex-basis: 100%; } .filters input:not([type=checkbox]):not([type=radio]), .filters select { width: 100%; }
     .filters > button, .form > button.primary { width: 100%; }
     .form { padding: 24px 20px; }
     h1 { font-size: 30px; }
@@ -204,10 +205,10 @@ body.embed main { padding: .5rem; }
 .cal-filters[open] summary { margin-bottom: .6rem; }
 .cal-count { font-size: .8rem; font-weight: 600; color: #fff; background: var(--accent); border-radius: 999px; padding: .05rem .5rem; }
 .cal-filters .filters { margin: 0; }
-.filters fieldset.checks { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; flex-basis: 100%; }
-.filters fieldset.checks legend { float: left; margin-right: .25rem; color: var(--soft); font-size: .9rem; }
-.filters label.check { flex-direction: row; align-items: center; gap: .4rem; color: var(--ink); font-size: .95rem; min-height: 2rem; }
-.filters label.check::before { content: ""; width: .6rem; height: .6rem; border-radius: 2px; background: var(--k); order: 2; }
+.filters fieldset.checks { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; flex-basis: 100%; }
+.filters fieldset.checks legend { float: left; width: 100%; margin: 0 0 4px; padding: 0; font-size: 16px; font-weight: 500; color: var(--ink); }
+.filters label.check { display: inline-flex; flex-direction: row; align-items: center; gap: 10px; color: var(--ink); font-size: 17px; font-weight: 400; min-height: 44px; }
+.cal-filters .filters label.check::before { content: ""; width: .6rem; height: .6rem; border-radius: 2px; background: var(--k); order: 2; } /* the calendar's colour key, only there */
 .cal table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .cal-month th { text-transform: none; letter-spacing: 0; font-size: .85rem; text-align: center; padding: .4rem .2rem; }
 .cal-month td, .cal-month th[scope=row] { border: 1px solid var(--line); vertical-align: top; padding: .3rem; }

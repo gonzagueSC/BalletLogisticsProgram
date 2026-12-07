@@ -13,6 +13,15 @@ public record View( String title, String back, List<Block> blocks ) {
 
 	public View add ( Block block ) { blocks.add(block); return this; }
 
+	/** An option as people read it: a value saved in capitals ("MEDICAL LEAVE") shows as "Medical leave"; anything else as it is. */
+	public static String label ( String option ) {
+
+		if ( option == null || option.isEmpty() || !option.equals(option.toUpperCase(java.util.Locale.ROOT)) || option.chars().noneMatch(Character::isLetter) ) return option;
+		String lower = option.toLowerCase(java.util.Locale.ROOT);
+		return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+
+	}
+
 	/** A button: a plain link, or a POST form (with the CSRF token) for anything that changes data. */
 	public record Action( String label, String href, boolean post, boolean danger, String confirm, boolean primary ) {
 
