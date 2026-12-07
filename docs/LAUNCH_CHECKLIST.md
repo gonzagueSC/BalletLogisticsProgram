@@ -104,12 +104,14 @@ Copy from `server/.env.example`:
 - [ ] On staging: Forgot your password? with your own address arrives, and the link works once.
 
 ## 5. DNS and HTTPS
-- [ ] In Cloudflare DNS: `*.pointehq.com` → the platform's address (CNAME), as the platform's custom-domain page says;
-      add `*.staging.pointehq.com` and `staging.pointehq.com` the same way for staging, but set to **DNS only** (grey cloud): Cloudflare's free
-      certificate covers one level (`*.pointehq.com`), so the platform issues the staging certificate itself.
+- [ ] On Render: add `pointehq.com` and `*.pointehq.com` as custom domains on the production web service (a wildcard
+      only works when the bare domain also points to Render). Render lists the records to add: a CNAME `*` → the
+      service's `….onrender.com`, the bare domain the same way, and a CNAME `_acme-challenge` → `….verify.renderdns.com`
+      so it can issue the wildcard certificate. Add them in Cloudflare as **DNS only** (grey cloud), as Render advises.
+      Staging the same way with `staging.pointehq.com` and `*.staging.pointehq.com` on the staging service.
 - [ ] Add the wildcard domain in the platform so it issues the HTTPS certificate. Open `https://anything.pointehq.com/health`
       and see `ok`.
-- [ ] Cloudflare SSL mode "Full (strict)". Don't use studio names `www`, `api`, `admin`, `mail` or `staging`.
+- [ ] Don't use studio names `www`, `api`, `admin`, `mail` or `staging`.
 - [ ] `pointehq.com` and `www.pointehq.com` → the platform too (Cloudflare flattens the bare-domain CNAME): they show
       the public site. Open `https://pointehq.com/` and `/pricing`.
 
