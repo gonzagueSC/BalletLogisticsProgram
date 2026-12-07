@@ -32,7 +32,6 @@ final class SettingsPages {
 			String id = Web.id(ctx.pathParam("id"));
 			return id != null && EntityMapper.get(StudiosRegistry.class).getOrderedIDs().contains(id) ? FormDialogs.capture(() -> FormDialogs.studioRate(id)) : null;
 		}, ctx -> "/settings", ctx -> "/settings");
-		site.form("/settings/new-admin", PERM_ADMINS, ctx -> FormDialogs.capture(FormDialogs::newAdmin), ctx -> "/settings", ctx -> "/settings");
 		site.form("/settings/admins/{id}", PERM_ADMINS, ctx -> {
 			String id = Web.id(ctx.pathParam("id"));
 			return id != null && EntityMapper.get(AdminRegistry.class).getOrderedIDs().contains(id) ? FormDialogs.capture(() -> FormDialogs.editAdmin(id)) : null;

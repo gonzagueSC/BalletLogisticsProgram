@@ -151,6 +151,8 @@ fieldset.field label.check { display: flex; }
 .login .form { max-width: none; }
 .login .form button.primary { width: 100%; }
 .login > p:last-child { margin-top: 20px; }
+.login .forgot { margin: 16px 0 0; text-align: center; }
+.notice-box { margin: 0 0 20px; padding: 14px 18px; border-radius: 12px; background: var(--raised); color: var(--ink); }
 
 /* The kiosk: everything larger still, for small hands and tired eyes at the studio door. */
 body.kiosk main, .kiosk #app { max-width: 44rem; text-align: center; }

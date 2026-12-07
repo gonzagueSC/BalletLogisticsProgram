@@ -663,31 +663,6 @@ public final class FormDialogs {
 
 	}
 
-	/** A new admin account from the web's Settings, with the rules of the desktop's New Admin screen. */
-	public static void newAdmin () {
-
-		var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
-		var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
-		build(form("Add an admin")
-			   .field("Username", "One word: they sign in with it")
-			   .field("Password", "At least 10 characters")
-			   .choice("Role", roles.getAllRoles().toArray(String[]::new))
-			   .optional("First Name", null).optional("Last Name", null)
-			   .unique("Username", name -> admins.checkForAdmin(name.strip()), "An admin with that username already exists.")
-			   .save(v -> {
-				   String name = v.get("Username").strip(), password = v.get("Password"), role = roles.getRoleID(v.get("Role"));
-				   if ( name.contains(" ") || name.length() > 60 ) throw new Core.Utilities.FieldWarning("Username", "Use one word with no spaces.");
-				   if ( password.length() < 10 || password.length() > 200 ) throw new Core.Utilities.FieldWarning("Password", "Choose a password of at least 10 characters.");
-				   if ( roles.isTopRole(role) && !Session.allows(TOP_ROLE) ) throw new AppWarning("Only an admin with the " + v.get("Role") + " role can give that role.");
-				   if ( roles.countsAsTeacher(role) && (v.get("First Name").isBlank() || v.get("Last Name").isBlank()) )
-					   throw new AppWarning("This role counts as a teacher, so enter a first and last name.");
-				   String id = admins.createAdmin(name, password);
-				   admins.update(id, role, true, v.get("First Name"), v.get("Last Name"));
-			   })
-			   .then(load(ADMIN_MANAGER_VIEW)));
-
-	}
-
 	/** An admin's role, whether they're active, and the name their teacher entry uses. */
 	public static void editAdmin ( String adminID ) {
 
@@ -700,7 +675,13 @@ public final class FormDialogs {
 			   .choice("Status", "Active", "Inactive").value("Status", admins.isActive(adminID) ? "Active" : "Inactive")
 			   .optional("First Name", null).value("First Name", admins.getFieldValue(adminID, FIRST_NAME))
 			   .optional("Last Name", null).value("Last Name", admins.getFieldValue(adminID, LAST_NAME))
+			   .optional("Email", "For resetting their password").value("Email", admins.getFieldValue(adminID, EMAIL))
 			   .save(v -> {
+				   String email = v.get("Email") == null ? "" : v.get("Email").strip().toLowerCase(java.util.Locale.ROOT);
+				   if ( !email.isEmpty() && (!email.matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") || email.length() > 200) ) throw new Core.Utilities.FieldWarning("Email", "Enter an email address, or leave it empty.");
+				   for ( String other : admins.getOrderedIDs() )
+					   if ( !other.equals(adminID) && !email.isEmpty() && email.equalsIgnoreCase(String.valueOf((Object) admins.getFieldValue(other, EMAIL))) )
+						   throw new Core.Utilities.FieldWarning("Email", "Another admin here already uses that email.");
 				   String role = roles.getRoleID(v.get("Role"));
 				   boolean active = "Active".equals(v.get("Status"));
 				   boolean touchesTop = roles.isTopRole(role) != roles.isTopRole(currentRole) || roles.isTopRole(currentRole) && !active;
@@ -708,6 +689,7 @@ public final class FormDialogs {
 					   throw new AppWarning("Only an admin with the " + roles.getFieldValue(roles.topRoleID(), NAME) + " role can give or take away that role.");
 				   if ( adminID.equals(Session.adminID()) && !active ) throw new AppWarning("You can’t deactivate your own account.");
 				   admins.update(adminID, role, active, v.get("First Name"), v.get("Last Name"));
+				   admins.editAdminData(adminID, EMAIL, email);
 			   })
 			   .then(load(ADMIN_MANAGER_VIEW)));
 

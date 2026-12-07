@@ -2,6 +2,7 @@
 @param String csrf
 @param String error
 @param boolean parent
+@param String note
 <!doctype html>
 <html lang="en">
 <head>
@@ -15,6 +16,7 @@
 <main class="login">
     <h1>${studioName}</h1>
     @if(parent)<p class="note">Parent sign-in</p>@endif
+    @if(note != null)<p class="notice-box" role="status">${note}</p>@endif
     <form method="post" action="${parent ? "/parent/login" : "/login"}" class="form">
         <input type="hidden" name="csrf" value="${csrf}">
         @if(parent)
@@ -27,6 +29,7 @@
             <p class="error" role="alert">${error}</p>
         @endif
         <button type="submit" class="primary">Sign in</button>
+        <p class="forgot"><a href="${parent ? "/parent/forgot" : "/forgot"}">Forgot your password?</a></p>
     </form>
     <p class="note">@if(parent)Studio staff? <a href="/login">Staff sign-in</a>@else Parent? <a href="/parent/login">Parent sign-in</a>@endif</p>
 </main>

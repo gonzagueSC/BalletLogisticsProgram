@@ -520,7 +520,7 @@ final class PlatformCheck {
 		masterclasses(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
-		addAdmin(studios);
+		accountsByEmail(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1281,8 +1281,29 @@ final class PlatformCheck {
 
 	}
 
-	/** Adding an admin on the web: Admins permission only, the desktop's rules for the username, a long password, and the new admin can sign in. */
-	private static void addAdmin ( StudioDirectory studios ) throws Exception {
+	/** A signed-out form submitted as a browser does: with the session cookie its page set (the form token is tied to it). */
+	private static Reply open ( String studio, String path, Map<String, String> values ) throws Exception {
+
+		return submit(studio, path, get(studio, path, null).cookie(), values);
+
+	}
+
+	/** The text of the newest email waiting for studio, opened with its key (only the email carries a link's secret). */
+	private static String lastMail ( StudioDirectory studios, DataSource database, String studio ) throws Exception {
+
+		long id = studioID(database, studio);
+		try ( java.sql.Connection c = database.getConnection(); java.sql.PreparedStatement q = c.prepareStatement("select message from mail_outbox where studio_id = ? and message is not null order by id desc limit 1") ) {
+			q.setLong(1, id);
+			try ( java.sql.ResultSet r = q.executeQuery() ) {
+				if ( !r.next() ) return "";
+				return new com.fasterxml.jackson.databind.ObjectMapper().readTree(Keys.open(studios.keys().of(id), r.getBytes(1), id + ":mail")).path("text").asText();
+			}
+		}
+
+	}
+
+	/** Admins by email invite, and Forgot your password for staff and parents: links that work once, expire, and never say whether an account exists. */
+	private static void accountsByEmail ( StudioDirectory studios, DataSource database ) throws Exception {
 
 		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
 		String role = studios.find("alpha").run(() -> {
@@ -1290,19 +1311,53 @@ final class PlatformCheck {
 			for ( String r : roles.getAllRoles() ) if ( !roles.isTopRole(roles.getRoleID(r)) ) return r;
 			return null;
 		});
-		check(role != null && get("alpha", "/settings", admin).body().contains("Add an admin") && get("alpha", "/settings/new-admin", desk).status() == 403,
-			   "Settings offers Add an admin, only to roles with the Admins permission");
-		Map<String, String> coach = new java.util.HashMap<>(Map.of("Username", "coach.lee", "Password", "a-long-coach-password", "Role", String.valueOf(role), "First Name", "Lee", "Last Name", "Coach"));
+		String csrf = "csrf=" + enc(token(get("alpha", "/settings", admin).body()));
+		check(role != null && get("alpha", "/settings", admin).body().contains("Add an admin") && get("alpha", "/settings/new-admin", desk).status() == 403
+			   && post("alpha", "/settings/new-admin", desk, csrf + "&email=x%40y.test").status() == 403, "only roles with the Admins permission can invite an admin");
+		check(post("alpha", "/settings/new-admin", admin, csrf + "&email=not-an-email&role=" + enc(String.valueOf(role))).status() == 422, "an invite needs an email address");
+		Reply invited = post("alpha", "/settings/new-admin", admin, csrf + "&email=" + enc("Coach@Studio.test") + "&role=" + enc(String.valueOf(role)));
+		Matcher link = Pattern.compile("/staff/invite/([A-Za-z0-9_-]{43})").matcher(invited.body());
+		check(invited.status() == 200 && link.find() && lastMail(studios, database, "alpha").contains("/staff/invite/" + link.group(1)), "the invite is emailed, and its link is shown once");
+		String page = "/staff/invite/" + link.group(1);
+		Map<String, String> coach = new java.util.HashMap<>(Map.of("Username", "coach.lee", "First Name", "Lee", "Last Name", "Coach", "Password", "a-long-coach-password"));
 		Map<String, String> shortPassword = new java.util.HashMap<>(coach), spaced = new java.util.HashMap<>(coach), taken = new java.util.HashMap<>(coach);
 		shortPassword.put("Password", "short");
 		spaced.put("Username", "coach lee");
 		taken.put("Username", "director");
-		check(submit("alpha", "/settings/new-admin", admin, shortPassword).status() == 422 && submit("alpha", "/settings/new-admin", admin, spaced).status() == 422
-			   && submit("alpha", "/settings/new-admin", admin, taken).status() == 422, "a new admin needs a password of 10 characters or more and a one-word username nobody has");
-		Reply made = submit("alpha", "/settings/new-admin", admin, coach);
+		check(open("alpha", page, shortPassword).status() == 422 && open("alpha", page, spaced).status() == 422 && open("alpha", page, taken).status() == 422,
+			   "the invited person picks a one-word username nobody has and a password of 10 characters or more");
+		Reply joined = open("alpha", page, coach);
 		Reply in = signIn("alpha", "coach.lee", "a-long-coach-password");
-		check(made.status() == 302 && in.status() == 302 && get("alpha", "/", in.cookie()).body().contains("Signed in as coach.lee")
-			   && get("alpha", "/settings", admin).body().contains("coach.lee"), "the new admin is listed and can sign in with their password");
+		String saved = studios.find("alpha").run(() -> AccountPages.adminByEmail("coach@studio.test"));
+		check(joined.status() == 302 && joined.headers().firstValue("Location").orElse("").equals("/login?joined=1") && get("alpha", "/login?joined=1", null).body().contains("Your account is ready")
+			   && in.status() == 302 && get("alpha", "/", in.cookie()).body().contains("Signed in as coach.lee") && saved != null, "they join with the invited role and email, and sign in");
+		check(get("alpha", page, null).status() == 404 && post("alpha", "/settings/new-admin", admin, csrf + "&email=coach%40studio.test&role=" + enc(String.valueOf(role))).status() == 422,
+			   "an invite link works once, and an email already used by an admin can't be invited again");
+
+		check(get("alpha", "/login", null).body().contains("href=\"/forgot\"") && get("alpha", "/parent/login", null).body().contains("href=\"/parent/forgot\""),
+			   "both sign-in pages offer Forgot your password");
+		long resets = DatabaseCheck.count(database, "select count(*) from account_links where kind = 'admin-reset'");
+		Reply unknown = open("alpha", "/forgot", Map.of("Username or email", "nobody-here"));
+		Reply asked = open("alpha", "/forgot", Map.of("Username or email", "coach@studio.test"));
+		check(unknown.status() == 302 && asked.status() == 302 && unknown.headers().firstValue("Location").equals(asked.headers().firstValue("Location"))
+			   && DatabaseCheck.count(database, "select count(*) from account_links where kind = 'admin-reset'") == resets + 1, "asking for a reset answers the same whether or not the account exists");
+		Matcher reset = Pattern.compile("/reset/([A-Za-z0-9_-]{43})").matcher(lastMail(studios, database, "alpha"));
+		check(reset.find() && get("alpha", "/forgot?sent=1", null).body().contains("we've emailed a link"), "the reset link is emailed (and never shown on the page)");
+		String resetPage = "/reset/" + reset.group(1);
+		check(open("alpha", resetPage, Map.of("New password", "short")).status() == 422, "a new password needs 10 characters or more");
+		Reply changed = open("alpha", resetPage, Map.of("New password", "a-new-coach-password"));
+		check(changed.status() == 302 && signIn("alpha", "coach.lee", "a-new-coach-password").status() == 302 && signIn("alpha", "coach.lee", "a-long-coach-password").status() != 302
+			   && get("alpha", resetPage, null).status() == 404, "the reset changes the password once; the old one stops working");
+		check(post("alpha", "/forgot", null, "csrf=x&f0=coach.lee").status() == 403 || post("alpha", "/forgot", null, "csrf=x&f0=coach.lee").status() == 400, "the reset form needs its form token");
+
+		String parent = invite("alpha", admin, "STUDENT-0003", "reset.parent@parent.test", "Rae Parent", "rae-long-password");
+		Reply parentAsked = open("alpha", "/parent/forgot", Map.of("Email", "reset.parent@parent.test"));
+		Matcher parentLink = Pattern.compile("/parent/invite/([A-Za-z0-9_-]{20,})").matcher(lastMail(studios, database, "alpha"));
+		check(parent != null && parentAsked.status() == 302 && parentLink.find(), "a parent's reset emails their account's sign-in link");
+		Reply parentChanged = open("alpha", "/parent/invite/" + parentLink.group(1), Map.of("Your name", "Rae Parent", "Password", "rae-new-password"));
+		Reply loginPage = get("alpha", "/parent/login", null);
+		Reply parentIn = post("alpha", "/parent/login", loginPage.cookie(), "csrf=" + enc(token(loginPage.body())) + "&email=reset.parent%40parent.test&password=rae-new-password");
+		check(parentChanged.status() == 302 && parentIn.status() == 302, "the parent chooses a new password from that link and signs in with it");
 
 	}
 

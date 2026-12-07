@@ -565,6 +565,7 @@ final class ParentPages {
 		values.put("csrf", ServerMain.csrf(ctx));
 		values.put("error", error);
 		values.put("parent", true);
+		values.put("note", null);
 		Web.html(ctx, "login.jte", values);
 
 	}

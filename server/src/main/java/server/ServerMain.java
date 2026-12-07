@@ -46,7 +46,7 @@ public final class ServerMain {
 	static final String STUDIO = "studio", ADMIN = "admin", PARENT = "parent", CSRF = "csrf";
 	private static final String KEY = "pointehq.studio", NOTICE = "pointehq.notice"; // request attributes set by inStudio
 	private static final java.util.Set<String> OPEN_WHILE_READ_ONLY = java.util.Set.of("/login", "/logout", "/parent/login", "/parent/logout",
-		   "/settings/billing/subscribe", "/settings/billing/manage", StudioDeletion.UNDO);
+		   "/settings/billing/subscribe", "/settings/billing/manage", StudioDeletion.UNDO, "/forgot", "/parent/forgot");
 	private static final String WRONG = "The username or password is incorrect.";
 
 	public static void main ( String[] args ) {
@@ -249,7 +249,7 @@ public final class ServerMain {
 		Accounts.Standing standing = Accounts.standing(directory.database(), key, java.time.Instant.now());
 		ctx.attribute(NOTICE, standing.notice());
 		if ( !standing.readOnly() || !"POST".equals(ctx.req().getMethod()) || OPEN_WHILE_READ_ONLY.contains(ctx.path()) ) return false;
-		if ( ctx.path().startsWith("/parent/invite/") || ctx.path().startsWith("/parent/children/") && ctx.path().endsWith("/pay") ) return false; // parents can still join and pay the studio
+		if ( ctx.path().startsWith("/parent/invite/") || ctx.path().startsWith("/reset/") || ctx.path().startsWith("/parent/children/") && ctx.path().endsWith("/pay") ) return false; // parents can still join and pay the studio
 		ctx.status(HttpStatus.PAYMENT_REQUIRED).result("Changes can't be saved right now: this studio's PointeHQ subscription needs attention.");
 		return true;
 
@@ -267,6 +267,8 @@ public final class ServerMain {
 		values.put("csrf", csrf(ctx));
 		values.put("error", error);
 		values.put("parent", false);
+		values.put("note", error != null ? null : "1".equals(ctx.queryParam("joined")) ? "Your account is ready. Sign in with your new username and password."
+			   : "1".equals(ctx.queryParam("reset")) ? "Your password is changed. Sign in with the new one." : null);
 		page(ctx, "login.jte", values);
 
 	}

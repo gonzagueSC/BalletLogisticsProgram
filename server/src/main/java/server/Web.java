@@ -230,6 +230,7 @@ public final class Web {
 		TuitionPages.register(site);
 		BookingPages.register(site);
 		site.get("/menu", ctx -> render(ctx, menu(frame(ctx))));
+		AccountPages.register(site);
 		CopyPages.register(site);
 		MasterclassPages.register(site);
 		TrialPages.register(site);

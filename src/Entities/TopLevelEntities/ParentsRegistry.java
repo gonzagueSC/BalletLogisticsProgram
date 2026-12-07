@@ -119,6 +119,24 @@ public class ParentsRegistry extends SimpleRegistry {
 
 	}
 
+	/**
+	 * A password-reset link for the parent with this email: their account's sign-in link, good for an hour. Null when
+	 * there's no working account (nothing is sent, and the page never says which).
+	 */
+	public String resetLink ( String email ) throws Exception {
+
+		String id = find(normal(email));
+		if ( id == null || !isActive(id) ) return null;
+		byte[] bytes = new byte[32];
+		RANDOM.nextBytes(bytes);
+		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		changeRegisterValue(id, INVITE_HASH, sha256(token), true);
+		changeRegisterValue(id, INVITE_EXPIRES, LocalDateTime.now().plusHours(1).toString(), true);
+		save();
+		return token;
+
+	}
+
 	/** The parent a still-valid link token belongs to, or null. */
 	public String byInvite ( String token ) {
 
