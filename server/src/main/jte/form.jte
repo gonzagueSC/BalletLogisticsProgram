@@ -27,7 +27,7 @@
                             @for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o}</option>@endfor
                         </select>
                     @elseif(f.password())
-                        <input id="${f.name()}" name="${f.name()}" type="password" autocomplete="new-password" maxlength="200">
+                        <input id="${f.name()}" name="${f.name()}" type="password" autocomplete="new-password" maxlength="200" placeholder="${f.placeholder()}">
                     @else
                         <input id="${f.name()}" name="${f.name()}" value="${f.value()}" placeholder="${f.placeholder()}" maxlength="2000">
                     @endif

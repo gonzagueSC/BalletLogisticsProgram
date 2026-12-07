@@ -520,6 +520,7 @@ final class PlatformCheck {
 		masterclasses(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
+		addAdmin(studios);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1277,6 +1278,31 @@ final class PlatformCheck {
 
 		post("alpha", page + "/settings", admin, csrf + settings.replace(enc("On sale"), enc("Not on sale")) + "&refund_hours=48");
 		check(get("alpha", buy, null).status() == 404 && get("alpha", page, family).status() == 302, "a show not on sale has no ticket page; parents can't open the studio's ticket pages");
+
+	}
+
+	/** Adding an admin on the web: Admins permission only, the desktop's rules for the username, a long password, and the new admin can sign in. */
+	private static void addAdmin ( StudioDirectory studios ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String role = studios.find("alpha").run(() -> {
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			for ( String r : roles.getAllRoles() ) if ( !roles.isTopRole(roles.getRoleID(r)) ) return r;
+			return null;
+		});
+		check(role != null && get("alpha", "/settings", admin).body().contains("Add an admin") && get("alpha", "/settings/new-admin", desk).status() == 403,
+			   "Settings offers Add an admin, only to roles with the Admins permission");
+		Map<String, String> coach = new java.util.HashMap<>(Map.of("Username", "coach.lee", "Password", "a-long-coach-password", "Role", String.valueOf(role), "First Name", "Lee", "Last Name", "Coach"));
+		Map<String, String> shortPassword = new java.util.HashMap<>(coach), spaced = new java.util.HashMap<>(coach), taken = new java.util.HashMap<>(coach);
+		shortPassword.put("Password", "short");
+		spaced.put("Username", "coach lee");
+		taken.put("Username", "director");
+		check(submit("alpha", "/settings/new-admin", admin, shortPassword).status() == 422 && submit("alpha", "/settings/new-admin", admin, spaced).status() == 422
+			   && submit("alpha", "/settings/new-admin", admin, taken).status() == 422, "a new admin needs a password of 10 characters or more and a one-word username nobody has");
+		Reply made = submit("alpha", "/settings/new-admin", admin, coach);
+		Reply in = signIn("alpha", "coach.lee", "a-long-coach-password");
+		check(made.status() == 302 && in.status() == 302 && get("alpha", "/", in.cookie()).body().contains("Signed in as coach.lee")
+			   && get("alpha", "/settings", admin).body().contains("coach.lee"), "the new admin is listed and can sign in with their password");
 
 	}
 
