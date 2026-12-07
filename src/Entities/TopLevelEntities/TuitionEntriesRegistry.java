@@ -126,13 +126,32 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 	/** A check-in to a class costs the class price less the student's discount; Open Practice never reaches here. */
 	public void chargeClass ( String studentID, String className ) throws Exception { chargeClass(studentID, className, LocalDate.now()); }
 
+	/**
+	 * What a check-in costs before the student's discount, when the web service prices it (tuition by classes a week:
+	 * nothing while the plan covers it, the drop-in price beyond); null everywhere else, where every check-in costs the
+	 * studio's class price. A function with no data of its own: it reads the current studio when asked.
+	 */
+	public interface CheckInPrice { double price ( String studentID, String className, LocalDate day ) throws Exception; }
+
+	public static volatile CheckInPrice checkInPrice;
+
 	/** On the day of the check-in: one a kiosk saved offline is charged on the day it happened, not the day it arrived. */
 	public void chargeClass ( String studentID, String className, LocalDate day ) throws Exception {
 
-		double price = EntityMapper.get(ConfigEntity.class).classPrice();
+		CheckInPrice priced = checkInPrice;
+		double price = priced == null ? EntityMapper.get(ConfigEntity.class).classPrice() : priced.price(studentID, className, day);
 		if ( price <= 0 ) return;
 		double discount = EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID).discount();
 		add(studentID, day, CLASS_CHARGE, -round(price * (1 - discount / 100)), "check-in", null, className, null);
+
+	}
+
+	/** A cycle's tuition (a month or a quarter of classes), charged by staff; link names the cycle so it reads back. */
+	public String chargeTuition ( String studentID, LocalDate day, double amount, String note, String admin, String link ) throws Exception {
+
+		String id = add(studentID, day, CLASS_CHARGE, -round(amount), admin, null, note, link);
+		log(studentID, admin, "Charged tuition of " + money(amount), note);
+		return id;
 
 	}
 

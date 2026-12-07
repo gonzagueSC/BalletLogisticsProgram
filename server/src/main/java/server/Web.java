@@ -76,7 +76,7 @@ public final class Web {
 			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings"), new NavItem("Masterclasses", "/masterclasses"))),
 			   new NavGroup("Shows", "shows", List.of(new NavItem("Productions", "/productions"), new NavItem("Auditions", "/auditions", "/intensives"), new NavItem("Costumes", "/costumes"),
 				   new NavItem("Tickets", "/tickets"), new NavItem("Volunteers", "/volunteers"))),
-			   new NavGroup("Money", "money", List.of(new NavItem("Books", "/books"), new NavItem("Printing", "/print"))),
+			   new NavGroup("Money", "money", List.of(new NavItem("Tuition", "/tuition"), new NavItem("Books", "/books"), new NavItem("Printing", "/print"))),
 			   new NavGroup("Settings", "settings", List.of(new NavItem("Settings", "/settings"))));
 
 		/** The href of the place path falls under (the closest match), or "" when none does. */
@@ -230,6 +230,8 @@ public final class Web {
 		TuitionPages.register(site);
 		BookingPages.register(site);
 		site.get("/menu", ctx -> render(ctx, menu(frame(ctx))));
+		Entities.TopLevelEntities.TuitionEntriesRegistry.checkInPrice = TuitionPricing::checkInPrice; // tuition by classes a week: drop-ins and extras pay per class
+		TuitionPricing.register(site);
 		AccountPages.register(site);
 		CopyPages.register(site);
 		MasterclassPages.register(site);

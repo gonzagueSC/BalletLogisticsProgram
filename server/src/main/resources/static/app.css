@@ -51,6 +51,16 @@ body.app { padding-left: var(--side); }
 .side-items a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--soft); text-decoration: none; }
 .side-items a:hover { color: var(--ink); background: var(--raised); }
 .side-items a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); border-radius: 0 10px 10px 0; }
+/* A group's pages appear beside the sidebar while the pointer is on its way there (app.js); keyboard focus opens it too. */
+.flyout { display: none; position: fixed; z-index: 20; min-width: 220px; padding: 10px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .08); }
+.flyout.show { display: flex; flex-direction: column; gap: 2px; animation: flyout-in .14s cubic-bezier(.22, 1, .36, 1); }
+@keyframes flyout-in { from { opacity: 0; transform: translateX(-4px); } }
+.flyout-title { margin: 4px 12px 6px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.flyout a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--ink); text-decoration: none; }
+.flyout a:hover, .flyout a:focus-visible { background: var(--raised); }
+.screen .flyout { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .flyout.show { animation: none; } }
 .side .signout { margin-top: 20px; padding: 16px 14px 0; border-top: 1px solid var(--line); }
 .side .who { margin: 0 0 10px; color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
 .side .signout button { width: 100%; }
@@ -143,6 +153,19 @@ fieldset.field label.check { display: flex; }
     .form { padding: 24px 20px; }
     h1 { font-size: 30px; }
 }
+
+/* Prices and billing: a small spreadsheet of price boxes. */
+.pricing .choices { border: 0; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 2px; }
+.pricing-row { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+.pricing-row label { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 500; }
+.pricing-row select { width: 16rem; max-width: 100%; }
+.price-table { max-width: 40rem; }
+.price-table th[scope=row] { font-weight: 500; color: var(--ink); font-size: 17px; white-space: nowrap; }
+.price-table td { width: 12rem; }
+label.money { display: inline-flex; align-items: center; gap: 8px; }
+label.money span { color: var(--soft); font-weight: 500; }
+label.money input { width: 9rem; text-align: right; font-variant-numeric: tabular-nums; }
+.pricing > button.primary { min-width: 14rem; }
 
 /* Sign-in: the studio's name, two fields and one button. */
 .login { max-width: 28rem; margin: 12vh auto 48px; padding: 0 16px; }

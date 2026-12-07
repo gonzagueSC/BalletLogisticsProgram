@@ -1,6 +1,7 @@
 package server;
 
 import Core.Databases.EntityMapper;
+import Entities.TopLevelEntities.AttendanceRegistry;
 import Entities.TopLevelEntities.AuditionsRegistry;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.TuitionEntriesRegistry;
@@ -521,6 +522,7 @@ final class PlatformCheck {
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
+		tuitionByClasses(studios, database);
 		deletion(studios, database, gamma, session);
 	}
 
@@ -1278,6 +1280,75 @@ final class PlatformCheck {
 
 		post("alpha", page + "/settings", admin, csrf + settings.replace(enc("On sale"), enc("Not on sale")) + "&refund_hours=48");
 		check(get("alpha", buy, null).status() == 404 && get("alpha", page, family).status() == 302, "a show not on sale has no ticket page; parents can't open the studio's ticket pages");
+
+	}
+
+	/** Tuition by classes a week: the price table, cycles, the preview and Charge everyone (once), plans, and check-ins (drop-ins and extras pay, make-ups don't). */
+	private static void tuitionByClasses ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/tuition", admin).body()));
+		check(get("alpha", "/tuition", admin).body().contains("Set your prices first") && get("alpha", "/tuition", desk).status() == 403 && get("alpha", "/tuition/pricing", desk).status() == 403,
+			   "tuition needs Finances, and asks for the prices first");
+		StringBuilder prices = new StringBuilder("&billing=both&default=Monthly&quarter=9&dropin=20");
+		long[] monthly = { 60, 110, 150, 180, 200, 220 }, quarterly = { 170, 310, 420, 500, 560, 600 };
+		for ( int i = 1; i <= 6; i++ ) prices.append("&m").append(i).append("=").append(monthly[i - 1]).append("&q").append(i).append("=").append(quarterly[i - 1]);
+		check(post("alpha", "/tuition/pricing", admin, csrf + prices.toString().replace("&m3=150", "&m3=lots")).status() == 422, "prices must be amounts in dollars");
+		check(post("alpha", "/tuition/pricing", admin, csrf + prices).status() == 302 && get("alpha", "/tuition/pricing", admin).body().contains("value=\"150.00\""), "the studio saves its table of prices");
+
+		TuitionPricing.Settings september = new TuitionPricing.Settings("both", "Monthly", 9);
+		TuitionPricing.Cycle winter = TuitionPricing.cycle(september, "Quarterly", LocalDate.of(2027, 1, 15)), january = TuitionPricing.cycle(september, "Monthly", LocalDate.of(2027, 1, 15));
+		LocalDate first = LocalDate.of(2027, 1, 1);
+		check(winter.key().equals("Q2026-12") && winter.start().equals(LocalDate.of(2026, 12, 1)) && winter.end().equals(LocalDate.of(2027, 2, 28)) && january.key().equals("M2027-01")
+			   && TuitionPricing.covered(2, first, first.plusDays(6)) == 2 && TuitionPricing.covered(2, first, first.plusDays(7)) == 4,
+			   "quarters follow the studio's season, months the calendar, and a plan covers its classes a week for each week begun");
+
+		PostgresStore store = (PostgresStore) studios.find("alpha").store();
+		Reply run = get("alpha", "/tuition?plan=Monthly", admin);
+		String ana = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay("STUDENT-0001"));
+		int anaWeek = studios.find("alpha").run(() -> TuitionPricing.perWeek(store, "STUDENT-0001"));
+		double anaDiscount = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).getStudent("STUDENT-0001").discount());
+		long anaAmount = Math.round(monthly[anaWeek - 1] * 100 * (1 - anaDiscount / 100));
+		check(run.body().contains(ana) && run.body().contains("Charge "), "the month's preview lists each student with their price, and one button charges them all");
+		double before = studios.find("alpha").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance("STUDENT-0001"));
+		post("alpha", "/tuition/charge?plan=Monthly", admin, csrf);
+		post("alpha", "/tuition/charge?plan=Monthly", admin, csrf);
+		double after = studios.find("alpha").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance("STUDENT-0001"));
+		check(Math.round((before - after) * 100) == anaAmount && post("alpha", "/tuition/charge?plan=Monthly", desk, csrf).status() == 403,
+			   "Charge everyone puts each student's tuition on their balance once, at the price for their classes a week less their discount");
+
+		// a student in one class a week: the first check-in of a week is covered, a second is an extra at the drop-in price
+		String cleo = "STUDENT-0003";
+		List<Rosters.SchoolClass> mine = studios.find("alpha").run(() -> Rosters.classesOf(store, cleo));
+		Rosters.SchoolClass keep = mine.stream().filter(c -> c.days().strip().split("[\\s,]+").length == 1).findFirst().orElse(null);
+		check(keep != null, "the sample has a class that meets once a week");
+		if ( keep == null ) return;
+		studios.find("alpha").run(() -> { for ( Rosters.SchoolClass c : mine ) if ( c != keep ) Rosters.enroll(store, c, cleo, false); return null; });
+		LocalDate day = LocalDate.now().plusMonths(2).withDayOfMonth(1);
+		double[] charged = studios.find("alpha").run(() -> {
+			TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
+			double start = entries.balance(cleo);
+			AttendanceRegistry.checkIn(cleo, keep.name(), day.atTime(10, 0));
+			double afterFirst = entries.balance(cleo);
+			AttendanceRegistry.checkIn(cleo, keep.name(), day.atTime(16, 0));
+			double afterSecond = entries.balance(cleo);
+			AttendanceRegistry.checkIn(cleo, keep.name(), day.plusDays(8).atTime(10, 0)); // the next week begins: covered again (the miss in between is a make-up)
+			return new double[]{ start - afterFirst, afterFirst - afterSecond, afterSecond - entries.balance(cleo) };
+		});
+		double cleoDiscount = studios.find("alpha").run(() -> EntityMapper.get(StudentsRegistryEntity.class).getStudent(cleo).discount());
+		check(charged[0] == 0 && Math.round(charged[1] * 100) == Math.round(2000 * (1 - cleoDiscount / 100)) && charged[2] == 0,
+			   "a check-in the plan covers costs nothing, an extra one costs the drop-in price, and the next week is covered again");
+		studios.find("alpha").run(() -> {
+			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0002", TUITION_PLAN, "Drop-in", false);
+			return null;
+		});
+		double dropIn = studios.find("alpha").run(() -> TuitionPricing.checkInPrice("STUDENT-0002", keep.name(), day));
+		check(dropIn == 20, "a drop-in student pays the drop-in price for every class");
+		studios.find("alpha").run(() -> {
+			for ( Rosters.SchoolClass c : mine ) if ( c != keep ) Rosters.enroll(store, c, cleo, true);
+			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0002", TUITION_PLAN, "-1", false);
+			return null;
+		});
 
 	}
 

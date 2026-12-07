@@ -125,8 +125,14 @@ final class StudentPages {
 		if ( Session.allows(PERM_FINANCES) ) {
 			List<View.Action> money = new ArrayList<>(List.of(View.Action.link("Tuition", at + "/tuition")));
 			if ( Uploads.store() != null ) money.add(View.Action.link("Family", "/students/families/" + Families.of(Uploads.store(), id)));
-			view.add(View.Block.facts("Money", List.of(new View.Fact("Tuition", Entities.TopLevelEntities.TuitionEntriesRegistry.balanceText(
-				   EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance(id)))), money));
+			List<View.Fact> moneyFacts = new ArrayList<>(List.of(new View.Fact("Tuition", Entities.TopLevelEntities.TuitionEntriesRegistry.balanceText(
+				   EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance(id)))));
+			PostgresStore store = Uploads.store();
+			if ( store != null && !TuitionPricing.prices(store).isEmpty() ) { // the plan the price table bills them on
+				int perWeek = TuitionPricing.perWeek(store, id);
+				moneyFacts.add(new View.Fact("Plan", TuitionPricing.plan(TuitionPricing.settings(store), id) + " · " + (perWeek == 6 ? "6 or more" : perWeek) + (perWeek == 1 ? " class" : " classes") + " a week"));
+			}
+			view.add(View.Block.facts("Money", moneyFacts, money));
 		}
 		List<View.Action> visits = new ArrayList<>();
 		if ( Session.allows(PERM_ATTENDANCE) ) visits.add(View.Action.link("Attendance", at + "/attendance"));

@@ -823,14 +823,15 @@ public final class FormDialogs {
 
 		var student = EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID);
 		String plan = student.getFieldValue(TUITION_PLAN);
+		String shown = plan == null ? "" : List.of("Monthly", "Quarterly", "Drop-in").stream().filter(p -> p.equalsIgnoreCase(plan.strip())).findFirst().orElse("");
 		build(form("Plan & Discount")
-			   .optional("Tuition Plan", "e.g. Monthly").value("Tuition Plan", plan == null || "-1".equals(plan) ? "" : plan)
+			   .choice("Tuition Plan", "Studio default", "Monthly", "Quarterly", "Drop-in").value("Tuition Plan", shown.isEmpty() ? "Studio default" : shown)
 			   .field("Discount (%)", "0 to 100").value("Discount (%)", trim(student.discount()))
 			   .save(v -> {
 				   double discount = numberIn("Discount (%)", v.get("Discount (%)"), "Enter the discount as a number from 0 to 100.");
 				   if ( discount < 0 || discount > 100 ) throw new Core.Utilities.FieldWarning("Discount (%)", "Enter a number from 0 to 100.");
-				   String newPlan = v.get("Tuition Plan").strip();
-				   if ( !newPlan.equals(plan == null || "-1".equals(plan) ? "" : plan) ) {
+				   String newPlan = "Studio default".equals(v.get("Tuition Plan")) ? "" : v.get("Tuition Plan").strip();
+				   if ( !newPlan.equals(shown) ) {
 					   student.saveField(TUITION_PLAN, newPlan.isEmpty() ? "-1" : newPlan, false);
 					   Session.logDecision(studentID, Entities.ObjectEntities.StudentEntity.FINANCIAL, "Set the tuition plan to " + (newPlan.isEmpty() ? "none" : newPlan), null);
 				   }
