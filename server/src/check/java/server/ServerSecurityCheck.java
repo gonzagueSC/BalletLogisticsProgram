@@ -375,7 +375,8 @@ public final class ServerSecurityCheck {
 		StringBuilder body = new StringBuilder("csrf=" + enc(token(page.body())));
 		Matcher labels = Pattern.compile("<label for=\"(f\\d+)\">([^<]+)").matcher(page.body());
 		while ( labels.find() ) {
-			String name = labels.group(1), label = labels.group(2).strip(), value = values.get(label);
+			String name = labels.group(1), label = labels.group(2).strip();
+			String value = values.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(label)).map(Map.Entry::getValue).findFirst().orElse(null); // labels show in sentence case
 			if ( value == null ) {
 				Matcher shown = Pattern.compile("name=\"" + name + "\" value=\"([^\"]*)\"").matcher(page.body());
 				Matcher chosen = Pattern.compile("name=\"" + name + "\"[^>]*>\\s*<option value=\"([^\"]*)\"").matcher(page.body());

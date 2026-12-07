@@ -103,19 +103,17 @@ final class SettingsPages {
 			for ( String id : roles.getOrderedIDs() ) roleRows.add(new View.Row(List.of(View.Cell.of(roles.getFieldValue(id, NAME))), List.of(View.Action.link("Edit…", "/settings/roles/" + id))));
 			view.add(View.Block.table("Roles", new View.Table(List.of("Role"), roleRows, "No roles."), List.of(View.Action.link("Add a role", "/settings/new-role"))));
 		}
-		List<View.Action> studio = new ArrayList<>();
-		if ( Session.allows(PERM_FINANCES) ) studio.add(View.Action.link("Pricing", "/settings/pricing"));
-		if ( Session.allows(PERM_ADMINS) ) studio.add(View.Action.link("Studio info", "/settings/studio-info"));
-		if ( Session.allows(PERM_ADMINS) ) {
-			studio.add(View.Action.link("Kiosks", "/settings/kiosks"));
-			studio.add(View.Action.link("Billing", "/settings/billing"));
-			studio.add(View.Action.link("Card payments", "/settings/card-payments"));
-			studio.add(View.Action.link("Website embeds", "/settings/embeds"));
-			studio.add(View.Action.link("Adult age", "/settings/adult-age"));
-		}
-		if ( Session.allows(TOP_ROLE) ) studio.add(View.Action.link("Delete studio", "/settings/delete"));
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
-		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Report color", config.studioColor()), new View.Fact("Adult age", String.valueOf(config.adultAge()))), studio));
+		boolean admins = Session.allows(PERM_ADMINS), finances = Session.allows(PERM_FINANCES);
+		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Report color", config.studioColor()),
+			   new View.Fact("Adult age", String.valueOf(config.adultAge()))), admins ? List.of(View.Action.link("Studio info", "/settings/studio-info"), View.Action.link("Adult age", "/settings/adult-age")) : List.of()));
+		List<View.Action> money = new ArrayList<>();
+		if ( finances ) money.add(View.Action.link("Prices and billing", Uploads.store() != null ? "/tuition/pricing" : "/settings/pricing"));
+		if ( admins ) money.addAll(List.of(View.Action.link("Card payments", "/settings/card-payments"), View.Action.link("PointeHQ subscription", "/settings/billing")));
+		if ( !money.isEmpty() ) view.add(View.Block.note("Money", "Tuition prices, taking payments online, and the studio's PointeHQ subscription.", money));
+		if ( admins ) view.add(View.Block.note("Website and kiosks", "The check-in kiosks and the schedule and trial booking on your website.",
+			   List.of(View.Action.link("Kiosks", "/settings/kiosks"), View.Action.link("Website embeds", "/settings/embeds"))));
+		if ( Session.allows(TOP_ROLE) ) view.add(View.Block.note("Close the studio", "Delete the studio and everything in it, after a 30-day wait you can cancel.", List.of(View.Action.link("Delete the studio…", "/settings/delete"))));
 		Web.render(ctx, view);
 
 	}

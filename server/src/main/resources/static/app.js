@@ -12,6 +12,15 @@ document.addEventListener("submit", (event) => {
     if (question && !confirm(question)) event.preventDefault();
 });
 
+// The sidebar: a group's arrow opens or closes its pages underneath it; its name still goes to its first page.
+for (const toggle of document.querySelectorAll(".side [data-toggle]")) {
+    toggle.addEventListener("click", () => {
+        const group = toggle.closest(".side-group"), open = group.classList.toggle("expanded");
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.querySelector(".sr").textContent = (open ? "Hide " : "Show ") + group.querySelector(".side-link span").textContent + " pages";
+    });
+}
+
 // A list with data-reorder: drag its items (not pinned ones) into place; dropping one saves the order (its form's hidden
 // "order" inputs, top to bottom). The arrow buttons do the same without dragging, for keyboards and older devices.
 for (const list of document.querySelectorAll("[data-reorder]")) {

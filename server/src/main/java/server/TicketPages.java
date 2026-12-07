@@ -757,7 +757,7 @@ final class TicketPages {
 		if ( !Web.allowed(ctx, PERM_PRODUCTIONS) ) return;
 		PostgresStore store = Uploads.store();
 		if ( store == null ) {
-			Web.render(ctx, new View("Tickets", "/productions").add(View.Block.note(null, "Ticketing needs the PointeHQ service.", List.of())));
+			Web.render(ctx, new View("Tickets", null).add(View.Block.note(null, "Ticketing needs the PointeHQ service.", List.of())));
 			return;
 		}
 		List<View.Row> rows = new ArrayList<>();
@@ -766,7 +766,7 @@ final class TicketPages {
 			for ( String p : capacities(store, e).keySet() ) sold += taken(store, e, p);
 			rows.add(new View.Row(List.of(View.Cell.link(e.production(), page(e)), View.Cell.of(e.open() ? "On sale" : "Not on sale"), View.Cell.of(String.valueOf(sold))), List.of()));
 		}
-		View view = new View("Tickets", "/productions").add(View.Block.table(null, new View.Table(List.of("Show", "", "Tickets"), rows, "No shows have ticketing yet."), List.of()));
+		View view = new View("Tickets", null).add(View.Block.table(null, new View.Table(List.of("Show", "", "Tickets"), rows, "No shows have ticketing yet."), List.of()));
 		List<String> shows = productions().getAllProductions();
 		if ( !shows.isEmpty() )
 			view.add(View.Block.form("Sell tickets for a show", "General admission per performance, paid by card to the studio and booked as Recital tickets.",
@@ -914,7 +914,7 @@ final class TicketPages {
 			return;
 		}
 		String parent = ParentPages.signedIn(ctx);
-		View view = new View("Tickets", "/parent");
+		View view = new View("Tickets", null);
 		boolean any = false;
 		for ( Event e : events(store) ) {
 			if ( !e.open() ) continue;

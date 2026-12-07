@@ -13,9 +13,27 @@ public record View( String title, String back, List<Block> blocks ) {
 
 	public View add ( Block block ) { blocks.add(block); return this; }
 
-	/** An option as people read it: a value saved in capitals ("MEDICAL LEAVE") shows as "Medical leave"; anything else as it is. */
+	/** A label in sentence case ("Date Of Birth" reads "Date of birth"); short capitals (PIN, PDF) and anything after "(" stay as they are. */
+	public static String sentence ( String label ) {
+
+		if ( label == null || label.isBlank() ) return label;
+		String[] words = label.split(" ");
+		StringBuilder out = new StringBuilder(words[0]);
+		boolean inside = words[0].contains("(");
+		for ( int i = 1; i < words.length; i++ ) {
+			String w = words[i];
+			inside |= w.startsWith("(");
+			boolean keep = inside || w.length() > 1 && w.equals(w.toUpperCase(java.util.Locale.ROOT));
+			out.append(' ').append(keep ? w : w.toLowerCase(java.util.Locale.ROOT));
+		}
+		return out.toString();
+
+	}
+
+	/** An option as people read it: a value saved in capitals ("MEDICAL LEAVE") shows as "Medical leave"; a choice carrying its ID ("Ana Lopez · STUDENT-0001") shows the name. */
 	public static String label ( String option ) {
 
+		if ( option != null && option.matches(".+ · [A-Z]+-\\d+") ) return option.substring(0, option.lastIndexOf(" · ")); // the value sent keeps the ID
 		if ( option == null || option.isEmpty() || !option.equals(option.toUpperCase(java.util.Locale.ROOT)) || option.chars().noneMatch(Character::isLetter) ) return option;
 		String lower = option.toLowerCase(java.util.Locale.ROOT);
 		return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);

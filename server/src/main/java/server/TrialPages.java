@@ -527,7 +527,7 @@ final class TrialPages {
 		staff(ctx, store -> {
 			Settings s = settings(store);
 			List<Level> levels = levels(store);
-			View view = new View("Trial classes", "/students");
+			View view = new View("Trial classes", null);
 			List<View.Row> rows = new ArrayList<>();
 			for ( Object[] r : Sql.rows(store, TRIAL + " and status <> 'pending' order by (outcome is null and status = 'booked') desc, class_date desc, id desc limit 200") ) {
 				Trial t = trial(store, r);

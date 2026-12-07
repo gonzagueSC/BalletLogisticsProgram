@@ -51,17 +51,16 @@ body.app { padding-left: var(--side); }
 .side-items a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--soft); text-decoration: none; }
 .side-items a:hover { color: var(--ink); background: var(--raised); }
 .side-items a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); border-radius: 0 10px 10px 0; }
-/* Another group's pages open underneath it while the pointer is on the group (or it has keyboard focus), the same way
-   the open group's do, and fold away a moment after the pointer leaves, so passing over the menu doesn't make it jump. */
-.side-items.peek { display: grid; grid-template-rows: 0fr; margin-top: 0; margin-bottom: 0; visibility: hidden;
-    transition: grid-template-rows .22s cubic-bezier(.22, 1, .36, 1) .18s, margin .22s cubic-bezier(.22, 1, .36, 1) .18s, visibility 0s .4s; }
-.side-items.peek > div { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
-.side-group:hover .side-items.peek, .side-group:focus-within .side-items.peek { grid-template-rows: 1fr; margin-top: 4px; margin-bottom: 10px; visibility: visible;
-    transition: grid-template-rows .22s cubic-bezier(.22, 1, .36, 1) .08s, margin .22s cubic-bezier(.22, 1, .36, 1) .08s, visibility 0s .08s; }
-.side-group:hover > .side-link:not(.open) { background: var(--raised); }
-@media (hover: none) { .side-group:hover .side-items.peek { grid-template-rows: 0fr; visibility: hidden; } } /* touch: a tap opens the group's page instead */
-@media (prefers-reduced-motion: reduce) { .side-items.peek, .side-group:hover .side-items.peek, .side-group:focus-within .side-items.peek { transition: none; } }
-.screen .side-items.peek { display: none; }
+/* A group's pages open underneath it with its arrow (app.js), the open group's already open; nothing opens by itself. */
+.side-row { display: flex; align-items: center; gap: 2px; }
+.side-row .side-link { flex: 1; min-width: 0; }
+.side-toggle { min-height: 44px; width: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--soft); flex: none; }
+.side-toggle:hover { background: var(--raised); color: var(--ink); }
+.side-toggle svg { transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+.side-group.expanded .side-toggle svg { transform: rotate(90deg); }
+.side-group .side-items { display: none; }
+.side-group.expanded .side-items { display: flex; }
+@media (prefers-reduced-motion: reduce) { .side-toggle svg { transition: none; } }
 .side .signout { margin-top: 20px; padding: 16px 14px 0; border-top: 1px solid var(--line); }
 .side .who { margin: 0 0 10px; color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
 .side .signout button { width: 100%; }
@@ -135,6 +134,14 @@ label.check { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .filters input, .filters select { width: 16rem; max-width: 100%; }
 .filters input[type=checkbox], .filters input[type=radio] { width: 24px; } /* a box, not a field-wide strip */
 .filters label.check { flex-direction: row; font-weight: 400; }
+/* A form inside a card: its fields in an even grid, choices and the button on rows of their own. */
+.inline-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 16px 20px; align-items: end; }
+.inline-form label { width: 100%; }
+.inline-form input:not([type=checkbox]):not([type=radio]), .inline-form select { width: 100%; max-width: none; }
+.inline-form fieldset.checks, .inline-form label.check { grid-column: 1 / -1; }
+.inline-form > button { grid-column: 1 / -1; justify-self: start; min-width: 10rem; }
+/* Pages outside the app (a sign-up link, a password reset, a public form): one calm column in the middle. */
+body.outside main { max-width: 44rem; padding-top: 48px; }
 .form { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 32px; max-width: 40rem; }
 .field { margin-bottom: 20px; }
 .field label { display: block; font-weight: 500; margin-bottom: 8px; }

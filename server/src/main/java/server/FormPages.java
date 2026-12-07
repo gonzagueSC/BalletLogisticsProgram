@@ -51,7 +51,7 @@ final class FormPages {
 				rows.add(new View.Row(List.of(View.Cell.link(forms().title(form), BASE + "/" + form), View.Cell.of(neededLabel(form)),
 					   View.Cell.of(forms().isActive(form) ? needed.isEmpty() ? "—" : signed + " of " + needed.size() : "Retired")), List.of()));
 			}
-			Web.render(ctx, new View("Forms", "/students").add(View.Block.table(null, new View.Table(List.of("Form", "Who signs", "Signed"), rows, "No forms yet."),
+			Web.render(ctx, new View("Forms", null).add(View.Block.table(null, new View.Table(List.of("Form", "Who signs", "Signed"), rows, "No forms yet."),
 				   List.of(View.Action.link("Add a form", BASE + "/new")))));
 		});
 		site.get(BASE + "/new", ctx -> {
@@ -231,7 +231,7 @@ final class FormPages {
 
 		if ( !Web.allowed(ctx, PERM_STUDENTS) ) return null;
 		PostgresStore store = Uploads.store();
-		if ( store == null ) Web.render(ctx, new View("Forms", "/students").add(View.Block.note(null, "Forms need the PointeHQ service (uploads aren't kept on this computer).", List.of())));
+		if ( store == null ) Web.render(ctx, new View("Forms", null).add(View.Block.note(null, "Forms need the PointeHQ service (uploads aren't kept on this computer).", List.of())));
 		return store;
 
 	}

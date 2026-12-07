@@ -578,7 +578,7 @@ final class IntensivePages {
 			return;
 		}
 		List<String> kids = ParentPages.parents().children(ParentPages.signedIn(ctx));
-		View view = new View("Summer intensives", "/parent");
+		View view = new View("Summer intensives", null);
 		boolean any = false;
 		for ( Object[] r : Sql.rows(store, INTENSIVE + " order by starts") ) {
 			Intensive i = intensive(r);

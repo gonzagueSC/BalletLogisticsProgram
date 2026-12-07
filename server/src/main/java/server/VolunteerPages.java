@@ -345,7 +345,7 @@ final class VolunteerPages {
 
 		if ( !Web.allowed(ctx, PERM_PRODUCTIONS) ) return null;
 		PostgresStore store = Uploads.store();
-		if ( store == null ) Web.render(ctx, new View("Volunteers", "/productions").add(View.Block.note(null, "Volunteers need the PointeHQ service.", List.of())));
+		if ( store == null ) Web.render(ctx, new View("Volunteers", null).add(View.Block.note(null, "Volunteers need the PointeHQ service.", List.of())));
 		return store;
 
 	}
@@ -486,7 +486,7 @@ final class VolunteerPages {
 		FormsRegistry forms = EntityMapper.get(FormsRegistry.class);
 		List<String> formTitles = new ArrayList<>(List.of(""));
 		forms.active().forEach(f -> formTitles.add(forms.title(f)));
-		View view = new View("Volunteers", "/productions")
+		View view = new View("Volunteers", null)
 			   .add(View.Block.table("People", new View.Table(List.of("Name", "Phone", "For", "Status", "Trainings (every show)", "Background check"), people,
 				   "No volunteers yet. Share the sign-up page (the button below) with families; it's your studio's address followed by /volunteer."), List.of(View.Action.link("The sign-up page", "/volunteer"))))
 			   .add(View.Block.table("Trainings", new View.Table(List.of("Training", "Kind", "For"), trainings, "No trainings yet."), List.of()))

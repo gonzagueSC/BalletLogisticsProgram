@@ -573,7 +573,7 @@ final class MasterclassPages {
 	private static void list ( Context ctx ) throws Exception {
 
 		staff(ctx, store -> {
-			View view = new View("Masterclasses", "/schedules");
+			View view = new View("Masterclasses", null);
 			List<View.Row> rows = new ArrayList<>();
 			for ( Masterclass m : masterclasses(store, " order by day desc, id desc") )
 				rows.add(new View.Row(List.of(View.Cell.link(m.title(), page(m)), View.Cell.of(m.day().format(StudentPages.DAY)), View.Cell.of(guestName(store, m)), View.Cell.of(places(store, m)),
@@ -686,7 +686,7 @@ final class MasterclassPages {
 		}
 		List<String> kids = ParentPages.parents().children(ParentPages.signedIn(ctx));
 		Map<String, String> levels = Rosters.activeLevels();
-		View view = new View("Masterclasses", "/parent");
+		View view = new View("Masterclasses", null);
 		boolean any = false;
 		for ( Masterclass m : masterclasses(store, " and open and day >= current_date order by day, starts") ) {
 			List<String> fit = kids.stream().filter(k -> levels.containsKey(k) && m.forLevel(levels.get(k))).toList();

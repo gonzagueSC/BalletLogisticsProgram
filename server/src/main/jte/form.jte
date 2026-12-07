@@ -19,12 +19,12 @@
         @for(var f : fields)
             <div class="field">
                 @if(f.toggle())
-                    <label class="check"><input type="checkbox" name="${f.name()}" value="true" checked="${"true".equals(f.value())}"> ${f.label()}</label>
+                    <label class="check"><input type="checkbox" name="${f.name()}" value="true" checked="${"true".equals(f.value())}"> ${server.View.sentence(f.label())}</label>
                 @else
-                    <label for="${f.name()}">${f.label()}@if(f.required())<span class="req" aria-hidden="true"> *</span>@endif</label>
+                    <label for="${f.name()}">${server.View.sentence(f.label())}@if(f.required())<span class="req" aria-hidden="true"> *</span>@endif</label>
                     @if(f.options() != null)
                         <select id="${f.name()}" name="${f.name()}" required="${f.required()}">
-                            @for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o}</option>@endfor
+                            @for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${server.View.label(o)}</option>@endfor
                         </select>
                     @elseif(f.password())
                         <input id="${f.name()}" name="${f.name()}" type="password" autocomplete="new-password" maxlength="200" placeholder="${f.placeholder()}">

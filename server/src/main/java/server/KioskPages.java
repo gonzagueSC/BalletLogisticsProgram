@@ -60,7 +60,7 @@ final class KioskPages {
 		}, ctx -> "/students/" + ctx.pathParam("id"), ctx -> "/students/" + ctx.pathParam("id"));
 		site.get("/students/pins", ctx -> {
 			if ( !Web.allowed(ctx, PERM_STUDENTS) ) return;
-			Web.render(ctx, new View("Kiosk PINs", "/students").add(View.Block.note(null, missing() + " students don't have a kiosk PIN yet. Each gets a starting PIN; the first time they sign in at the kiosk "
+			Web.render(ctx, new View("Kiosk PINs", null).add(View.Block.note(null, missing() + " students don't have a kiosk PIN yet. Each gets a starting PIN; the first time they sign in at the kiosk "
 				   + "with it, they choose their own (easy ones like 1234 are refused).", List.of(View.Action.post("Give each of them a starting PIN", "/students/pins")))));
 		});
 		site.post("/students/pins", ctx -> {

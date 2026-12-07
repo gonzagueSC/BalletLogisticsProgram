@@ -1,6 +1,7 @@
 @import server.View
 @param View view
 @param String csrf
+!{long postForms = view.blocks().stream().filter(b -> b.inline() != null).count(); boolean hasMain = view.blocks().stream().anyMatch(b -> b.actions().stream().anyMatch(server.View.Action::primary));}
     <div class="pagehead">
         @if(view.back() != null)<a class="back" href="${view.back()}" data-back>← Back</a>@endif
         <h1>${view.title()}</h1>
@@ -92,7 +93,7 @@
                 @template.calendar(cal = block.calendar(), filters = block.filters())
             @endif
             @if(block.inline() != null)
-                <form method="post" action="${block.inline().action()}" class="filters" enctype="${block.inline().upload() ? "multipart/form-data" : null}">
+                <form method="post" action="${block.inline().action()}" class="filters inline-form" enctype="${block.inline().upload() ? "multipart/form-data" : null}">
                     <input type="hidden" name="csrf" value="${csrf}">
                     @for(var f : block.inline().fields())
                         @if("file".equals(f.type()))
@@ -106,12 +107,12 @@
                                 @for(var o : f.options())<label class="check"><input type="checkbox" name="${f.name()}" value="${o}" checked="${java.util.List.of(f.value().split("\n")).contains(o)}"> ${server.View.label(o)}</label>@endfor
                             </fieldset>
                         @elseif(f.options() != null)
-                            <label>${f.label()} <select name="${f.name()}">@for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o}</option>@endfor</select></label>
+                            <label>${f.label()} <select name="${f.name()}">@for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${server.View.label(o)}</option>@endfor</select></label>
                         @else
                             <label>${f.label()} <input name="${f.name()}" value="${f.value()}" maxlength="100"></label>
                         @endif
                     @endfor
-                    <button type="submit">${block.inline().button()}</button>
+                    <button type="submit" class="${postForms == 1 && !hasMain ? "primary" : null}">${block.inline().button()}</button>
                 </form>
             @endif
             @if(!block.actions().isEmpty())

@@ -571,7 +571,7 @@ final class ShowAuditionPages {
 			return;
 		}
 		List<String> kids = children(ctx);
-		View view = new View("Auditions", "/parent");
+		View view = new View("Auditions", null);
 		if ( problem != null ) view.add(View.Block.note(null, problem, List.of()));
 		boolean any = false;
 		for ( ShowAuditions.Audition a : ShowAuditions.all(store) ) {

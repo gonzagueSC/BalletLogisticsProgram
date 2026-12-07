@@ -6,18 +6,22 @@
     <a class="studio" href="${frame.nav().getFirst().href()}">${frame.studioName()}</a>
     <nav aria-label="Sections">
         @for(var g : frame.nav())
-            <div class="side-group">
-                <a class="side-link${g == open ? " open" : ""}" href="${g.href()}" aria-current="${g.items().size() == 1 && g == open ? "page" : null}">$unsafe{Icons.svg(g.icon())}<span>${g.label()}</span></a>
-                @if(g == open && g.items().size() > 1)
-                    <div class="side-items">
+            @if(g.items().size() > 1)
+                !{var listId = "group-" + g.icon();}
+                <div class="side-group${g == open ? " expanded" : ""}">
+                    <div class="side-row">
+                        <a class="side-link${g == open ? " open" : ""}" href="${g.href()}">$unsafe{Icons.svg(g.icon())}<span>${g.label()}</span></a>
+                        <button type="button" class="side-toggle" aria-expanded="${g == open ? "true" : "false"}" aria-controls="${listId}" data-toggle="">
+                            <span class="sr">${g == open ? "Hide" : "Show"} ${g.label()} pages</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                        </button>
+                    </div>
+                    <div class="side-items" id="${listId}">
                         @for(var i : g.items())<a href="${i.href()}" aria-current="${i.href().equals(frame.current()) ? "page" : null}">${i.label()}</a>@endfor
                     </div>
-                @elseif(g.items().size() > 1)
-                    <div class="side-items peek"><div>
-                        @for(var i : g.items())<a href="${i.href()}">${i.label()}</a>@endfor
-                    </div></div>
-                @endif
-            </div>
+                </div>
+            @else
+                <a class="side-link${g == open ? " open" : ""}" href="${g.href()}" aria-current="${g == open ? "page" : null}">$unsafe{Icons.svg(g.icon())}<span>${g.label()}</span></a>
+            @endif
         @endfor
     </nav>
     <form method="post" action="${frame.signOut()}" class="signout">
