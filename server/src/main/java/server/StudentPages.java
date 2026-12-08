@@ -139,7 +139,8 @@ final class StudentPages {
 		if ( Session.allows(PERM_ATTENDANCE) ) visits.add(View.Action.link("Attendance", at + "/attendance"));
 		if ( Session.allows(PERM_STUDENTS) ) visits.add(View.Action.link("Kiosk PIN", at + "/pin"));
 		if ( Session.allows(PERM_STUDENTS) ) visits.add(View.Action.link("Parents", at + "/parents"));
-		if ( !visits.isEmpty() ) view.add(View.Block.note("Check-ins and parents", "Attendance at the kiosk, the student's kiosk PIN, and the parents' accounts.", visits));
+		if ( Session.allows(PERM_MESSAGES) ) visits.add(View.Action.link("Message the family", "/messages/new?student=" + id));
+		if ( !visits.isEmpty() ) view.add(View.Block.note("Check-ins and parents", "Attendance at the kiosk, the student's kiosk PIN, the parents' accounts and messages.", visits));
 		if ( Session.allows(PERM_STUDENTS) ) { // medical notes only for roles that manage students
 			view.add(View.Block.facts("Medical conditions", List.of(new View.Fact("Conditions", blank(info[5]).isBlank() ? "None noted" : blank(info[5]))),
 				   Session.allows(PERM_MEDICAL) ? List.of(View.Action.link("Edit", at + "/medical"), View.Action.link("Medical documents", at + "/medical-documents"))

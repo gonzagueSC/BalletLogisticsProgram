@@ -84,6 +84,9 @@ public record View( String title, String back, List<Block> blocks ) {
 
 		public static Filter checkbox ( String name, String label ) { return new Filter(name, label, "", null, "checkbox"); }
 
+		/** A box for a few lines of writing, up to most characters (value: what's already typed). */
+		public static Filter textarea ( String name, String label, String value ) { return new Filter(name, label, value, null, "textarea"); }
+
 	}
 
 	/**
@@ -108,7 +111,15 @@ public record View( String title, String back, List<Block> blocks ) {
 
 	}
 
-	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar, Chart chart ) {
+	/** One message in a conversation; mine is the side reading it (drawn on the right). */
+	public record Bubble( String who, String when, String text, boolean mine ) { }
+
+	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar, Chart chart,
+	                     List<Bubble> thread ) {
+
+		public Block ( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar, Chart chart ) {
+			this(heading, note, facts, actions, filters, table, inline, calendar, chart, List.of());
+		}
 
 		public Block ( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar ) {
 			this(heading, note, facts, actions, filters, table, inline, calendar, null);
@@ -117,6 +128,9 @@ public record View( String title, String back, List<Block> blocks ) {
 		public Block ( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline ) {
 			this(heading, note, facts, actions, filters, table, inline, null, null);
 		}
+
+		/** A conversation, oldest first, with a reply form under it. */
+		public static Block thread ( List<Bubble> thread, String empty, Inline reply ) { return new Block(null, thread.isEmpty() ? empty : null, List.of(), List.of(), List.of(), null, reply, null, null, thread); }
 
 		/** A chart with a short note, facts (stat tiles) above it and actions (its period switch) below. */
 		public static Block chart ( String heading, String note, List<Fact> facts, Chart chart, List<Action> actions ) { return new Block(heading, note, facts, actions, List.of(), null, null, null, chart); }

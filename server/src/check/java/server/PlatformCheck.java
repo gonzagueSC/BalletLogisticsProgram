@@ -498,6 +498,7 @@ final class PlatformCheck {
 		ticketing(studios, database);
 		trials(studios, database);
 		masterclasses(studios, database);
+		messages(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1552,6 +1553,45 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Messages: staff with Messages write to levels or one family; each account sees only its own conversation. */
+	private static void messages ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		check(get("alpha", "/messages", admin).status() == 200 && get("alpha", "/messages", desk).status() == 403 && get("alpha", "/messages/new", desk).status() == 403,
+			   "messages need the Messages permission (the top role has it)");
+		String level = studios.find("alpha").run(() -> Rosters.activeLevels().get("STUDENT-0001"));
+		String nia = invite("alpha", admin, "STUDENT-0001", "nia@alpha.test", "Nia Moss", "nia-long-password"), omar = invite("alpha", admin, "STUDENT-0002", "omar@alpha.test", "Omar Ruiz", "omar-long-password");
+		String niaID = studios.find("alpha").run(() -> ParentPages.parents().find("nia@alpha.test")), omarID = studios.find("alpha").run(() -> ParentPages.parents().find("omar@alpha.test"));
+		String csrf = "csrf=" + enc(token(get("alpha", "/messages/new", admin).body()));
+		Reply sent = post("alpha", "/messages/levels", admin, csrf + "&levels=" + enc(level) + "&body=" + enc("Recital photos are on Friday.\nWear the blue leotard."));
+		post("alpha", "/messages/student", admin, csrf + "&student=" + enc("x · STUDENT-0001") + "&body=" + enc("And bring water."));
+		post("alpha", "/messages/student", admin, csrf + "&student=" + enc("x · STUDENT-0002") + "&body=" + enc("Omar, your costume is ready."));
+		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where once in (select 'message:' || id from messages where account = '" + niaID + "')") == 1,
+			   "a family is emailed once that a message is waiting, not again while it's unread");
+		String niaSees = get("alpha", "/parent/messages", nia).body(), omarSees = get("alpha", "/parent/messages", omar).body();
+		check(sent.status() == 302 && niaSees.contains("Recital photos are on Friday.") && omarSees.contains("Recital photos are on Friday."), "a message to a level reaches every family in it");
+		check(niaSees.contains("And bring water.") && !niaSees.contains("your costume") && omarSees.contains("your costume") && !omarSees.contains("bring water"), "a message to one student reaches only that family");
+		check(DatabaseCheck.count(database, "select count(*) from messages where position(convert_to('Recital photos', 'UTF8') in body) > 0") == 0, "message text is sealed in the database");
+		check(post("alpha", "/messages/levels", admin, csrf + "&levels=" + enc("No such level") + "&body=" + enc("Nobody")).status() == 400
+			   && post("alpha", "/messages/levels", admin, csrf + "&levels=" + enc(level) + "&body=" + enc("x".repeat(4001))).status() == 400,
+			   "a message needs one of the studio's levels and at most 4,000 characters");
+
+		String portal = token(get("alpha", "/parent/messages", nia).body());
+		check(post("alpha", "/parent/messages", nia, "csrf=" + enc(portal) + "&body=" + enc("Thank you! Is the dress rehearsal at 5?")).status() == 302
+			   && get("alpha", "/messages", admin).body().contains("New reply") && get("alpha", "/", admin).body().contains("1 family message to answer"),
+			   "a family's reply shows on staff's Messages and Today as waiting");
+		Reply thread = get("alpha", "/messages/" + niaID, admin);
+		check(thread.body().contains("Is the dress rehearsal at 5?") && !get("alpha", "/messages", admin).body().contains("New reply") && !get("alpha", "/", admin).body().contains("family message to answer"),
+			   "opening the conversation marks the reply read");
+		check(!get("alpha", "/parent/messages", omar).body().contains("dress rehearsal") && post("alpha", "/messages/" + niaID, omar, "csrf=" + enc(portal) + "&body=x").status() == 403
+			   && get("alpha", "/messages/" + niaID, desk).status() == 403 && get("alpha", "/messages/PARENT-99999", admin).status() == 404,
+			   "a family sees only its own conversation and can't use staff's pages; unknown accounts aren't found");
+		check(!get("beta", "/messages/" + niaID, signIn("beta", "director", "pw").cookie()).body().contains("dress rehearsal"), "another studio can't see this studio's conversations");
+		check(post("alpha", "/messages/" + omarID, admin, "csrf=" + enc(token(thread.body())) + "&body=" + enc("Hi Omar")).status() == 302 && get("alpha", "/parent", omar).body().contains("You have a new message")
+			   && get("alpha", "/parent/messages", omar).body().contains("Hi Omar") && !get("alpha", "/parent", omar).body().contains("You have a new message"), "staff can write to one account, and the family's home page says it's waiting");
+
+	}
+
 	private static void masterclasses ( StudioDirectory studios, DataSource database ) throws Exception {
 
 		PostgresStore store = (PostgresStore) studios.find("alpha").store();

@@ -40,6 +40,7 @@ final class ParentPages {
 	private static final String WRONG = "The email or password is incorrect.";
 	/** The parent's menu: their home, and (with the PointeHQ service) the studio's events. */
 	static final List<Web.NavGroup> NAV = List.of(new Web.NavGroup("Home", "today", List.of(new Web.NavItem("Home", "/parent", "/parent/children"))),
+		   new Web.NavGroup("Messages", "message", List.of(new Web.NavItem("Messages", "/parent/messages"))),
 		   new Web.NavGroup("Tickets", "shows", List.of(new Web.NavItem("Tickets", "/parent/tickets"))),
 		   new Web.NavGroup("Masterclasses", "star", List.of(new Web.NavItem("Masterclasses", "/parent/masterclasses"))),
 		   new Web.NavGroup("Auditions", "clipboard", List.of(new Web.NavItem("Auditions", "/parent/auditions"))),
@@ -177,6 +178,10 @@ final class ParentPages {
 		site.config().routes.get("/parent", parentPage(site, false, ctx -> {
 			View view = new View("Your family", null);
 			List<String> kids = children(ctx);
+			PostgresStore unreadStore = Uploads.store();
+			long unread = unreadStore == null ? 0 : MessagePages.unreadFor(unreadStore, signedIn(ctx));
+			if ( unread > 0 ) view.add(View.Block.note(null, unread == 1 ? "You have a new message from the studio." : "You have " + unread + " new messages from the studio.",
+				   List.of(View.Action.link("Read messages", "/parent/messages").asMain())));
 			if ( kids.isEmpty() ) view.add(View.Block.note(null, "No children are linked to this account yet. Please ask the studio.", List.of()));
 			for ( String child : kids ) { // one card per dancer, with one clear way in (tickets, masterclasses and the rest are in the menu)
 				String[] info = StudentPages.info(child);

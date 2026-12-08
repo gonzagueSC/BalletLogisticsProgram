@@ -14,6 +14,7 @@ public final class Icons {
 		   Map.entry("shows", "<path d=\"M3 4h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z\"/><path d=\"M13 4v2M13 10v2M13 16v2\"/>"),
 		   Map.entry("money", "<rect x=\"3\" y=\"6\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M16 15h2\"/>"),
 		   Map.entry("settings", "<path d=\"M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1\"/><circle cx=\"15\" cy=\"6\" r=\"2\"/><circle cx=\"9\" cy=\"12\" r=\"2\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/>"),
+		   Map.entry("message", "<path d=\"M4 5h16v11H10l-4.5 3.5V16H4z\"/><path d=\"M8 9.5h8M8 12.5h5\"/>"),
 		   Map.entry("more", "<path d=\"M4 6h16M4 12h16M4 18h16\"/>"),
 		   Map.entry("star", "<path d=\"m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z\"/>"),
 		   Map.entry("clipboard", "<rect x=\"5\" y=\"4\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 4V3h6v1M9 10h6M9 14h6M9 18h3\"/>"),

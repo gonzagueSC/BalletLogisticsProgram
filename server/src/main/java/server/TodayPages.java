@@ -35,6 +35,7 @@ final class TodayPages {
 		if ( Session.allows(PERM_BOOKINGS) ) waiting(waiting, EntityMapper.get(BookingsRegistry.class).pendingCount(), "room booking request", "room booking requests", "/bookings");
 		PostgresStore store = Uploads.store();
 		if ( store != null ) {
+			if ( Session.allows(PERM_MESSAGES) ) waiting(waiting, MessagePages.unreadConversations(store), "family message to answer", "family messages to answer", "/messages");
 			if ( Session.allows(PERM_STUDENTS) )
 				waiting(waiting, count(store, "select count(*) from trials where studio_id = {studio} and status = 'booked' and outcome is null and class_date <= current_date"),
 					   "trial class to follow up", "trial classes to follow up", "/trials");

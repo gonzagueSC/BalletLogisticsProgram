@@ -71,6 +71,7 @@ public final class Web {
 
 		public static final List<NavGroup> STAFF = List.of(
 			   new NavGroup("Today", "today", List.of(new NavItem("Today", "/"))),
+			   new NavGroup("Messages", "message", List.of(new NavItem("Messages", "/messages"))),
 			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families"), new NavItem("Trial classes", "/trials"),
 				   new NavItem("Forms", "/students/forms"), new NavItem("Kiosk PINs", "/students/pins"))),
 			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings"), new NavItem("Masterclasses", "/masterclasses"), new NavItem("Stats", "/stats"))),
@@ -236,6 +237,7 @@ public final class Web {
 		AccountPages.register(site);
 		CopyPages.register(site);
 		MasterclassPages.register(site);
+		MessagePages.register(site);
 		TrialPages.register(site);
 		TicketPages.register(site);
 		IntensivePages.register(site);
