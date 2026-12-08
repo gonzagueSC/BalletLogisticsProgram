@@ -370,6 +370,18 @@ body.public > .top nav a:hover { background: color-mix(in srgb, var(--ink) 6%, t
 body.public > .top nav a.current { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
 body.public > main { max-width: 1200px; padding: 0 32px; }
 body.home > main { max-width: none; padding: 0; }
+/* Sign-up: one centered column; the web address shows its domain right after the box. */
+.signup { max-width: 36rem; margin: 0 auto; padding: 56px 0 72px; }
+.signup .lead { margin-bottom: 24px; }
+.signup .form { max-width: none; }
+.signup .field input:not([type=checkbox]) { max-width: none; }
+.signup .field .note { margin: 6px 0 0; font-size: 15px; }
+.signup label.check { align-items: flex-start; line-height: 1.5; }
+.signup label.check input { margin-top: 2px; }
+.address { display: flex; align-items: center; border: 1px solid var(--control); border-radius: 10px; background: var(--paper); }
+.address:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
+.address input { border: 0; outline: 0; min-width: 0; padding-right: 4px; }
+.address span { padding-right: 14px; color: var(--soft); white-space: nowrap; }
 .home-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 .home-actions .button { min-height: 48px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 10px; font-weight: 500; }
 .home-actions .button:not(.primary) { border-color: var(--line); color: var(--ink); background: var(--paper); }

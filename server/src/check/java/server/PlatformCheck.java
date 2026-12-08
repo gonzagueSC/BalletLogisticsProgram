@@ -26,9 +26,6 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 import static Core.Utilities.DataConstants.*;
 import static server.ServerSecurityCheck.*;
@@ -347,19 +344,6 @@ final class PlatformCheck {
 		check(sendTo("localhost", "/students", null, HttpRequest.newBuilder().GET()).status() == 404, "the bare domain has no admin pages");
 		check(get("alpha", "/login", null).headers().firstValue("Content-Security-Policy").orElse("").contains("form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://connect.stripe.com"),
 			   "forms may be redirected to Stripe's own pages, and nowhere else");
-		Path unzipped = Files.createTempDirectory("pointehq-unzip");
-		ByteArrayOutputStream big = new ByteArrayOutputStream();
-		try ( ZipOutputStream zip = new ZipOutputStream(big) ) {
-			zip.putNextEntry(new ZipEntry("Data/huge"));
-			zip.write(new byte[11 << 20]);
-			zip.closeEntry();
-		}
-		try {
-			PublicSite.unzip(new java.io.ByteArrayInputStream(big.toByteArray()), unzipped);
-			check(false, "a zip with one huge file is refused");
-		} catch ( IllegalArgumentException e ) {
-			check(true, "a zip with one huge file is refused (" + big.size() / 1024 + " KB packed)");
-		}
 		if ( !open ) check(sendTo("localhost", "/signup", null, HttpRequest.newBuilder().GET()).body().contains("Sign-ups aren't open yet."), "without a database, sign-ups are closed");
 
 	}
@@ -367,7 +351,7 @@ final class PlatformCheck {
 	private static void withDatabase ( StudioDirectory studios, DataSource database ) throws Exception {
 
 		// sign-up, starting fresh: not served until Stripe's signed event says paid
-		Reply made = signup(null, Map.of("name", "Gamma Dance", "subdomain", "gamma", "email", "owner@gamma.test", "start", "fresh", "username", "owner", "password", "a-long-password"), null);
+		Reply made = signup(null, Map.of("name", "Gamma Dance", "subdomain", "gamma", "email", "owner@gamma.test", "username", "owner", "password", "a-long-password"));
 		long gamma = studioID(database, "gamma");
 		Call checkout = last("/v1/checkout/sessions");
 		check(made.status() == 303 && made.headers().firstValue("Location").orElse("").startsWith("https://checkout.stripe.test/")
@@ -393,20 +377,15 @@ final class PlatformCheck {
 			   + lambda + "\",\"customer\":\"cus_l\",\"subscription\":\"sub_l\"}"), PLATFORM, Instant.now());
 		check(waited && "active".equals(Accounts.account(database, "lambda").status()), "a bank debit still clearing doesn't open the studio until it's paid");
 
-		check(signup(null, Map.of("name", "X", "subdomain", "www", "email", "a@b.test", "start", "fresh", "username", "x", "password", "a-long-password"), null).status() == 422
-			   && signup(null, Map.of("name", "X", "subdomain", "alpha", "email", "a@b.test", "start", "fresh", "username", "x", "password", "a-long-password"), null).body().contains("is taken")
-			   && signup(null, Map.of("name", "X", "subdomain", "newone", "email", "a@b.test", "start", "fresh", "username", "x", "password", "short"), null).status() == 422,
+		check(signup(null, Map.of("name", "X", "subdomain", "www", "email", "a@b.test", "username", "x", "password", "a-long-password")).status() == 422
+			   && signup(null, Map.of("name", "X", "subdomain", "alpha", "email", "a@b.test", "username", "x", "password", "a-long-password")).body().contains("is taken")
+			   && signup(null, Map.of("name", "X", "subdomain", "newone", "email", "a@b.test", "username", "x", "password", "short")).status() == 422,
 			   "sign-up refuses reserved and taken addresses and short passwords");
 
-		// sign-up with the desktop's data
-		Reply imported = signup(null, Map.of("name", "Delta Ballet", "subdomain", "delta", "email", "owner@delta.test", "start", "import"), zip(sample, false));
+		// a studio brought over from the desktop by hand (Importer), then subscribed
+		Importer.importStudio(sample, "delta", database, studios.keys(), "pending", "owner@delta.test");
 		webhook(completed(studioID(database, "delta"), "paid", "cus_delta", "sub_delta"), PLATFORM, Instant.now());
-		int deltaStudents = studios.find("delta").run(BillingPages::billableStudents);
-		String deltaID = String.valueOf(studioID(database, "delta"));
-		check(imported.status() == 303 && signIn("delta", "director", "pw").status() == 302, "a sign-up can bring its desktop data (a .zip) and sign in with its desktop passwords");
-		check(deltaStudents == 3 && String.valueOf(deltaStudents).equals(CALLS.stream().filter(c -> c.path().equals("/v1/checkout/sessions"))
-			   .filter(c -> deltaID.equals(c.params().get("client_reference_id"))).findFirst().map(c -> c.params().get("line_items[0][quantity]")).orElse("")),
-			   "an imported studio is priced by its students");
+		check(signIn("delta", "director", "pw").status() == 302, "an imported studio, once paid, signs in with its desktop passwords");
 		webhook(event("invoice.upcoming", Instant.now().getEpochSecond(), null, "{\"parent\":{\"subscription_details\":{\"subscription\":\"sub_delta\"}}}"), PLATFORM, Instant.now());
 		Call recount = last("/v1/subscriptions/sub_delta");
 		check("3".equals(recount.params().get("items[0][quantity]")) && "si_check".equals(recount.params().get("items[0][id]")) && "none".equals(recount.params().get("proration_behavior")),
@@ -418,23 +397,23 @@ final class PlatformCheck {
 		check("loyalty-4".equals(last("/v1/subscriptions/sub_delta").params().get("discounts[0][coupon]")) && "3".equals(last("/v1/subscriptions/sub_delta").params().get("items[0][quantity]"))
 			   && "4".equals(last("/v1/coupons").params().get("percent_off")) && CALLS.stream().filter(c -> c.path().equals("/v1/coupons")).count() == 2,
 			   "after 7 months the next renewal gets 4% off with the tier kept (the coupon is made once and reused)");
-		Reply evil = signup(null, Map.of("name", "E", "subdomain", "epsilon", "email", "e@e.test", "start", "import"), zip(sample, true));
-		check(evil.status() == 422 && studioID(database, "epsilon") == 0, "a zip with a path leaving its folder is refused and leaves nothing");
 
 		// trying again from the same browser closes the first Checkout first; if it can't be closed (paid), the first try stays
 		String browser = sendTo("localhost", "/signup", null, HttpRequest.newBuilder().GET()).cookie();
-		Map<String, String> kappa = Map.of("name", "Kappa", "subdomain", "kappa", "email", "k@k.test", "start", "fresh", "username", "k", "password", "a-long-password");
-		signup(browser, kappa, null);
+		Map<String, String> kappa = Map.of("name", "Kappa", "subdomain", "kappa", "email", "k@k.test", "username", "k", "password", "a-long-password");
+		signup(browser, kappa);
 		long first = studioID(database, "kappa");
 		expires = false;
-		Reply kept = signup(browser, kappa, null);
+		Reply kept = signup(browser, kappa);
 		long afterKept = studioID(database, "kappa");
 		expires = true;
-		Reply again = signup(browser, kappa, null);
+		Reply again = signup(browser, kappa);
 		check(kept.status() == 409 && afterKept == first && again.status() == 303 && studioID(database, "kappa") != first
 			   && CALLS.stream().filter(c -> c.path().endsWith("/expire")).count() == 2,
 			   "a second try replaces the first only once its Checkout is closed, so a paid first try is never thrown away");
-		check(signup(null, Map.of("name", "E", "subdomain", "theta", "email", "e@e.test", "start", "fresh", "username", "x", "password", "a-long-password"), null).body().contains("Too many sign-ups"),
+		for ( String key : List.of("iota", "mu") ) // the 4th and 5th sign-ups from this address
+			signup(null, Map.of("name", "E", "subdomain", key, "email", "e@e.test", "username", "x", "password", "a-long-password"));
+		check(signup(null, Map.of("name", "E", "subdomain", "theta", "email", "e@e.test", "username", "x", "password", "a-long-password")).body().contains("Too many sign-ups"),
 			   "sign-ups are limited per address");
 
 		// billing: Stripe's current state decides, whatever order events arrive in
@@ -1884,45 +1863,14 @@ final class PlatformCheck {
 
 	}
 
-	/**
-	 * Posts the sign-up form as a browser does (multipart), with zip as the desktop data (null: an empty file field), in
-	 * the browser session given (null: a new one).
-	 */
-	private static Reply signup ( String browser, Map<String, String> fields, byte[] zip ) throws Exception {
+	/** Posts the sign-up form as a browser does, in the browser session given (null: a new one). */
+	private static Reply signup ( String browser, Map<String, String> fields ) throws Exception {
 
 		Reply form = sendTo("localhost", "/signup", browser, HttpRequest.newBuilder().GET());
-		String boundary = "----pointehq" + System.nanoTime();
-		ByteArrayOutputStream body = new ByteArrayOutputStream();
-		Map<String, String> all = new LinkedHashMap<>(fields);
-		all.put("csrf", token(form.body()));
-		all.put("terms", "yes");
-		for ( var f : all.entrySet() )
-			body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + f.getKey() + "\"\r\n\r\n" + f.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
-		body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"data\"; filename=\"" + (zip == null ? "" : "data.zip") + "\"\r\nContent-Type: application/zip\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-		if ( zip != null ) body.write(zip);
-		body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-		return sendTo("localhost", "/signup", form.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
-			   .header("Content-Type", "multipart/form-data; boundary=" + boundary));
-
-	}
-
-	/** The sample data zipped as a person would (the folder itself inside); evil adds an entry that climbs out of it. */
-	private static byte[] zip ( Path folder, boolean evil ) throws Exception {
-
-		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		try ( ZipOutputStream zip = new ZipOutputStream(out); Stream<Path> files = Files.walk(folder) ) {
-			for ( Path file : files.filter(Files::isRegularFile).toList() ) {
-				zip.putNextEntry(new ZipEntry("Data Management App/" + folder.relativize(file).toString().replace('\\', '/')));
-				zip.write(Files.readAllBytes(file));
-				zip.closeEntry();
-			}
-			if ( evil ) {
-				zip.putNextEntry(new ZipEntry("../escaped.txt"));
-				zip.write("x".getBytes(StandardCharsets.UTF_8));
-				zip.closeEntry();
-			}
-		}
-		return out.toByteArray();
+		StringBuilder body = new StringBuilder("csrf=" + enc(token(form.body())) + "&terms=yes");
+		for ( var f : fields.entrySet() ) body.append("&").append(f.getKey()).append("=").append(enc(f.getValue()));
+		return sendTo("localhost", "/signup", form.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+			   .header("Content-Type", "application/x-www-form-urlencoded"));
 
 	}
 

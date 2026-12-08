@@ -135,9 +135,9 @@ DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/
 - [ ] Sign in at `https://test.staging.pointehq.com` with an admin account from the desktop (same passwords).
 - [ ] The studio tries every feature they use on staging and signs off on the list (Phase 3's gate).
 - [ ] Practice the way back once: export and open it in the desktop app (see section 9).
-- [ ] Sign-up end to end on staging, with Stripe test cards: `https://staging.pointehq.com/signup`, start fresh, pay with
-      `4242 4242 4242 4242`; the welcome page turns into "Your studio is ready" and the admin signs in. Then once more
-      with a .zip of the desktop data.
+- [ ] Sign-up end to end on staging, with Stripe test cards: `https://staging.pointehq.com/signup`, pay with
+      `4242 4242 4242 4242`; the welcome page turns into "Your studio is ready" and the admin signs in. (Desktop data
+      is brought over by hand with the Importer, as in this section.)
 - [ ] A failed payment: make that test subscription's next payment fail in Stripe's test mode (Stripe's guide
       "Test subscriptions": the card `4000 0000 0000 0341` declines charges, and a test clock moves time to the renewal).
       The admin pages show the yellow banner with the date. To see read-only without waiting 14 days, on staging only:

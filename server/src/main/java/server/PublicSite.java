@@ -10,15 +10,11 @@ import gg.jte.output.StringOutput;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
-import io.javalin.http.UploadedFile;
 
 import javax.sql.DataSource;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -26,14 +22,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * The public site at the bare domain (pointehq.com): what PointeHQ does, pricing, the terms and privacy policy, and
- * sign-up. A new studio starts fresh or from its desktop data (a .zip), and isn't served until Stripe confirms the
- * first payment. Studio subdomains never answer these pages.
+ * sign-up. A new studio starts fresh (desktop data is brought over by hand with Importer) and isn't served until
+ * Stripe confirms the first payment. Studio subdomains never answer these pages.
  */
 final class PublicSite {
 
@@ -42,9 +35,6 @@ final class PublicSite {
 	/** Subdomains a studio can't take: ours, or ones people would mistake for ours. */
 	private static final Set<String> RESERVED = Set.of("www", "api", "admin", "app", "mail", "email", "staging", "status", "help", "support",
 		   "billing", "kiosk", "static", "login", "signup", "pointehq", "test", "dev", "demo");
-	// a studio's data is a few MB; each file is read whole into memory, so one file is held to 10 MB
-	private static final long MOST_UPLOAD = 50L << 20, MOST_UNZIPPED = 50L << 20, MOST_PER_FILE = 10L << 20;
-	private static final java.util.concurrent.Semaphore IMPORTING = new java.util.concurrent.Semaphore(1); // one upload unpacked at a time
 	private static final String SIGNUP = "signup"; // the session's own unpaid sign-up, so going back to fix something can retry it
 
 	static boolean isPublicHost ( Context ctx, String baseDomain ) {
@@ -130,14 +120,12 @@ final class PublicSite {
 
 		if ( !ServerMain.csrfMatches(ctx) ) return;
 		Map<String, String> sent = new HashMap<>();
-		for ( String name : new String[]{ "name", "subdomain", "email", "start", "username" } ) {
+		for ( String name : new String[]{ "name", "subdomain", "email", "username" } ) {
 			String value = ctx.formParam(name);
 			sent.put(name, value == null ? "" : value.strip());
 		}
 		String password = ctx.formParam("password"), key = sent.get("subdomain").toLowerCase();
 		sent.put("subdomain", key);
-		boolean importing = "import".equals(sent.get("start"));
-		UploadedFile data = importing ? ctx.uploadedFile("data") : null;
 		String address = "signup@" + ctx.ip();
 
 		String problem = !open(site) ? "Sign-ups aren't open yet."
@@ -146,10 +134,8 @@ final class PublicSite {
 			   : !StudioDirectory.validKey(key) || RESERVED.contains(key) ? "Choose a web address of lowercase letters, digits and hyphens (not " + key + ")."
 			   : !sent.get("email").matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") || sent.get("email").length() > 200 ? "Enter a valid email address."
 			   : !"yes".equals(ctx.formParam("terms")) ? "Please agree to the Customer Agreement for your studio."
-			   : importing && (data == null || data.size() == 0) ? "Choose the .zip of your desktop data."
-			   : importing && data.size() > MOST_UPLOAD ? "That file is larger than any studio's data (50 MB); check it's the right one."
-			   : !importing && !sent.get("username").matches("[A-Za-z0-9._-]{1,40}") ? "Choose an admin username: letters, digits, dots, hyphens or underscores."
-			   : !importing && (password == null || password.length() < 10 || password.length() > 200) ? "Choose a password of at least 10 characters."
+			   : !sent.get("username").matches("[A-Za-z0-9._-]{1,40}") ? "Choose an admin username: letters, digits, dots, hyphens or underscores."
+			   : (password == null || password.length() < 10 || password.length() > 200) ? "Choose a password of at least 10 characters."
 			   : null;
 		if ( problem != null ) {
 			ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
@@ -171,24 +157,17 @@ final class PublicSite {
 				   + "https://" + key + "." + site.baseDomain() + ".", null, false);
 			return;
 		}
-		signups.failed(address); // every studio made or imported counts toward this address's limit, finished or not
-		if ( importing && !IMPORTING.tryAcquire() ) {
-			ctx.status(HttpStatus.SERVICE_UNAVAILABLE);
-			page(site, ctx, "signup", sent, "We're busy setting up another studio. Please try again in a minute.", null, false);
-			return;
-		}
+		signups.failed(address); // every studio made counts toward this address's limit, finished or not
 		long id;
 		try {
-			id = importing ? importUpload(data, key, database, site.studios().keys(), sent.get("email")) : createFresh(database, site.studios().keys(), key, sent.get("name"), sent.get("email"), sent.get("username"), password);
+			id = createFresh(database, site.studios().keys(), key, sent.get("name"), sent.get("email"), sent.get("username"), password);
 		} catch ( Exception e ) { // the studio was removed again; say what to fix without the details
 			String message = e.getMessage() != null && e.getMessage().contains("already exists") ? key + "." + site.baseDomain() + " is taken. Choose another web address."
-				   : importing ? "That file isn't PointeHQ desktop data, or it's from a newer version. Zip the \"Data Management App\" folder itself and try again." : "The studio couldn't be created. Please try again.";
+				   : "The studio couldn't be created. Please try again.";
 			ServerMain.LOG.warning("Sign-up refused: " + key + ": " + e.getMessage());
 			ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
 			page(site, ctx, "signup", sent, message, null, false);
 			return;
-		} finally {
-			if ( importing ) IMPORTING.release();
 		}
 		Accounts.update(database, "update studios set name = ? where id = ?", sent.get("name"), id);
 		ctx.req().getSession().setAttribute(SIGNUP, key);
@@ -268,74 +247,6 @@ final class PublicSite {
 		} catch ( Exception e ) {
 			Importer.discard(database, keys, id);
 			throw new IllegalStateException("Couldn't create the studio", e);
-		}
-
-	}
-
-	/** Unpacks an uploaded .zip of a desktop data folder and imports it as a new studio waiting for payment. */
-	private static long importUpload ( UploadedFile upload, String key, DataSource database, Keys keys, String email ) throws Exception {
-
-		Path folder = Files.createTempDirectory("pointehq-signup");
-		try {
-			try ( InputStream in = upload.content() ) { unzip(in, folder); }
-			Importer.importStudio(dataRoot(folder), key, database, keys, "pending", email);
-			try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select id from studios where subdomain = ?") ) {
-				q.setString(1, key);
-				try ( ResultSet r = q.executeQuery() ) {
-					r.next();
-					return r.getLong(1);
-				}
-			}
-		} finally {
-			try ( Stream<Path> all = Files.walk(folder) ) {
-				for ( Path p : all.sorted(java.util.Comparator.reverseOrder()).toList() ) Files.deleteIfExists(p);
-			}
-		}
-
-	}
-
-	/**
-	 * Unpacks a zip into folder, refusing entries that would land outside it, too many entries, and more than
-	 * MOST_UNZIPPED bytes (a zip bomb). macOS's resource-fork copies are skipped.
-	 */
-	static void unzip ( InputStream in, Path folder ) throws IOException {
-
-		long total = 0;
-		int entries = 0;
-		byte[] buffer = new byte[64 * 1024];
-		try ( ZipInputStream zip = new ZipInputStream(in) ) {
-			for ( ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
-				if ( ++entries > 50_000 ) throw new IllegalArgumentException("Too many files in the zip.");
-				String name = entry.getName();
-				if ( name.startsWith("__MACOSX/") || name.endsWith(".DS_Store") ) continue;
-				Path target = folder.resolve(name).normalize();
-				if ( !target.startsWith(folder) || target.equals(folder) || name.contains("\\") ) throw new SecurityException("A zip entry points outside its folder: " + name);
-				if ( entry.isDirectory() ) {
-					Files.createDirectories(target);
-					continue;
-				}
-				Files.createDirectories(target.getParent());
-				try ( OutputStream out = Files.newOutputStream(target) ) {
-					long file = 0;
-					for ( int n; (n = zip.read(buffer)) > 0; ) {
-						total += n;
-						file += n;
-						if ( total > MOST_UNZIPPED || file > MOST_PER_FILE ) throw new IllegalArgumentException("The zip unpacks to far more than a studio's data.");
-						out.write(buffer, 0, n);
-					}
-				}
-			}
-		}
-
-	}
-
-	/** The data folder inside an unpacked zip: the zip's top level, or the one folder in it (zipping the folder itself). */
-	private static Path dataRoot ( Path folder ) throws IOException {
-
-		if ( Files.isRegularFile(folder.resolve("config")) ) return folder;
-		try ( Stream<Path> inside = Files.list(folder) ) {
-			java.util.List<Path> folders = inside.filter(Files::isDirectory).toList();
-			return folders.size() == 1 ? folders.getFirst() : folder;
 		}
 
 	}

@@ -124,26 +124,24 @@
         <p><a class="button primary" href="/signup">Start your studio</a></p>
     </section>
 @elseif(page.equals("signup"))
-    <h1>Start your studio</h1>
-    <form method="post" action="/signup" class="form" enctype="multipart/form-data">
-        <input type="hidden" name="csrf" value="${csrf}">
-        @if(error != null)<p class="error" role="alert">${error}</p>@endif
-        <div class="field"><label for="name">Studio name</label><input id="name" name="name" value="${sent.getOrDefault("name", "")}" maxlength="80" required></div>
-        <div class="field"><label for="subdomain">Web address</label><input id="subdomain" name="subdomain" value="${sent.getOrDefault("subdomain", "")}" maxlength="40" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" required aria-describedby="subdomain-hint">
-            <p class="note" id="subdomain-hint">Lowercase letters, digits and hyphens. Your studio will be at <strong>yourname.${baseDomain}</strong>.</p></div>
-        <div class="field"><label for="email">Your email</label><input id="email" name="email" type="email" value="${sent.getOrDefault("email", "")}" maxlength="200" autocomplete="email" required></div>
-        <fieldset class="field">
-            <legend>How do you want to start?</legend>
-            <label class="check"><input type="radio" name="start" value="fresh" checked="${!"import".equals(sent.get("start"))}"> Start fresh</label>
-            <label class="check"><input type="radio" name="start" value="import" checked="${"import".equals(sent.get("start"))}"> Bring my data from the PointeHQ desktop app</label>
-        </fieldset>
-        <div class="field"><label for="username">Admin username <span class="note">(starting fresh)</span></label><input id="username" name="username" value="${sent.getOrDefault("username", "")}" maxlength="40" autocomplete="username"></div>
-        <div class="field"><label for="password">Password <span class="note">(starting fresh; at least 10 characters)</span></label><input id="password" name="password" type="password" maxlength="200" autocomplete="new-password"></div>
-        <div class="field"><label for="data">Desktop data, as a .zip <span class="note">(bringing your data)</span></label><input id="data" name="data" type="file" accept=".zip,application/zip" aria-describedby="data-hint">
-            <p class="note" id="data-hint">Close the desktop app, then compress its data folder: on a Mac, right-click "Data Management App" in ~/Library/Application Support and choose Compress; on Windows, right-click it in %APPDATA% and choose Send to &gt; Compressed (zipped) folder. Sign in afterwards with your desktop usernames and passwords.</p></div>
-        <div class="field"><label class="check"><input type="checkbox" name="terms" value="yes" required> For my studio, which I'm allowed to sign for, I agree to the <a href="/customer-agreement">Customer Agreement</a> and its <a href="/data-processing">Data Processing Addendum</a>, and I've read the <a href="/terms">Terms of Use</a> and the <a href="/privacy">Privacy Policy</a>.</label></div>
-        <button type="submit" class="primary">Continue to payment</button>
-    </form>
+    <section class="signup">
+        <h1>Start your studio</h1>
+        <p class="lead">Your studio gets its own web address. Pay on the next page, then sign in and add your classes.</p>
+        <form method="post" action="/signup" class="form">
+            <input type="hidden" name="csrf" value="${csrf}">
+            @if(error != null)<p class="error" role="alert">${error}</p>@endif
+            <div class="field"><label for="name">Studio name</label><input id="name" name="name" value="${sent.getOrDefault("name", "")}" maxlength="80" autocomplete="organization" required></div>
+            <div class="field"><label for="subdomain">Web address</label>
+                <div class="address"><input id="subdomain" name="subdomain" value="${sent.getOrDefault("subdomain", "")}" maxlength="40" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" autocapitalize="none" spellcheck="false" required aria-describedby="subdomain-hint"><span aria-hidden="true">.${baseDomain}</span></div>
+                <p class="note" id="subdomain-hint">Lowercase letters, numbers and hyphens, like riverside-ballet</p></div>
+            <div class="field"><label for="email">Your email</label><input id="email" name="email" type="email" value="${sent.getOrDefault("email", "")}" maxlength="200" autocomplete="email" required></div>
+            <div class="field"><label for="username">Admin username</label><input id="username" name="username" value="${sent.getOrDefault("username", "")}" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+            <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" minlength="10" maxlength="200" autocomplete="new-password" required aria-describedby="password-hint">
+                <p class="note" id="password-hint">At least 10 characters</p></div>
+            <div class="field"><label class="check"><input type="checkbox" name="terms" value="yes" required><span>For my studio, which I'm allowed to sign for, I agree to the <a href="/customer-agreement">Customer Agreement</a> and its <a href="/data-processing">Data Processing Addendum</a>, and I've read the <a href="/terms">Terms of Use</a> and the <a href="/privacy">Privacy Policy</a>.</span></label></div>
+            <button type="submit" class="primary">Continue to payment</button>
+        </form>
+    </section>
 @elseif(page.equals("welcome"))
     <section class="block">
         @if(ready)
