@@ -506,6 +506,7 @@ final class PlatformCheck {
 		medicalLeave(studios);
 		absences(studios);
 		missedClasses(studios);
+		injuries(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1560,6 +1561,44 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Injuries: the Injuries permission records them; teacher roles read them on the profile and roster; nobody else sees them. */
+	private static void injuries ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String classId = studios.find("alpha").run(() -> {
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			String pt = roles.createRole("Physical therapist"), coach = roles.createRole("Class teacher");
+			roles.editRole(pt, "Physical therapist", Map.of(PERM_INJURIES, true), false);
+			roles.editRole(coach, "Class teacher", Map.of(PERM_ATTENDANCE, true), true);
+			admins.update(admins.createAdmin("pt", "pw-pt"), pt, true, "", "");
+			admins.update(admins.createAdmin("coach", "pw-coach"), coach, true, "Cora", "Lind");
+			List<Rosters.SchoolClass> mine = Rosters.classesOf((PostgresStore) studios.find("alpha").store(), "STUDENT-0001");
+			return mine.isEmpty() ? null : mine.getFirst().id();
+		});
+		String pt = signIn("alpha", "pt", "pw-pt").cookie(), coach = signIn("alpha", "coach", "pw-coach").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String page = "/students/STUDENT-0001/injuries", csrf = "csrf=" + enc(token(get("alpha", page, pt).body()));
+		check(get("alpha", "/students/injuries", desk).status() == 403 && get("alpha", "/students/injuries", coach).status() == 200
+			   && post("alpha", page, coach, "csrf=" + enc(token(get("alpha", page, coach).body())) + "&area=x").status() == 403,
+			   "injuries: teacher roles read them, only the Injuries permission records them, and others can't see them");
+		String today = LocalDate.now().format(StudentPages.DAY);
+		check(post("alpha", page, pt, csrf + "&area=" + enc("Left ankle") + "&started=" + enc(today) + "&back=&what=" + enc("Rolled it landing a jump") + "&modifications=" + enc("No jumps, barre only")).status() == 302
+			   && post("alpha", page, pt, csrf + "&area=x&started=soon&what=x&modifications=x").status() == 400, "the Injuries permission records an injury (with a real date)");
+		check(get("alpha", "/students/STUDENT-0001", coach).body().contains("No jumps, barre only") && !get("alpha", "/students/STUDENT-0001", desk).body().contains("No jumps")
+			   && get("alpha", "/students/injuries", coach).body().contains("Left ankle"), "teachers see the modifications on the profile and the Injuries list; others don't");
+		if ( classId != null ) {
+			String roster = get("alpha", "/schedules/classes/" + classId + "/roster", coach).body();
+			check(roster.contains("On modifications") && roster.contains("No jumps, barre only"), "the class roster tags the student and lists the modifications");
+		}
+		check(DatabaseCheck.count(database, "select count(*) from injuries where position(convert_to('barre only', 'UTF8') in modifications) > 0") == 0, "injury details are sealed in the database");
+		Matcher edit = Pattern.compile(page + "/(\\d+)/edit").matcher(get("alpha", page, pt).body());
+		check(edit.find(), "the injury can be edited");
+		post("alpha", page + "/" + edit.group(1), pt, csrf + "&area=" + enc("Left ankle") + "&started=" + enc(today) + "&back=&what=" + enc("Rolled it") + "&modifications=" + enc("Barre and floor work only"));
+		check(get("alpha", "/students/STUDENT-0001", coach).body().contains("Barre and floor work only"), "an edit shows at once");
+		check(post("alpha", page + "/" + edit.group(1) + "/clear", pt, csrf).status() == 302 && !get("alpha", "/students/injuries", coach).body().contains("Left ankle")
+			   && !get("alpha", "/students/STUDENT-0001", coach).body().contains("Barre and floor"), "once cleared, teachers stop seeing the modifications");
+
+	}
+
 	/** Missed classes: required but not taken, week by week, from the day a student joined, never days still ahead. */
 	private static void missedClasses ( StudioDirectory studios ) throws Exception {
 

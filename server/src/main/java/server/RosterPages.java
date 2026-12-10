@@ -265,11 +265,14 @@ final class RosterPages {
 
 		List<View.Row> rows = new ArrayList<>();
 		Map<String, Boolean> changed = changes.getOrDefault(c.name(), Map.of());
+		Map<String, List<Injuries.Injury>> injured = Injuries.current();
+		View.Block modifications = Injuries.forRoster(new ArrayList<>(roster));
+		if ( modifications != null ) view.add(modifications);
 		List<String[]> sorted = new ArrayList<>();
 		for ( String s : roster ) {
 			Map<EntityField, String> f = students().getMapForID(s);
 			boolean birthday = Core.Utilities.Chronos.isBirthday(Core.Utilities.Chronos.birthDate(students().getFieldValue(s, DATE_OF_BIRTH)), java.time.LocalDate.now());
-			sorted.add(new String[]{ s, f.get(LAST_NAME) + ", " + f.get(FIRST_NAME) + (birthday ? " · Birthday today" : ""), levels.get(s) });
+			sorted.add(new String[]{ s, f.get(LAST_NAME) + ", " + f.get(FIRST_NAME) + (birthday ? " · Birthday today" : "") + (injured.containsKey(s) ? " · On modifications" : ""), levels.get(s) });
 		}
 		sorted.sort((a, b) -> a[1].compareToIgnoreCase(b[1]));
 		for ( String[] s : sorted )

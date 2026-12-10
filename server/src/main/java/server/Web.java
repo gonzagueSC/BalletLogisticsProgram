@@ -73,7 +73,7 @@ public final class Web {
 			   new NavGroup("Today", "today", List.of(new NavItem("Today", "/"))),
 			   new NavGroup("Messages", "message", List.of(new NavItem("Messages", "/messages"))),
 			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families"), new NavItem("Trial classes", "/trials"),
-				   new NavItem("Forms", "/students/forms"), new NavItem("Kiosk PINs", "/students/pins"), new NavItem("Absences", "/students/absences"))),
+				   new NavItem("Forms", "/students/forms"), new NavItem("Kiosk PINs", "/students/pins"), new NavItem("Absences", "/students/absences"), new NavItem("Injuries", "/students/injuries"))),
 			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings"), new NavItem("Masterclasses", "/masterclasses"), new NavItem("Stats", "/stats"))),
 			   new NavGroup("Shows", "shows", List.of(new NavItem("Productions", "/productions"), new NavItem("Auditions", "/auditions", "/intensives"), new NavItem("Costumes", "/costumes"),
 				   new NavItem("Tickets", "/tickets"), new NavItem("Volunteers", "/volunteers"))),
@@ -226,6 +226,7 @@ public final class Web {
 		KioskApi.register(site);
 		KioskPages.register(site); // before StudentPages: /students/pins must not be taken for a student ID
 		Absences.register(site); // before StudentPages, likewise /students/absences
+		Injuries.register(site); // likewise /students/injuries
 		RosterPages.register(site);
 		StudentLog.register(site);
 		StudentPages.register(site);

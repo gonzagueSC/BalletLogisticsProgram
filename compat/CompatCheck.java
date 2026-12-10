@@ -52,8 +52,9 @@ public final class CompatCheck {
 			   && "true".equals(String.valueOf((Object) roleRegistry.getFieldValue("ADMIN-ROLE-0002", PERM_MEDICAL)))
 			   && "false".equals(String.valueOf((Object) roleRegistry.getFieldValue("ADMIN-ROLE-0003", PERM_MEDICAL))),
 			   "version 2 gives Medical documents to the top role and teacher roles, and writes it off for the others");
-		check(roleRegistry.allows("ADMIN-ROLE-0001", PERM_MESSAGES) && (saved >= 2 || !roleRegistry.allows("ADMIN-ROLE-0003", PERM_MESSAGES)),
-			   "Messages (missing from old data) is on for the top role and off for the others until given");
+		check(roleRegistry.allows("ADMIN-ROLE-0001", PERM_MESSAGES) && (saved >= 2 || !roleRegistry.allows("ADMIN-ROLE-0003", PERM_MESSAGES))
+			   && roleRegistry.allows("ADMIN-ROLE-0001", PERM_INJURIES) && (saved >= 2 || !roleRegistry.allows("ADMIN-ROLE-0003", PERM_INJURIES)),
+			   "Messages and Injuries (missing from old data) are on for the top role and off for the others until given");
 		StudentPinsRegistry pins = EntityMapper.get(StudentPinsRegistry.class);
 		if ( saved == 2 ) check(pins.isStarter("STUDENT-0001") && pins.matches("STUDENT-0001", "1357"),
 			   "version 3 makes every saved PIN a starting one (it still works), so the student chooses their own at the kiosk");

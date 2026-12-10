@@ -179,7 +179,7 @@ public final class Importer {
 					   "delete from volunteer_requirements where studio_id = ?", "delete from show_venues where studio_id = ?", "delete from dressing_assignments where studio_id = ?",
 					   "delete from dressing_rooms where studio_id = ?", "delete from backstage_now where studio_id = ?", "delete from venues where studio_id = ?",
 					   "delete from background_check_roles where studio_id = ?", "delete from volunteers where studio_id = ?", "delete from account_links where studio_id = ?", "delete from tuition_charges where studio_id = ?", "delete from tuition_prices where studio_id = ?", "delete from tuition_settings where studio_id = ?", "delete from masterclass_signups where studio_id = ?", "delete from masterclasses where studio_id = ?", "delete from guest_teachers where studio_id = ?",
-					   "delete from absences where studio_id = ?", "delete from messages where studio_id = ?", "delete from message_reads where studio_id = ?",
+					   "delete from injuries where studio_id = ?", "delete from absences where studio_id = ?", "delete from messages where studio_id = ?", "delete from message_reads where studio_id = ?",
 					   "delete from trials where studio_id = ?", "delete from trial_levels where studio_id = ?", "delete from trial_settings where studio_id = ?",
 					   "delete from ticket_comp_claims where studio_id = ?", "delete from tickets where studio_id = ?", "delete from ticket_orders where studio_id = ?",
 					   "delete from ticket_types where studio_id = ?", "delete from ticket_performances where studio_id = ?", "delete from ticket_events where studio_id = ?",
