@@ -73,7 +73,7 @@ public final class Web {
 			   new NavGroup("Today", "today", List.of(new NavItem("Today", "/"))),
 			   new NavGroup("Messages", "message", List.of(new NavItem("Messages", "/messages"))),
 			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families"), new NavItem("Trial classes", "/trials"),
-				   new NavItem("Forms", "/students/forms"), new NavItem("Kiosk PINs", "/students/pins"), new NavItem("Absences", "/students/absences"), new NavItem("Injuries", "/students/injuries"))),
+				   new NavItem("Forms", "/students/forms"), new NavItem("Kiosk PINs", "/students/pins"), new NavItem("Absences", "/students/absences"), new NavItem("Injuries", "/students/injuries"), new NavItem("Report cards", "/report-cards"))),
 			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings"), new NavItem("Masterclasses", "/masterclasses"), new NavItem("Stats", "/stats"))),
 			   new NavGroup("Shows", "shows", List.of(new NavItem("Productions", "/productions"), new NavItem("Auditions", "/auditions", "/intensives"), new NavItem("Costumes", "/costumes"),
 				   new NavItem("Tickets", "/tickets"), new NavItem("Volunteers", "/volunteers"))),
@@ -229,6 +229,7 @@ public final class Web {
 		Injuries.register(site); // likewise /students/injuries
 		Strikes.register(site); // likewise /students/strikes
 		PunchCards.register(site); // likewise /students/short-stay
+		ReportCards.register(site);
 		RosterPages.register(site);
 		StudentLog.register(site);
 		StudentPages.register(site);

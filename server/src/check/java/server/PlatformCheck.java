@@ -517,6 +517,7 @@ final class PlatformCheck {
 		injuries(studios, database);
 		termsAndStrikes(studios, database);
 		punchCards(studios, database);
+		reportCards(database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1571,6 +1572,32 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Report cards: skills per level, teachers write, Students publish a level, families read it and get a PDF and one email. */
+	private static void reportCards ( DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), coach = signIn("alpha", "coach", "pw-coach").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		long term = DatabaseCheck.count(database, "select max(id) from terms where name = 'Fall test'");
+		String skills = "/report-cards/skills?level=" + enc("Level 1"), csrf = "csrf=" + enc(token(get("alpha", skills, admin).body()));
+		post("alpha", skills, admin, csrf + "&skill=Turnout");
+		post("alpha", skills, admin, csrf + "&skill=Musicality");
+		check(get("alpha", "/report-cards", desk).status() == 403 && get("alpha", "/report-cards", coach).body().contains("Bea") && get("alpha", skills, coach).status() == 403,
+			   "report cards: teacher roles write them, only Students lists the skills, and others can't open them");
+		String card = "/report-cards/" + term + "/STUDENT-0002", coachCsrf = "csrf=" + enc(token(get("alpha", card, coach).body()));
+		check(post("alpha", card, coach, coachCsrf + "&g0=4&g1=5&recommendation=" + enc("Level 1") + "&comment=" + enc("Lovely progress on pirouettes")).status() == 302
+			   && get("alpha", "/report-cards?level=" + enc("Level 1"), coach).body().contains("Draft"), "a teacher writes a report card, still a draft");
+		String abby = signInParent("alpha", "abby@alpha.test", "abby-long-password"), portal = "/parent/children/STUDENT-0002/report-cards/" + term;
+		check(get("alpha", portal, abby).status() == 404 && post("alpha", "/report-cards/" + term + "/publish?level=" + enc("Level 1"), coach, coachCsrf).status() == 403,
+			   "families don't see a draft, and only Students publishes");
+		check(post("alpha", "/report-cards/" + term + "/publish?level=" + enc("Level 1"), admin, csrf).status() == 302, "staff publish a level");
+		String read = get("alpha", portal, abby).body();
+		check(read.contains("Lovely progress on pirouettes") && read.contains("4 of 5") && read.contains("Compliance") && get("alpha", portal + "?as=pdf", abby).body().startsWith("%PDF")
+			   && get("alpha", "/report-cards/" + term + "/print?level=" + enc("Level 1"), admin).body().startsWith("%PDF"), "the family reads the published card with its attendance, and downloads it as a PDF; staff print the level");
+		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'report:%'") >= 1 && DatabaseCheck.count(database, "select count(*) from promotion_reviews where student_id = 'STUDENT-0002'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from report_cards where position(convert_to('pirouettes', 'UTF8') in comment) > 0") == 0,
+			   "publishing emails the family and puts a recommended student up for promotion review; the comment is sealed");
+
+	}
+
 	/** Punch cards: card types, a short-stay dancer, a card sold to the balance, one punch per check-in, the drop-in price after. */
 	private static void punchCards ( StudioDirectory studios, DataSource database ) throws Exception {
 
