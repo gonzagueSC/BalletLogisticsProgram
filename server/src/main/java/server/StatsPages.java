@@ -178,6 +178,7 @@ final class StatsPages {
 			view.add(checkIns(p, visits));
 			view.add(busiest(p, visits));
 			view.add(complianceByLevel(p, visits));
+			missed(p, visits).forEach(view::add);
 			view.add(late(p, visits));
 		}
 		if ( students ) view.add(growth(p));
@@ -236,6 +237,41 @@ final class StatsPages {
 		if ( rows.isEmpty() ) return View.Block.note("Compliance by level", "No active students yet.", List.of());
 		return View.Block.chart("Compliance by level", "Classes taken against the classes each level requires, on average. Darker is closer to (or past) 100%.", List.of(),
 			   new View.Chart("grid", p.labels(), rows, "percent"), List.of());
+
+	}
+
+	/**
+	 * Classes missed (required by the level but not taken, week by week, leave and excused days left out), as a grid by
+	 * level, and the students who missed the most this period, so staff can reach out.
+	 */
+	private static List<View.Block> missed ( Period p, List<AttendanceRegistry.Visit> visits ) throws Exception {
+
+		Map<String, String> levels = Rosters.activeLevels();
+		if ( levels.isEmpty() ) return List.of();
+		List<LocalDate[]> buckets = p.buckets();
+		Map<String, List<Double>> byLevel = new LinkedHashMap<>();
+		for ( String l : EntityMapper.get(LevelsRegistry.class).getAllLevelNames() ) if ( levels.containsValue(l) ) byLevel.put(l, Charts.zeros(buckets.size()));
+		Map<String, Double> perStudent = new LinkedHashMap<>();
+		for ( var e : levels.entrySet() ) {
+			List<Double> row = byLevel.computeIfAbsent(e.getValue(), k -> Charts.zeros(buckets.size()));
+			double total = 0;
+			for ( int i = 0; i < buckets.size(); i++ ) {
+				double m = AttendanceRegistry.missedOverRange(buckets.get(i)[0], buckets.get(i)[1], e.getKey(), visits);
+				row.set(i, row.get(i) + m);
+				total += m;
+			}
+			perStudent.put(e.getKey(), total);
+		}
+		double all = perStudent.values().stream().mapToDouble(Double::doubleValue).sum();
+		List<View.Chart.Series> rows = byLevel.entrySet().stream().map(e -> new View.Chart.Series(e.getKey(), e.getValue())).toList();
+		var students = EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class);
+		List<View.Row> most = perStudent.entrySet().stream().filter(e -> Math.round(e.getValue()) > 0).sorted(Map.Entry.<String, Double>comparingByValue().reversed()).limit(10)
+			   .map(e -> new View.Row(List.of(View.Cell.link(students.getDisplay(e.getKey()), "/students/" + e.getKey()), View.Cell.of(levels.get(e.getKey())),
+				   View.Cell.of(String.valueOf(Math.round(e.getValue())))), List.of())).toList();
+		return List.of(View.Block.chart("Missed classes", "Classes each level required but its students didn't take, counted week by week. Medical leave and excused "
+				   + "absences don't count, nor days still ahead. Darker is more missed.", List.of(new View.Fact("Missed in all", String.valueOf(Math.round(all)))),
+				   new View.Chart("grid", p.labels(), rows, "count"), List.of()),
+			   View.Block.table("Most missed this " + p.by(), new View.Table(List.of("Student", "Level", "Classes missed"), most, "Nobody missed a class this " + p.by() + "."), List.of()));
 
 	}
 
@@ -367,8 +403,9 @@ final class StatsPages {
 		double total = hours.stream().mapToDouble(Double::doubleValue).sum();
 		LocalDate until = p.end().isAfter(LocalDate.now()) ? LocalDate.now() : p.end(); // compliance counts only the days so far
 		String compliance = until.isBefore(p.start()) ? "Not started" : Math.round(AttendanceRegistry.getComplianceScoreOverRange(p.start(), until, student, visits)) + "%";
+		String missed = until.isBefore(p.start()) ? "Not started" : String.valueOf(Math.round(AttendanceRegistry.missedOverRange(p.start(), p.end(), student, visits)));
 		return View.Block.chart("Attendance: " + p.title(), null, List.of(new View.Fact("Hours", Charts.format("hours", total)), new View.Fact("Compliance score", compliance),
-			   new View.Fact("Check-ins", String.valueOf(visits.size()))), new View.Chart("bars", p.labels(), List.of(new View.Chart.Series("Hours", hours)), "hours"),
+			   new View.Fact("Missed classes", missed), new View.Fact("Check-ins", String.valueOf(visits.size()))), new View.Chart("bars", p.labels(), List.of(new View.Chart.Series("Hours", hours)), "hours"),
 			   switcher("/students/" + student, p));
 
 	}

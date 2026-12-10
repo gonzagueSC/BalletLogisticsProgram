@@ -193,17 +193,58 @@ public class AttendanceRegistry extends SimpleRegistry {
 	/** As above, from visits already read (any that fall outside the dates or belong to others are ignored), for many students at once. */
 	public static double getComplianceScoreOverRange ( LocalDate start, LocalDate end, String studentID, List<Visit> read ) throws Exception {
 
+		double[] rt = requiredAndTaken(start, end, studentID, read);
+		return rt[0] <= 0 ? 100.0 : rt[1] / rt[0] * 100;
+
+	}
+
+	/**
+	 * Classes the student's level required but they didn't take inside [start, end], week by week (extra classes one week
+	 * don't make up another), leaving out days after today and days away (leave, excused). From visits already read.
+	 */
+	public static double missedOverRange ( LocalDate start, LocalDate end, String studentID, List<Visit> read ) throws Exception {
+
+		LocalDate last = end.isAfter(LocalDate.now()) ? LocalDate.now() : end;
+		double missed = 0;
+		for ( LocalDate from = start; !from.isAfter(last); ) {
+			LocalDate to = from.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+			if ( to.isAfter(last) ) to = last;
+			double[] rt = requiredAndTaken(from, to, studentID, read);
+			missed += Math.max(0, rt[0] - rt[1]);
+			from = to.plusDays(1);
+		}
+		return missed;
+
+	}
+
+	/**
+	 * {classes required, classes taken} inside [start, end]: required by the level per week, over the days the student
+	 * belonged to the studio (from the day they joined) and wasn't away.
+	 */
+	private static double[] requiredAndTaken ( LocalDate start, LocalDate end, String studentID, List<Visit> read ) throws Exception {
+
 		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
 		LevelsRegistry levels = EntityMapper.get(LevelsRegistry.class);
 		String level = students.getFieldValue(studentID, LEVEL);
 		double classesPerWeek = level == null || !levels.getAllLevelNames().contains(level) ? 0 : levels.getRequiredClasses(level); // no level, nothing required
 
-		long days = ChronoUnit.DAYS.between(start, end) + 1 - daysAway(start, end, students.getStudent(studentID).getAllRecords(), excusedRanges(studentID));
-		double required = days / 7.0 * classesPerWeek;
-		if ( required <= 0 ) return 100.0;
+		var student = students.getStudent(studentID);
+		LocalDate joined = joined(student.getFieldValue(DATE_JOINED)), from = joined != null && joined.isAfter(start) ? joined : start;
+		long classesTaken = read.stream().filter(v -> studentID.equals(v.studentID()) && !v.date().isBefore(from) && !v.date().isAfter(end) && !OPEN_PRACTICE.equals(v.className())).count();
+		if ( from.isAfter(end) ) return new double[]{ 0, classesTaken };
+		long days = ChronoUnit.DAYS.between(from, end) + 1 - daysAway(from, end, student.getAllRecords(), excusedRanges(studentID));
+		return new double[]{ days / 7.0 * classesPerWeek, classesTaken };
 
-		long classesTaken = read.stream().filter(v -> studentID.equals(v.studentID()) && !v.date().isBefore(start) && !v.date().isAfter(end) && !OPEN_PRACTICE.equals(v.className())).count();
-		return classesTaken / required * 100;
+	}
+
+	/** The saved join date, or null when it's missing or unreadable (then every day counts, as before). */
+	private static LocalDate joined ( Object saved ) {
+
+		try {
+			return saved == null || String.valueOf(saved).isBlank() ? null : LocalDate.parse(String.valueOf(saved));
+		} catch ( RuntimeException unreadable ) {
+			return null;
+		}
 
 	}
 

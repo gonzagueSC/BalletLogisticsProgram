@@ -505,6 +505,7 @@ final class PlatformCheck {
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
+		missedClasses(studios);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1559,6 +1560,24 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Missed classes: required but not taken, week by week, from the day a student joined, never days still ahead. */
+	private static void missedClasses ( StudioDirectory studios ) throws Exception {
+
+		double[] m = studios.find("alpha").run(() -> {
+			var none = List.<Entities.TopLevelEntities.AttendanceRegistry.Visit>of(); // Bea (Level 1: two classes a week) joined January 1, 2024
+			return new double[]{ Entities.TopLevelEntities.AttendanceRegistry.missedOverRange(LocalDate.of(2024, 3, 4), LocalDate.of(2024, 3, 10), "STUDENT-0002", none),
+				   Entities.TopLevelEntities.AttendanceRegistry.missedOverRange(LocalDate.of(2024, 3, 4), LocalDate.of(2024, 3, 17), "STUDENT-0002", none),
+				   Entities.TopLevelEntities.AttendanceRegistry.missedOverRange(LocalDate.of(2023, 12, 4), LocalDate.of(2023, 12, 10), "STUDENT-0002", none),
+				   Entities.TopLevelEntities.AttendanceRegistry.missedOverRange(LocalDate.now().plusDays(1), LocalDate.now().plusDays(30), "STUDENT-0002", none),
+				   Entities.TopLevelEntities.AttendanceRegistry.getComplianceScoreOverRange(LocalDate.of(2023, 12, 4), LocalDate.of(2023, 12, 10), "STUDENT-0002", none) };
+		});
+		check(Math.abs(m[0] - 2) < 1e-9 && Math.abs(m[1] - 4) < 1e-9, "a week with no classes misses what the level requires, and two weeks miss twice that (" + m[0] + ", " + m[1] + ")");
+		check(m[2] == 0 && m[4] == 100 && m[3] == 0, "weeks before a student joined, and days still ahead, aren't missed (and don't lower compliance) (" + m[2] + ", " + m[3] + ", " + m[4] + ")");
+		String stats = get("alpha", "/stats?by=year&at=2024-06-01", signIn("alpha", "director", "pw").cookie()).body();
+		check(stats.contains("Missed classes") && stats.contains("Most missed this year"), "the Stats page shows missed classes by level and who missed the most");
+
+	}
+
 	/** Excused absences: families ask, staff with Attendance decide; approved days don't count against compliance. */
 	private static void absences ( StudioDirectory studios ) throws Exception {
 
