@@ -172,10 +172,12 @@ final class StudentPages {
 			rows.add(new View.Row(List.of(View.Cell.of(v.date().format(DAY)), View.Cell.of(v.className()), View.Cell.of(time(v.in())), View.Cell.of(time(v.out()))), List.of()));
 		double compliance = AttendanceRegistry.getComplianceScoreOverRange(from, to, id);
 		String[] info = info(id);
-		Web.render(ctx, new View(info[0] + " " + info[1] + ": Attendance", "/students/" + id)
+		View view = new View(info[0] + " " + info[1] + ": Attendance", "/students/" + id)
 			   .add(View.Block.filtered(from.format(DAY) + " to " + to.format(DAY) + " · compliance " + Math.round(compliance) + "%",
 				   List.of(new View.Filter("from", "From", from.format(DAY), null), new View.Filter("to", "To", to.format(DAY), null)),
-				   new View.Table(List.of("Date", "Class", "In", "Out"), rows, "No check-ins in these dates."), List.of())));
+				   new View.Table(List.of("Date", "Class", "In", "Out"), rows, "No check-ins in these dates."), List.of()));
+		Absences.forStudent(id).forEach(view::add);
+		Web.render(ctx, view);
 
 	}
 

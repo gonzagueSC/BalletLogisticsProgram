@@ -198,7 +198,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 		String level = students.getFieldValue(studentID, LEVEL);
 		double classesPerWeek = level == null || !levels.getAllLevelNames().contains(level) ? 0 : levels.getRequiredClasses(level); // no level, nothing required
 
-		long days = ChronoUnit.DAYS.between(start, end) + 1 - daysAway(start, end, students.getStudent(studentID).getAllRecords());
+		long days = ChronoUnit.DAYS.between(start, end) + 1 - daysAway(start, end, students.getStudent(studentID).getAllRecords(), excusedRanges(studentID));
 		double required = days / 7.0 * classesPerWeek;
 		if ( required <= 0 ) return 100.0;
 
@@ -207,11 +207,19 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	}
 
-	/** Days inside [start, end] the student was away (medical leave, or the old "Injured"/"Out" statuses), from the status-change log lines. */
-	static long daysAway ( LocalDate start, LocalDate end, String[] studentLog ) {
+	/** Excused absences (web only): the student's approved date ranges, each {first day, last day}. Unset on the desktop. */
+	public interface Excused { List<LocalDate[]> ranges ( String studentID ) throws Exception; }
 
+	public static volatile Excused excused;
+
+	/**
+	 * Days inside [start, end] the student wasn't expected in class: on medical leave (or the old "Injured"/"Out"
+	 * statuses), from the status-change log lines, or inside an excused absence. A day in both counts once.
+	 */
+	static long daysAway ( LocalDate start, LocalDate end, String[] studentLog, List<LocalDate[]> excusedRanges ) {
+
+		java.util.BitSet away = new java.util.BitSet();
 		String marker = ": Status Changed to ";
-		long away = 0;
 		LocalDate awaySince = null;
 
 		for ( String line : studentLog ) {
@@ -224,23 +232,31 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 			if ( nowAway && awaySince == null ) awaySince = date;
 			if ( !nowAway && awaySince != null ) {
-				away += overlap(awaySince, date, start, end);
+				mark(away, awaySince, date, start, end);
 				awaySince = null;
 			}
 
 		}
 
-		if ( awaySince != null ) away += overlap(awaySince, end.plusDays(1), start, end);
-		return away;
+		if ( awaySince != null ) mark(away, awaySince, end.plusDays(1), start, end);
+		for ( LocalDate[] r : excusedRanges ) mark(away, r[0], r[1].plusDays(1), start, end);
+		return away.cardinality();
 
 	}
 
-	/** Days of [from, to) that fall inside [start, end]. */
-	private static long overlap ( LocalDate from, LocalDate to, LocalDate start, LocalDate end ) {
+	/** Marks the days of [from, to) that fall inside [start, end], as offsets from start. */
+	private static void mark ( java.util.BitSet days, LocalDate from, LocalDate to, LocalDate start, LocalDate end ) {
 
 		LocalDate a = from.isAfter(start) ? from : start;
 		LocalDate b = to.isBefore(end.plusDays(1)) ? to : end.plusDays(1);
-		return Math.max(0, ChronoUnit.DAYS.between(a, b));
+		if ( a.isBefore(b) ) days.set((int) ChronoUnit.DAYS.between(start, a), (int) ChronoUnit.DAYS.between(start, b));
+
+	}
+
+	private static List<LocalDate[]> excusedRanges ( String studentID ) throws Exception {
+
+		Excused hook = excused;
+		return hook == null ? List.of() : hook.ranges(studentID);
 
 	}
 

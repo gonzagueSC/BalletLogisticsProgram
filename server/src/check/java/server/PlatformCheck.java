@@ -504,6 +504,7 @@ final class PlatformCheck {
 		messages(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
+		absences(studios);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1558,6 +1559,35 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Excused absences: families ask, staff with Attendance decide; approved days don't count against compliance. */
+	private static void absences ( StudioDirectory studios ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		check(get("alpha", "/students/absences", admin).status() == 200 && get("alpha", "/students/absences", desk).status() == 403, "excused absences need the Attendance permission");
+		String abby = invite("alpha", admin, "STUDENT-0002", "abby@alpha.test", "Abby Ruiz", "abby-long-password");
+		LocalDate from = LocalDate.now().plusDays(40), to = from.plusDays(13);
+		String day = "MM/dd/yyyy", portal = "/parent/children/STUDENT-0002/absences", pcsrf = "csrf=" + enc(token(get("alpha", portal, abby).body()));
+		java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern(day);
+		check(post("alpha", portal, abby, pcsrf + "&first=" + enc(from.format(f)) + "&last=" + enc(to.format(f)) + "&reason=" + enc("Family wedding")).status() == 302
+			   && post("alpha", "/parent/children/STUDENT-0001/absences", abby, pcsrf + "&first=" + enc(from.format(f)) + "&last=" + enc(to.format(f)) + "&reason=x").status() == 404
+			   && post("alpha", portal, abby, pcsrf + "&first=" + enc(to.format(f)) + "&last=" + enc(from.format(f)) + "&reason=x").status() == 400,
+			   "a family asks to excuse its own child's absence (not another family's), with real dates");
+		java.util.function.Supplier<Double> score = () -> { try { return studios.find("alpha").run(() -> Entities.TopLevelEntities.AttendanceRegistry.getComplianceScoreOverRange(from, to, "STUDENT-0002")); } catch ( Exception e ) { throw new RuntimeException(e); } };
+		double asked = score.get();
+		String list = get("alpha", "/students/absences", admin).body();
+		check(asked == 0 && list.contains("Family wedding") && get("alpha", "/", admin).body().contains("1 absence request to decide"), "a request waits for staff and changes nothing yet");
+		Matcher approve = Pattern.compile("/students/absences/(\\d+)/approve").matcher(list);
+		check(approve.find() && post("alpha", "/students/absences/" + approve.group(1) + "/approve", admin, "csrf=" + enc(token(list))).status() == 302 && score.get() == 100
+			   && get("alpha", portal, abby).body().contains("Excused"), "once approved, those days don't count against compliance, and the family sees it's excused");
+		String attendance = get("alpha", "/students/STUDENT-0002/attendance", admin).body();
+		check(post("alpha", "/students/STUDENT-0002/absences", admin, "csrf=" + enc(token(attendance)) + "&first=" + enc(to.plusDays(1).format(f)) + "&last=" + enc(to.plusDays(1).format(f)) + "&reason=" + enc("Recital rest day")).status() == 302
+			   && get("alpha", portal, abby).body().contains("Recital rest day"), "staff excuse a day themselves from the attendance page");
+		Matcher remove = Pattern.compile("/students/STUDENT-0002/absences/(\\d+)/remove").matcher(get("alpha", "/students/STUDENT-0002/attendance", admin).body());
+		while ( remove.find() ) post("alpha", "/students/STUDENT-0002/absences/" + remove.group(1) + "/remove", admin, "csrf=" + enc(token(attendance)));
+		check(score.get() == 0 && !get("alpha", portal, abby).body().contains("Family wedding"), "removing an absence makes those days count again");
+
+	}
+
 	/** Days on medical leave aren't required, so leave doesn't lower the compliance score. */
 	private static void medicalLeave ( StudioDirectory studios ) throws Exception {
 
