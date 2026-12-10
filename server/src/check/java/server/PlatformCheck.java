@@ -270,6 +270,14 @@ final class PlatformCheck {
 
 	}
 
+	/** Signs a parent in at the portal; returns the session. */
+	private static String signInParent ( String studio, String email, String password ) throws Exception {
+
+		Reply login = get(studio, "/parent/login", null);
+		return post(studio, "/parent/login", login.cookie(), "csrf=" + enc(token(login.body())) + "&email=" + enc(email) + "&password=" + enc(password)).cookie();
+
+	}
+
 	/** Invites email as a parent of student, follows the link and signs up; returns the parent's session (null if any step failed). */
 	private static String invite ( String studio, String admin, String student, String email, String name, String password ) throws Exception {
 
@@ -507,6 +515,7 @@ final class PlatformCheck {
 		absences(studios);
 		missedClasses(studios);
 		injuries(studios, database);
+		termsAndStrikes(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1561,6 +1570,37 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Terms set in Settings; strikes count per term, flag the student at the limit, and families see them with their reasons. */
+	private static void termsAndStrikes ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), coach = signIn("alpha", "coach", "pw-coach").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy");
+		String csrf = "csrf=" + enc(token(get("alpha", "/settings/terms", admin).body())), from = LocalDate.now().minusDays(30).format(f), to = LocalDate.now().plusDays(60).format(f);
+		check(get("alpha", "/settings/terms", desk).status() == 403 && post("alpha", "/settings/terms", admin, csrf + "&name=" + enc("Fall test") + "&first=" + enc(from) + "&last=" + enc(to)).status() == 302
+			   && post("alpha", "/settings/terms", admin, csrf + "&name=" + enc("Overlap") + "&first=" + enc(to) + "&last=" + enc(to)).status() == 400
+			   && post("alpha", "/settings/terms", admin, csrf + "&name=" + enc("fall TEST") + "&first=" + enc("01/01/2030") + "&last=" + enc("02/01/2030")).status() == 400,
+			   "terms are set in Settings, and can't overlap or share a name");
+		post("alpha", "/settings/strikes", admin, csrf + "&threshold=2&reasons=" + enc("Late, Missing dress code, No-show"));
+		String page = "/students/STUDENT-0002/strikes", coachCsrf = "csrf=" + enc(token(get("alpha", page, coach).body()));
+		check(post("alpha", page, desk, "csrf=" + enc(token(get("alpha", "/", desk).body())) + "&reason=Late").status() == 403
+			   && post("alpha", page, coach, coachCsrf + "&reason=Late&note=" + enc("Third time this month")).status() == 302
+			   && post("alpha", page, coach, coachCsrf + "&reason=" + enc("Not a reason")).status() == 400, "a teacher gives a strike with one of the studio's reasons; others can't");
+		String abby = signInParent("alpha", "abby@alpha.test", "abby-long-password"), portal = get("alpha", "/parent/children/STUDENT-0002", abby).body();
+		check(portal.contains("Strikes this term") && portal.contains("Late") && !portal.contains("Third time this month"), "the family sees the strike and its reason, not the staff note");
+		post("alpha", page, coach, coachCsrf + "&reason=" + enc("No-show"));
+		check(get("alpha", "/students/STUDENT-0002", admin).body().contains("Strikes: at the limit") && get("alpha", "/", admin).body().contains("1 student at the strike limit")
+			   && get("alpha", "/students/strikes", admin).body().contains("Fall test"), "at the limit the student is flagged on their profile and on Today");
+		Matcher remove = Pattern.compile(page + "/(\\d+)/remove").matcher(get("alpha", page, admin).body());
+		check(remove.find() && get("alpha", page + "/" + remove.group(1) + "/remove", coach).status() == 403
+			   && post("alpha", page + "/" + remove.group(1) + "/remove", admin, csrf + "&why=" + enc("Excused by the director")).status() == 302
+			   && get("alpha", "/students/STUDENT-0002/log", admin).body().contains("Excused by the director") && !get("alpha", "/", admin).body().contains("strike limit"),
+			   "staff with Students remove a strike with a reason that stays in the log");
+		DatabaseCheck.count(database, "with moved as (update strikes set given_at = now() - interval '200 days' where student = 'STUDENT-0002' and removed_at is null returning 1) select count(*) from moved");
+		check(!get("alpha", "/students/STUDENT-0002", admin).body().contains("Strikes: at the limit") && get("alpha", "/students/STUDENT-0002", admin).body().contains("None this term"),
+			   "strikes from before the term don't count: each term starts at zero");
+
+	}
+
 	/** Injuries: the Injuries permission records them; teacher roles read them on the profile and roster; nobody else sees them. */
 	private static void injuries ( StudioDirectory studios, DataSource database ) throws Exception {
 

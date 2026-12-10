@@ -131,7 +131,8 @@ final class CopyPages {
 			Web.render(ctx, new View("Copy the schedule into a new season", "/schedules").add(View.Block.form(null,
 				   "Every running class (" + schedules().getActiveClassIDs().size() + ") ends on this season's last day and continues, the same, from the new season's first day, so the break "
 				   + "between has no classes. Change any class for the new season afterwards; rosters follow the class names.", new View.Inline("/schedules/new-season",
-				   List.of(new View.Filter("last", "This season's last day (MM/DD/YYYY)", "", null), new View.Filter("first", "The new season's first day (MM/DD/YYYY)", "", null)), "Copy the schedule"))));
+				   List.of(new View.Filter("last", "This season's last day (MM/DD/YYYY)", "", null), new View.Filter("first", "The new season's first day (MM/DD/YYYY)", "", null),
+					   new View.Filter("term", "Also add it as a term: its name (optional)", "", null), new View.Filter("term_last", "The new term's last day (if naming it)", "", null)), "Copy the schedule"))));
 		});
 		site.post("/schedules/new-season", ctx -> {
 			if ( !Web.allowed(ctx, PERM_SCHEDULES) ) return;
@@ -139,6 +140,14 @@ final class CopyPages {
 			if ( last == null || first == null || !first.isAfter(last) || last.isBefore(LocalDate.now()) ) {
 				refuse(ctx, "/schedules/new-season", "Enter this season's last day (today or later) and a first day for the new season after it, as MM/DD/YYYY.");
 				return;
+			}
+			PostgresStore store = Uploads.store();
+			if ( !form(ctx, "term").isEmpty() ) { // the matching term, checked before anything moves
+				String problem = store == null ? "Terms need the studio's database." : Terms.add(store, form(ctx, "term"), first, StudentPages.date(form(ctx, "term_last"), null));
+				if ( problem != null ) {
+					refuse(ctx, "/schedules/new-season", problem + " Nothing was copied.");
+					return;
+				}
 			}
 			int n = 0;
 			for ( String id : List.copyOf(schedules().getActiveClassIDs()) ) {

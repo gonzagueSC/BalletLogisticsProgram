@@ -227,6 +227,7 @@ public final class Web {
 		KioskPages.register(site); // before StudentPages: /students/pins must not be taken for a student ID
 		Absences.register(site); // before StudentPages, likewise /students/absences
 		Injuries.register(site); // likewise /students/injuries
+		Strikes.register(site); // likewise /students/strikes
 		RosterPages.register(site);
 		StudentLog.register(site);
 		StudentPages.register(site);
@@ -250,6 +251,7 @@ public final class Web {
 		ShowPages.register(site); // before ProductionPages: /productions/{name}/show/... are its own pages
 		ProductionPages.register(site);
 		PrintPages.register(site);
+		Terms.register(site);
 		SettingsPages.register(site);
 
 	}

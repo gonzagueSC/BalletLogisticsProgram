@@ -35,6 +35,7 @@ final class TodayPages {
 		if ( Session.allows(PERM_BOOKINGS) ) waiting(waiting, EntityMapper.get(BookingsRegistry.class).pendingCount(), "room booking request", "room booking requests", "/bookings");
 		PostgresStore store = Uploads.store();
 		if ( store != null ) {
+			if ( Session.allows(PERM_STUDENTS) ) waiting(waiting, Strikes.atLimit(store), "student at the strike limit", "students at the strike limit", "/students/strikes");
 			if ( Session.allows(PERM_ATTENDANCE) ) waiting(waiting, Absences.waiting(store), "absence request to decide", "absence requests to decide", "/students/absences");
 			if ( Session.allows(PERM_MESSAGES) ) waiting(waiting, MessagePages.unreadConversations(store), "family message to answer", "family messages to answer", "/messages");
 			if ( Session.allows(PERM_STUDENTS) )
