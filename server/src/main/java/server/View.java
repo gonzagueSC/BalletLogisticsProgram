@@ -111,8 +111,12 @@ public record View( String title, String back, List<Block> blocks ) {
 
 	}
 
-	/** One message in a conversation; mine is the side reading it (drawn on the right). */
-	public record Bubble( String who, String when, String text, boolean mine ) { }
+	/** One message in a conversation; mine is the side reading it (drawn on the right); report, when set, links to reporting it. */
+	public record Bubble( String who, String when, String text, boolean mine, String report, boolean reported ) {
+
+		public Bubble ( String who, String when, String text, boolean mine ) { this(who, when, text, mine, null, false); }
+
+	}
 
 	public record Block( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline, Calendar calendar, Chart chart,
 	                     List<Bubble> thread ) {

@@ -34,6 +34,7 @@ final class MessagePages {
 
 	private static final String BASE = "/messages", PORTAL = "/parent/messages";
 	private static final int MOST = 4000;
+	private static final String PAUSED = "Messaging with the studio is paused. Please call the studio.";
 	private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US);
 
 	/** One message as stored, its body opened. */
@@ -45,6 +46,7 @@ final class MessagePages {
 
 	static void register ( Web.Site site ) {
 
+		MessageReports.register(site); // first: /messages/reports isn't an account
 		site.get(BASE, MessagePages::inbox);
 		site.get(BASE + "/new", MessagePages::compose);
 		site.post(BASE + "/levels", ctx -> staff(ctx, store -> {
@@ -90,6 +92,11 @@ final class MessagePages {
 			}
 			// shortcut: no rate limit on a signed-in family's own messages; add one if a portal account is ever misused
 			String account = ParentPages.signedIn(ctx);
+			if ( MessageReports.paused(store, account) != null ) {
+				ctx.status(403);
+				Web.render(ctx, new View("Not sent", PORTAL).add(View.Block.note(null, PAUSED, List.of(View.Action.link("Back", PORTAL)))));
+				return;
+			}
 			Sql.update(store, "insert into messages (studio_id, account, from_staff, author, body) values ({studio}, ?, false, ?, ?)", account, account, seal(store, body));
 			ctx.redirect(PORTAL);
 		}));
@@ -122,8 +129,9 @@ final class MessagePages {
 				table.add(new View.Row(List.of(new View.Cell(name(parents, last.account()), BASE + "/" + last.account(), unread), View.Cell.of(familyOf(parents, last.account())),
 					   View.Cell.of((last.fromStaff() ? "You: " : "") + snippet(last.body())), View.Cell.of(when(last.sent())), View.Cell.of(unread ? "New reply" : "")), List.of()));
 			}
-			view.add(View.Block.table(null, new View.Table(List.of("Who", "Family of", "Last message", "When", ""), table, "No messages yet. Write to a level or to one family."),
-				   List.of(View.Action.link("New message", BASE + "/new").asMain())));
+			List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("New message", BASE + "/new").asMain()));
+			if ( MessageReports.isDirector() ) actions.add(View.Action.link("Reported messages", "/messages/reports"));
+			view.add(View.Block.table(null, new View.Table(List.of("Who", "Family of", "Last message", "When", ""), table, "No messages yet. Write to a level or to one family."), actions));
 			Web.render(ctx, view);
 			return "";
 		});
@@ -166,8 +174,11 @@ final class MessagePages {
 			String family = familyOf(parents, account);
 			view.add(View.Block.facts(null, List.of(new View.Fact(parents.selfOf(account).isEmpty() ? "Family of" : "Student", family.isEmpty() ? "No students linked" : family),
 				   new View.Fact("Email", String.valueOf((Object) parents.getFieldValue(account, EMAIL)))), List.of()));
-			view.add(View.Block.thread(thread.stream().map(m -> new View.Bubble(m.fromStaff() ? m.author() : who, when(m.sent()), m.body(), m.fromStaff())).toList(), "No messages yet.",
+			java.util.Set<Long> reported = MessageReports.reported(store, account);
+			view.add(View.Block.thread(thread.stream().map(m -> new View.Bubble(m.fromStaff() ? m.author() : who, when(m.sent()), m.body(), m.fromStaff(),
+				   m.fromStaff() ? null : BASE + "/" + account + "/report/" + m.id(), reported.contains(m.id()))).toList(), "No messages yet.",
 				   new View.Inline(BASE + "/" + account, List.of(View.Filter.textarea("body", "Reply", "")), "Send")));
+			if ( MessageReports.isDirector() ) view.add(MessageReports.pauseCard(store, account));
 			Web.render(ctx, view);
 			return "";
 		});
@@ -215,9 +226,13 @@ final class MessagePages {
 		if ( !thread.isEmpty() ) Sql.update(store, "insert into message_reads (studio_id, account, account_read) values ({studio}, ?, ?) on conflict (studio_id, account) "
 			   + "do update set account_read = greatest(message_reads.account_read, excluded.account_read)", account, thread.getLast().id());
 		View view = new View("Messages", null);
-		view.add(View.Block.thread(thread.stream().map(m -> new View.Bubble(m.fromStaff() ? studio : "You", when(m.sent()), m.body(), !m.fromStaff())).toList(),
-			   "No messages yet. Write to " + studio + " below; the staff will answer here.",
-			   new View.Inline(PORTAL, List.of(View.Filter.textarea("body", thread.isEmpty() ? "Message" : "Reply", "")), "Send")));
+		java.util.Set<Long> reported = MessageReports.reported(store, account);
+		boolean paused = MessageReports.paused(store, account) != null;
+		List<View.Bubble> bubbles = thread.stream().map(m -> new View.Bubble(m.fromStaff() ? studio : "You", when(m.sent()), m.body(), !m.fromStaff(),
+			   m.fromStaff() ? PORTAL + "/report/" + m.id() : null, reported.contains(m.id()))).toList();
+		view.add(View.Block.thread(bubbles, paused ? PAUSED : "No messages yet. Write to " + studio + " below; the staff will answer here.",
+			   paused ? null : new View.Inline(PORTAL, List.of(View.Filter.textarea("body", thread.isEmpty() ? "Message" : "Reply", "")), "Send")));
+		if ( paused && !thread.isEmpty() ) view.add(View.Block.note(null, PAUSED, List.of()));
 		Web.render(ctx, view);
 
 	}

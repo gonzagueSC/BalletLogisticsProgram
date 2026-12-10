@@ -92,7 +92,7 @@
             @if(!block.thread().isEmpty())
                 <ol class="thread">
                     @for(var b : block.thread())
-                        <li class="${b.mine() ? "mine" : null}"><p class="meta">${b.who()} · ${b.when()}</p><p class="bubble">${b.text()}</p></li>
+                        <li class="${b.mine() ? "mine" : null}"><p class="meta">${b.who()} · ${b.when()}@if(b.reported()) · <strong>Reported</strong>@elseif(b.report() != null) · <a href="${b.report()}">Report</a>@endif</p><p class="bubble">${b.text()}</p></li>
                     @endfor
                 </ol>
             @endif

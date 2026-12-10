@@ -38,6 +38,7 @@ final class TodayPages {
 			if ( Session.allows(PERM_FINANCES) ) waiting(waiting, PunchCards.usedUp(store), "punch card used up", "punch cards used up", "/tuition/punch-cards");
 			if ( Session.allows(PERM_STUDENTS) ) waiting(waiting, Strikes.atLimit(store), "student at the strike limit", "students at the strike limit", "/students/strikes");
 			if ( Session.allows(PERM_ATTENDANCE) ) waiting(waiting, Absences.waiting(store), "absence request to decide", "absence requests to decide", "/students/absences");
+			if ( MessageReports.isDirector() ) waiting(waiting, MessageReports.waiting(store), "reported message to review", "reported messages to review", "/messages/reports");
 			if ( Session.allows(PERM_MESSAGES) ) waiting(waiting, MessagePages.unreadConversations(store), "family message to answer", "family messages to answer", "/messages");
 			if ( Session.allows(PERM_STUDENTS) )
 				waiting(waiting, count(store, "select count(*) from trials where studio_id = {studio} and status = 'booked' and outcome is null and class_date <= current_date"),

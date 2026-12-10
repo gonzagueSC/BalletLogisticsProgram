@@ -519,6 +519,7 @@ final class PlatformCheck {
 		punchCards(studios, database);
 		reportCards(database);
 		meetings(studios, database);
+		messageReports(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1573,6 +1574,37 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Reporting messages: families report staff messages, staff report families', the director reviews and can pause an account. */
+	private static void messageReports ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), coach = signIn("alpha", "coach", "pw-coach").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String nia = signInParent("alpha", "nia@alpha.test", "nia-long-password"), page = get("alpha", "/parent/messages", nia).body();
+		String account = studios.find("alpha").run(() -> ParentPages.parents().find("nia@alpha.test")), omar = studios.find("alpha").run(() -> ParentPages.parents().find("omar@alpha.test"));
+		long niaReply = DatabaseCheck.count(database, "select max(id) from messages where not from_staff and account = '" + account + "'");
+		long omarMessage = DatabaseCheck.count(database, "select max(id) from messages where from_staff and account = '" + omar + "'");
+		Matcher link = Pattern.compile("/parent/messages/report/(\\d+)").matcher(page);
+		String csrf = "csrf=" + enc(token(page));
+		check(link.find() && get("alpha", "/parent/messages/report/" + link.group(1), nia).status() == 200
+			   && post("alpha", "/parent/messages/report/" + link.group(1), nia, csrf + "&reason=" + enc("This felt unkind")).status() == 302
+			   && get("alpha", "/parent/messages", nia).body().contains("Reported"), "a family reports a staff message, which shows as reported");
+		check(post("alpha", "/parent/messages/report/" + niaReply, nia, csrf + "&reason=x").status() == 404 && post("alpha", "/parent/messages/report/" + omarMessage, nia, csrf + "&reason=x").status() == 404,
+			   "a family can only report the studio's messages in its own conversation");
+		String acsrf = "csrf=" + enc(token(get("alpha", "/messages/" + account, admin).body()));
+		check(post("alpha", "/messages/" + account + "/report/" + niaReply, admin, acsrf + "&reason=" + enc("Rude language")).status() == 302
+			   && post("alpha", "/messages/" + account + "/report/" + niaReply, desk, "csrf=" + enc(token(get("alpha", "/", desk).body())) + "&reason=x").status() == 403,
+			   "staff with Messages report a family's message; others can't");
+		check(get("alpha", "/", admin).body().contains("2 reported messages to review") && get("alpha", "/messages/reports", admin).body().contains("Rude language")
+			   && get("alpha", "/messages/reports", coach).status() == 403, "reports go to the director (top role) only");
+		check(DatabaseCheck.count(database, "select count(*) from message_reports where position(convert_to('unkind', 'UTF8') in reason) > 0") == 0, "report reasons are sealed");
+		Matcher review = Pattern.compile("/messages/reports/(\\d+)\"").matcher(get("alpha", "/messages/reports", admin).body());
+		while ( review.find() ) post("alpha", "/messages/reports/" + review.group(1), admin, acsrf + "&note=" + enc("Talked with both"));
+		check(!get("alpha", "/", admin).body().contains("reported message"), "the director marks reports reviewed");
+		check(post("alpha", "/messages/" + account + "/pause", admin, acsrf + "&reason=" + enc("Repeated abuse")).status() == 302 && get("alpha", "/parent/messages", nia).body().contains("Messaging with the studio is paused")
+			   && post("alpha", "/parent/messages", nia, csrf + "&body=" + enc("Hello?")).status() == 403, "the director pauses an account: the family reads but can't send");
+		check(post("alpha", "/messages/" + account + "/resume", admin, acsrf).status() == 302 && post("alpha", "/parent/messages", nia, csrf + "&body=" + enc("Thanks")).status() == 302, "resuming lets the family write again");
+
+	}
+
 	/** Meetings: teachers open slots, families book one for their child, either side cancels up to a day before, with emails. */
 	private static void meetings ( StudioDirectory studios, DataSource database ) throws Exception {
 
