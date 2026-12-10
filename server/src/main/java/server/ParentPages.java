@@ -41,6 +41,7 @@ final class ParentPages {
 	/** The parent's menu: their home, and (with the PointeHQ service) the studio's events. */
 	static final List<Web.NavGroup> NAV = List.of(new Web.NavGroup("Home", "today", List.of(new Web.NavItem("Home", "/parent", "/parent/children"))),
 		   new Web.NavGroup("Messages", "message", List.of(new Web.NavItem("Messages", "/parent/messages"))),
+		   new Web.NavGroup("Meetings", "classes", List.of(new Web.NavItem("Meetings", "/parent/meetings"))),
 		   new Web.NavGroup("Tickets", "shows", List.of(new Web.NavItem("Tickets", "/parent/tickets"))),
 		   new Web.NavGroup("Masterclasses", "star", List.of(new Web.NavItem("Masterclasses", "/parent/masterclasses"))),
 		   new Web.NavGroup("Auditions", "clipboard", List.of(new Web.NavItem("Auditions", "/parent/auditions"))),

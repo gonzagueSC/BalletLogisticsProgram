@@ -518,6 +518,7 @@ final class PlatformCheck {
 		termsAndStrikes(studios, database);
 		punchCards(studios, database);
 		reportCards(database);
+		meetings(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1572,6 +1573,35 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Meetings: teachers open slots, families book one for their child, either side cancels up to a day before, with emails. */
+	private static void meetings ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String coach = signIn("alpha", "coach", "pw-coach").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		LocalDate day = LocalDate.now().plusDays(3);
+		String csrf = "csrf=" + enc(token(get("alpha", "/meetings", coach).body())), open = csrf + "&first=" + enc(day.format(StudentPages.DAY)) + "&from=" + enc("4:00 PM") + "&to=" + enc("5:00 PM")
+			   + "&minutes=15&mode=" + enc("In person") + "&room=" + enc("No room");
+		check(get("alpha", "/meetings", desk).status() == 403 && post("alpha", "/meetings/slots", coach, open).status() == 302 && post("alpha", "/meetings/slots", coach, open).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from meeting_slots where account is null") == 4, "a teacher opens slots (opening the same times again adds nothing); others can't");
+		String abby = signInParent("alpha", "abby@alpha.test", "abby-long-password"), nia = signInParent("alpha", "nia@alpha.test", "nia-long-password");
+		Matcher book = Pattern.compile("/parent/meetings/(\\d+)\"").matcher(get("alpha", "/parent/meetings", abby).body());
+		check(book.find() && get("alpha", "/parent/meetings", abby).body().contains("Cora Lind"), "families see the teachers' open times");
+		String slot = "/parent/meetings/" + book.group(1), abbyCsrf = "csrf=" + enc(token(get("alpha", slot, abby).body())), niaCsrf = "csrf=" + enc(token(get("alpha", slot, nia).body()));
+		check(post("alpha", slot, abby, abbyCsrf + "&student=" + enc("x · STUDENT-0001") + "&note=x").status() == 404
+			   && post("alpha", slot, abby, abbyCsrf + "&student=" + enc("x · STUDENT-0002") + "&note=" + enc("Talk about pointe readiness")).status() == 302
+			   && post("alpha", slot, nia, niaCsrf + "&student=" + enc("x · STUDENT-0001")).status() == 409, "a family books a time for its own child, and nobody else can take it");
+		check(get("alpha", "/meetings", coach).body().contains("Talk about pointe readiness") && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'meeting:" + book.group(1) + ":booked%'") >= 1,
+			   "the teacher sees the booking and its note, and the family is emailed");
+		studios.find("alpha").run(() -> { Meetings.remind(studios, day.minusDays(1), key -> "https://" + key + ".test"); return null; });
+		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'meeting:" + book.group(1) + ":reminder:%'") >= 1, "the day before, both are reminded");
+		check(post("alpha", slot + "/cancel", abby, abbyCsrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from meeting_slots where id = " + book.group(1) + " and account is null") == 1,
+			   "the family cancels, and the time opens again");
+		post("alpha", slot, abby, abbyCsrf + "&student=" + enc("x · STUDENT-0002"));
+		DatabaseCheck.count(database, "with soon as (update meeting_slots set starts = now() + interval '2 hours' where id = " + book.group(1) + " returning 1) select count(*) from soon");
+		check(post("alpha", slot + "/cancel", abby, abbyCsrf).status() == 400 && post("alpha", "/meetings/slots/" + book.group(1) + "/cancel", coach, csrf).status() == 400,
+			   "within 24 hours neither side can cancel");
+
+	}
+
 	/** Report cards: skills per level, teachers write, Students publish a level, families read it and get a PDF and one email. */
 	private static void reportCards ( DataSource database ) throws Exception {
 
