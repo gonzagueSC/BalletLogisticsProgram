@@ -51,8 +51,11 @@ final class CardPayments {
 			}
 			else if ( account.connected() != null ) view.add(View.Block.note("Off", "The studio's Stripe account is connected. Finish Stripe's setup (business and bank details), "
 				   + "then turn card payments on.", List.of(View.Action.post("Open Stripe setup", "/settings/card-payments/connect"), View.Action.post("Turn on", "/settings/card-payments/on"))));
-			else view.add(View.Block.note("Not connected", "Connect the studio's own Stripe account (or create one) so parents can pay their balance by card. The money goes "
-				   + "straight to the studio.", List.of(View.Action.post("Connect Stripe", "/settings/card-payments/connect"))));
+			else view.add(View.Block.note("Not connected", "Connect the studio's own Stripe account (or create one) so parents can pay their balance by card or bank. "
+				   + "During Stripe's setup the studio enters the bank account the money is paid out to.", List.of(View.Action.post("Connect Stripe", "/settings/card-payments/connect"))));
+			if ( account.connected() != null ) view.add(View.Block.note("Where the money goes", "Stripe pays card and bank payments out to the bank account the studio entered in "
+				   + "Stripe's setup, on Stripe's payout schedule. PointeHQ never sees or stores bank numbers: to check or change that account, open your Stripe payouts.",
+				   List.of(View.Action.link("Open your Stripe payouts", "https://dashboard.stripe.com/settings/payouts"))));
 			Web.render(ctx, view);
 		});
 		site.post("/settings/card-payments/connect", ctx -> {

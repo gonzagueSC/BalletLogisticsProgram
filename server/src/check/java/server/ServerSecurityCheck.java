@@ -209,7 +209,7 @@ public final class ServerSecurityCheck {
 		check(post("alpha", "/settings/new-level", session, "f0=Level+9").status() == 403, "a form without its token is refused");
 		Reply paid = submit("alpha", "/students/STUDENT-0001/payment", session, Map.of("Amount", "40", "Date", "11/30/2026", "Method", "Cash"));
 		check(paid.status() == 302 && get("alpha", "/students/STUDENT-0001/tuition", session).body().contains("$15.00 credit"), "a payment recorded on the web updates the balance");
-		Reply changed = submit("alpha", "/schedules/classes/" + classID + "/change", session, Map.of("Date", "12/07/2026", "This Day", "Cancelled this day"));
+		Reply changed = submit("alpha", "/schedules/classes/" + classID + "/change", session, Map.of("Date", java.time.LocalDate.now().plusDays(7).format(java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy")), "This Day", "Cancelled this day")); // a day still ahead
 		check(changed.status() == 302 || changed.body().contains("doesn't meet"), "a one-day class change goes through the desktop's rules");
 		check(submit("alpha", "/settings/new-level", session, Map.of("Level Name", "Level 9", "Recommended Hours to be Promoted", "40", "Required Classes Per Week", "2")).status() == 302
 			   && get("alpha", "/settings", session).body().contains("Level 9"), "settings forms save");

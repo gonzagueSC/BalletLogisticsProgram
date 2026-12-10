@@ -19,8 +19,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -458,6 +460,7 @@ final class PlatformCheck {
 		String deltaAdmin = signIn("delta", "director", "pw").cookie(), ana = "STUDENT-0001";
 		Reply connect = post("delta", "/settings/card-payments/connect", deltaAdmin, "csrf=" + enc(token(get("delta", "/settings/card-payments", deltaAdmin).body())));
 		check(connect.status() == 303 && "acct_check".equals(Accounts.account(database, "delta").connected()), "a studio connects its own Stripe account");
+		check(get("delta", "/settings/card-payments", deltaAdmin).body().contains("Open your Stripe payouts"), "once connected, the page says payouts go to the bank account set in Stripe");
 		String parent = invite("delta", deltaAdmin, ana, "rosa@delta.test", "Rosa Lopez", "another-long-password");
 		boolean noButton = !get("delta", "/parent/children/" + ana, parent).body().contains("by card");
 		String token = token(get("delta", "/settings/card-payments", deltaAdmin).body());
@@ -499,6 +502,7 @@ final class PlatformCheck {
 		trials(studios, database);
 		masterclasses(studios, database);
 		messages(studios, database);
+		studentLog(studios);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1553,6 +1557,36 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** The student log: notes carry their author and time; only the author deletes one, for 24 hours; Students permission. */
+	private static void studentLog ( StudioDirectory studios ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie(), log = "/students/STUDENT-0001/log";
+		check(get("alpha", log, desk).status() == 403 && post("alpha", "/students/STUDENT-0001/notes", desk, "csrf=" + enc(token(get("alpha", "/", desk).body())) + "&note=x").status() == 403,
+			   "the student log needs the Students permission");
+		String csrf = "csrf=" + enc(token(get("alpha", log, admin).body()));
+		check(post("alpha", "/students/STUDENT-0001/notes", admin, csrf + "&note=" + enc("Strong turns today.\nWork on spotting.")).status() == 302, "a teacher adds a note");
+		String page = get("alpha", log, admin).body();
+		check(page.contains("Strong turns today. Work on spotting. (director)") && get("alpha", "/students/STUDENT-0001", admin).body().contains("Strong turns today."),
+			   "a note shows on the log and the profile's Teacher notes with who wrote it, as one line");
+		studios.find("alpha").run(() -> { // an older note of the director's, and a fresh one by someone else
+			var ana = EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent("STUDENT-0001");
+			ana.addLog("ADMINNOTE " + LocalDateTime.now().minusHours(30).withSecond(0).withNano(0) + ": Old note - director");
+			ana.addLog("ADMINNOTE " + LocalDateTime.now().withSecond(0).withNano(0) + ": Someone else's note - mara");
+			return null;
+		});
+		page = get("alpha", log, admin).body();
+		Matcher delete = Pattern.compile("/students/STUDENT-0001/notes/([0-9a-f]{16})/delete").matcher(page);
+		List<String> deletable = new ArrayList<>();
+		while ( delete.find() ) deletable.add(delete.group(1));
+		check(deletable.size() == 1, "only the author's own notes from the last 24 hours can be deleted");
+		String others = studios.find("alpha").run(() -> java.util.Arrays.stream(EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent("STUDENT-0001").getAllRecords())
+			   .map(StudentLog.Entry::of).filter(e -> e.body().startsWith("Someone else") || e.body().startsWith("Old note")).map(StudentLog.Entry::id).toList()).getFirst();
+		check(post("alpha", "/students/STUDENT-0001/notes/" + others + "/delete", admin, csrf).status() == 403, "someone else's note, or an old one, can't be deleted");
+		check(post("alpha", "/students/STUDENT-0001/notes/" + deletable.getFirst() + "/delete", admin, csrf).status() == 302 && !get("alpha", log, admin).body().contains("Strong turns today.")
+			   && get("alpha", log, admin).body().contains("Old note"), "the author deletes their fresh note, and the rest of the log stays");
+
+	}
+
 	/** Messages: staff with Messages write to levels or one family; each account sees only its own conversation. */
 	private static void messages ( StudioDirectory studios, DataSource database ) throws Exception {
 

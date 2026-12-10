@@ -281,12 +281,23 @@ public class StudentEntity extends JSONObjectEntity {
 		
 	}
 	
+	/** A note saved with the minute it was written (2026-12-09T14:03), on one line since the log is one record per line. */
 	@SuppressWarnings("unused")
 	public void addTeachersNote ( String teacher, String Note ) throws IOException, AppWarning {
 		
-		String log = String.format(TeachersNoteFormat, LocalDate.now(), Note, teacher);
+		String log = String.format(TeachersNoteFormat, LocalDateTime.now().withSecond(0).withNano(0), Note.replaceAll("\\s*\\R\\s*", " ").strip(), teacher);
 		
 		addLog(log);
+		
+	}
+	
+	/** Removes one record, exactly as saved; false when it isn't there. */
+	public boolean removeRecord ( String record ) throws IOException, AppWarning {
+		
+		List<String> lines = new ArrayList<>(Arrays.asList(getAllRecords()));
+		if ( !lines.remove(record) ) return false;
+		saveField(AUDIT_LOG, lines.isEmpty() ? "" : String.join("\n", lines) + "\n", false);
+		return true;
 		
 	}
 	

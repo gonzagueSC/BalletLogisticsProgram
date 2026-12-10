@@ -226,6 +226,7 @@ public final class Web {
 		KioskApi.register(site);
 		KioskPages.register(site); // before StudentPages: /students/pins must not be taken for a student ID
 		RosterPages.register(site);
+		StudentLog.register(site);
 		StudentPages.register(site);
 		SchedulePages.register(site);
 		TuitionPages.register(site);
