@@ -109,6 +109,7 @@ final class SettingsPages {
 			   new View.Fact("Adult age", String.valueOf(config.adultAge()))), admins ? List.of(View.Action.link("Studio info", "/settings/studio-info"), View.Action.link("Adult age", "/settings/adult-age")) : List.of()));
 		List<View.Action> money = new ArrayList<>();
 		if ( finances ) money.add(View.Action.link("Prices and billing", Uploads.store() != null ? "/tuition/pricing" : "/settings/pricing"));
+		if ( finances && Uploads.store() != null ) money.add(View.Action.link("Punch cards", "/tuition/punch-cards"));
 		if ( admins ) money.addAll(List.of(View.Action.link("Card payments", "/settings/card-payments"), View.Action.link("PointeHQ subscription", "/settings/billing")));
 		if ( admins && Uploads.store() != null ) view.add(View.Block.note("Terms and strikes", "The studio's terms, like Fall 2026 (strikes reset each term and report cards are written per term), and the strike limit and reasons.",
 			   List.of(View.Action.link("Terms", "/settings/terms"), View.Action.link("Strikes", "/settings/strikes"))));

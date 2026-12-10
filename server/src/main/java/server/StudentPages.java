@@ -91,7 +91,7 @@ final class StudentPages {
 
 		List<String> levels = new ArrayList<>(List.of(""));
 		levels.addAll(EntityMapper.get(LevelsRegistry.class).getAllLevelNames());
-		List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Add a student", "/students/new").asMain()));
+		List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Add a student", "/students/new").asMain(), View.Action.link("Add a short stay", "/students/short-stay")));
 		String filters = "&q=" + enc(q) + "&level=" + enc(level) + "&status=" + enc(status);
 		if ( page > 0 ) actions.add(View.Action.link("← Previous", "/students?page=" + (page - 1) + filters));
 		if ( (long) (page + 1) * PAGE < rows.size() ) actions.add(View.Action.link("Next →", "/students?page=" + (page + 1) + filters));

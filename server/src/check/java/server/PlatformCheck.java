@@ -516,6 +516,7 @@ final class PlatformCheck {
 		missedClasses(studios);
 		injuries(studios, database);
 		termsAndStrikes(studios, database);
+		punchCards(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1570,6 +1571,34 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Punch cards: card types, a short-stay dancer, a card sold to the balance, one punch per check-in, the drop-in price after. */
+	private static void punchCards ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/tuition/punch-cards", admin).body()));
+		check(get("alpha", "/tuition/punch-cards", desk).status() == 403 && post("alpha", "/tuition/punch-cards", admin, csrf + "&name=" + enc("Ten classes") + "&classes=10&price=150&days=60").status() == 302
+			   && post("alpha", "/tuition/punch-cards", admin, csrf + "&name=" + enc("One class") + "&classes=1&price=20&days=30").status() == 302
+			   && post("alpha", "/tuition/punch-cards", admin, csrf + "&name=x&classes=0&price=5&days=10").status() == 400, "Finances set up punch cards (with real numbers)");
+		Reply added = post("alpha", "/students/short-stay", admin, csrf + "&first=Vera&last=Visitor&born=" + enc("01/02/2010") + "&level=" + enc("Level 1") + "&contact=" + enc("Ines Visitor") + "&phone=" + enc("801-555-0199"));
+		Matcher id = Pattern.compile("/students/(STUDENT-\\d+)/tuition").matcher(added.headers().firstValue("Location").orElse(""));
+		check(added.status() == 302 && id.find() && post("alpha", "/students/short-stay", admin, csrf + "&first=Vera&last=Visitor&born=" + enc("01/02/2010") + "&level=" + enc("Level 1")
+			   + "&contact=x&phone=" + enc("801-555-0199")).status() == 400, "a short-stay dancer is added with just the essentials, once");
+		String vera = id.group(1);
+		java.util.function.Supplier<Double> checkIn = () -> { try { return studios.find("alpha").run(() -> TuitionPricing.checkInPrice(vera, "Ballet 1", LocalDate.now())); } catch ( Exception e ) { throw new RuntimeException(e); } };
+		double dropIn = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).classPrice());
+		check(checkIn.get() == dropIn && get("alpha", "/", admin).body().contains("1 punch card used up"), "on the punch-card plan with no card, a check-in costs the drop-in price and Today says so");
+		String tuition = get("alpha", "/students/" + vera + "/tuition", admin).body();
+		Matcher label = Pattern.compile("value=\"(One class[^\"]*)\"").matcher(tuition);
+		check(label.find() && post("alpha", "/students/" + vera + "/punch-cards", admin, "csrf=" + enc(token(tuition)) + "&card=" + enc(label.group(1).replace("&amp;", "&"))).status() == 302
+			   && Math.abs(studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance(vera)) + 20) < 0.005
+			   && !get("alpha", "/", admin).body().contains("punch card used up"), "a card sold on the tuition page is charged to the family");
+		check(checkIn.get() == 0 && checkIn.get() == dropIn && get("alpha", "/students/" + vera + "/tuition", admin).body().contains("1 of 1 used"), "each check-in uses one punch; with none left it costs the drop-in price");
+		long card = DatabaseCheck.count(database, "select max(id) from punch_cards where student = '" + vera + "'");
+		check(post("alpha", "/students/" + vera + "/punch-cards/" + card + "/extend?days=30", admin, "csrf=" + enc(token(tuition))).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from punch_cards where id = " + card + " and expires >= current_date + 30") == 1, "staff can extend a card");
+
+	}
+
 	/** Terms set in Settings; strikes count per term, flag the student at the limit, and families see them with their reasons. */
 	private static void termsAndStrikes ( StudioDirectory studios, DataSource database ) throws Exception {
 

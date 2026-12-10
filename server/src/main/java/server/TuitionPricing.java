@@ -72,8 +72,8 @@ final class TuitionPricing {
 
 		Object saved = EntityMapper.get(StudentsRegistryEntity.class).getFieldValue(student, TUITION_PLAN);
 		String own = saved == null ? "" : String.valueOf(saved).strip();
-		String plan = List.of(MONTHLY, QUARTERLY, DROP_IN).stream().filter(p -> p.equalsIgnoreCase(own)).findFirst().orElse(s.defaultPlan());
-		if ( plan.equals(DROP_IN) ) return DROP_IN;
+		String plan = List.of(MONTHLY, QUARTERLY, DROP_IN, PunchCards.PLAN).stream().filter(p -> p.equalsIgnoreCase(own)).findFirst().orElse(s.defaultPlan());
+		if ( plan.equals(DROP_IN) || plan.equals(PunchCards.PLAN) ) return plan;
 		return s.billing().equals("monthly") ? MONTHLY : s.billing().equals("quarterly") ? QUARTERLY : plan;
 
 	}
@@ -117,8 +117,10 @@ final class TuitionPricing {
 
 		double dropIn = EntityMapper.get(ConfigEntity.class).classPrice();
 		PostgresStore store = Uploads.store();
-		if ( store == null || prices(store).isEmpty() ) return dropIn; // no price table yet: every check-in costs the class price, as before
+		if ( store == null ) return dropIn;
 		Settings s = settings(store);
+		if ( plan(s, student).equals(PunchCards.PLAN) ) return PunchCards.use(store, student, day) ? 0 : dropIn; // one punch, or the drop-in price with none left
+		if ( prices(store).isEmpty() ) return dropIn; // no price table yet: every check-in costs the class price, as before
 		String plan = plan(s, student);
 		int perWeek = perWeek(store, student);
 		if ( plan.equals(DROP_IN) || perWeek == 0 ) return dropIn;

@@ -228,6 +228,7 @@ public final class Web {
 		Absences.register(site); // before StudentPages, likewise /students/absences
 		Injuries.register(site); // likewise /students/injuries
 		Strikes.register(site); // likewise /students/strikes
+		PunchCards.register(site); // likewise /students/short-stay
 		RosterPages.register(site);
 		StudentLog.register(site);
 		StudentPages.register(site);

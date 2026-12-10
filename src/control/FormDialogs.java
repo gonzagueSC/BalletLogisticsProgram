@@ -823,9 +823,9 @@ public final class FormDialogs {
 
 		var student = EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID);
 		String plan = student.getFieldValue(TUITION_PLAN);
-		String shown = plan == null ? "" : List.of("Monthly", "Quarterly", "Drop-in").stream().filter(p -> p.equalsIgnoreCase(plan.strip())).findFirst().orElse("");
+		String shown = plan == null ? "" : List.of("Monthly", "Quarterly", "Drop-in", "Punch card").stream().filter(p -> p.equalsIgnoreCase(plan.strip())).findFirst().orElse("");
 		build(form("Plan & Discount")
-			   .choice("Tuition Plan", "Studio default", "Monthly", "Quarterly", "Drop-in").value("Tuition Plan", shown.isEmpty() ? "Studio default" : shown)
+			   .choice("Tuition Plan", "Studio default", "Monthly", "Quarterly", "Drop-in", "Punch card").value("Tuition Plan", shown.isEmpty() ? "Studio default" : shown)
 			   .field("Discount (%)", "0 to 100").value("Discount (%)", trim(student.discount()))
 			   .save(v -> {
 				   double discount = numberIn("Discount (%)", v.get("Discount (%)"), "Enter the discount as a number from 0 to 100.");

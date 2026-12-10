@@ -72,10 +72,12 @@ final class TuitionPages {
 		}
 		Collections.reverse(rows); // newest first, as on the desktop
 		String[] info = StudentPages.info(id);
-		Web.render(ctx, new View(info[0] + " " + info[1] + ": " + TuitionEntriesRegistry.balanceText(running), "/students/" + id)
+		View view = new View(info[0] + " " + info[1] + ": " + TuitionEntriesRegistry.balanceText(running), "/students/" + id)
 			   .add(View.Block.table("Entries", new View.Table(List.of("Date", "Item", "Amount", "Balance after"), rows, "No tuition entries yet."),
 				   List.of(View.Action.link("Record payment", "/students/" + id + "/payment"), View.Action.link("Adjust balance", "/students/" + id + "/adjust"),
-					   View.Action.link("Plan and discount", "/students/" + id + "/plan")))));
+					   View.Action.link("Plan and discount", "/students/" + id + "/plan"))));
+		PunchCards.forTuition(id).forEach(view::add);
+		Web.render(ctx, view);
 
 	}
 

@@ -479,6 +479,8 @@ final class ParentPages {
 		view.add(View.Block.table("Messages from the studio", new View.Table(List.of("Date", "About", "Message"), messages, "No messages."), List.of()));
 		if ( balance > -0.5 ) view.add(tuition);
 
+		View.Block cards = PunchCards.forPortal(site, ctx, id);
+		if ( cards != null ) view.add(cards);
 		View.Block strikes = Strikes.forPortal(id);
 		if ( strikes != null ) view.add(strikes);
 		view.add(View.Block.note("Absences", "Ask the studio to excuse a planned absence, so it doesn't count against attendance.", List.of(View.Action.link("Absences", back(ctx) + "/absences"))));

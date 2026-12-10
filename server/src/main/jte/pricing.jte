@@ -13,6 +13,7 @@
         <a class="back" href="/tuition" data-back>← Back</a>
         <h1>Prices and billing</h1>
     </div>
+    <p class="note">Selling cards of classes for short stays and visitors? <a href="/tuition/punch-cards">Punch cards</a></p>
     <form method="post" action="/tuition/pricing" class="pricing">
         <input type="hidden" name="csrf" value="${frame.csrf()}">
         @if(problem != null)<p class="error" role="alert">${problem}</p>@endif
