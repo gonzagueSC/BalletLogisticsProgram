@@ -207,7 +207,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	}
 
-	/** Days inside [start, end] the student was away ("Injured"/"Out" status), from the status-change log lines. */
+	/** Days inside [start, end] the student was away (medical leave, or the old "Injured"/"Out" statuses), from the status-change log lines. */
 	static long daysAway ( LocalDate start, LocalDate end, String[] studentLog ) {
 
 		String marker = ": Status Changed to ";
@@ -220,7 +220,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 			LocalDate date = LocalDate.parse(line.substring(Globals.PROFILEDATA.length() + 1, line.indexOf(marker)));
 			String status = line.substring(line.indexOf(marker) + marker.length());
-			boolean nowAway = status.contains("Injured") || status.contains("Out");
+			boolean nowAway = status.strip().equalsIgnoreCase(Globals.MEDICAL_LEAVE) || status.contains("Injured") || status.contains("Out");
 
 			if ( nowAway && awaySince == null ) awaySince = date;
 			if ( !nowAway && awaySince != null ) {

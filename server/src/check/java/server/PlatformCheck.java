@@ -503,6 +503,7 @@ final class PlatformCheck {
 		masterclasses(studios, database);
 		messages(studios, database);
 		studentLog(studios);
+		medicalLeave(studios);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1557,6 +1558,27 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Days on medical leave aren't required, so leave doesn't lower the compliance score. */
+	private static void medicalLeave ( StudioDirectory studios ) throws Exception {
+
+		LocalDate from = LocalDate.now().plusDays(10), to = from.plusDays(27); // weeks with no check-ins yet
+		double[] scores = studios.find("alpha").run(() -> {
+			var bea = EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent("STUDENT-0002");
+			double before = Entities.TopLevelEntities.AttendanceRegistry.getComplianceScoreOverRange(from, to, "STUDENT-0002");
+			String leave = "PROFILEDATA " + from.minusDays(3) + ": Status Changed to MEDICAL LEAVE", back = "PROFILEDATA " + from.plusDays(14) + ": Status Changed to ACTIVE";
+			bea.addLog(leave);
+			double onLeave = Entities.TopLevelEntities.AttendanceRegistry.getComplianceScoreOverRange(from, to, "STUDENT-0002");
+			bea.addLog(back);
+			double half = Entities.TopLevelEntities.AttendanceRegistry.getComplianceScoreOverRange(from, to, "STUDENT-0002");
+			bea.removeRecord(back);
+			bea.removeRecord(leave);
+			return new double[]{ before, onLeave, half };
+		});
+		check(scores[0] == 0 && scores[1] == 100 && scores[2] == 0, "medical leave days aren't required: on leave the whole time scores 100%, and the weeks after leave count again ("
+			   + scores[0] + ", " + scores[1] + ", " + scores[2] + ")");
+
+	}
+
 	/** The student log: notes carry their author and time; only the author deletes one, for 24 hours; Students permission. */
 	private static void studentLog ( StudioDirectory studios ) throws Exception {
 
