@@ -57,6 +57,14 @@ final class Families {
 
 	}
 
+	/** A new, empty family (a student moved into it makes it theirs). */
+	static long fresh ( PostgresStore store ) throws SQLException {
+
+		Long id = Sql.one(store, "insert into families (studio_id) values ({studio}) returning id");
+		return id;
+
+	}
+
 	/** The student's family, or null when they don't have one yet. */
 	static Long family ( PostgresStore store, String student ) throws SQLException {
 

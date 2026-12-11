@@ -53,6 +53,12 @@ final class Injuries {
 			String problem = save(store, ctx, id, injury.id());
 			return problem == null ? page(id) : refuse(ctx, page(id) + "/" + injury.id() + "/edit", problem);
 		}));
+		site.post("/students/{id}/injuries/{i}/remove", ctx -> editor(ctx, ( store, id ) -> {
+			Injury injury = injury(store, ctx.pathParam("i"), id);
+			if ( injury == null ) return null;
+			Sql.update(store, "delete from injuries where studio_id = {studio} and id = ?", injury.id());
+			return page(id);
+		}));
 		site.post("/students/{id}/injuries/{i}/clear", ctx -> editor(ctx, ( store, id ) -> {
 			Injury injury = injury(store, ctx.pathParam("i"), id);
 			if ( injury == null ) return null;
@@ -143,7 +149,9 @@ final class Injuries {
 		List<View.Row> rows = new ArrayList<>();
 		for ( Injury i : injuries(store, " and student = ? order by started desc", id) ) {
 			List<View.Action> actions = !edit ? List.of() : i.current() ? List.of(View.Action.link("Edit", page(id) + "/" + i.id() + "/edit"),
-				   View.Action.danger("Cleared", page(id) + "/" + i.id() + "/clear", "Mark this injury cleared as of today? Teachers stop seeing the modifications.")) : List.of(View.Action.link("Edit", page(id) + "/" + i.id() + "/edit"));
+				   View.Action.danger("Cleared", page(id) + "/" + i.id() + "/clear", "Mark this injury cleared as of today? Teachers stop seeing the modifications."),
+				   View.Action.danger("Delete", page(id) + "/" + i.id() + "/remove", "Delete this injury record, entered by mistake? To end a real injury, mark it cleared instead: that keeps the history."))
+				   : List.of(View.Action.link("Edit", page(id) + "/" + i.id() + "/edit"));
 			rows.add(new View.Row(List.of(View.Cell.of(i.area()), View.Cell.of(i.what()), View.Cell.of(i.modifications()), View.Cell.of(i.since()),
 				   View.Cell.of(i.current() ? "Current" : "Cleared " + i.cleared().format(StudentPages.DAY)), View.Cell.of(i.enteredBy())), actions));
 		}

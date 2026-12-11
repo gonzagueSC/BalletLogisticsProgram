@@ -521,6 +521,7 @@ final class PlatformCheck {
 		meetings(studios, database);
 		messageReports(studios, database);
 		setupEdits(studios, database);
+		studentEdits(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1575,6 +1576,53 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Students and families: delete a mistaken student (archive one with history), split a family, edit and undo records. */
+	private static void studentEdits ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), csrf = "csrf=" + enc(token(get("alpha", "/students", admin).body()));
+		String typo = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).addStudent(Map.of(FIRST_NAME, "Typo", LAST_NAME, "Entry", DATE_OF_BIRTH, "2012-05-05")));
+		Reply gone = post("alpha", "/students/" + typo + "/remove", admin, csrf);
+		check(gone.body().contains("were deleted") && get("alpha", "/students/" + typo, admin).status() == 404, "a student with nothing on record is deleted");
+		Reply kept = post("alpha", "/students/STUDENT-0002/remove", admin, csrf);
+		boolean inactive = studios.find("alpha").run(() -> "INACTIVE".equals(String.valueOf((Object) EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent("STUDENT-0002").getFieldValue(ACTIVITY_STATUS))));
+		check(kept.body().contains("archived") && inactive && get("alpha", "/students/STUDENT-0002", admin).status() == 200, "a student with history is archived (marked Inactive) instead, with everything kept");
+		studios.find("alpha").run(() -> { EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent("STUDENT-0002").saveField(ACTIVITY_STATUS, "ACTIVE", false); return null; });
+
+		long family = studios.find("alpha").run(() -> Families.of((PostgresStore) studios.find("alpha").store(), "STUDENT-0001"));
+		post("alpha", "/students/families/" + family + "/add?student=STUDENT-0002", admin, csrf);
+		check(post("alpha", "/students/families/" + family + "/remove?student=STUDENT-0002", admin, csrf).status() == 302
+			   && studios.find("alpha").run(() -> Families.of((PostgresStore) studios.find("alpha").store(), "STUDENT-0002")) != family, "a student is taken out of a family into one of their own");
+
+		String attendance = "/students/STUDENT-0002/attendance", day = LocalDate.now().plusDays(90).format(StudentPages.DAY);
+		post("alpha", "/students/STUDENT-0002/absences", admin, csrf + "&first=" + enc(day) + "&last=" + enc(day) + "&reason=" + enc("Dentist"));
+		Matcher absence = Pattern.compile("/students/STUDENT-0002/absences/(\\d+)\"").matcher(get("alpha", attendance, admin).body());
+		check(absence.find() && post("alpha", "/students/STUDENT-0002/absences/" + absence.group(1), admin, csrf + "&first=" + enc(day) + "&last=" + enc(day) + "&reason=" + enc("Orthodontist")).status() == 302
+			   && get("alpha", attendance, admin).body().contains("Orthodontist"), "an excused absence is edited");
+
+		String injuries = "/students/STUDENT-0002/injuries";
+		post("alpha", injuries, admin, csrf + "&area=Wrist&started=" + enc(LocalDate.now().format(StudentPages.DAY)) + "&back=&what=" + enc("Typed on the wrong student") + "&modifications=x");
+		Matcher injury = Pattern.compile(injuries + "/(\\d+)/remove").matcher(get("alpha", injuries, admin).body());
+		check(injury.find() && post("alpha", injuries + "/" + injury.group(1) + "/remove", admin, csrf).status() == 302 && !get("alpha", injuries, admin).body().contains("wrong student"), "a mistaken injury record is deleted");
+
+		String vera = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).findID("Vera Visitor", "2010-01-02"));
+		long used = DatabaseCheck.count(database, "select max(id) from punch_cards where student = '" + vera + "' and used > 0");
+		String tuition = get("alpha", "/students/" + vera + "/tuition", admin).body();
+		check(post("alpha", "/students/" + vera + "/punch-cards/" + used + "/undo", admin, csrf).status() == 400, "a used punch card's sale can't be undone");
+		Matcher label = Pattern.compile("value=\"(One class[^\"]*)\"").matcher(tuition);
+		double before = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance(vera));
+		check(label.find(), "a punch card is on sale");
+		post("alpha", "/students/" + vera + "/punch-cards", admin, csrf + "&card=" + enc(label.group(1).replace("&amp;", "&")));
+		long fresh = DatabaseCheck.count(database, "select max(id) from punch_cards where student = '" + vera + "'");
+		check(post("alpha", "/students/" + vera + "/punch-cards/" + fresh + "/undo", admin, csrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from punch_cards where id = " + fresh) == 0
+			   && Math.abs(studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance(vera)) - before) < 0.005, "an unused punch card's sale is undone and its price credited back");
+
+		long term = DatabaseCheck.count(database, "select max(id) from terms where name = 'Fall test'");
+		String abby = signInParent("alpha", "abby@alpha.test", "abby-long-password");
+		check(post("alpha", "/report-cards/" + term + "/STUDENT-0002/unpublish", admin, csrf).status() == 302 && get("alpha", "/parent/children/STUDENT-0002/report-cards/" + term, abby).status() == 404,
+			   "a published report card is taken back from the family");
+
+	}
+
 	/** Settings edits and removals: refused while in use, done when not; terms, punch card types and skills can be edited. */
 	private static void setupEdits ( StudioDirectory studios, DataSource database ) throws Exception {
 

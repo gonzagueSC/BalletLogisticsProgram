@@ -120,7 +120,8 @@ final class StudentPages {
 
 		// a few buttons per card, each card about one thing, instead of ten buttons in a row
 		View view = new View(info[0] + " " + info[1], "/students").add(View.Block.facts(null, facts, Session.allows(PERM_STUDENTS)
-			   ? List.of(View.Action.link("Edit details", at + "/profile").asMain(), View.Action.link("Enrollment", at + "/enrollment")) : List.of()));
+			   ? List.of(View.Action.link("Edit details", at + "/profile").asMain(), View.Action.link("Enrollment", at + "/enrollment"),
+				   View.Action.danger("Delete…", at + "/remove", "Delete " + info[0] + " " + info[1] + "? If anything is on record about them (tuition, check-ins, parents, forms…), they're archived (marked Inactive) instead, with everything kept.")) : List.of()));
 		View.Block injured = Injuries.forProfile(id); // before class, teachers look here first
 		if ( injured != null ) view.add(injured);
 		RosterPages.forStudent(id).forEach(view::add);

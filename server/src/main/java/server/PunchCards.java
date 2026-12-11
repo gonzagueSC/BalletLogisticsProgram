@@ -151,6 +151,25 @@ final class PunchCards {
 			sell(store, id, t, Session.adminName());
 			ctx.redirect("/students/" + id + "/tuition");
 		});
+		site.post("/students/{id}/punch-cards/{c}/undo", ctx -> {
+			if ( !Web.allowed(ctx, PERM_FINANCES) ) return;
+			String id = StudentPages.student(ctx), c = ctx.pathParam("c");
+			PostgresStore store = Uploads.store();
+			List<Object[]> rows = id == null || store == null || !c.matches("\\d{1,18}") ? List.of()
+				   : Sql.rows(store, "select used, price, name from punch_cards where studio_id = {studio} and id = ? and student = ?", Long.parseLong(c), id);
+			if ( rows.isEmpty() ) {
+				Web.notFound(ctx);
+				return;
+			}
+			if ( ((Number) rows.getFirst()[0]).intValue() > 0 ) {
+				refuse(ctx, "/students/" + id + "/tuition", "This card has been used, so the sale can't be undone. Adjust the balance instead if it should be partly refunded.");
+				return;
+			}
+			long price = ((Number) rows.getFirst()[1]).longValue();
+			Sql.update(store, "delete from punch_cards where studio_id = {studio} and id = ? and used = 0", Long.parseLong(c));
+			if ( price > 0 ) EntityMapper.get(TuitionEntriesRegistry.class).adjust(id, true, Payments.dollars(price), "Punch card sale undone: " + rows.getFirst()[2], Session.adminName());
+			ctx.redirect("/students/" + id + "/tuition");
+		});
 		site.post("/students/{id}/punch-cards/{c}/extend", ctx -> {
 			if ( !Web.allowed(ctx, PERM_FINANCES) ) return;
 			String id = StudentPages.student(ctx), c = ctx.pathParam("c"), days = form(ctx, "days");
@@ -242,7 +261,9 @@ final class PunchCards {
 		List<View.Row> rows = new ArrayList<>();
 		for ( Card c : cards(store, student) )
 			rows.add(new View.Row(List.of(View.Cell.of(c.name()), View.Cell.of(c.used() + " of " + c.classes() + " used"), View.Cell.of(c.state())),
-				   List.of(View.Action.post("Extend 30 days", "/students/" + student + "/punch-cards/" + c.id() + "/extend?days=30"))));
+				   c.used() == 0 ? List.of(View.Action.post("Extend 30 days", "/students/" + student + "/punch-cards/" + c.id() + "/extend?days=30"),
+					   View.Action.danger("Undo sale", "/students/" + student + "/punch-cards/" + c.id() + "/undo", "Undo this sale? The card goes away and its price is credited back to the family."))
+					   : List.of(View.Action.post("Extend 30 days", "/students/" + student + "/punch-cards/" + c.id() + "/extend?days=30"))));
 		List<View.Block> blocks = new ArrayList<>();
 		List<Type> onSale = types(store, true);
 		boolean onPlan = TuitionPricing.plan(TuitionPricing.settings(store), student).equals(PLAN);

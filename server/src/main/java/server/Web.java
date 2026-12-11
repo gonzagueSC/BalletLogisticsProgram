@@ -228,6 +228,7 @@ public final class Web {
 		KioskApi.register(site);
 		KioskPages.register(site); // before StudentPages: /students/pins must not be taken for a student ID
 		Absences.register(site); // before StudentPages, likewise /students/absences
+		StudentRemoval.register(site);
 		Injuries.register(site); // likewise /students/injuries
 		Strikes.register(site); // likewise /students/strikes
 		PunchCards.register(site); // likewise /students/short-stay

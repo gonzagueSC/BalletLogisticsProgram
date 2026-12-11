@@ -54,6 +54,28 @@ final class Absences {
 			String problem = save(store, id, ctx, "approved", SignedIn.adminID());
 			return problem == null ? "/students/" + id + "/attendance" : refuse(ctx, "/students/" + id + "/attendance", problem);
 		}));
+		site.get("/students/{id}/absences/{a}", ctx -> staff(ctx, store -> {
+			String id = StudentPages.student(ctx);
+			Absence a = id == null ? null : absence(store, ctx.pathParam("a"));
+			if ( a == null || !a.student().equals(id) ) return null;
+			Web.render(ctx, new View("Edit absence", "/students/" + id + "/attendance").add(View.Block.form(null, "Dates as MM/DD/YYYY.", new View.Inline("/students/" + id + "/absences/" + a.id(),
+				   List.of(new View.Filter("first", "From", a.first().format(StudentPages.DAY), null), new View.Filter("last", "To", a.last().format(StudentPages.DAY), null),
+					   new View.Filter("reason", "Reason", a.reason(), null)), "Save"))));
+			return "";
+		}));
+		site.post("/students/{id}/absences/{a}", ctx -> staff(ctx, store -> {
+			String id = StudentPages.student(ctx);
+			Absence a = id == null ? null : absence(store, ctx.pathParam("a"));
+			if ( a == null || !a.student().equals(id) ) return null;
+			LocalDate first = StudentPages.date(ctx.formParam("first"), null), last = StudentPages.date(ctx.formParam("last"), null);
+			String reason = ctx.formParam("reason") == null ? "" : ctx.formParam("reason").strip();
+			if ( first == null || last == null || last.isBefore(first) || ChronoUnit.DAYS.between(first, last) > 365 || reason.isEmpty() || reason.length() > 500 )
+				return refuse(ctx, "/students/" + id + "/absences/" + a.id(), "An absence needs a first and last day (MM/DD/YYYY, at most a year apart) and a reason of up to 500 characters.");
+			Sql.update(store, "update absences set first_day = ?, last_day = ?, reason = ? where studio_id = {studio} and id = ?", java.sql.Date.valueOf(first), java.sql.Date.valueOf(last),
+				   store.seal(reason.getBytes(StandardCharsets.UTF_8), "absence"), a.id());
+			changed(store);
+			return "/students/" + id + "/attendance";
+		}));
 		site.post("/students/{id}/absences/{a}/remove", ctx -> staff(ctx, store -> {
 			String id = StudentPages.student(ctx);
 			Absence a = id == null ? null : absence(store, ctx.pathParam("a"));
@@ -107,7 +129,7 @@ final class Absences {
 		List<View.Row> rows = new ArrayList<>();
 		for ( Absence a : absences(store, " and student = ? order by first_day desc", id) )
 			rows.add(new View.Row(List.of(View.Cell.of(a.days()), View.Cell.of(a.reason()), View.Cell.of(label(a.status()))),
-				   List.of(View.Action.danger("Remove", "/students/" + id + "/absences/" + a.id() + "/remove", "Remove this absence? Those days count toward compliance again."))));
+				   List.of(View.Action.link("Edit", "/students/" + id + "/absences/" + a.id()), View.Action.danger("Remove", "/students/" + id + "/absences/" + a.id() + "/remove", "Remove this absence? Those days count toward compliance again."))));
 		return List.of(View.Block.table("Excused absences", new View.Table(List.of("Days", "Reason", "Status"), rows, "None. Days inside an approved absence don't count against compliance."), List.of()),
 			   View.Block.form("Excuse an absence", "From and to (MM/DD/YYYY; the same day for one day). Billing doesn't change: a missed class still becomes a make-up.",
 				   new View.Inline("/students/" + id + "/absences", List.of(new View.Filter("first", "From", "", null), new View.Filter("last", "To", "", null),

@@ -124,6 +124,13 @@ final class ReportCards {
 			ServerMain.LOG.info("Report cards published: studio=" + ServerMain.studioKey(ctx) + " term=" + term.id() + " cards=" + n + " admin=" + SignedIn.adminID());
 			return BASE + "?term=" + term.id() + "&level=" + enc(level);
 		}));
+		site.post(BASE + "/{term}/{student}/unpublish", ctx -> manager(ctx, store -> {
+			Terms.Term term = Terms.byId(store, ctx.pathParam("term"));
+			String student = student(ctx.pathParam("student"));
+			if ( term == null || student == null ) return null;
+			Sql.update(store, "update report_cards set published_at = null where studio_id = {studio} and term_id = ? and student = ?", term.id(), student);
+			return card(term, student);
+		}));
 		site.get(BASE + "/{term}/print", ctx -> writer(ctx, store -> {
 			Terms.Term term = Terms.byId(store, ctx.pathParam("term"));
 			String level = level(ctx);
@@ -273,7 +280,10 @@ final class ReportCards {
 			view.add(View.Block.form(c != null && c.published() ? "Published: families see changes at once" : "Write the report card",
 				   skills.isEmpty() ? "No skills listed for " + (level == null ? "this student's level" : level) + " yet; staff with Students add them under Skills." : "Grades are 1 (beginning) to 5 (excellent); leave — for a skill not graded this term.",
 				   new View.Inline(card(term, student), fields, "Save")));
-			view.add(View.Block.note(null, null, List.of(View.Action.link("Print (PDF)", BASE + "/" + term.id() + "/print?level=" + enc(level == null ? "" : level)))));
+			List<View.Action> more = new ArrayList<>(List.of(View.Action.link("Print (PDF)", BASE + "/" + term.id() + "/print?level=" + enc(level == null ? "" : level))));
+			if ( c != null && c.published() && Session.allows(PERM_STUDENTS) )
+				more.add(View.Action.danger("Unpublish", card(term, student) + "/unpublish", "Take this report card back from the family? They stop seeing it until it's published again."));
+			view.add(View.Block.note(null, null, more));
 			Web.render(ctx, view);
 			return "";
 		});
