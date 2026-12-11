@@ -97,7 +97,23 @@ final class BooksPages {
 			PostgresStore store = store(ctx);
 			Ledger.Account a = store == null ? null : account(ctx, store);
 			if ( a == null ) return;
-			Web.render(ctx, new View(a.name(), BASE).add(movements(store, a.id(), 0, null)));
+			Long family = Sql.one(store, "select count(*) from ledger_accounts where studio_id = {studio} and id = ? and family_id is not null", a.id());
+			View view = new View(a.name(), BASE).add(movements(store, a.id(), 0, null));
+			if ( family == null || family == 0 ) view.add(View.Block.form("Rename", "Entries keep their account; only its name changes.",
+				   new View.Inline(BASE + "/accounts/" + a.id(), List.of(new View.Filter("name", "Name", a.name(), null)), "Rename")));
+			Web.render(ctx, view);
+		});
+		site.post(BASE + "/accounts/{account}", ctx -> {
+			PostgresStore store = store(ctx);
+			Ledger.Account a = store == null ? null : account(ctx, store);
+			if ( a == null ) return;
+			String name = ctx.formParam("name") == null ? "" : ctx.formParam("name").strip();
+			if ( name.isEmpty() || name.length() > 100 || Ledger.accounts(store).stream().anyMatch(x -> x.id() != a.id() && x.name().equalsIgnoreCase(name)) ) {
+				refused(ctx, "Choose a name of up to 100 characters that no other account has.");
+				return;
+			}
+			Sql.update(store, "update ledger_accounts set name = ? where studio_id = {studio} and id = ? and family_id is null", name, a.id());
+			ctx.redirect(BASE + "/accounts/" + a.id());
 		});
 		site.post(BASE + "/entries/{entry}/reverse", ctx -> {
 			PostgresStore store = store(ctx);

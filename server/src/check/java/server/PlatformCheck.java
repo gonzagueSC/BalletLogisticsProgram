@@ -524,6 +524,7 @@ final class PlatformCheck {
 		studentEdits(studios, database);
 		classEdits(studios, database);
 		showEdits(studios, database);
+		moneyEdits(database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1578,6 +1579,19 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Money: a books account is renamed (not to another account's name). */
+	private static void moneyEdits ( DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), csrf = "csrf=" + enc(token(get("alpha", "/books", admin).body()));
+		post("alpha", "/books/accounts", admin, csrf + "&name=" + enc("Studio supplies") + "&kind=expense");
+		long id = DatabaseCheck.count(database, "select max(id) from ledger_accounts where name = 'Studio supplies'");
+		String taken = DatabaseCheck.count(database, "select count(*) from ledger_accounts where name = 'Bank'") > 0 ? "Bank" : "Studio supplies 2";
+		if ( taken.equals("Studio supplies 2") ) post("alpha", "/books/accounts", admin, csrf + "&name=" + enc(taken) + "&kind=expense");
+		check(post("alpha", "/books/accounts/" + id, admin, csrf + "&name=" + enc("Barre and floor supplies")).status() == 302 && get("alpha", "/books/accounts/" + id, admin).body().contains("Barre and floor supplies")
+			   && post("alpha", "/books/accounts/" + id, admin, csrf + "&name=" + enc(taken)).status() != 302, "a books account is renamed, but not to another account's name");
+
+	}
+
 	/** Shows: production date, roles, casts and performances, empty productions deleted, costumes, auditions, and archiving events. */
 	private static void showEdits ( StudioDirectory studios, DataSource database ) throws Exception {
 
