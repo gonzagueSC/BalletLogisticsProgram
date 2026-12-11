@@ -1,9 +1,10 @@
 # What can be created, read, updated and deleted on the web (2026-12-10)
 
-**Status: every bold gap below was filled on 2026-12-10**, with "delete only when unused, otherwise archive". Two
-deliberate exceptions: a production can't be renamed (its name is the key tickets, volunteers and the show's pieces
-use; the date can change), and a level can't be renamed (students and classes store its name); both can be removed
-once unused. Anything with money attached is archived or reversed, never erased.
+**Status: every bold gap below was filled on 2026-12-10**, with "delete only when unused, otherwise archive". Three
+deliberate exceptions, all because other records store the name itself: a production can't be renamed (tickets,
+volunteers and the show's pieces use it; its date can change), nor a level or a studio room (students, classes and
+bookings store them). All three can be removed once nothing uses them. An empty family needs no delete: it leaves the
+list on its own. Anything with money attached is archived or reversed, never erased.
 
 C = create, R = read, U = update/edit, D = delete (or archive/end). **Bold** = missing on the web.
 "Desktop has it" means the desktop app already does it, so the web can reuse the same rules.
