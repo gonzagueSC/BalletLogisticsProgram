@@ -53,7 +53,8 @@ final class ReportCards {
 			if ( level == null ) return null;
 			List<View.Row> rows = new ArrayList<>();
 			for ( String skill : skills(store, level) )
-				rows.add(new View.Row(List.of(View.Cell.of(skill)), List.of(View.Action.danger("Remove", BASE + "/skills/remove?level=" + enc(level) + "&skill=" + enc(skill),
+				rows.add(new View.Row(List.of(View.Cell.of(skill)), List.of(View.Action.post("Up", BASE + "/skills/up?level=" + enc(level) + "&skill=" + enc(skill)),
+					   View.Action.link("Rename", BASE + "/skills/rename?level=" + enc(level) + "&skill=" + enc(skill)), View.Action.danger("Remove", BASE + "/skills/remove?level=" + enc(level) + "&skill=" + enc(skill),
 					   "Remove " + skill + "? Grades already given for it stay on report cards written before."))));
 			Web.render(ctx, new View("Skills for " + level, BASE + "?level=" + enc(level))
 				   .add(View.Block.table(null, new View.Table(List.of("Skill"), rows, "No skills yet. Add what teachers grade for this level, like Turnout or Musicality."), List.of()))
@@ -67,6 +68,33 @@ final class ReportCards {
 			if ( skill.isEmpty() || skill.length() > 60 ) return refuse(ctx, BASE + "/skills?level=" + enc(level), "A skill's name is up to 60 characters.");
 			Sql.update(store, "insert into report_skills (studio_id, level, skill, position) values ({studio}, ?, ?, (select coalesce(max(position), 0) + 1 from report_skills where studio_id = {studio} and level = ?)) "
 				   + "on conflict do nothing", level, skill, level);
+			return BASE + "/skills?level=" + enc(level);
+		}));
+		site.post(BASE + "/skills/up", ctx -> manager(ctx, store -> {
+			String level = level(ctx), skill = form(ctx, "skill");
+			if ( level == null ) return null;
+			List<String> skills = new ArrayList<>(skills(store, level));
+			int i = skills.indexOf(skill);
+			if ( i > 0 ) {
+				java.util.Collections.swap(skills, i, i - 1);
+				for ( int p = 0; p < skills.size(); p++ ) Sql.update(store, "update report_skills set position = ? where studio_id = {studio} and level = ? and skill = ?", p, level, skills.get(p));
+			}
+			return BASE + "/skills?level=" + enc(level);
+		}));
+		site.get(BASE + "/skills/rename", ctx -> manager(ctx, store -> {
+			String level = level(ctx), skill = form(ctx, "skill");
+			if ( level == null || !skills(store, level).contains(skill) ) return null;
+			Web.render(ctx, new View("Rename " + skill, BASE + "/skills?level=" + enc(level)).add(View.Block.form(null, "Grades already given keep their skill's new name.",
+				   new View.Inline(BASE + "/skills/rename?level=" + enc(level) + "&skill=" + enc(skill), List.of(new View.Filter("name", "New name", skill, null)), "Rename"))));
+			return "";
+		}));
+		site.post(BASE + "/skills/rename", ctx -> manager(ctx, store -> {
+			String level = level(ctx), skill = ctx.queryParam("skill") == null ? "" : ctx.queryParam("skill"), name = form(ctx, "name");
+			if ( level == null || !skills(store, level).contains(skill) ) return null;
+			if ( name.isEmpty() || name.length() > 60 || skills(store, level).contains(name) ) return refuse(ctx, BASE + "/skills?level=" + enc(level), "Choose a new name of up to 60 characters that this level doesn't already have.");
+			Sql.update(store, "update report_skills set skill = ? where studio_id = {studio} and level = ? and skill = ?", name, level, skill);
+			for ( var e : Rosters.activeLevels().entrySet() ) // only this level's students: another level may grade a skill of the same name
+				if ( e.getValue().equals(level) ) Sql.update(store, "update report_grades set skill = ? where skill = ? and card_id in (select id from report_cards where studio_id = {studio} and student = ?)", name, skill, e.getKey());
 			return BASE + "/skills?level=" + enc(level);
 		}));
 		site.post(BASE + "/skills/remove", ctx -> manager(ctx, store -> {

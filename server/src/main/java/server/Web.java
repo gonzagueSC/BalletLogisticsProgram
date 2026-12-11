@@ -257,6 +257,7 @@ public final class Web {
 		ProductionPages.register(site);
 		PrintPages.register(site);
 		Terms.register(site);
+		SettingsEdits.register(site);
 		SettingsPages.register(site);
 
 	}

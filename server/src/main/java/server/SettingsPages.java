@@ -67,10 +67,14 @@ final class SettingsPages {
 		List<View.Row> levelRows = new ArrayList<>();
 		for ( String id : levels.getOrderedIDs() ) {
 			String name = levels.getFieldValue(id, NAME);
-			levelRows.add(new View.Row(List.of(View.Cell.of(name), View.Cell.of(most.of(Rosters.LEVEL_LIMIT, name) == null ? "None" : String.valueOf(most.of(Rosters.LEVEL_LIMIT, name)))),
-				   limits ? List.of(View.Action.link("Class size…", "/settings/levels/" + id + "/limit")) : List.of()));
+			List<View.Action> actions = new ArrayList<>();
+			if ( limits ) actions.add(View.Action.link("Class size…", "/settings/levels/" + id + "/limit"));
+			String n = "?name=" + SettingsEdits.enc(name);
+			if ( schedules ) actions.addAll(List.of(View.Action.post("Up", "/settings/levels/" + id + "/up" + n), View.Action.post("Down", "/settings/levels/" + id + "/down" + n),
+				   View.Action.danger("Remove", "/settings/levels/" + id + "/remove" + n, "Remove " + name + "? It's refused while a student or running class uses it.")));
+			levelRows.add(new View.Row(List.of(View.Cell.of(name), View.Cell.of(most.of(Rosters.LEVEL_LIMIT, name) == null ? "None" : String.valueOf(most.of(Rosters.LEVEL_LIMIT, name)))), actions));
 		}
-		view.add(View.Block.table("Levels", new View.Table(List.of("Level", "Class size limit"), levelRows, "No levels yet."),
+		view.add(View.Block.table("Levels (most advanced last)", new View.Table(List.of("Level", "Class size limit"), levelRows, "No levels yet."),
 			   schedules ? List.of(View.Action.link("Add a level", "/settings/new-level")) : List.of()));
 
 		StudiosRegistry studios = EntityMapper.get(StudiosRegistry.class);
@@ -80,10 +84,17 @@ final class SettingsPages {
 			List<View.Action> actions = new ArrayList<>();
 			if ( schedules ) actions.add(View.Action.link("Hourly rate…", "/settings/studios/" + id + "/rate"));
 			if ( limits ) actions.add(View.Action.link("Room limit…", "/settings/studios/" + id + "/limit"));
+			if ( schedules ) actions.add(View.Action.danger("Remove", "/settings/studios/" + id + "/remove", "Remove " + name + "? It's refused while a running class meets there."));
 			studioRows.add(new View.Row(List.of(View.Cell.of(name), View.Cell.of(most.of(Rosters.ROOM, name) == null ? "None" : String.valueOf(most.of(Rosters.ROOM, name)))), actions));
 		}
 		view.add(View.Block.table("Studios", new View.Table(List.of("Studio", "Room limit"), studioRows, "No studios yet."), schedules ? List.of(View.Action.link("Add a studio", "/settings/new-studio")) : List.of()));
-		view.add(View.Block.facts("Teachers", List.of(new View.Fact("Teachers", join(EntityMapper.get(TeachersRegistry.class).getAllTeacherNames()))),
+		TeachersRegistry teachers = EntityMapper.get(TeachersRegistry.class);
+		List<View.Row> teacherRows = new ArrayList<>();
+		for ( String id : teachers.getOrderedIDs() )
+			teacherRows.add(new View.Row(List.of(View.Cell.of(teachers.getFullName(id)), View.Cell.of(String.valueOf(java.util.Objects.requireNonNullElse(teachers.getFieldValue(id, EMAIL), "")).replace("-1", ""))),
+				   schedules ? List.of(View.Action.link("Edit…", "/settings/teachers/" + id), View.Action.danger("Remove", "/settings/teachers/" + id + "/remove",
+					   "Remove " + teachers.getFullName(id) + "? It's refused while they teach a running class.")) : List.of()));
+		view.add(View.Block.table("Teachers", new View.Table(List.of("Teacher", "Email"), teacherRows, "No teachers yet."),
 			   schedules ? List.of(View.Action.link("Add a teacher", "/settings/new-teacher")) : List.of()));
 
 		if ( Session.allows(PERM_ADMINS) ) {
@@ -93,14 +104,17 @@ final class SettingsPages {
 			for ( String id : admins.getOrderedIDs() ) {
 				String role = admins.roleOf(id);
 				adminRows.add(new View.Row(List.of(View.Cell.of(admins.getFieldValue(id, USERNAME)), View.Cell.of(role == null ? "" : roles.getFieldValue(role, NAME)),
-					   View.Cell.of(admins.isActive(id) ? "Active" : "Inactive")), List.of(View.Action.link("Edit…", "/settings/admins/" + id))));
+					   View.Cell.of(admins.isActive(id) ? "Active" : "Inactive")), List.of(View.Action.link("Edit…", "/settings/admins/" + id),
+					   View.Action.danger("Remove", "/settings/admins/" + id + "/remove", "Remove " + admins.getFieldValue(id, USERNAME) + "? They can't sign in again. To pause someone instead, mark them inactive under Edit."))));
 			}
 			view.add(View.Block.table("Admins", new View.Table(List.of("Username", "Role", "Status"), adminRows, "No admins."), List.of(View.Action.link("Add an admin", "/settings/new-admin"))));
 		}
 		if ( Session.allows(TOP_ROLE) ) {
 			AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
 			List<View.Row> roleRows = new ArrayList<>();
-			for ( String id : roles.getOrderedIDs() ) roleRows.add(new View.Row(List.of(View.Cell.of(roles.getFieldValue(id, NAME))), List.of(View.Action.link("Edit…", "/settings/roles/" + id))));
+			for ( String id : roles.getOrderedIDs() )
+				roleRows.add(new View.Row(List.of(View.Cell.of(roles.getFieldValue(id, NAME))), roles.isTopRole(id) ? List.of(View.Action.link("Edit…", "/settings/roles/" + id))
+					   : List.of(View.Action.link("Edit…", "/settings/roles/" + id), View.Action.danger("Remove", "/settings/roles/" + id + "/remove", "Remove this role? It's refused while an admin has it."))));
 			view.add(View.Block.table("Roles", new View.Table(List.of("Role"), roleRows, "No roles."), List.of(View.Action.link("Add a role", "/settings/new-role"))));
 		}
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
@@ -111,6 +125,7 @@ final class SettingsPages {
 		if ( finances ) money.add(View.Action.link("Prices and billing", Uploads.store() != null ? "/tuition/pricing" : "/settings/pricing"));
 		if ( finances && Uploads.store() != null ) money.add(View.Action.link("Punch cards", "/tuition/punch-cards"));
 		if ( admins ) money.addAll(List.of(View.Action.link("Card payments", "/settings/card-payments"), View.Action.link("PointeHQ subscription", "/settings/billing")));
+		if ( Session.allows(PERM_AUDITIONS) ) view.add(View.Block.note("Company ranks", "The ranks company dancers are placed in, highest first.", List.of(View.Action.link("Company ranks", "/settings/ranks"))));
 		if ( admins && Uploads.store() != null ) view.add(View.Block.note("Terms and strikes", "The studio's terms, like Fall 2026 (strikes reset each term and report cards are written per term), and the strike limit and reasons.",
 			   List.of(View.Action.link("Terms", "/settings/terms"), View.Action.link("Strikes", "/settings/strikes"))));
 		if ( !money.isEmpty() ) view.add(View.Block.note("Money", "Tuition prices, taking payments online, and the studio's PointeHQ subscription.", money));

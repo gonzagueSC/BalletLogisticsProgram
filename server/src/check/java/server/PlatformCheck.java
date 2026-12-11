@@ -520,6 +520,7 @@ final class PlatformCheck {
 		reportCards(database);
 		meetings(studios, database);
 		messageReports(studios, database);
+		setupEdits(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1574,6 +1575,52 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Settings edits and removals: refused while in use, done when not; terms, punch card types and skills can be edited. */
+	private static void setupEdits ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String[] made = studios.find("alpha").run(() -> new String[]{ EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class).createLevel("Level Z test", 2, 2),
+			   EntityMapper.get(Entities.TopLevelEntities.StudiosRegistry.class).createStudio("Studio Z"), EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class).createTeacher("Tess", "Old"),
+			   EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class).getLevelID("Level 1") });
+		String csrf = "csrf=" + enc(token(get("alpha", "/settings", admin).body()));
+		check(post("alpha", "/settings/levels/" + made[3] + "/remove?name=" + enc("Level 1"), admin, csrf).status() == 400
+			   && post("alpha", "/settings/levels/" + made[0] + "/remove?name=" + enc("Level Z test"), desk, "csrf=" + enc(token(get("alpha", "/", desk).body()))).status() == 403,
+			   "a level with students can't be removed, and removing needs Schedules");
+		check(post("alpha", "/settings/levels/" + made[0] + "/up?name=" + enc("Level Z test"), admin, csrf).status() == 302
+			   && post("alpha", "/settings/levels/" + made[0] + "/remove?name=" + enc("Not this level"), admin, csrf).status() == 400, "a button whose level no longer matches (a page opened before a change) is refused");
+		String moved = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class).getLevelID("Level Z test"));
+		check(post("alpha", "/settings/levels/" + moved + "/remove?name=" + enc("Level Z test"), admin, csrf).status() == 302 && !get("alpha", "/settings", admin).body().contains("Level Z test"),
+			   "an unused level moves and is removed");
+		check(post("alpha", "/settings/studios/" + made[1] + "/remove", admin, csrf).status() == 302 && !get("alpha", "/settings", admin).body().contains("Studio Z"), "an unused studio is removed");
+		check(post("alpha", "/settings/teachers/" + made[2], admin, csrf + "&first=Tess&last=New&email=" + enc("tess@studio.test")).status() == 302 && get("alpha", "/settings", admin).body().contains("Tess New")
+			   && post("alpha", "/settings/teachers/" + made[2], admin, csrf + "&first=&last=x&email=").status() == 400, "a teacher's name and email are edited");
+		check(post("alpha", "/settings/teachers/" + made[2] + "/remove", admin, csrf).status() == 302 && !get("alpha", "/settings", admin).body().contains("Tess New"), "a teacher with no running classes is removed");
+		String self = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class).getAdminID("director")),
+			   planner = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class).getAdminID("planner")),
+			   teacherRole = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class).roleOf(EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class).getAdminID("teacher")));
+		check(post("alpha", "/settings/admins/" + self + "/remove", admin, csrf).status() == 400 && post("alpha", "/settings/admins/" + planner + "/remove", admin, csrf).status() == 302
+			   && signIn("alpha", "planner", "pw-planner").status() != 302, "an admin is removed (never yourself) and can't sign in again");
+		check(post("alpha", "/settings/roles/" + teacherRole + "/remove", admin, csrf).status() == 400, "a role someone has can't be removed");
+		String ranks = "csrf=" + enc(token(get("alpha", "/settings/ranks", admin).body()));
+		check(post("alpha", "/settings/ranks", admin, ranks + "&name=Soloist").status() == 302 && get("alpha", "/settings/ranks", admin).body().contains("Soloist"), "company ranks are listed and added");
+		Matcher rank = Pattern.compile("/settings/ranks/([A-Z0-9-]+)/remove\\?name=Soloist").matcher(get("alpha", "/settings/ranks", admin).body());
+		String last = rank.find() ? rank.group(1) : null;
+		check(last != null && post("alpha", "/settings/ranks/" + last + "/remove?name=Soloist", admin, ranks).status() == 302 && !get("alpha", "/settings/ranks", admin).body().contains("Soloist"), "a rank nobody holds is removed");
+		long term = DatabaseCheck.count(database, "select max(id) from terms where name = 'Fall test'");
+		String terms = "csrf=" + enc(token(get("alpha", "/settings/terms", admin).body())), today = LocalDate.now().format(StudentPages.DAY);
+		check(post("alpha", "/settings/terms/" + term, admin, terms + "&name=" + enc("Fall test") + "&first=" + enc(LocalDate.now().minusDays(40).format(StudentPages.DAY)) + "&last=" + enc(LocalDate.now().plusDays(70).format(StudentPages.DAY))).status() == 302
+			   && post("alpha", "/settings/terms/" + term, admin, terms + "&name=x&first=" + enc(today) + "&last=soon").status() == 400, "a term's name and dates are edited");
+		long type = DatabaseCheck.count(database, "select max(id) from punch_card_types where name = 'Ten classes'");
+		check(post("alpha", "/tuition/punch-cards/" + type, admin, terms + "&name=" + enc("Ten classes") + "&classes=10&price=140&days=60").status() == 302
+			   && DatabaseCheck.count(database, "select price from punch_card_types where id = " + type) == 14000, "a punch card type's price is edited (cards already sold keep theirs)");
+		String skills = "/report-cards/skills?level=" + enc("Level 1");
+		check(post("alpha", "/report-cards/skills/up?level=" + enc("Level 1") + "&skill=Musicality", admin, terms).status() == 302
+			   && post("alpha", "/report-cards/skills/rename?level=" + enc("Level 1") + "&skill=Musicality", admin, terms + "&name=Musicianship").status() == 302
+			   && get("alpha", skills, admin).body().indexOf("Musicianship") < get("alpha", skills, admin).body().indexOf("Turnout")
+			   && DatabaseCheck.count(database, "select count(*) from report_grades where skill = 'Musicianship'") == 1, "report card skills move and are renamed, grades included");
+
+	}
+
 	/** Reporting messages: families report staff messages, staff report families', the director reviews and can pause an account. */
 	private static void messageReports ( StudioDirectory studios, DataSource database ) throws Exception {
 

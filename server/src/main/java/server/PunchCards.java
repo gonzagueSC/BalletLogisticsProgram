@@ -54,7 +54,8 @@ final class PunchCards {
 			List<View.Row> rows = new ArrayList<>();
 			for ( Type t : types(store, false) )
 				rows.add(new View.Row(List.of(View.Cell.of(t.name()), View.Cell.of(String.valueOf(t.classes())), View.Cell.of(Ledger.money(t.price())), View.Cell.of(t.daysValid() + " days"),
-					   View.Cell.of(t.active() ? "On sale" : "Not sold")), t.active() ? List.of(View.Action.post("Stop selling", TYPES + "/" + t.id() + "/stop")) : List.of()));
+					   View.Cell.of(t.active() ? "On sale" : "Not sold")), t.active() ? List.of(View.Action.link("Edit", TYPES + "/" + t.id()), View.Action.post("Stop selling", TYPES + "/" + t.id() + "/stop"))
+					   : List.of(View.Action.link("Edit", TYPES + "/" + t.id()), View.Action.post("Sell again", TYPES + "/" + t.id() + "/start"))));
 			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
 			List<View.Row> ranOut = new ArrayList<>();
 			for ( Object[] r : Sql.rows(store, "select student, day from punch_alerts where studio_id = {studio} and day >= current_date - 7 order by day desc") )
@@ -79,6 +80,47 @@ final class PunchCards {
 				return;
 			}
 			Sql.update(store, "insert into punch_card_types (studio_id, name, classes, price, days_valid) values ({studio}, ?, ?, ?, ?)", name, Integer.parseInt(classes), price, Integer.parseInt(days));
+			ctx.redirect(TYPES);
+		});
+		site.get(TYPES + "/{t}", ctx -> {
+			if ( !Web.allowed(ctx, PERM_FINANCES) ) return;
+			PostgresStore store = Uploads.store();
+			Type t = store == null ? null : type(store, ctx.pathParam("t"), false);
+			if ( t == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			Web.render(ctx, new View("Edit " + t.name(), TYPES).add(View.Block.form(null, "Cards already sold keep what they were sold with.", new View.Inline(TYPES + "/" + t.id(),
+				   List.of(new View.Filter("name", "Name", t.name(), null), new View.Filter("classes", "Classes", String.valueOf(t.classes()), null),
+					   new View.Filter("price", "Price ($)", Payments.dollars(t.price()), null), new View.Filter("days", "Valid for (days)", String.valueOf(t.daysValid()), null)), "Save"))));
+		});
+		site.post(TYPES + "/{t}", ctx -> {
+			if ( !Web.allowed(ctx, PERM_FINANCES) ) return;
+			PostgresStore store = Uploads.store();
+			Type t = store == null ? null : type(store, ctx.pathParam("t"), false);
+			String name = form(ctx, "name"), classes = form(ctx, "classes"), days = form(ctx, "days");
+			Long price = cents(form(ctx, "price"));
+			if ( t == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			if ( name.isEmpty() || name.length() > 60 || !classes.matches("\\d{1,3}") || Integer.parseInt(classes) < 1 || Integer.parseInt(classes) > 200
+				   || price == null || !days.matches("\\d{1,3}") || Integer.parseInt(days) < 1 || Integer.parseInt(days) > 730 ) {
+				refuse(ctx, TYPES + "/" + t.id(), "A punch card needs a name, 1 to 200 classes, a price in dollars and how many days it's valid (1 to 730).");
+				return;
+			}
+			Sql.update(store, "update punch_card_types set name = ?, classes = ?, price = ?, days_valid = ? where studio_id = {studio} and id = ?", name, Integer.parseInt(classes), price, Integer.parseInt(days), t.id());
+			ctx.redirect(TYPES);
+		});
+		site.post(TYPES + "/{t}/start", ctx -> {
+			if ( !Web.allowed(ctx, PERM_FINANCES) ) return;
+			PostgresStore store = Uploads.store();
+			Type t = store == null ? null : type(store, ctx.pathParam("t"), false);
+			if ( t == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			Sql.update(store, "update punch_card_types set active = true where studio_id = {studio} and id = ?", t.id());
 			ctx.redirect(TYPES);
 		});
 		site.post(TYPES + "/{t}/stop", ctx -> {
