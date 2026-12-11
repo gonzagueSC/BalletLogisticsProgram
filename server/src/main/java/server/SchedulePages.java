@@ -54,6 +54,28 @@ final class SchedulePages {
 			return date != null && date.matches("\\d{2}/\\d{2}/\\d{4}") ? spec.value("Date", date) : spec;
 		}, ctx -> "/schedules", ctx -> "/schedules");
 		site.form("/schedules/one-off", PERM_SCHEDULES, ctx -> oneOff(), ctx -> "/schedules", ctx -> "/schedules");
+		site.form("/schedules/classes/{id}/edit", PERM_SCHEDULES, ctx -> {
+			String id = schoolClass(ctx);
+			return id == null ? null : editClass(id);
+		}, ctx -> "/schedules", ctx -> "/schedules");
+		site.form("/schedules/changes/{id}/edit", PERM_SCHEDULES, ctx -> {
+			String id = Web.id(ctx.pathParam("id"));
+			return id == null || !changes().getOrderedIDs().contains(id) || !ClassChangesRegistry.ONE_OFF.equals(changes().kind(id)) ? null : editOneOff(id);
+		}, ctx -> "/schedules", ctx -> "/schedules");
+		site.post("/schedules/rehearsals/remove", ctx -> {
+			if ( !Web.allowed(ctx, PERM_SCHEDULES) ) return;
+			String row = rehearsal(ctx);
+			if ( row == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			EntityMapper.get(ProductionsRegistryEntity.class).removeRehearsal(row);
+			ctx.redirect("/schedules");
+		});
+		site.form("/schedules/rehearsals/edit", PERM_SCHEDULES, ctx -> {
+			String row = rehearsal(ctx);
+			return row == null ? null : editRehearsal(row);
+		}, ctx -> "/schedules", ctx -> "/schedules");
 		site.form("/schedules/new-rehearsal", PERM_SCHEDULES, ctx -> newRehearsal(), ctx -> "/schedules", ctx -> "/schedules");
 		site.post("/schedules/classes/{id}/end", ctx -> {
 			if ( !Web.allowed(ctx, PERM_SCHEDULES) ) return;
@@ -113,13 +135,17 @@ final class SchedulePages {
 		List<View.Row> changeRows = new ArrayList<>();
 		for ( String id : changes().upcoming() )
 			changeRows.add(new View.Row(List.of(View.Cell.of(changes().describe(id))),
-				   edit ? List.of(View.Action.danger("Remove", "/schedules/changes/" + id + "/remove", "Undo this change? Students in the class's levels will be told.")) : List.of()));
+				   !edit ? List.of() : ClassChangesRegistry.ONE_OFF.equals(changes().kind(id)) ? List.of(View.Action.link("Edit", "/schedules/changes/" + id + "/edit"),
+					   View.Action.danger("Remove", "/schedules/changes/" + id + "/remove", "Remove this one-off class? Students in its levels will be told."))
+					   : List.of(View.Action.danger("Remove", "/schedules/changes/" + id + "/remove", "Undo this change? Students in the class's levels will be told."))));
 		view.add(View.Block.table("Upcoming one-day changes", new View.Table(List.of("Change"), changeRows, "No one-day changes coming."), List.of()));
 
 		List<View.Row> rehearsals = new ArrayList<>();
 		for ( String line : EntityMapper.get(ProductionsRegistryEntity.class).getAllUpcomingRehearsals() ) {
 			String[] r = line.split(", "); // production, name, date, start, end, studio, teacher, roles
-			rehearsals.add(new View.Row(List.of(View.Cell.of(r[0]), View.Cell.of(r[1]), View.Cell.of(StudentPages.day(r[2])), View.Cell.of(r[3] + " – " + r[4]), View.Cell.of(r[5]), View.Cell.of(r.length > 6 ? r[6] : "")), List.of()));
+			String q = "?row=" + java.net.URLEncoder.encode(line, java.nio.charset.StandardCharsets.UTF_8);
+			rehearsals.add(new View.Row(List.of(View.Cell.of(r[0]), View.Cell.of(r[1]), View.Cell.of(StudentPages.day(r[2])), View.Cell.of(r[3] + " – " + r[4]), View.Cell.of(r[5]), View.Cell.of(r.length > 6 ? r[6] : "")),
+				   edit ? List.of(View.Action.link("Edit", "/schedules/rehearsals/edit" + q), View.Action.danger("Remove", "/schedules/rehearsals/remove" + q, "Remove the rehearsal " + r[1] + " on " + StudentPages.day(r[2]) + "?")) : List.of()));
 		}
 		view.add(View.Block.table("Upcoming rehearsals", new View.Table(List.of("Production", "Rehearsal", "Date", "Time", "Studio", "Teacher"), rehearsals, "No rehearsals coming."),
 			   edit ? List.of(View.Action.link("Add a rehearsal", "/schedules/new-rehearsal")) : List.of()));
@@ -214,6 +240,82 @@ final class SchedulePages {
 				   String[] t = times(v.get("Times"));
 				   classes().addClass(v.get("Class Name").strip(), days, v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), t[0], t[1], LocalDate.now());
 			   });
+
+	}
+
+	/** Edits a class from today on (the desktop's rule: today the old version ends and the edited one starts), refusing clashes. */
+	private static FormDialogs.Spec editClass ( String id ) {
+
+		Map<Core.Utilities.EntityField, String> c = classes().getMapForID(id);
+		return FormDialogs.form("Edit " + c.get(NAME))
+			   .field("Days", "e.g. Mon Wed").value("Days", c.get(DAYS_OF_THE_WEEK))
+			   .field("Times", "e.g. 4:30 - 6 PM").value("Times", SchedulesRegistry.displayTime(c.get(START_TIME)) + " - " + SchedulesRegistry.displayTime(c.get(END_TIME)))
+			   .choice("Studio", studios()).value("Studio", c.get(LOCATION))
+			   .choice("Teacher", teachers()).value("Teacher", c.get(TEACHER))
+			   .field("Levels", "e.g. Level 1, Level 2").value("Levels", c.get(LEVEL) == null ? "" : String.join(", ", c.get(LEVEL).split("\\|")))
+			   .save(v -> {
+				   String[] days = v.get("Days").strip().split("[ ,]+");
+				   for ( String d : days ) if ( !WEEKDAYS.contains(d) ) throw new Core.Utilities.FieldWarning("Days", "Use Mon, Tue, Wed, Thu, Fri, Sat, Sun.");
+				   String[] t = times(v.get("Times"));
+				   classes().editClass(id, days, v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), t[0], t[1]);
+			   });
+
+	}
+
+	private static FormDialogs.Spec editOneOff ( String id ) {
+
+		ClassChangesRegistry c = changes();
+		return FormDialogs.form("Edit one-off class")
+			   .field("Class Name").value("Class Name", c.text(id, NAME))
+			   .field("Date", "MM/DD/YYYY").value("Date", c.date(id).format(StudentPages.DAY))
+			   .field("Times", "e.g. 4:30 - 6 PM").value("Times", SchedulesRegistry.displayTime(c.text(id, START_TIME)) + " - " + SchedulesRegistry.displayTime(c.text(id, END_TIME)))
+			   .choice("Studio", studios()).value("Studio", c.text(id, LOCATION))
+			   .choice("Teacher", teachers()).value("Teacher", c.text(id, TEACHER))
+			   .field("Levels", "e.g. Level 1, Level 2").value("Levels", c.text(id, LEVEL) == null ? "" : String.join(", ", c.text(id, LEVEL).split("\\|")))
+			   .optional("Reason", "Sent to students with the notice").value("Reason", c.text(id, REASON))
+			   .save(v -> {
+				   String[] t = times(v.get("Times"));
+				   c.oneOff(v.get("Class Name"), day(v.get("Date")), t[0], t[1], v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), v.get("Reason"), Session.adminName(), id);
+			   });
+
+	}
+
+	/** Edits a rehearsal: the old one is taken off and the new one added; a clash puts the old one back. */
+	private static FormDialogs.Spec editRehearsal ( String row ) {
+
+		String[] r = row.split(", "); // production, name, date, start, end, studio, teacher, roles
+		return FormDialogs.form("Edit rehearsal: " + r[1])
+			   .field("Rehearsal Name").value("Rehearsal Name", r[1])
+			   .field("Date", "MM/DD/YYYY").value("Date", StudentPages.day(r[2]))
+			   .field("Times", "e.g. 4:30 - 6 PM").value("Times", r[3] + " - " + r[4])
+			   .choice("Studio", studios()).value("Studio", r.length > 5 ? r[5] : null)
+			   .choice("Teacher", teachers()).value("Teacher", r.length > 6 ? r[6] : null)
+			   .field("Roles", "e.g. Clara, Snow Queen").value("Roles", r.length > 7 ? String.join(", ", java.util.Arrays.copyOfRange(r, 7, r.length)).replace("|", ", ") : "")
+			   .save(v -> {
+				   String[] t = times(v.get("Times"));
+				   ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
+				   String[] roles = java.util.Arrays.stream(v.get("Roles").split(",")).map(String::strip).filter(x -> !x.isEmpty()).toArray(String[]::new);
+				   String[] oldRoles = r.length > 7 ? java.util.Arrays.stream(String.join(", ", java.util.Arrays.copyOfRange(r, 7, r.length)).split("[,|]")).map(String::strip).filter(x -> !x.isEmpty()).toArray(String[]::new) : new String[0];
+				   productions.removeRehearsal(row);
+				   try {
+					   productions.addRehearsal(r[0], v.get("Rehearsal Name").strip(), day(v.get("Date")).toString(), v.get("Studio"), v.get("Teacher"), roles, t[0], t[1]);
+				   } catch ( Exception clash ) { // put it back as it was, then say why
+					   productions.addRehearsal(r[0], r[1], r[2], r.length > 5 ? r[5] : "", r.length > 6 ? r[6] : "", oldRoles, r[3], r[4]);
+					   throw clash;
+				   }
+			   });
+
+	}
+
+	/** The upcoming rehearsal named by the "row" in the address (as the schedule lists it), or null. */
+	private static String rehearsal ( Context ctx ) {
+
+		String row = ctx.queryParam("row");
+		try {
+			return row != null && java.util.Arrays.asList(EntityMapper.get(ProductionsRegistryEntity.class).getAllUpcomingRehearsals()).contains(row) ? row : null;
+		} catch ( Exception unreadable ) {
+			return null;
+		}
 
 	}
 

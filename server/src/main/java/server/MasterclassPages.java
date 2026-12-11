@@ -77,6 +77,14 @@ final class MasterclassPages {
 			} else Sql.update(store, "insert into guest_teachers (studio_id, name, email, bio) values ({studio}, ?, ?, ?)", name, email, bio);
 			return BASE + "/guests";
 		}));
+		site.post(BASE + "/guests/{g}/remove", ctx -> staff(ctx, store -> {
+			Guest g = guest(store, ctx.pathParam("g"));
+			if ( g == null ) return null;
+			Long teaching = Sql.one(store, "select count(*) from masterclasses where studio_id = {studio} and guest_id = ?", g.id());
+			if ( teaching != null && teaching > 0 ) return refuse(ctx, BASE + "/guests", g.name() + " is the guest of " + teaching + (teaching == 1 ? " masterclass" : " masterclasses") + ", so they stay. Change the guest on those first.");
+			Sql.update(store, "delete from guest_teachers where studio_id = {studio} and id = ?", g.id());
+			return BASE + "/guests";
+		}));
 		site.post(BASE + "/guests/{g}/photo", ctx -> staff(ctx, store -> {
 			Guest g = guest(store, ctx.pathParam("g"));
 			if ( g == null ) return null;
@@ -113,6 +121,28 @@ final class MasterclassPages {
 			return BASE + "/" + id;
 		}));
 		site.get(BASE + "/{m}", MasterclassPages::overview);
+		site.post(BASE + "/{m}/delete", ctx -> onClass(ctx, ( store, m ) -> {
+			if ( signupCount(store, m) > 0 ) return refuse(ctx, page(m), "Someone has signed up, so it can't be deleted. Archive it instead: its sign-ups and payments are kept.");
+			Sql.update(store, "delete from masterclasses where studio_id = {studio} and id = ?", m.id());
+			return BASE;
+		}));
+		site.post(BASE + "/{m}/archive", ctx -> onClass(ctx, ( store, m ) -> {
+			Sql.update(store, "update masterclasses set archived = true, open = false where studio_id = {studio} and id = ?", m.id());
+			return BASE;
+		}));
+		site.post(BASE + "/{m}/details", ctx -> onClass(ctx, ( store, m ) -> {
+			String title = form(ctx, "title"), starts = form(ctx, "starts"), ends = form(ctx, "ends"), room = form(ctx, "room"), capacity = form(ctx, "capacity"), guestName = form(ctx, "guest");
+			LocalDate day = date(form(ctx, "day"));
+			Long price = cents(form(ctx, "price")), fee = cents(form(ctx, "fee"));
+			Guest guest = guests(store).stream().filter(g -> g.name().equals(guestName)).findFirst().orElse(null);
+			if ( title.isEmpty() || title.length() > 100 || day == null || starts.isEmpty() || ends.isEmpty() || starts.length() > 20 || ends.length() > 20 || price == null || fee == null
+				   || !capacity.matches("|[1-9]\\d{0,3}") || !room.equals(NO_ROOM) && !rooms().contains(room) || !guestName.equals(NO_GUEST) && guest == null )
+				return refuse(ctx, page(m), "A masterclass needs a title, a day (MM/DD/YYYY), start and end times, prices in dollars, and its places as a whole number (or empty for the room's limit).");
+			if ( m.feePaid() != null && (fee != m.guestFee() || guest == null || guest.id() != m.guest()) ) return refuse(ctx, page(m), "The guest's fee is already paid, so the guest and fee stay as they are.");
+			Sql.update(store, "update masterclasses set title = ?, day = ?, starts = ?, ends = ?, room = ?, price = ?, capacity = ?, guest_id = ?, guest_fee = ? where studio_id = {studio} and id = ?",
+				   title, java.sql.Date.valueOf(day), starts, ends, room.equals(NO_ROOM) ? "" : room, price, capacity.isEmpty() ? null : Integer.parseInt(capacity), guest == null ? null : guest.id(), fee, m.id());
+			return page(m);
+		}));
 		site.post(BASE + "/{m}/settings", ctx -> onClass(ctx, ( store, m ) -> {
 			List<String> levels = ctx.formParams("levels").stream().filter(Rosters.levelOrder()::contains).distinct().toList();
 			if ( form(ctx, "details").length() > 2000 ) return refuse(ctx, page(m), "Keep the details under 2,000 characters.");
@@ -560,6 +590,13 @@ final class MasterclassPages {
 
 	private static String page ( Masterclass m ) { return BASE + "/" + m.id(); }
 
+	private static long signupCount ( PostgresStore store, Masterclass m ) throws Exception {
+
+		Long n = Sql.one(store, "select count(*) from masterclass_signups where studio_id = {studio} and masterclass_id = ?", m.id());
+		return n == null ? 0 : n;
+
+	}
+
 	private static String places ( PostgresStore store, Masterclass m ) throws Exception {
 
 		Integer most = capacity(store, m);
@@ -575,10 +612,16 @@ final class MasterclassPages {
 		staff(ctx, store -> {
 			View view = new View("Masterclasses", null);
 			List<View.Row> rows = new ArrayList<>();
-			for ( Masterclass m : masterclasses(store, " order by day desc, id desc") )
+			boolean archived = "1".equals(ctx.queryParam("archived"));
+			for ( Masterclass m : masterclasses(store, (archived ? " and archived" : " and not archived") + " order by day desc, id desc") )
 				rows.add(new View.Row(List.of(View.Cell.link(m.title(), page(m)), View.Cell.of(m.day().format(StudentPages.DAY)), View.Cell.of(guestName(store, m)), View.Cell.of(places(store, m)),
 					   View.Cell.of(m.open() ? "Open" : "Not open")), List.of()));
-			view.add(View.Block.table(null, new View.Table(List.of("Masterclass", "Day", "Guest teacher", "Places", ""), rows, "No masterclasses yet."), List.of(View.Action.link("Guest teachers", BASE + "/guests"))));
+			view.add(View.Block.table(archived ? "Archived" : null, new View.Table(List.of("Masterclass", "Day", "Guest teacher", "Places", ""), rows, archived ? "None archived." : "No masterclasses yet."),
+				   List.of(View.Action.link("Guest teachers", BASE + "/guests"), archived ? View.Action.link("Current masterclasses", BASE) : View.Action.link("Archived", BASE + "?archived=1"))));
+			if ( archived ) {
+				Web.render(ctx, view);
+				return "";
+			}
 			List<String> roomChoices = new ArrayList<>(List.of(NO_ROOM)), guestChoices = new ArrayList<>(List.of(NO_GUEST));
 			roomChoices.addAll(rooms());
 			guests(store).forEach(g -> guestChoices.add(g.name()));
@@ -600,7 +643,8 @@ final class MasterclassPages {
 			for ( Guest g : guests(store) ) {
 				view.add(View.Block.form(g.name(), g.photo() == null ? "No photo yet." : "Has a photo, shown on the sign-up page of their open masterclasses.", new View.Inline(BASE + "/guests?id=" + g.id(),
 					   List.of(new View.Filter("name", "Name", g.name(), null), new View.Filter("email", "Email", g.email(), null), new View.Filter("bio", "Bio", g.bio(), null)), "Save")));
-				view.add(View.Block.form(null, null, new View.Inline(BASE + "/guests/" + g.id() + "/photo", List.of(View.Filter.file("photo", "Photo (JPG or PNG)", ".jpg,.jpeg,.png,image/jpeg,image/png")), "Upload")));
+				view.add(new View.Block(null, null, List.of(), List.of(View.Action.danger("Remove " + g.name(), BASE + "/guests/" + g.id() + "/remove", "Remove " + g.name() + "? Refused while they're the guest of a masterclass.")),
+					   List.of(), null, new View.Inline(BASE + "/guests/" + g.id() + "/photo", List.of(View.Filter.file("photo", "Photo (JPG or PNG)", ".jpg,.jpeg,.png,image/jpeg,image/png")), "Upload")));
 			}
 			view.add(View.Block.form("Add a guest teacher", null, new View.Inline(BASE + "/guests", List.of(new View.Filter("name", "Name", "", null), new View.Filter("email", "Email (optional)", "", null),
 				   new View.Filter("bio", "Bio", "", null)), "Add")));
@@ -620,6 +664,9 @@ final class MasterclassPages {
 			if ( !guest.isEmpty() ) facts.add(new View.Fact("Guest teacher", guest + (m.guestFee() == 0 ? "" : ", fee " + Ledger.money(m.guestFee()) + (m.feePaid() == null ? " (not paid yet)" : " (paid)"))));
 			List<View.Action> actions = new ArrayList<>();
 			if ( m.open() && m.outside() ) actions.add(View.Action.link("Public sign-up page", page(m) + "/join"));
+			long signups = signupCount(store, m);
+			actions.add(signups == 0 ? View.Action.danger("Delete", page(m) + "/delete", "Delete " + m.title() + "? Nobody has signed up, so nothing else changes.")
+				   : View.Action.danger("Archive", page(m) + "/archive", "Archive " + m.title() + "? It closes and leaves the list; its sign-ups and payments are kept. (It has sign-ups, so it can't be deleted.)"));
 			View view = new View(m.title(), BASE).add(View.Block.facts(null, facts, actions));
 			List<View.Row> rows = new ArrayList<>();
 			for ( Signup s : signups(store, m) ) {
@@ -635,6 +682,15 @@ final class MasterclassPages {
 					   View.Cell.of(s.outsider() ? "Outside: " + s.email() + (s.phone().isEmpty() ? "" : ", " + s.phone()) : "Student"), new View.Cell(status, null, s.status().equals("waitlist"))), acts));
 			}
 			view.add(View.Block.table("Sign-ups", new View.Table(List.of("Dancer", "", "Status"), rows, "No sign-ups yet."), List.of()));
+			List<String> roomChoices = new ArrayList<>(List.of(NO_ROOM)), guestChoices = new ArrayList<>(List.of(NO_GUEST));
+			roomChoices.addAll(rooms());
+			guests(store).forEach(g -> guestChoices.add(g.name()));
+			Masterclass c = m;
+			view.add(View.Block.form("Details", "The title, day, times, room, price, places and guest.", new View.Inline(page(m) + "/details",
+				   List.of(new View.Filter("title", "Title", c.title(), null), new View.Filter("day", "Day (MM/DD/YYYY)", c.day().format(StudentPages.DAY), null), new View.Filter("starts", "Starts", c.starts(), null),
+					   new View.Filter("ends", "Ends", c.ends(), null), new View.Filter("room", "Room", c.room().isEmpty() ? NO_ROOM : c.room(), roomChoices), new View.Filter("price", "Price ($)", Payments.dollars(c.price()), null),
+					   new View.Filter("capacity", "Places (empty: the room's limit)", c.capacity() == null ? "" : String.valueOf(c.capacity()), null),
+					   new View.Filter("guest", "Guest teacher", c.guest() == null ? NO_GUEST : guestName(store, c), guestChoices), new View.Filter("fee", "Guest's fee ($)", Payments.dollars(c.guestFee()), null)), "Save details")));
 			List<String> choices = new ArrayList<>();
 			for ( String s : Rosters.activeLevels().keySet() ) choices.add(students().getDisplay(s) + " · " + s);
 			choices.sort(String.CASE_INSENSITIVE_ORDER);

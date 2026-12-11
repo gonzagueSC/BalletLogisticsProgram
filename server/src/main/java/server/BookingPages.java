@@ -22,6 +22,18 @@ final class BookingPages {
 	static void register ( Web.Site site ) {
 
 		site.get("/bookings", BookingPages::bookings);
+		site.form("/bookings/new", PERM_BOOKINGS, ctx -> { // a booking staff make for a student, approved at once
+			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+			String[] choices = Rosters.activeLevels().keySet().stream().map(s -> students.getDisplay(s) + " · " + s).sorted().toArray(String[]::new);
+			return FormDialogs.form("Book a studio for a student")
+				   .choice("Student", choices).choice("Studio", EntityMapper.get(Entities.TopLevelEntities.StudiosRegistry.class).getAllStudioNames().toArray(String[]::new))
+				   .field("Date", "MM/DD/YYYY").field("Time", "e.g. 4:30 - 6 PM")
+				   .save(v -> {
+					   String picked = v.get("Student"), student = picked.contains(" · ") ? picked.substring(picked.lastIndexOf(" · ") + 3) : picked;
+					   String id = bookings().request(student, v.get("Studio"), v.get("Date"), v.get("Time"));
+					   bookings().approve(id, Session.adminName());
+				   });
+		}, ctx -> "/bookings", ctx -> "/bookings");
 		site.post("/bookings/{id}/approve", ctx -> {
 			if ( !Web.allowed(ctx, PERM_BOOKINGS) ) return;
 			String id = booking(ctx, PENDING);
@@ -65,7 +77,7 @@ final class BookingPages {
 				   List.of(View.Action.link("Cancel…", "/bookings/" + id + "/cancel"))));
 		}
 		Web.render(ctx, new View("Room bookings", null)
-			   .add(View.Block.table("Waiting for a decision", new View.Table(List.of("Student", "Booking"), pending, "No requests waiting."), List.of()))
+			   .add(View.Block.table("Waiting for a decision", new View.Table(List.of("Student", "Booking"), pending, "No requests waiting."), List.of(View.Action.link("Book a studio for a student", "/bookings/new"))))
 			   .add(View.Block.table("Coming up", new View.Table(List.of("Student", "Booking"), approved, "No approved bookings coming up."), List.of())));
 
 	}

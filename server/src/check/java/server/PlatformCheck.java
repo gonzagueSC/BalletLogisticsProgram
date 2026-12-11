@@ -522,6 +522,7 @@ final class PlatformCheck {
 		messageReports(studios, database);
 		setupEdits(studios, database);
 		studentEdits(studios, database);
+		classEdits(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1576,6 +1577,61 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Classes: edit a class and a one-off, staff bookings, masterclass details, delete or archive, guests, meeting slots. */
+	private static void classEdits ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String[] c = studios.find("alpha").run(() -> {
+			var sc = EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class);
+			String id = sc.getActiveClassIDs().getFirst();
+			var m = sc.getMapForID(id);
+			return new String[]{ id, m.get(NAME), m.get(LOCATION), m.get(TEACHER), m.get(DAYS_OF_THE_WEEK), m.get(LEVEL) == null ? "" : String.join(", ", m.get(LEVEL).split("\\|")) };
+		});
+		check(get("alpha", "/schedules/classes/" + c[0] + "/edit", desk).status() == 403, "editing a class needs Schedules");
+		Reply edited = submit("alpha", "/schedules/classes/" + c[0] + "/edit", admin, Map.of("Days", c[4], "Times", "7:00 - 7:45 AM", "Studio", c[2], "Teacher", c[3], "Levels", c[5]));
+		String newStart = studios.find("alpha").run(() -> { var sc = EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class);
+			return sc.getActiveClassIDs().stream().map(sc::getMapForID).filter(m -> c[1].equals(m.get(NAME))).map(m -> m.get(START_TIME)).findFirst().orElse(""); });
+		check(edited.status() == 302 && newStart.startsWith("07:00"), "a class's times are edited from today on (" + edited.status() + ", " + newStart + ") "
+			   + Pattern.compile("class=\"error\"[^>]*>([^<]*)").matcher(edited.body()).results().map(m -> m.group(1)).toList() + " " + java.util.Arrays.toString(c));
+
+		String day = LocalDate.now().plusDays(20).format(StudentPages.DAY);
+		submit("alpha", "/schedules/one-off", admin, Map.of("Class Name", "Jazz workshop", "Date", day, "Times", "8:00 - 9:00 AM", "Studio", c[2], "Teacher", c[3], "Levels", c[5]));
+		Matcher oneOff = Pattern.compile("/schedules/changes/([A-Z0-9-]+)/edit").matcher(get("alpha", "/schedules", admin).body());
+		check(oneOff.find() && submit("alpha", "/schedules/changes/" + oneOff.group(1) + "/edit", admin, Map.of("Class Name", "Jazz workshop", "Date", day, "Times", "8:30 - 9:30 AM", "Studio", c[2],
+			   "Teacher", c[3], "Levels", c[5])).status() == 302 && get("alpha", "/schedules", admin).body().contains("8:30"), "a one-off class is edited");
+		check(post("alpha", "/schedules/rehearsals/remove?row=x", desk, "csrf=" + enc(token(get("alpha", "/", desk).body()))).status() == 403, "removing a rehearsal needs Schedules");
+
+		Matcher student = Pattern.compile("<option value=\"([^\"]*STUDENT-0001)\"").matcher(get("alpha", "/bookings/new", desk).body());
+		boolean found = student.find();
+		Reply booked = found ? submit("alpha", "/bookings/new", desk, Map.of("Student", student.group(1).replace("&amp;", "&"), "Studio", c[2], "Date", LocalDate.now().plusDays(25).format(StudentPages.DAY),
+			   "Time", "6:00 - 6:30 AM")) : null;
+		check(found && booked.status() == 302 && get("alpha", "/bookings", desk).body().contains("6:00"), "staff with Bookings book a studio for a student, approved at once ("
+			   + (booked == null ? "no option" : booked.status() + " " + Pattern.compile("class=\"error\"[^>]*>([^<]*)").matcher(booked.body()).results().map(m -> m.group(1)).toList()) + ")");
+
+		String csrf = "csrf=" + enc(token(get("alpha", "/masterclasses", admin).body())), soon = LocalDate.now().plusDays(10).format(StudentPages.DAY);
+		Reply made = post("alpha", "/masterclasses", admin, csrf + "&title=" + enc("Spare class") + "&day=" + enc(soon) + "&starts=" + enc("1:00 PM") + "&ends=" + enc("2:00 PM") + "&room=" + enc("No room")
+			   + "&price=10&capacity=&guest=" + enc("No guest teacher") + "&fee=0");
+		String spare = made.headers().firstValue("Location").orElse("");
+		check(post("alpha", spare + "/details", admin, csrf + "&title=" + enc("Spare class, renamed") + "&day=" + enc(soon) + "&starts=" + enc("1:30 PM") + "&ends=" + enc("2:30 PM") + "&room=" + enc("No room")
+			   + "&price=12&capacity=5&guest=" + enc("No guest teacher") + "&fee=0").status() == 302 && get("alpha", spare, admin).body().contains("Spare class, renamed"), "a masterclass's details are edited");
+		check(post("alpha", spare + "/delete", admin, csrf).status() == 302 && get("alpha", spare, admin).status() == 404, "a masterclass nobody signed up for is deleted");
+		long mara = DatabaseCheck.count(database, "select max(id) from masterclasses where title = 'Pointe with Mara'");
+		check(post("alpha", "/masterclasses/" + mara + "/delete", admin, csrf).status() == 400 && post("alpha", "/masterclasses/" + mara + "/archive", admin, csrf).status() == 302
+			   && !get("alpha", "/masterclasses", admin).body().contains("Pointe with Mara") && get("alpha", "/masterclasses?archived=1", admin).body().contains("Pointe with Mara"),
+			   "a masterclass with sign-ups is archived instead of deleted, and kept in the archive");
+		long guest = DatabaseCheck.count(database, "select max(id) from guest_teachers where name = 'Mara Lind'");
+		post("alpha", "/masterclasses/guests", admin, csrf + "&name=" + enc("Temp Guest") + "&email=&bio=");
+		long temp = DatabaseCheck.count(database, "select max(id) from guest_teachers where name = 'Temp Guest'");
+		check(post("alpha", "/masterclasses/guests/" + guest + "/remove", admin, csrf).status() == 400 && post("alpha", "/masterclasses/guests/" + temp + "/remove", admin, csrf).status() == 302
+			   && !get("alpha", "/masterclasses/guests", admin).body().contains("Temp Guest"), "a guest teacher is removed unless they teach a masterclass");
+
+		String coach = signIn("alpha", "coach", "pw-coach").cookie();
+		long slot = DatabaseCheck.count(database, "select max(id) from meeting_slots where account is null and starts > now()");
+		check(post("alpha", "/meetings/slots/" + slot + "/edit", coach, "csrf=" + enc(token(get("alpha", "/meetings", coach).body())) + "&mode=Video&link=" + enc("https://meet.example/cora") + "&room=").status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from meeting_slots where id = " + slot + " and mode = 'video'") == 1, "a meeting slot is edited");
+
+	}
+
 	/** Students and families: delete a mistaken student (archive one with history), split a family, edit and undo records. */
 	private static void studentEdits ( StudioDirectory studios, DataSource database ) throws Exception {
 

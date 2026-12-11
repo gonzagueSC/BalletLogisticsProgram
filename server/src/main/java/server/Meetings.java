@@ -96,6 +96,29 @@ final class Meetings {
 			ServerMain.LOG.info("Meeting slots opened: studio=" + ServerMain.studioKey(ctx) + " slots=" + made + " admin=" + SignedIn.adminID());
 			return BASE;
 		}));
+		site.get(BASE + "/slots/{s}/edit", ctx -> staff(ctx, store -> {
+			Slot s = slot(store, ctx.pathParam("s"));
+			if ( s == null || !mine(s) ) return null;
+			List<String> roomChoices = new ArrayList<>(List.of(ANY_ROOM));
+			roomChoices.addAll(rooms());
+			Web.render(ctx, new View("Edit meeting slot", BASE).add(View.Block.form(s.when(), s.open() ? null : "Booked: the family is emailed the change.", new View.Inline(BASE + "/slots/" + s.id() + "/edit",
+				   List.of(new View.Filter("mode", "How", s.mode().equals("video") ? "Video" : "In person", List.of("In person", "Video")),
+					   new View.Filter("link", "Video link", s.link() == null ? "" : s.link(), null), new View.Filter("room", "Room (in person)", s.room() == null ? ANY_ROOM : s.room(), roomChoices)), "Save"))));
+			return "";
+		}));
+		site.post(BASE + "/slots/{s}/edit", ctx -> staff(ctx, store -> {
+			Slot s = slot(store, ctx.pathParam("s"));
+			if ( s == null || !mine(s) ) return null;
+			String mode = "Video".equals(form(ctx, "mode")) ? "video" : "in_person", link = form(ctx, "link"), room = form(ctx, "room");
+			if ( link.length() > 300 || !link.isEmpty() && !link.startsWith("https://") || !room.isEmpty() && !room.equals(ANY_ROOM) && !rooms().contains(room) )
+				return refuse(ctx, "A video link starts with https://, and the room is one of the studio's.");
+			boolean roomTaken = !room.isEmpty() && !room.equals(ANY_ROOM) && Sql.one(store, "select count(*) from meeting_slots where studio_id = {studio} and id <> ? and room = ? and starts < ? and starts + make_interval(mins => minutes) > ?",
+				   s.id(), room, Timestamp.from(s.starts().plus(s.minutes(), ChronoUnit.MINUTES)), Timestamp.from(s.starts())) > 0;
+			if ( roomTaken ) return refuse(ctx, room + " already has a meeting then.");
+			Sql.update(store, "update meeting_slots set mode = ?, link = ?, room = ? where studio_id = {studio} and id = ?", mode, link.isEmpty() ? null : link, room.isEmpty() || room.equals(ANY_ROOM) ? null : room, s.id());
+			if ( !s.open() ) tell(site, ctx, store, slot(store, String.valueOf(s.id())), "changed", "Meeting details changed");
+			return BASE;
+		}));
 		site.post(BASE + "/slots/{s}/remove", ctx -> staff(ctx, store -> {
 			Slot s = slot(store, ctx.pathParam("s"));
 			if ( s == null || !mine(s) ) return null;
@@ -203,8 +226,12 @@ final class Meetings {
 			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
 			List<View.Row> rows = new ArrayList<>();
 			for ( Slot s : slots(store, " and starts > now() - interval '1 hour'" + (schedules ? "" : " and teacher = ?") + " order by starts", schedules ? new Object[0] : new Object[]{ SignedIn.adminID() }) ) {
-				List<View.Action> actions = !mine(s) ? List.of() : s.open() ? List.of(View.Action.danger("Remove", BASE + "/slots/" + s.id() + "/remove", "Remove this open slot?"))
-					   : s.cancellable() ? List.of(View.Action.danger("Cancel meeting", BASE + "/slots/" + s.id() + "/cancel", "Cancel this meeting? The family is emailed and the slot opens again.")) : List.of();
+				List<View.Action> actions = new ArrayList<>();
+				if ( mine(s) ) {
+					actions.add(View.Action.link("Edit", BASE + "/slots/" + s.id() + "/edit"));
+					if ( s.open() ) actions.add(View.Action.danger("Remove", BASE + "/slots/" + s.id() + "/remove", "Remove this open slot?"));
+					else if ( s.cancellable() ) actions.add(View.Action.danger("Cancel meeting", BASE + "/slots/" + s.id() + "/cancel", "Cancel this meeting? The family is emailed and the slot opens again."));
+				}
 				String who = s.open() ? "Open" : ParentPages.parents().name(s.account()) + (s.student() == null || !students.getOrderedIDs().contains(s.student()) ? "" : ", about " + students.getDisplay(s.student()));
 				rows.add(new View.Row(List.of(View.Cell.of(s.when()), View.Cell.of(teacherName(s.teacher())), View.Cell.of(s.where()), View.Cell.of(who), View.Cell.of(s.note())), actions));
 			}
