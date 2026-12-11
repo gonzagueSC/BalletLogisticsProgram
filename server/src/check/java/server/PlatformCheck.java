@@ -523,6 +523,7 @@ final class PlatformCheck {
 		setupEdits(studios, database);
 		studentEdits(studios, database);
 		classEdits(studios, database);
+		showEdits(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1577,6 +1578,54 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Shows: production date, roles, casts and performances, empty productions deleted, costumes, auditions, and archiving events. */
+	private static void showEdits ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		studios.find("alpha").run(() -> {
+			var productions = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class);
+			productions.createProduction("Spare Show", "06/01/2027");
+			var p = productions.getProduction("Spare Show");
+			p.addRole("Clara");
+			p.addCast("Cast A");
+			p.addPerformance("Matinee", java.time.LocalDateTime.of(2027, 6, 1, 14, 0));
+			return null;
+		});
+		String show = "/productions/Spare%20Show", csrf = "csrf=" + enc(token(get("alpha", show, admin).body()));
+		check(post("alpha", show + "/delete", admin, csrf).status() == 400 && post("alpha", show + "/roles/remove?role=Clara", desk, "csrf=" + enc(token(get("alpha", "/", desk).body()))).status() == 403,
+			   "a production with roles can't be deleted, and changing it needs Productions");
+		check(post("alpha", show + "/roles/rename?role=Clara", admin, csrf + "&name=" + enc("Clara Stahlbaum")).status() == 302 && get("alpha", show, admin).body().contains("Clara Stahlbaum")
+			   && post("alpha", show + "/date", admin, csrf + "&date=" + enc("06/08/2027")).status() == 302, "a role is renamed and the production's date changes");
+		check(post("alpha", show + "/roles/remove?role=" + enc("Clara Stahlbaum"), admin, csrf).status() == 302 && post("alpha", show + "/casts/remove?cast=" + enc("Cast A"), admin, csrf).status() == 302
+			   && post("alpha", show + "/performances/remove?performance=Matinee", admin, csrf).status() == 302, "roles, casts and performances are removed");
+		check(post("alpha", show + "/delete", admin, csrf).status() == 302 && get("alpha", show, admin).status() == 404, "an empty production is deleted");
+
+		String type = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.PieceTypesRegistry.class).createType("Tutu test"));
+		check(post("alpha", "/costumes/types/" + type + "/remove", admin, csrf).status() == 302 && !get("alpha", "/costumes", admin).body().contains("Tutu test")
+			   && post("alpha", "/costumes/NO-SUCH/remove", admin, csrf).status() == 404, "an unused piece type is removed; an unknown costume isn't found");
+		String audition = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.AuditionsRegistry.class).createAudition("Spare audition", "07/01/2027", "Ms. Lind"));
+		check(post("alpha", "/auditions/" + audition + "/delete", admin, csrf).status() == 302 && get("alpha", "/auditions/" + audition, admin).status() == 404, "an audition nobody is in is deleted");
+
+		long sold = DatabaseCheck.count(database, "select max(event_id) from ticket_orders");
+		check(post("alpha", "/tickets/" + sold + "/delete", admin, csrf).status() == 400 && post("alpha", "/tickets/" + sold + "/archive", admin, csrf).status() == 302
+			   && get("alpha", "/tickets?archived=1", admin).body().contains("/tickets/" + sold + "\"") && !get("alpha", "/tickets", admin).body().contains("/tickets/" + sold + "\"")
+			   && post("alpha", "/tickets/" + sold + "/unarchive", admin, csrf).status() == 302 && get("alpha", "/tickets", admin).body().contains("/tickets/" + sold + "\""),
+			   "a ticketed show with orders is archived instead of deleted, and can be restored");
+		long type1 = DatabaseCheck.count(database, "select max(id) from ticket_types where event_id = " + sold);
+		check(post("alpha", "/tickets/" + sold + "/types/" + type1, admin, csrf + "&name=" + enc("Adult (renamed)") + "&price=21").status() == 302
+			   && DatabaseCheck.count(database, "select price from ticket_types where id = " + type1) == 2100, "a ticket type's name and price are edited");
+		long applied = DatabaseCheck.count(database, "select max(i.id) from intensives i where exists (select 1 from auditioners a where a.audition_id = i.audition_id)");
+		check(post("alpha", "/intensives/" + applied + "/delete", admin, csrf).status() == 400 && post("alpha", "/intensives/" + applied + "/archive", admin, csrf).status() == 302
+			   && get("alpha", "/intensives?archived=1", admin).body().contains("/intensives/" + applied + "\""), "an intensive with applications is archived");
+		post("alpha", "/intensives", admin, csrf + "&name=" + enc("Spare intensive") + "&starts=" + enc("07/06/2027") + "&ends=" + enc("07/10/2027") + "&by=" + enc("Video or in person") + "&fee=0&price=0&deposit=0&details=");
+		long spare = DatabaseCheck.count(database, "select max(id) from intensives where name = 'Spare intensive'");
+		check(post("alpha", "/intensives/" + spare + "/delete", admin, csrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from intensives where id = " + spare) == 0, "an intensive nobody applied to is deleted");
+		long tried = DatabaseCheck.count(database, "select max(s.id) from show_auditions s where s.production is not null and exists (select 1 from auditioners a where a.audition_id = s.id)");
+		check(post("alpha", "/auditions/shows/" + tried + "/delete", admin, csrf).status() == 400 && post("alpha", "/auditions/shows/" + tried + "/archive", admin, csrf).status() == 302,
+			   "a show audition with dancers is archived instead of deleted");
+
+	}
+
 	/** Classes: edit a class and a one-off, staff bookings, masterclass details, delete or archive, guests, meeting slots. */
 	private static void classEdits ( StudioDirectory studios, DataSource database ) throws Exception {
 

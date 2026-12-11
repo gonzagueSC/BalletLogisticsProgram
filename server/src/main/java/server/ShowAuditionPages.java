@@ -395,11 +395,15 @@ final class ShowAuditionPages {
 			return;
 		}
 		List<View.Row> rows = new ArrayList<>();
+		java.util.Set<Long> archivedIds = new java.util.HashSet<>();
+		for ( Object[] r : Sql.rows(store, "select id from show_auditions where studio_id = {studio} and archived") ) archivedIds.add(((Number) r[0]).longValue());
+		boolean archived = Archives.archived(ctx);
 		for ( ShowAuditions.Audition a : ShowAuditions.all(store) )
-			if ( a.production() != null ) rows.add(new View.Row(List.of(View.Cell.link(a.name(), page(a)), View.Cell.of(a.production()), View.Cell.of(a.heldOn() == null ? "" : a.heldOn().format(StudentPages.DAY)),
+			if ( a.production() != null && archivedIds.contains(a.id()) == archived ) rows.add(new View.Row(List.of(View.Cell.link(a.name(), page(a)), View.Cell.of(a.production()), View.Cell.of(a.heldOn() == null ? "" : a.heldOn().format(StudentPages.DAY)),
 				   View.Cell.of(a.castPublished() ? "Cast published" : a.open() ? "Taking sign-ups" : "Sign-ups closed")), List.of()));
 		List<String> shows = productions().getAllProductions();
-		View view = new View("Show auditions", "/auditions").add(View.Block.table(null, new View.Table(List.of("Audition", "Show", "Date", ""), rows, "No show auditions yet."), List.of()));
+		View view = new View("Show auditions", "/auditions").add(View.Block.table(archived ? "Archived" : null, new View.Table(List.of("Audition", "Show", "Date", ""), rows, archived ? "None archived." : "No show auditions yet."),
+			   List.of(Archives.toggle(ctx, BASE))));
 		if ( !shows.isEmpty() ) view.add(View.Block.form("New show audition", "One audition class where each dancer tries out for the show's roles they choose.", new View.Inline(BASE,
 			   List.of(new View.Filter("name", "Name", "", null), new View.Filter("production", "Show", shows.getFirst(), shows), new View.Filter("date", "Date (MM/DD/YYYY)", "", null),
 				   new View.Filter("details", "When and where", "", null)), "Create")));
@@ -451,6 +455,7 @@ final class ShowAuditionPages {
 				   new View.Filter("open", "Sign-ups", a.open() ? "Open" : "Closed", List.of("Open", "Closed")), new View.Filter("outside", "Outside dancers", a.outside() ? "Yes" : "No", List.of("No", "Yes")),
 				   new View.Filter("fee", "Fee for outside dancers ($)", Payments.dollars(a.fee()), null), new View.Filter("judges", "Judges (comma-separated)", String.join(", ", a.judges()), null),
 				   new View.Filter("details", "When and where", a.details(), null)), "Save")));
+			if ( a.production() != null ) view.add(Archives.card(store, Archives.AUDITIONS, a.id(), "audition"));
 			return view;
 		});
 

@@ -124,19 +124,31 @@ final class ProductionPages {
 		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
 		boolean edit = Session.allows(PERM_PRODUCTIONS);
 		List<View.Row> roles = new ArrayList<>();
+		String at = back(ctx);
 		for ( String role : p.getAllRoles() )
-			roles.add(new View.Row(List.of(View.Cell.of(role), View.Cell.of(String.join(", ", Arrays.stream(p.getStudentsByRole(role)).map(students::getDisplay).toList()))), List.of()));
+			roles.add(new View.Row(List.of(View.Cell.of(role), View.Cell.of(String.join(", ", Arrays.stream(p.getStudentsByRole(role)).map(students::getDisplay).toList()))),
+				   edit ? List.of(View.Action.link("Rename", at + "/roles/rename?role=" + SettingsEdits.enc(role)), View.Action.danger("Remove", at + "/roles/remove?role=" + SettingsEdits.enc(role),
+					   "Remove the role " + role + "? Its casting, costumes and place in the show's pieces go with it.")) : List.of()));
 		List<View.Row> performances = new ArrayList<>();
-		for ( String line : p.getPerformanceLines() ) performances.add(new View.Row(List.of(View.Cell.of(line)), List.of()));
+		for ( String line : p.getPerformanceLines() ) {
+			String performance = p.getAllPerformances().stream().filter(n -> line.equals(n) || line.startsWith(n + ", ")).findFirst().orElse(null);
+			performances.add(new View.Row(List.of(View.Cell.of(line)), edit && performance != null
+				   ? List.of(View.Action.danger("Remove", at + "/performances/remove?performance=" + SettingsEdits.enc(performance), "Remove the performance " + performance + "?")) : List.of()));
+		}
+		List<View.Row> casts = new ArrayList<>();
+		for ( String cast : p.getAllCasts() )
+			casts.add(new View.Row(List.of(View.Cell.of(cast)), edit ? List.of(View.Action.danger("Remove", at + "/casts/remove?cast=" + SettingsEdits.enc(cast), "Remove the cast " + cast + "? Dancers in it leave it.")) : List.of()));
 		Web.render(ctx, new View(name, "/productions")
 			   .add(View.Block.table("Roles and casting", new View.Table(List.of("Role", "Dancers"), roles, "No roles yet."),
 				   edit ? List.of(View.Action.link("Add a role", back(ctx) + "/role"), View.Action.link("Cast a dancer", back(ctx) + "/casting"), View.Action.link("Add a cast", back(ctx) + "/cast"),
 					   View.Action.link("Copy to a new production", back(ctx) + "/copy")) : List.of()))
-			   .add(View.Block.facts("Casts", List.of(new View.Fact("Casts", p.getAllCasts().isEmpty() ? "None yet" : String.join(", ", p.getAllCasts()))), List.of()))
+			   .add(View.Block.table("Casts", new View.Table(List.of("Cast"), casts, "None yet."), List.of()))
 			   .add(View.Block.table("Performances", new View.Table(List.of("Performance"), performances, "No performances yet."),
 				   edit ? List.of(View.Action.link("Add a performance", back(ctx) + "/performance")) : List.of()))
 			   .add(View.Block.note("The show", "The recital wizard: the pieces, their running order, quick changes and the printouts.",
-				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers"), View.Action.link("Backstage", BackstagePages.base(name))))));
+				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers"), View.Action.link("Backstage", BackstagePages.base(name)))))
+			   .add(View.Block.note("The production", null, edit ? List.of(View.Action.link("Change the date", at + "/date"),
+				   View.Action.danger("Delete…", at + "/delete", "Delete " + name + "? Only an empty production can be deleted; one with roles, performances, tickets or volunteers stays.")) : List.of())));
 
 	}
 
@@ -172,7 +184,9 @@ final class ProductionPages {
 			actions.add(View.Action.link("Add a costume", "/costumes/add").asMain());
 			actions.add(View.Action.link("Add a piece type", "/costumes/new-type"));
 		}
-		Web.render(ctx, new View("Costumes", null).add(View.Block.table("Inventory", table, actions)));
+		View view = new View("Costumes", null).add(View.Block.table("Inventory", table, actions));
+		if ( Session.allows(PERM_PRODUCTIONS) ) ProductionEdits.manage().forEach(view::add);
+		Web.render(ctx, view);
 
 	}
 
@@ -231,6 +245,9 @@ final class ProductionPages {
 			   .add(View.Block.facts("Rubric", rubric, Session.allows(PERM_AUDITIONS) ? (open ? List.of(View.Action.link("Add a category", "/auditions/" + id + "/category"),
 				   View.Action.link("Copy to a new audition", "/auditions/" + id + "/copy")) : List.of(View.Action.link("Copy to a new audition", "/auditions/" + id + "/copy"))) : List.of()));
 		if ( !open ) view.add(View.Block.note(null, "Results are published, so this audition can no longer change.", List.of()));
+		if ( Session.allows(PERM_AUDITIONS) ) view.add(EntityMapper.get(Entities.TopLevelEntities.AuditionScoresRegistry.class).forAudition(id).isEmpty()
+			   ? View.Block.note("Delete", null, List.of(View.Action.danger("Delete this audition", "/auditions/" + id + "/delete", "Delete this audition? Nobody is in it yet.")))
+			   : View.Block.note("Delete", "This audition has dancers, so it stays as a record.", List.of()));
 		Web.render(ctx, view);
 
 	}

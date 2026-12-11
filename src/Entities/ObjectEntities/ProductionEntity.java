@@ -219,6 +219,13 @@ public class ProductionEntity extends JSONObjectEntity {
 		LocalDate startDate = this.getFieldValue(START_DATE);
 		LocalDate endDate = this.getFieldValue(END_DATE);
 		LocalDate providedDate = Chronos.getStandardizedDate(date);
+		if ( startDate == null || endDate == null ) { // a production made without its date range (on the web): start one, or there's nothing to shrink
+			if ( adding ) {
+				if ( startDate == null ) this.saveField(START_DATE, date, false);
+				if ( endDate == null ) this.saveField(END_DATE, date, false);
+			}
+			return;
+		}
 		
 		boolean dateIsBefore = !providedDate.isAfter(startDate);
 		boolean dateIsAfter = !providedDate.isBefore(endDate);

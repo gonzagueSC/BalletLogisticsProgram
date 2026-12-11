@@ -467,11 +467,11 @@ final class IntensivePages {
 			return;
 		}
 		List<View.Row> rows = new ArrayList<>();
-		for ( Object[] r : Sql.rows(store, INTENSIVE + " order by starts desc nulls last") ) {
+		for ( Object[] r : Sql.rows(store, INTENSIVE + (Archives.archived(ctx) ? " and archived" : " and not archived") + " order by starts desc nulls last") ) {
 			Intensive i = intensive(r);
 			rows.add(new View.Row(List.of(View.Cell.link(i.name(), page(i)), View.Cell.of(i.dates()), View.Cell.of(i.open() ? "Taking applications" : "Closed")), List.of()));
 		}
-		Web.render(ctx, new View("Summer intensives", "/auditions").add(View.Block.table(null, new View.Table(List.of("Intensive", "Dates", ""), rows, "No intensives yet."), List.of()))
+		Web.render(ctx, new View("Summer intensives", "/auditions").add(View.Block.table(Archives.archived(ctx) ? "Archived" : null, new View.Table(List.of("Intensive", "Dates", ""), rows, "None here."), List.of(Archives.toggle(ctx, BASE))))
 			   .add(View.Block.form("New intensive", "Its own program: dates, levels, sessions and price. Dancers apply by video link, in person, or either.", new View.Inline(BASE, List.of(
 				   new View.Filter("name", "Name", "", null), new View.Filter("starts", "Starts (MM/DD/YYYY)", "", null), new View.Filter("ends", "Ends (MM/DD/YYYY)", "", null),
 				   new View.Filter("by", "Apply by", "Video or in person", List.of("Video or in person", "Video only", "In person only")), new View.Filter("fee", "Application fee ($)", "0", null),
@@ -540,6 +540,7 @@ final class IntensivePages {
 			   new View.Filter("level", "Level", "Every level", forLevels), new View.Filter("title", "What", "", null)), "Add")));
 		view.add(View.Block.form("Settings", null, new View.Inline(page(i) + "/settings", List.of(new View.Filter("open", "Applications", i.open() ? "Open" : "Closed", List.of("Open", "Closed")),
 			   new View.Filter("details", "Audition: when and where", i.details(), null)), "Save")));
+		view.add(Archives.card(store, Archives.INTENSIVES, i.id(), "intensive"));
 		Web.render(ctx, view);
 
 	}

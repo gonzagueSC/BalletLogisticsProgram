@@ -761,12 +761,17 @@ final class TicketPages {
 			return;
 		}
 		List<View.Row> rows = new ArrayList<>();
+		java.util.Set<Long> archivedIds = new java.util.HashSet<>();
+		for ( Object[] r : Sql.rows(store, "select id from ticket_events where studio_id = {studio} and archived") ) archivedIds.add(((Number) r[0]).longValue());
+		boolean archived = Archives.archived(ctx);
 		for ( Event e : events(store) ) {
+			if ( archivedIds.contains(e.id()) != archived ) continue;
 			int sold = 0;
 			for ( String p : capacities(store, e).keySet() ) sold += taken(store, e, p);
 			rows.add(new View.Row(List.of(View.Cell.link(e.production(), page(e)), View.Cell.of(e.open() ? "On sale" : "Not on sale"), View.Cell.of(String.valueOf(sold))), List.of()));
 		}
-		View view = new View("Tickets", null).add(View.Block.table(null, new View.Table(List.of("Show", "", "Tickets"), rows, "No shows have ticketing yet."), List.of()));
+		View view = new View("Tickets", null).add(View.Block.table(archived ? "Archived" : null, new View.Table(List.of("Show", "", "Tickets"), rows, archived ? "None archived." : "No shows have ticketing yet."),
+			   List.of(Archives.toggle(ctx, BASE))));
 		List<String> shows = productions().getAllProductions();
 		if ( !shows.isEmpty() )
 			view.add(View.Block.form("Sell tickets for a show", "General admission per performance, paid by card to the studio and booked as Recital tickets.",
@@ -810,7 +815,8 @@ final class TicketPages {
 		List<View.Row> typeRows = new ArrayList<>();
 		for ( Type t : types )
 			typeRows.add(new View.Row(List.of(View.Cell.of(t.name()), View.Cell.of(t.performance() == null ? EVERY : t.performance()), View.Cell.of(Ledger.money(t.price())),
-				   View.Cell.of(t.isPublic() ? "Anyone" : "Staff only (comps)")), List.of(View.Action.danger("Remove", page(e) + "/types?remove=" + t.id(), "Remove the " + t.name() + " ticket type?"))));
+				   View.Cell.of(t.isPublic() ? "Anyone" : "Staff only (comps)")), List.of(View.Action.link("Edit", page(e) + "/types/" + t.id()),
+				   View.Action.danger("Remove", page(e) + "/types?remove=" + t.id(), "Remove the " + t.name() + " ticket type? Tickets already sold keep it; it just can't be bought any more."))));
 		view.add(View.Block.table("Ticket types", new View.Table(List.of("Type", "Performance", "Price", "Sold to"), typeRows, "No ticket types yet."), List.of()));
 		List<String> forPerformances = new ArrayList<>(List.of(EVERY));
 		forPerformances.addAll(performances);
@@ -832,6 +838,7 @@ final class TicketPages {
 			   new View.Filter("tickets", "Tickets", e.venueTickets() ? "The venue's own tickets" : "QR codes from PointeHQ", List.of("QR codes from PointeHQ", "The venue's own tickets")),
 			   new View.Filter("refund_hours", "Refunds close (hours before)", String.valueOf(e.refundHours()), null), new View.Filter("refund_fee", "Refund fee per order ($)", Payments.dollars(e.refundFee()), null),
 			   new View.Filter("comps", "Free tickets per dancer (0: none)", String.valueOf(e.performerComps()), null), new View.Filter("details", "Venue, address, doors", e.details(), null)), "Save")));
+		view.add(Archives.card(store, Archives.TICKETS, e.id(), "ticketed show"));
 		Web.render(ctx, view);
 
 	}

@@ -249,12 +249,14 @@ public final class Web {
 		MasterclassPages.register(site);
 		MessagePages.register(site);
 		TrialPages.register(site);
+		Archives.register(site); // before the events' own pages
 		TicketPages.register(site);
 		IntensivePages.register(site);
 		ShowAuditionPages.register(site); // before ProductionPages: /auditions/shows isn't an audition ID
 		BackstagePages.register(site);
 		VolunteerPages.register(site); // before ProductionPages and ParentPages' {id} pages
 		ShowPages.register(site); // before ProductionPages: /productions/{name}/show/... are its own pages
+		ProductionEdits.register(site); // before ProductionPages: its /productions/{name}/... paths are more specific
 		ProductionPages.register(site);
 		PrintPages.register(site);
 		Terms.register(site);
