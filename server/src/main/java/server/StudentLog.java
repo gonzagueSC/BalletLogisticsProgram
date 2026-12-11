@@ -125,8 +125,8 @@ final class StudentLog {
 
 		List<Entry> notes = new ArrayList<>(Arrays.stream(student(id).getAllRecords()).map(Entry::of).filter(Entry::note).toList());
 		java.util.Collections.reverse(notes);
-		List<View.Row> rows = notes.stream().limit(3).map(e -> new View.Row(List.of(View.Cell.of(e.shownWhen()), View.Cell.of(e.body()), View.Cell.of(e.author())), List.of())).toList();
-		return View.Block.table("Teacher notes", new View.Table(List.of("When", "Note", "By"), rows, "No notes yet."),
+		List<View.Row> rows = notes.stream().limit(3).map(e -> new View.Row(List.of(View.Cell.of(e.shownWhen()), View.Cell.of(e.body() + " — " + e.author())), List.of())).toList();
+		return View.Block.table("Teacher notes", new View.Table(List.of("When", "Note"), rows, "No notes yet."),
 			   List.of(View.Action.link(notes.isEmpty() ? "Add a note" : "Add a note or see the full log", "/students/" + id + "/log")));
 
 	}

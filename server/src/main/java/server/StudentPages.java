@@ -142,19 +142,19 @@ final class StudentPages {
 		if ( Session.allows(PERM_STUDENTS) ) visits.add(View.Action.link("Kiosk PIN", at + "/pin"));
 		if ( Session.allows(PERM_STUDENTS) ) visits.add(View.Action.link("Parents", at + "/parents"));
 		if ( Session.allows(PERM_MESSAGES) ) visits.add(View.Action.link("Message the family", "/messages/new?student=" + id));
-		if ( !visits.isEmpty() ) view.add(View.Block.note("Check-ins and parents", "Attendance at the kiosk, the student's kiosk PIN, the parents' accounts and messages.", visits));
+		if ( !visits.isEmpty() ) view.aside(View.Block.note("Check-ins and parents", "Attendance at the kiosk, the student's kiosk PIN, the parents' accounts and messages.", visits));
 		View.Block strikes = Strikes.forProfile(id);
-		if ( strikes != null ) view.add(strikes);
-		if ( Session.allows(PERM_STUDENTS) ) view.add(StudentLog.forProfile(id));
+		if ( strikes != null ) view.aside(strikes);
+		if ( Session.allows(PERM_STUDENTS) ) view.aside(StudentLog.forProfile(id));
 		if ( Session.allows(PERM_STUDENTS) ) { // medical notes only for roles that manage students
-			view.add(View.Block.facts("Medical conditions", List.of(new View.Fact("Conditions", blank(info[5]).isBlank() ? "None noted" : blank(info[5]))),
+			view.aside(View.Block.facts("Medical conditions", List.of(new View.Fact("Conditions", blank(info[5]).isBlank() ? "None noted" : blank(info[5]))),
 				   Session.allows(PERM_MEDICAL) ? List.of(View.Action.link("Edit", at + "/medical"), View.Action.link("Medical documents", at + "/medical-documents"))
 					   : List.of(View.Action.link("Edit", at + "/medical"))));
 			List<View.Fact> sizes = new ArrayList<>();
 			for ( int i = 13; i <= 22; i++ ) if ( !blank(info[i]).isEmpty() ) sizes.add(new View.Fact(Globals.StudentInfo[i], blank(info[i])));
-			view.add(sizes.isEmpty() ? View.Block.note("Measurements", "None yet.", List.of(View.Action.link("Add measurements", at + "/measurements")))
+			view.aside(sizes.isEmpty() ? View.Block.note("Measurements", "None yet.", List.of(View.Action.link("Add measurements", at + "/measurements")))
 				   : View.Block.facts("Measurements", sizes, List.of(View.Action.link("Edit", at + "/measurements"))));
-		} else if ( Session.allows(PERM_MEDICAL) ) view.add(View.Block.note("Medical documents", null, List.of(View.Action.link("Medical documents", at + "/medical-documents"))));
+		} else if ( Session.allows(PERM_MEDICAL) ) view.aside(View.Block.note("Medical documents", null, List.of(View.Action.link("Medical documents", at + "/medical-documents"))));
 		Web.render(ctx, view);
 
 	}

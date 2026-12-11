@@ -7,11 +7,16 @@ import java.util.List;
  * An admin page described in parts, all rendered by one template (view.jte), so every page looks and behaves the same
  * and everything shown is escaped. A page is a title, where Back goes when there's no history, and blocks.
  */
-public record View( String title, String back, List<Block> blocks ) {
+public record View( String title, String back, List<Block> blocks, List<Block> side ) {
 
-	public View ( String title, String back ) { this(title, back, new ArrayList<>()); }
+	public View ( String title, String back ) { this(title, back, new ArrayList<>(), new ArrayList<>()); }
+
+	public View ( String title, String back, List<Block> blocks ) { this(title, back, blocks, new ArrayList<>()); }
 
 	public View add ( Block block ) { blocks.add(block); return this; }
+
+	/** A block for the side column: with any, wide screens show the page as two columns (one on phones). */
+	public View aside ( Block block ) { side.add(block); return this; }
 
 	/** A label in sentence case ("Date Of Birth" reads "Date of birth"); short capitals (PIN, PDF) and anything after "(" stay as they are. */
 	public static String sentence ( String label ) {

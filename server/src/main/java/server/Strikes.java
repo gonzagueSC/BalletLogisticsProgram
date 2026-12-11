@@ -87,9 +87,11 @@ final class Strikes {
 			List<View.Row> rows = new ArrayList<>();
 			for ( String student : Rosters.activeLevels().keySet() )
 				for ( Count c : counts(store, student) )
-					if ( c.strikes() >= threshold ) rows.add(new View.Row(List.of(View.Cell.link(students.getDisplay(student), page(student)), View.Cell.of(c.label()), View.Cell.of(String.valueOf(c.strikes()))), List.of()));
-			Web.render(ctx, new View("At the strike limit", "/").add(View.Block.table(null, new View.Table(List.of("Student", "For", "Strikes"), rows, "Nobody is at the limit of " + threshold + "."),
-				   List.of(View.Action.link("Strike settings", SETTINGS)))));
+					if ( c.strikes() > 0 ) rows.add(new View.Row(List.of(new View.Cell(students.getDisplay(student), page(student), c.strikes() >= threshold), View.Cell.of(c.label()),
+						   View.Cell.of(c.strikes() + " of " + threshold + (c.strikes() >= threshold ? " (at the limit)" : ""))), List.of()));
+			rows.sort(java.util.Comparator.comparing(( View.Row r ) -> !r.cells().getFirst().flagged()).thenComparing(r -> r.cells().getFirst().text()));
+			Web.render(ctx, new View("Strikes", null).add(View.Block.table("This term", new View.Table(List.of("Student", "For", "Strikes"), rows, "Nobody has a strike this term."),
+				   Session.allows(PERM_ADMINS) ? List.of(View.Action.link("Strike settings", SETTINGS)) : List.of())));
 		});
 		site.get("/students/{id}/strikes", Strikes::page);
 		site.post("/students/{id}/strikes", ctx -> giver(ctx, ( store, id ) -> {
