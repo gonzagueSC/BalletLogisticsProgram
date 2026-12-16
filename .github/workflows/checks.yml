@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Make sure the Gradle wrapper is the real one
-        uses: gradle/actions/wrapper-validation@v5
+        uses: gradle/actions/wrapper-validation@v6
 
       - uses: actions/setup-java@v5
         with:
