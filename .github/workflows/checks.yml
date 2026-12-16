@@ -34,7 +34,7 @@ jobs:
       - name: Make sure the Gradle wrapper is the real one
         uses: gradle/actions/wrapper-validation@v5
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '26'
