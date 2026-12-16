@@ -25,7 +25,7 @@ sourceSets {
 
 dependencies {
     // same versions as the jars in lib/, so moving the build changes nothing about the app
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.21.2")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
     implementation("com.github.librepdf:openpdf:2.0.3")
 }
 
