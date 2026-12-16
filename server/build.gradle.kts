@@ -20,7 +20,7 @@ dependencies {
     implementation("io.javalin:javalin:7.3.0")
     implementation("org.postgresql:postgresql:42.7.15")
     implementation("com.zaxxer:HikariCP:7.1.0")
-    implementation("org.flywaydb:flyway-core:13.13.0")
+    implementation("org.flywaydb:flyway-core:13.14.0")
     implementation("org.flywaydb:flyway-database-postgresql:13.13.0")
     implementation("gg.jte:jte:3.2.5")
     implementation("io.nayuki:qrcodegen:1.8.0") // MIT; draws the QR codes on tickets
