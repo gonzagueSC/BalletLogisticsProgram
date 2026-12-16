@@ -340,6 +340,6 @@ final class MessagePages {
 
 	}
 
-	private static String when ( Timestamp sent ) { return sent.toInstant().atZone(ZoneId.systemDefault()).format(WHEN); }
+	private static String when ( Timestamp sent ) { return sent.toInstant().atZone(Core.Utilities.Chronos.zone()).format(WHEN); }
 
 }

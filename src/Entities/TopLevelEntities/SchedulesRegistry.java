@@ -59,8 +59,8 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 		ValidateID(ID);
 		ConflictChecker.checkClass(days, startTime, endTime, studio, teacher, ID);
 		String name = this.getFieldValue(ID, NAME);
-		endClass(ID, LocalDate.now());
-		this.createNewEntry(classFields(name, String.join(" ", days), studio, teacher, levels, startTime, endTime, LocalDate.now()));
+		endClass(ID, Core.Utilities.Chronos.today());
+		this.createNewEntry(classFields(name, String.join(" ", days), studio, teacher, levels, startTime, endTime, Core.Utilities.Chronos.today()));
 		
 	}
 	
@@ -80,7 +80,7 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 	public void endClass ( String ID, LocalDate lastDay ) throws AppWarning, IOException, IllegalClassFormatException {
 		
 		ValidateID(ID);
-		if ( lastDay.isAfter(LocalDate.now()) ) {
+		if ( lastDay.isAfter(Core.Utilities.Chronos.today()) ) {
 			this.changeRegisterValue(ID, END_DATE, lastDay.toString(), false);
 			return;
 		}
@@ -145,8 +145,8 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 		
 		LevelsRegistry levels = EntityMapper.get(LevelsRegistry.class);
 		List<String> names = new ArrayList<>();
-		for ( Map<EntityField, String> c : getClassesOn(LocalDate.now()) ) {
-			if ( !LocalTime.now().isBefore(Chronos.getStandardizedTime(c.get(START_TIME))) ) continue;
+		for ( Map<EntityField, String> c : getClassesOn(Core.Utilities.Chronos.today()) ) {
+			if ( !Core.Utilities.Chronos.time().isBefore(Chronos.getStandardizedTime(c.get(START_TIME))) ) continue;
 			String classLevels = c.get(LEVEL) == null ? "" : c.get(LEVEL);
 			boolean fits = studentLevel == null || !levels.checkForLevel(studentLevel)
 				   || Arrays.stream(classLevels.split("\\|")).anyMatch(l -> l.equals(studentLevel)

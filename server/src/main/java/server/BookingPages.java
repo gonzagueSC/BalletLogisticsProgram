@@ -72,7 +72,7 @@ final class BookingPages {
 			pending.add(new View.Row(List.of(View.Cell.of(students.getDisplay(bookings().getFieldValue(id, STUDENT))), View.Cell.of(bookings().describe(id))),
 				   List.of(View.Action.post("Approve", "/bookings/" + id + "/approve"), View.Action.link("Deny…", "/bookings/" + id + "/deny"))));
 		for ( String id : bookings().withStatus(APPROVED) ) {
-			if ( bookings().date(id).isBefore(java.time.LocalDate.now()) ) continue;
+			if ( bookings().date(id).isBefore(Core.Utilities.Chronos.today()) ) continue;
 			approved.add(new View.Row(List.of(View.Cell.of(students.getDisplay(bookings().getFieldValue(id, STUDENT))), View.Cell.of(bookings().describe(id))),
 				   List.of(View.Action.link("Cancel…", "/bookings/" + id + "/cancel"))));
 		}

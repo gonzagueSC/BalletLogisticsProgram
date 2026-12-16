@@ -167,7 +167,7 @@ final class VolunteerPages {
 					if ( what.equals("uncheck") ) Volunteers.backgroundCheck(store, account, null, null, SignedIn.adminID());
 					else {
 						LocalDate on = date(ctx.formParam("on")), until = date(ctx.formParam("until"));
-						if ( on == null || on.isAfter(LocalDate.now()) || until != null && !until.isAfter(on) ) {
+						if ( on == null || on.isAfter(Core.Utilities.Chronos.today()) || until != null && !until.isAfter(on) ) {
 							refuse(ctx, back, "Enter the check's date (today or before) as MM/DD/YYYY, and an expiry after it (or leave the expiry empty).");
 							return;
 						}
@@ -600,7 +600,7 @@ final class VolunteerPages {
 			view.add(View.Block.form("Add a job", null, new View.Inline(base + "/jobs", List.of(new View.Filter("job", "Job", "", null), new View.Filter("needed", "People per performance (optional)", "", null),
 				   new View.Filter("hours", "Hours per shift", "3", null)), "Add")));
 			view.add(View.Block.form("Hours each family owes", "Checked-in shifts count toward the volunteer's family. The fee is added only when you choose, after the show.", new View.Inline(base + "/requirement",
-				   List.of(new View.Filter("hours", "Hours per family", Volunteers.hours((double) req[0]), null), new View.Filter("fee", "Fee per missing hour ($)", Payments.dollars((long) req[1]), null)), "Save")));
+				   List.of(new View.Filter("hours", "Hours per family", Volunteers.hours((double) req[0]), null), new View.Filter("fee", "Fee per missing hour (" + Zones.symbol() + ")", Payments.dollars((long) req[1]), null)), "Save")));
 		}
 		Web.render(ctx, view);
 

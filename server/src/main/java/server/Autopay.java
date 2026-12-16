@@ -64,7 +64,7 @@ final class Autopay {
 			q.setLong(1, store.studio());
 			try ( ResultSet r = q.executeQuery() ) {
 				while ( r.next() ) list.add(new Running(r.getLong(1), r.getLong(2), r.getString(3), r.getString(4), r.getString(5), r.getString(6), r.getString(7), r.getString(8),
-					   r.getTimestamp(9).toInstant().atZone(ZoneId.systemDefault()).toLocalDate(), r.getLong(10)));
+					   r.getTimestamp(9).toInstant().atZone(Core.Utilities.Chronos.zone()).toLocalDate(), r.getLong(10)));
 			}
 		}
 		return list;
@@ -100,7 +100,7 @@ final class Autopay {
 		String id = stripe.post("v1/customers", customer, account, "autopay-customer-" + key + "-" + authorization).path("id").asText();
 		Map<String, String> params = new LinkedHashMap<>();
 		params.put("mode", "setup");
-		params.put("currency", "usd");
+		params.put("currency", Zones.currency());
 		params.put("customer", id);
 		params.put("payment_method_types[0]", method.equals(Payments.BANK) ? "us_bank_account" : "card");
 		params.put("metadata[studio]", key);
@@ -220,7 +220,7 @@ final class Autopay {
 				// move the charge outside the studio's turn if a studio ever has hundreds of families on auto-pay
 				synchronized ( studio ) {
 					studio.run(() -> SignedIn.run(null, () -> {
-						studioRun(stripe, s[0], s[1], (PostgresStore) studio.store(), today, origin.apply(s[0]));
+						studioRun(stripe, s[0], s[1], (PostgresStore) studio.store(), Zones.local(today), origin.apply(s[0]));
 						return null;
 					}));
 				}
@@ -273,7 +273,7 @@ final class Autopay {
 
 		Map<String, String> params = new LinkedHashMap<>();
 		params.put("amount", String.valueOf(owes + fee));
-		params.put("currency", "usd");
+		params.put("currency", Zones.currency());
 		params.put("customer", a.customer());
 		params.put("payment_method", a.paymentMethod());
 		params.put("payment_method_types[0]", a.method().equals(Payments.BANK) ? "us_bank_account" : "card");

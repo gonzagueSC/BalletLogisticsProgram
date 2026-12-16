@@ -74,7 +74,7 @@ final class StudentLog {
 		String shownWhen () { return written() != null ? written().format(WHEN) : StudentPages.day(when); }
 
 		/** The signed-in admin wrote it within the last 24 hours. */
-		boolean deletable () { return note() && written() != null && written().isAfter(LocalDateTime.now().minusHours(24)) && author().equals(Session.adminName()); }
+		boolean deletable () { return note() && written() != null && written().isAfter(Core.Utilities.Chronos.now().minusHours(24)) && author().equals(Session.adminName()); }
 
 		/** A short fingerprint, so a delete link names the note without putting its words in the address. */
 		String id () {

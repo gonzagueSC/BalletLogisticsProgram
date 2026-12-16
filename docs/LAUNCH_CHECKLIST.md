@@ -60,7 +60,7 @@ Copy from `server/.env.example`:
 | `OPS_PASSWORD` | a long random password (`openssl rand -base64 24`) for the operator's page `https://pointehq.com/ops` (pilot reports and recent errors). Keep it in your password manager. Unset: the page doesn't exist. |
 | `RESEND_API_KEY` | Resend's sending key (`re_…`), see section 4c. Unset: emails are recorded at `/ops` but not sent, so password resets and invites don't arrive. |
 | `MAIL_FROM` | optional; an address on the domain verified in Resend (defaults to `notices@BASE_DOMAIN`) |
-| `TZ` | the studio's time zone, e.g. `America/Denver`: "today" and online check-in times use the server's clock (offline ones keep the kiosk's). One server serves studios in one time zone until studios get their own zone setting. |
+| `TZ` | the default time zone, e.g. `America/Denver`, for studios that haven't chosen their own (Settings > Time zone and currency). Each studio's "today" and online check-in times follow its own zone (offline ones keep the kiosk's). |
 
 - [ ] Deploy from the repository with the `Dockerfile`. Health check path: `/health`. The web server lives on the
       `Migration` branch: point staging at `Migration`; merge it into `master` before production and point production at `master`.
@@ -225,7 +225,9 @@ DATABASE_URL=... DATABASE_USER=... DATABASE_PASSWORD=... java -cp "server/build/
 The studio logo isn't on the server; add it again in the desktop's settings.
 
 ## 10. Later
-- [ ] Send parent sign-in links through Resend too (today "Email it" opens the admin's own mail).
-- [ ] Per-studio time zone and currency, before taking a studio outside the server's zone or outside the US.
+- [x] Send parent sign-in links through Resend (done 2026-12-15: emailed and shown once).
+- [x] Per-studio time zone and currency (done 2026-12-15: Settings > Time zone and currency; USD, MXN, CAD, EUR, GBP;
+      the currency locks once money is on record; bank payments are US dollars only). For a studio outside the US, its
+      own Stripe account must be in that country so it can take that currency.
 - [ ] Code signing (Apple developer program, a Windows certificate) if the desktop app is still sent out.
 - [ ] Desktop kiosk mode and `/updates/latest`, only if a studio needs kiosks without a browser.

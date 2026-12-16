@@ -416,7 +416,7 @@ public final class SplitScreens {
 	}
 
 	/** The attendance range the Placement view shows, for this run of the app; the last 90 days until an admin picks one. */
-	private static java.time.LocalDate rangeFrom = java.time.LocalDate.now().minusDays(90), rangeTo = java.time.LocalDate.now();
+	private static java.time.LocalDate rangeFrom = Core.Utilities.Chronos.today().minusDays(90), rangeTo = Core.Utilities.Chronos.today();
 
 	/**
 	 * Placement: each student from the picked audition with their place, total, scores, attendance hours and

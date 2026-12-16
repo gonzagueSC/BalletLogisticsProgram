@@ -122,7 +122,7 @@ public class BookingsRegistry extends SimpleRegistry {
 		if ( times == null ) throw new FieldWarning("Time", "Enter the times like 4:30 - 6 PM or 16:30 - 18:00.");
 		LocalTime start = Chronos.getStandardizedTime(times[0]), end = Chronos.getStandardizedTime(times[1]);
 		if ( !end.isAfter(start) ) throw new FieldWarning("Time", "The end time must be after the start time.");
-		if ( date.atTime(start).isBefore(LocalDateTime.now()) ) throw new FieldWarning("Date", "Pick a time that hasn't passed yet.");
+		if ( date.atTime(start).isBefore(Core.Utilities.Chronos.now()) ) throw new FieldWarning("Date", "Pick a time that hasn't passed yet.");
 
 		String clash = ConflictChecker.studioClash(date, start, end, studio, null);
 		if ( clash != null ) throw new FieldWarning("Time", "Taken then by " + clash + ".");
@@ -134,7 +134,7 @@ public class BookingsRegistry extends SimpleRegistry {
 		booking.put(START_TIME, Chronos.standardizeTime(start));
 		booking.put(END_TIME, Chronos.standardizeTime(end));
 		booking.put(BOOKING_STATUS, PENDING);
-		booking.put(REQUESTED_ON, LocalDateTime.now().withNano(0).toString());
+		booking.put(REQUESTED_ON, Core.Utilities.Chronos.now().withNano(0).toString());
 		return createNewEntry(booking);
 
 	}
@@ -186,7 +186,7 @@ public class BookingsRegistry extends SimpleRegistry {
 	public boolean canStudentCancel ( String id ) {
 
 		return PENDING.equals(status(id))
-			   || APPROVED.equals(status(id)) && LocalDateTime.now().plus(STUDENT_CANCEL_NOTICE).isBefore(date(id).atTime(start(id)));
+			   || APPROVED.equals(status(id)) && Core.Utilities.Chronos.now().plus(STUDENT_CANCEL_NOTICE).isBefore(date(id).atTime(start(id)));
 
 	}
 
@@ -206,7 +206,7 @@ public class BookingsRegistry extends SimpleRegistry {
 
 		changeRegisterValue(id, BOOKING_STATUS, status, true);
 		changeRegisterValue(id, DECIDED_BY, admin, true);
-		changeRegisterValue(id, DECIDED_ON, LocalDateTime.now().withNano(0).toString(), true);
+		changeRegisterValue(id, DECIDED_ON, Core.Utilities.Chronos.now().withNano(0).toString(), true);
 		changeRegisterValue(id, REASON, reason == null || reason.isBlank() ? null : reason.strip(), true);
 		save();
 

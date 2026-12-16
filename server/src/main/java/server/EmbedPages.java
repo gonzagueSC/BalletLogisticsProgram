@@ -41,7 +41,7 @@ final class EmbedPages {
 			Map<String, Map<String, Boolean>> changed = Rosters.changes(Uploads.store());
 			Rosters.Limits limits = Rosters.limits(Uploads.store());
 			for ( int i = 0; i < 7; i++ ) {
-				LocalDate date = LocalDate.now().plusDays(i);
+				LocalDate date = Core.Utilities.Chronos.today().plusDays(i);
 				List<String[]> classes = new ArrayList<>();
 				List<Map<Core.Utilities.EntityField, String>> held = new ArrayList<>(EntityMapper.get(SchedulesRegistry.class).getClassesOn(date));
 				held.sort(Comparator.comparing(c -> time(c.get(START_TIME)), Comparator.nullsLast(Comparator.naturalOrder())));

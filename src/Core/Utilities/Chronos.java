@@ -18,6 +18,27 @@ import java.time.temporal.ChronoUnit;
 
 public class Chronos {
 	
+	/** The studio's time zone, set by the web server (each studio has its own); unset, the computer's own zone. */
+	public interface Zone { java.time.ZoneId get (); }
+
+	public static volatile Zone zone;
+
+	/** The zone "today" and "now" are read in: the current studio's on the web, the computer's on the desktop. */
+	public static java.time.ZoneId zone () {
+
+		Zone z = zone;
+		java.time.ZoneId id = z == null ? null : z.get();
+		return id == null ? java.time.ZoneId.systemDefault() : id;
+
+	}
+
+	/** Today in the studio's time zone; use this, never LocalDate.now(), so a studio elsewhere gets its own date. */
+	public static LocalDate today () { return LocalDate.now(zone()); }
+
+	public static LocalDateTime now () { return LocalDateTime.now(zone()); }
+
+	public static LocalTime time () { return LocalTime.now(zone()); }
+
 	public static final String DateFormat = "yyyy-MM-dd";
 	public static String TimeFormat = "HH:mm:ss";
 	public static final DateTimeFormatter standardizedDate = DateTimeFormatter.ofPattern(DateFormat);

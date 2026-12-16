@@ -58,7 +58,7 @@ final class IntensivePages {
 
 		String name () { return first + " " + last; }
 
-		boolean minor () { return birth != null && Period.between(birth, LocalDate.now()).getYears() < 18; }
+		boolean minor () { return birth != null && Period.between(birth, Core.Utilities.Chronos.today()).getYears() < 18; }
 
 	}
 
@@ -147,7 +147,7 @@ final class IntensivePages {
 			String address = "intensive@" + ServerMain.studioKey(ctx) + "@" + ctx.ip();
 			String problem = applications.waitSeconds(address) > 0 ? "Too many applications from this address. Try again later."
 				   : first.isEmpty() || last.isEmpty() || first.length() > 60 || last.length() > 60 ? "Enter the dancer's first and last name."
-				   : birth == null || birth.isAfter(LocalDate.now()) ? "Enter the dancer's date of birth as MM/DD/YYYY." : !Mail.isAddress(email) ? "Enter an email address."
+				   : birth == null || birth.isAfter(Core.Utilities.Chronos.today()) ? "Enter the dancer's date of birth as MM/DD/YYYY." : !Mail.isAddress(email) ? "Enter an email address."
 				   : phone.length() > 40 || parent.length() > 80 || form(ctx, "experience").length() > 1000 ? "Keep the phone, parent's name and experience shorter."
 				   : how.equals("video") && !video.matches("https://\\S{4,500}") ? "Paste a link to the video (YouTube, Vimeo or Google Drive), starting with https://."
 				   : pay && !CardPayments.available(site, ctx) ? "Online payment isn't set up for applications yet; ask the studio." : null;
@@ -171,7 +171,7 @@ final class IntensivePages {
 				Map<String, String> params = new LinkedHashMap<>();
 				params.put("mode", "payment");
 				params.put("payment_method_types[0]", "card");
-				params.put("line_items[0][price_data][currency]", "usd");
+				params.put("line_items[0][price_data][currency]", Zones.currency());
 				params.put("line_items[0][price_data][unit_amount]", String.valueOf(i.fee()));
 				params.put("line_items[0][price_data][product_data][name]", "Application fee: " + i.name());
 				params.put("line_items[0][quantity]", "1");
@@ -280,7 +280,7 @@ final class IntensivePages {
 		document.open();
 		Font title = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16), text = FontFactory.getFont(FontFactory.HELVETICA, 11);
 		document.add(new Paragraph(studioName, title));
-		document.add(new Paragraph(LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy", java.util.Locale.ENGLISH)), text));
+		document.add(new Paragraph(Core.Utilities.Chronos.today().format(java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy", java.util.Locale.ENGLISH)), text));
 		document.add(new Paragraph(" ", text));
 		document.add(new Paragraph(salutation, text));
 		for ( String line : body ) {
@@ -474,8 +474,8 @@ final class IntensivePages {
 		Web.render(ctx, new View("Summer intensives", "/auditions").add(View.Block.table(Archives.archived(ctx) ? "Archived" : null, new View.Table(List.of("Intensive", "Dates", ""), rows, "None here."), List.of(Archives.toggle(ctx, BASE))))
 			   .add(View.Block.form("New intensive", "Its own program: dates, levels, sessions and price. Dancers apply by video link, in person, or either.", new View.Inline(BASE, List.of(
 				   new View.Filter("name", "Name", "", null), new View.Filter("starts", "Starts (MM/DD/YYYY)", "", null), new View.Filter("ends", "Ends (MM/DD/YYYY)", "", null),
-				   new View.Filter("by", "Apply by", "Video or in person", List.of("Video or in person", "Video only", "In person only")), new View.Filter("fee", "Application fee ($)", "0", null),
-				   new View.Filter("price", "Price ($)", "0", null), new View.Filter("deposit", "Deposit to hold a place ($)", "0", null), new View.Filter("details", "Audition: when and where", "", null)), "Create"))));
+				   new View.Filter("by", "Apply by", "Video or in person", List.of("Video or in person", "Video only", "In person only")), new View.Filter("fee", "Application fee (" + Zones.symbol() + ")", "0", null),
+				   new View.Filter("price", "Price (" + Zones.symbol() + ")", "0", null), new View.Filter("deposit", "Deposit to hold a place (" + Zones.symbol() + ")", "0", null), new View.Filter("details", "Audition: when and where", "", null)), "Create"))));
 
 	}
 
@@ -507,7 +507,7 @@ final class IntensivePages {
 			List<View.Action> actions = new ArrayList<>();
 			if ( a.decision() != null ) actions.add(View.Action.link("Letter", page(i) + "/applications/" + a.dancer().id() + "/letter"));
 			rows.add(new View.Row(List.of(View.Cell.of(a.dancer().number() == null ? "" : "#" + a.dancer().number()), View.Cell.of(a.name()),
-				   View.Cell.of(a.birth() == null ? "" : String.valueOf(Period.between(a.birth(), LocalDate.now()).getYears())), View.Cell.of(a.how().equals("video") ? "Video" : "In person"),
+				   View.Cell.of(a.birth() == null ? "" : String.valueOf(Period.between(a.birth(), Core.Utilities.Chronos.today()).getYears())), View.Cell.of(a.how().equals("video") ? "Video" : "In person"),
 				   a.dancer().video() == null ? View.Cell.of("") : View.Cell.link("Watch", a.dancer().video()), View.Cell.of(s == null ? "" : String.format(java.util.Locale.US, "%.1f", s)),
 				   View.Cell.of(suggested.getOrDefault(a.dancer().id(), "")), new View.Cell(status, null, a.decision() == null && a.dancer().paid())), actions));
 		}

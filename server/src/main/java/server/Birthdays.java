@@ -37,7 +37,7 @@ final class Birthdays {
 	/** On a Monday, emails every studio's teachers their week's birthdays (once per teacher and week). Run hourly. */
 	static void weekly ( StudioDirectory studios, LocalDate today ) throws Exception {
 
-		if ( studios.database() == null || today.getDayOfWeek() != DayOfWeek.MONDAY ) return;
+		if ( studios.database() == null ) return;
 		List<String> keys = new ArrayList<>();
 		try ( Connection c = studios.database().getConnection(); PreparedStatement q = c.prepareStatement("select subdomain from studios"); ResultSet r = q.executeQuery() ) {
 			while ( r.next() ) keys.add(r.getString(1));
@@ -48,7 +48,8 @@ final class Birthdays {
 			try {
 				synchronized ( studio ) {
 					studio.run(() -> SignedIn.run(null, () -> {
-						send((PostgresStore) studio.store(), key, today);
+						LocalDate here = Zones.local(today); // Monday at this studio
+						if ( here.getDayOfWeek() == DayOfWeek.MONDAY ) send((PostgresStore) studio.store(), key, here);
 						return null;
 					}));
 				}

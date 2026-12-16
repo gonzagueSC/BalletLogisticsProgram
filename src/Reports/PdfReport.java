@@ -156,7 +156,7 @@ public final class PdfReport {
 
 		boolean classic = CLASSIC.equals(style), band = BAND.equals(style);
 		Document document = new Document(landscape ? PageSize.LETTER.rotate() : PageSize.LETTER, classic ? 64 : 54, classic ? 64 : 54, band ? BAND_TOP : 50, 54);
-		String printed = (spanish ? "Impreso " : "Printed ") + LocalDate.now().format(DateTimeFormatter.ofPattern("MM/dd/yyyy"));
+		String printed = (spanish ? "Impreso " : "Printed ") + Core.Utilities.Chronos.today().format(DateTimeFormatter.ofPattern("MM/dd/yyyy"));
 
 		try ( FileOutputStream out = new FileOutputStream(file) ) {
 

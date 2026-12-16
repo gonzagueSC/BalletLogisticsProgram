@@ -207,7 +207,7 @@ final class ShowAuditionPages {
 				Map<String, String> params = new LinkedHashMap<>();
 				params.put("mode", "payment");
 				params.put("payment_method_types[0]", "card");
-				params.put("line_items[0][price_data][currency]", "usd");
+				params.put("line_items[0][price_data][currency]", Zones.currency());
 				params.put("line_items[0][price_data][unit_amount]", String.valueOf(a.fee()));
 				params.put("line_items[0][price_data][product_data][name]", "Audition fee: " + a.name());
 				params.put("line_items[0][quantity]", "1");
@@ -453,7 +453,7 @@ final class ShowAuditionPages {
 			view.add(View.Block.form("Add a category", null, new View.Inline(page(a) + "/rubric", List.of(new View.Filter("category", "Category", "", null), new View.Filter("max", "Top mark", "10", null)), "Add")));
 			view.add(View.Block.form("Settings", "Outside dancers sign up on the public link and pay the fee by card (card payments must be on).", new View.Inline(page(a) + "/settings", List.of(
 				   new View.Filter("open", "Sign-ups", a.open() ? "Open" : "Closed", List.of("Open", "Closed")), new View.Filter("outside", "Outside dancers", a.outside() ? "Yes" : "No", List.of("No", "Yes")),
-				   new View.Filter("fee", "Fee for outside dancers ($)", Payments.dollars(a.fee()), null), new View.Filter("judges", "Judges (comma-separated)", String.join(", ", a.judges()), null),
+				   new View.Filter("fee", "Fee for outside dancers (" + Zones.symbol() + ")", Payments.dollars(a.fee()), null), new View.Filter("judges", "Judges (comma-separated)", String.join(", ", a.judges()), null),
 				   new View.Filter("details", "When and where", a.details(), null)), "Save")));
 			if ( a.production() != null ) view.add(Archives.card(store, Archives.AUDITIONS, a.id(), "audition"));
 			return view;

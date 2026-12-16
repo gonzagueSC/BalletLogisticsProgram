@@ -108,7 +108,7 @@ final class PublicSite {
 		values.put("ready", ready);
 		values.put("graceDays", Accounts.GRACE_DAYS);
 		values.put("legal", LEGAL.containsKey(page) ? new String[]{ LEGAL.get(page), legalText(page) } : null);
-		values.put("scenes", page.equals("home") ? Showcase.scenes(java.time.LocalDate.now()) : List.of());
+		values.put("scenes", page.equals("home") ? Showcase.scenes(Core.Utilities.Chronos.today()) : List.of());
 		values.put("quotes", Showcase.QUOTES);
 		StringOutput out = new StringOutput();
 		Web.PAGES.render("public.jte", values, out);

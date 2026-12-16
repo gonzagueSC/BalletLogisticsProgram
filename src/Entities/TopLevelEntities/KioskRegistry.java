@@ -50,9 +50,9 @@ public class KioskRegistry extends SimpleRegistry {
 		kiosk.put(NAME, name == null || name.isBlank() ? "Kiosk" : name.strip());
 		kiosk.put(KIOSK_STATUS, PAIRING);
 		kiosk.put(CODE_HASH, sha256(code.toString()));
-		kiosk.put(CODE_EXPIRES, LocalDateTime.now().plusMinutes(15).withNano(0).toString());
+		kiosk.put(CODE_EXPIRES, Core.Utilities.Chronos.now().plusMinutes(15).withNano(0).toString());
 		kiosk.put(DECIDED_BY, admin);
-		kiosk.put(DECIDED_ON, LocalDateTime.now().withNano(0).toString());
+		kiosk.put(DECIDED_ON, Core.Utilities.Chronos.now().withNano(0).toString());
 		createNewEntry(kiosk);
 		return code.toString();
 
@@ -65,14 +65,14 @@ public class KioskRegistry extends SimpleRegistry {
 		String hash = sha256(code.strip().toUpperCase());
 		for ( String id : getOrderedIDs() ) {
 			if ( !PAIRING.equals(status(id)) || !MessageDigest.isEqual(hash.getBytes(), String.valueOf((Object) getFieldValue(id, CODE_HASH)).getBytes()) ) continue;
-			if ( LocalDateTime.parse(getFieldValue(id, CODE_EXPIRES)).isBefore(LocalDateTime.now()) ) return null;
+			if ( LocalDateTime.parse(getFieldValue(id, CODE_EXPIRES)).isBefore(Core.Utilities.Chronos.now()) ) return null;
 			byte[] bytes = new byte[32];
 			RANDOM.nextBytes(bytes);
 			String key = id + "." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 			changeRegisterValue(id, KEY_HASH, sha256(key), true);
 			changeRegisterValue(id, CODE_HASH, "", true); // the code works once
 			changeRegisterValue(id, KIOSK_STATUS, ACTIVE, true);
-			changeRegisterValue(id, LAST_SEEN, LocalDateTime.now().withNano(0).toString(), false);
+			changeRegisterValue(id, LAST_SEEN, Core.Utilities.Chronos.now().withNano(0).toString(), false);
 			return key;
 		}
 		return null;
@@ -90,7 +90,7 @@ public class KioskRegistry extends SimpleRegistry {
 
 	}
 
-	public void seen ( String id ) throws Exception { changeRegisterValue(id, LAST_SEEN, LocalDateTime.now().withNano(0).toString(), false); }
+	public void seen ( String id ) throws Exception { changeRegisterValue(id, LAST_SEEN, Core.Utilities.Chronos.now().withNano(0).toString(), false); }
 
 	public void revoke ( String id, String admin ) throws Exception {
 

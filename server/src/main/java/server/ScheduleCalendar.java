@@ -37,7 +37,7 @@ public final class ScheduleCalendar {
 		Map<String, String> f = new LinkedHashMap<>();
 		String view = ctx.queryParam("view");
 		f.put("view", PdfSchedule.MONTH.equals(view) || PdfSchedule.DAY.equals(view) ? view : PdfSchedule.WEEK);
-		f.put("date", StudentPages.date(ctx.queryParam("date"), LocalDate.now()).format(DAY));
+		f.put("date", StudentPages.date(ctx.queryParam("date"), Core.Utilities.Chronos.today()).format(DAY));
 		for ( String key : List.of("room", "level", "teacher") ) {
 			String value = ctx.queryParam(key);
 			if ( value != null && !value.isBlank() && value.length() <= 100 ) f.put(key, value.strip());
@@ -96,7 +96,7 @@ public final class ScheduleCalendar {
 	static View.Calendar build ( String base, Map<String, String> f, List<PdfSchedule.Slot> slots, Function<PdfSchedule.Slot, String> href ) {
 
 		String view = f.get("view");
-		LocalDate date = LocalDate.parse(f.get("date"), DAY), today = LocalDate.now();
+		LocalDate date = LocalDate.parse(f.get("date"), DAY), today = Core.Utilities.Chronos.today();
 		List<View.Action> zoom = List.of(View.Action.link("Month", link(base, f, "view", PdfSchedule.MONTH)), View.Action.link("Week", link(base, f, "view", PdfSchedule.WEEK)),
 			   View.Action.link("Day", link(base, f, "view", PdfSchedule.DAY)), View.Action.link("Today", link(base, f, "date", today.format(DAY))));
 		List<String> legend = slots.stream().map(PdfSchedule.Slot::kind).distinct().toList();

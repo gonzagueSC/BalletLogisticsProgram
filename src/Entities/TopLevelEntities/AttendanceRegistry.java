@@ -54,7 +54,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	// ---------- writes ----------
 
-	public static void checkIn ( String studentID, String className ) throws Exception { checkIn(studentID, className, java.time.LocalDateTime.now()); }
+	public static void checkIn ( String studentID, String className ) throws Exception { checkIn(studentID, className, Core.Utilities.Chronos.now()); }
 
 	/** A check-in at a given moment: a kiosk that was offline sends its check-ins with the time they really happened. */
 	public static void checkIn ( String studentID, String className, java.time.LocalDateTime at ) throws Exception {
@@ -68,7 +68,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	}
 
-	public static void checkOut ( String studentID ) throws Exception { checkOut(studentID, java.time.LocalDateTime.now()); }
+	public static void checkOut ( String studentID ) throws Exception { checkOut(studentID, Core.Utilities.Chronos.now()); }
 
 	public static void checkOut ( String studentID, java.time.LocalDateTime at ) throws Exception {
 
@@ -80,8 +80,8 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	public static boolean isStudentIn ( String studentID ) throws Exception {
 
-		return Core.Databases.Studio.data().exists(FilePaths.attendanceFile(LocalDate.now()))
-			   && !new AttendanceRegistry(LocalDate.now()).openVisitIDs(studentID).isEmpty();
+		return Core.Databases.Studio.data().exists(FilePaths.attendanceFile(Core.Utilities.Chronos.today()))
+			   && !new AttendanceRegistry(Core.Utilities.Chronos.today()).openVisitIDs(studentID).isEmpty();
 
 	}
 
@@ -90,7 +90,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 		for ( LocalDate date : savedDays() ) {
 
-			if ( !date.isBefore(LocalDate.now()) ) continue;
+			if ( !date.isBefore(Core.Utilities.Chronos.today()) ) continue;
 
 			AttendanceRegistry day = new AttendanceRegistry(date);
 			for ( String key : day.openVisitIDs(null) ) {
@@ -204,7 +204,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 	 */
 	public static double missedOverRange ( LocalDate start, LocalDate end, String studentID, List<Visit> read ) throws Exception {
 
-		LocalDate last = end.isAfter(LocalDate.now()) ? LocalDate.now() : end;
+		LocalDate last = end.isAfter(Core.Utilities.Chronos.today()) ? Core.Utilities.Chronos.today() : end;
 		double missed = 0;
 		for ( LocalDate from = start; !from.isAfter(last); ) {
 			LocalDate to = from.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));

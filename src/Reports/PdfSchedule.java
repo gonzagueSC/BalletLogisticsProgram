@@ -162,9 +162,9 @@ public final class PdfSchedule {
 
 		try {
 			String value = f.get("date");
-			return value == null || value.isBlank() ? LocalDate.now() : Chronos.getStandardizedDate(value);
+			return value == null || value.isBlank() ? Core.Utilities.Chronos.today() : Chronos.getStandardizedDate(value);
 		} catch ( Exception e ) {
-			return LocalDate.now();
+			return Core.Utilities.Chronos.today();
 		}
 
 	}

@@ -48,7 +48,7 @@ final class Volunteers {
 		String check () {
 
 			if ( checkedOn == null ) return "Not checked";
-			return "Checked " + checkedOn.format(StudentPages.DAY) + (checkExpires == null ? "" : checkExpires.isBefore(LocalDate.now()) ? ", expired " + checkExpires.format(StudentPages.DAY)
+			return "Checked " + checkedOn.format(StudentPages.DAY) + (checkExpires == null ? "" : checkExpires.isBefore(Core.Utilities.Chronos.today()) ? ", expired " + checkExpires.format(StudentPages.DAY)
 				   : ", until " + checkExpires.format(StudentPages.DAY));
 
 		}
@@ -383,7 +383,7 @@ final class Volunteers {
 			try {
 				synchronized ( studio ) {
 					studio.run(() -> SignedIn.run(null, () -> {
-						remind((PostgresStore) studio.store(), key, today.plusDays(1), origin.apply(key));
+						remind((PostgresStore) studio.store(), key, Zones.local(today).plusDays(1), origin.apply(key));
 						return null;
 					}));
 				}

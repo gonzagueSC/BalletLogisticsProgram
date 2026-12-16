@@ -35,7 +35,7 @@ final class Strikes {
 
 	record Strike( long id, String student, String reason, String note, Long intensive, String intensiveName, String givenBy, Timestamp givenAt ) {
 
-		LocalDate day () { return givenAt.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(); }
+		LocalDate day () { return givenAt.toInstant().atZone(Core.Utilities.Chronos.zone()).toLocalDate(); }
 
 	}
 
@@ -131,7 +131,7 @@ final class Strikes {
 	static List<Count> counts ( PostgresStore store, String student ) throws Exception {
 
 		List<Strike> all = strikes(store, " and s.student = ? order by s.given_at", student);
-		Terms.Term term = Terms.at(store, LocalDate.now());
+		Terms.Term term = Terms.at(store, Core.Utilities.Chronos.today());
 		List<Count> counts = new ArrayList<>();
 		List<Strike> regular = all.stream().filter(s -> s.intensive() == null && (term == null || term.has(s.day()))).toList();
 		counts.add(new Count(term == null ? "Regular classes" : term.name(), regular.size(), regular));

@@ -132,7 +132,7 @@ public class StudentEntity extends JSONObjectEntity {
 			if ( value.isBlank() && field.getFieldType() != String.class ) value = "-1"; // the old "not set" marker
 			
 			saveField(field, value, true);
-			if ( CHANGE_LOGS[i] != null ) logs.append(String.format(CHANGE_LOGS[i], LocalDate.now(), value)).append("\n");
+			if ( CHANGE_LOGS[i] != null ) logs.append(String.format(CHANGE_LOGS[i], Core.Utilities.Chronos.today(), value)).append("\n");
 			if ( Arrays.asList(StudentsRegistryEntity.ENTITY_FIELDS).contains(field) )
 				registryChanges.put(field, this.entityData.get(field.getName()));
 			
@@ -154,7 +154,7 @@ public class StudentEntity extends JSONObjectEntity {
 	/** An admin's decision about this student: what was decided, by whom, and why when a reason was given. */
 	public void logDecision ( String category, String admin, String action, String reason ) throws IOException, AppWarning {
 		
-		addLog(category + " " + LocalDate.now() + ": " + action + " \u2014 by " + admin
+		addLog(category + " " + Core.Utilities.Chronos.today() + ": " + action + " \u2014 by " + admin
 			   + (reason == null || reason.isBlank() ? "" : ". Reason: " + reason.strip()));
 		
 	}
@@ -169,7 +169,7 @@ public class StudentEntity extends JSONObjectEntity {
 	@SuppressWarnings("unused")
 	public void changeProfileData ( EntityField field, String newValue ) throws IOException, AppWarning {
 		
-		String log = String.format(ProfileChangeFormat, LocalDate.now(), getFieldValue(field), newValue);
+		String log = String.format(ProfileChangeFormat, Core.Utilities.Chronos.today(), getFieldValue(field), newValue);
 		
 		addLog(log);
 		
@@ -182,11 +182,11 @@ public class StudentEntity extends JSONObjectEntity {
 		
 		if ( field == BALANCE ) {
 			
-			log = String.format(ChangeAccountBalanceFormat, LocalDate.now(), newValue);
+			log = String.format(ChangeAccountBalanceFormat, Core.Utilities.Chronos.today(), newValue);
 			
 		} else if ( field == TUITION_PLAN ) {
 			
-			log = String.format(ChangeTuitionPlanFormat, LocalDate.now(), newValue);
+			log = String.format(ChangeTuitionPlanFormat, Core.Utilities.Chronos.today(), newValue);
 			
 		} else {
 			
@@ -202,7 +202,7 @@ public class StudentEntity extends JSONObjectEntity {
 	@SuppressWarnings("unused")
 	public void changeLevel ( String newLevel ) throws IOException, AppWarning {
 		
-		String log = String.format(ChangeLevelFormat, LocalDate.now(), newLevel);
+		String log = String.format(ChangeLevelFormat, Core.Utilities.Chronos.today(), newLevel);
 		
 		addLog(log);
 		
@@ -211,7 +211,7 @@ public class StudentEntity extends JSONObjectEntity {
 	@SuppressWarnings("unused")
 	public void CastStudent ( String role, String[] casts ) throws IOException, AppWarning {
 		
-		String log = String.format(CastingFormat, LocalDate.now(), role, readArrayNaturally(casts));
+		String log = String.format(CastingFormat, Core.Utilities.Chronos.today(), role, readArrayNaturally(casts));
 		
 		addLog(log);
 		
@@ -244,7 +244,7 @@ public class StudentEntity extends JSONObjectEntity {
 	/** Which of these measurements were never taken or are older than MEASUREMENTS_GOOD_FOR. */
 	public List<EntityField> outdatedMeasurements ( EntityField... fields ) {
 		
-		LocalDate cutoff = LocalDate.now().minus(MEASUREMENTS_GOOD_FOR);
+		LocalDate cutoff = Core.Utilities.Chronos.today().minus(MEASUREMENTS_GOOD_FOR);
 		return Arrays.stream(fields).filter(f -> {
 			LocalDate taken = measuredOn(f);
 			return taken == null || taken.isBefore(cutoff);
@@ -259,7 +259,7 @@ public class StudentEntity extends JSONObjectEntity {
 		StringBuilder logs = new StringBuilder();
 		for ( EntityField field : MEASUREMENT_FIELDS ) {
 			int i = Arrays.asList(INFO_ORDER).indexOf(field);
-			if ( !info[i].isBlank() && !info[i].equals("-1") ) logs.append(String.format(CHANGE_LOGS[i], LocalDate.now(), info[i])).append("\n");
+			if ( !info[i].isBlank() && !info[i].equals("-1") ) logs.append(String.format(CHANGE_LOGS[i], Core.Utilities.Chronos.today(), info[i])).append("\n");
 		}
 		if ( !logs.isEmpty() ) saveField(AUDIT_LOG, Objects.requireNonNullElse(this.<String>getFieldValue(AUDIT_LOG), "") + logs, false);
 		
@@ -269,9 +269,9 @@ public class StudentEntity extends JSONObjectEntity {
 	public static String castChangeLog ( String role, String[] before, String[] after ) {
 		
 		if ( Set.of(before).equals(Set.of(after)) ) return null;
-		if ( before.length == 0 ) return String.format(CastingFormat, LocalDate.now(), role, String.join(", ", after));
-		if ( after.length == 0 ) return String.format(CastRemovalFormat, LocalDate.now(), role, castList(before));
-		return String.format(CastSwitchFormat, LocalDate.now(), role, castList(before), castList(after));
+		if ( before.length == 0 ) return String.format(CastingFormat, Core.Utilities.Chronos.today(), role, String.join(", ", after));
+		if ( after.length == 0 ) return String.format(CastRemovalFormat, Core.Utilities.Chronos.today(), role, castList(before));
+		return String.format(CastSwitchFormat, Core.Utilities.Chronos.today(), role, castList(before), castList(after));
 		
 	}
 	
@@ -285,7 +285,7 @@ public class StudentEntity extends JSONObjectEntity {
 	@SuppressWarnings("unused")
 	public void addTeachersNote ( String teacher, String Note ) throws IOException, AppWarning {
 		
-		String log = String.format(TeachersNoteFormat, LocalDateTime.now().withSecond(0).withNano(0), Note.replaceAll("\\s*\\R\\s*", " ").strip(), teacher);
+		String log = String.format(TeachersNoteFormat, Core.Utilities.Chronos.now().withSecond(0).withNano(0), Note.replaceAll("\\s*\\R\\s*", " ").strip(), teacher);
 		
 		addLog(log);
 		

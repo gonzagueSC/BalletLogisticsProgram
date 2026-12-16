@@ -57,7 +57,7 @@ final class Accounts {
 	}
 
 	/** "December 31", in the server's time zone. */
-	static String day ( Instant when ) { return DAY.format(when.atZone(ZoneId.systemDefault())); }
+	static String day ( Instant when ) { return DAY.format(when.atZone(Core.Utilities.Chronos.zone())); }
 
 	static Standing standing ( DataSource database, String key, Instant now ) {
 

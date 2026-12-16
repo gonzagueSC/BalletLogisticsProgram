@@ -120,7 +120,7 @@ final class Charts {
 
 		return switch ( unit ) {
 			case "percent" -> Math.round(v) + "%";
-			case "money" -> "$" + (v >= 100_000 ? Math.round(v / 100_000) + "k" : String.valueOf(Math.round(v / 100)));
+			case "money" -> Zones.symbol() + (v >= 100_000 ? Math.round(v / 100_000) + "k" : String.valueOf(Math.round(v / 100)));
 			default -> v == Math.rint(v) ? String.valueOf((long) v) : String.format(Locale.US, "%.1f", v);
 		};
 

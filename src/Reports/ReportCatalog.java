@@ -61,7 +61,7 @@ public final class ReportCatalog {
 	private static String age ( String iso ) {
 
 		try {
-			return String.valueOf(Period.between(LocalDate.parse(iso), LocalDate.now()).getYears());
+			return String.valueOf(Period.between(LocalDate.parse(iso), Core.Utilities.Chronos.today()).getYears());
 		} catch ( Exception e ) {
 			return "";
 		}
@@ -85,7 +85,7 @@ public final class ReportCatalog {
 	/** "11/01/2026 to 11/30/2026", using the same defaults the rows do. */
 	private static String range ( Map<String, String> f, int defaultDays, boolean spanish ) {
 
-		LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(defaultDays));
+		LocalDate to = date(f, "to", Core.Utilities.Chronos.today()), from = date(f, "from", to.minusDays(defaultDays));
 		return from.format(DAY) + (spanish ? " a " : " to ") + to.format(DAY);
 
 	}
@@ -172,7 +172,7 @@ public final class ReportCatalog {
 
 		record Attendance( Student student, double classes, double hours, double compliance ) { }
 		Report<Attendance> attendance = new Report<Attendance>("attendance", "Attendance Report", "Reporte de Asistencia", PERM_ATTENDANCE, f -> {
-			LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(30));
+			LocalDate to = date(f, "to", Core.Utilities.Chronos.today()), from = date(f, "from", to.minusDays(30));
 			List<Attendance> rows = new ArrayList<>();
 			for ( Student s : students() ) {
 				if ( !Report.allows(f, "level", s.info()[2]) ) continue;
@@ -199,7 +199,7 @@ public final class ReportCatalog {
 		REPORTS.put(attendance.key, attendance);
 
 		Report<AttendanceRegistry.Visit> history = new Report<AttendanceRegistry.Visit>("history", "Attendance History", "Historial de Asistencia", PERM_ATTENDANCE, f -> {
-			LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(90));
+			LocalDate to = date(f, "to", Core.Utilities.Chronos.today()), from = date(f, "from", to.minusDays(90));
 			List<AttendanceRegistry.Visit> visits = new ArrayList<>();
 			for ( String student : Report.picked(f, "student") ) { // nobody picked: nothing to show, unlike other filters
 				try {
@@ -357,7 +357,7 @@ public final class ReportCatalog {
 		// a statement per student: the balance carried in, every entry in the dates picked, and what's due
 		record Line( String student, LocalDate date, String item, double amount, double after ) { }
 		Report<Line> statements = new Report<Line>("statements", "Tuition Statement", "Estado de Cuenta", PERM_FINANCES, ( f, es ) -> {
-			LocalDate to = date(f, "to", LocalDate.now()), from = date(f, "from", to.minusDays(30));
+			LocalDate to = date(f, "to", Core.Utilities.Chronos.today()), from = date(f, "from", to.minusDays(30));
 			boolean owingOnly = Report.picked(f, "who").contains(OWING);
 			List<Line> rows = new ArrayList<>();
 			for ( Student s : students() ) {

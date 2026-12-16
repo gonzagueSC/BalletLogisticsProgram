@@ -126,6 +126,8 @@ final class SettingsPages {
 		if ( finances && Uploads.store() != null ) money.add(View.Action.link("Punch cards", "/tuition/punch-cards"));
 		if ( admins ) money.addAll(List.of(View.Action.link("Card payments", "/settings/card-payments"), View.Action.link("PointeHQ subscription", "/settings/billing")));
 		if ( Session.allows(PERM_AUDITIONS) ) view.add(View.Block.note("Company ranks", "The ranks company dancers are placed in, highest first.", List.of(View.Action.link("Company ranks", "/settings/ranks"))));
+		if ( admins && Uploads.store() != null ) view.add(View.Block.note("Time zone and currency", "Today here is " + Core.Utilities.Chronos.today().format(StudentPages.DAY)
+			   + ", and amounts show in " + Zones.currency().toUpperCase(java.util.Locale.ROOT) + ".", List.of(View.Action.link("Time zone and currency", "/settings/locale"))));
 		if ( admins && Uploads.store() != null ) view.add(View.Block.note("Terms and strikes", "The studio's terms, like Fall 2026 (strikes reset each term and report cards are written per term), and the strike limit and reasons.",
 			   List.of(View.Action.link("Terms", "/settings/terms"), View.Action.link("Strikes", "/settings/strikes"))));
 		if ( !money.isEmpty() ) view.add(View.Block.note("Money", "Tuition prices, taking payments online, and the studio's PointeHQ subscription.", money));

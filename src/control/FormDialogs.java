@@ -423,7 +423,7 @@ public final class FormDialogs {
 			   .optional("End Date", DATE_HINT)
 			   .save(v -> {
 				   String start = v.get("Start Date");
-				   LocalDate startDate = start.isBlank() ? LocalDate.now() : Chronos.isValidDate(start);
+				   LocalDate startDate = start.isBlank() ? Core.Utilities.Chronos.today() : Chronos.isValidDate(start);
 				   EntityMapper.get(SchedulesRegistry.class).pauseClass(classID, startDate, Chronos.isValidDate(v.get("End Date")));
 			   })
 			   .onFail(null, "Enter the date as MM/DD/YYYY.")
@@ -751,7 +751,7 @@ public final class FormDialogs {
 	/** For the Teacher Panel: how many approved bookings a student has in a date range, and their hours. */
 	public static void bookingUsage ( String studentID ) {
 
-		LocalDate today = LocalDate.now();
+		LocalDate today = Core.Utilities.Chronos.today();
 		build(form("Studio Bookings")
 			   .field("From", "e.g. 11/01/2026").value("From", today.withDayOfMonth(1).format(Core.Utilities.DataConstants.DateFormat))
 			   .field("To", "e.g. 11/30/2026").value("To", today.withDayOfMonth(today.lengthOfMonth()).format(Core.Utilities.DataConstants.DateFormat))
@@ -780,7 +780,7 @@ public final class FormDialogs {
 
 		build(form("Record Payment")
 			   .field("Amount", "e.g. 120.50")
-			   .optional("Date", "Today if left blank").value("Date", LocalDate.now().format(Core.Utilities.DataConstants.DateFormat))
+			   .optional("Date", "Today if left blank").value("Date", Core.Utilities.Chronos.today().format(Core.Utilities.DataConstants.DateFormat))
 			   .optionalChoice("Method", PAYMENT_METHODS)
 			   .optional("Note", null)
 			   .save(v -> {

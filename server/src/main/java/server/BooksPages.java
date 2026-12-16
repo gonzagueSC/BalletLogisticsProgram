@@ -44,11 +44,11 @@ final class BooksPages {
 				if ( !rows.isEmpty() ) view.add(View.Block.table(HEADINGS.get(k), new View.Table(List.of("Account", "Balance"), rows, ""), List.of()));
 			}
 			view.add(View.Block.form("Record money out", "An expense: rent, payroll, costumes, card fees…", new View.Inline(BASE + "/out", List.of(
-				   new View.Filter("date", "Date", LocalDate.now().format(StudentPages.DAY), null), new View.Filter("amount", "Amount", "", null),
+				   new View.Filter("date", "Date", Core.Utilities.Chronos.today().format(StudentPages.DAY), null), new View.Filter("amount", "Amount", "", null),
 				   new View.Filter("from", "Paid from", "Bank", names(accounts, "asset")), new View.Filter("to", "For", "", names(accounts, "expense", "equity")),
 				   new View.Filter("note", "Note", "", null)), "Record")));
 			view.add(View.Block.form("Record money in", "Income that isn't a family's tuition, or the owner putting money in.", new View.Inline(BASE + "/in", List.of(
-				   new View.Filter("date", "Date", LocalDate.now().format(StudentPages.DAY), null), new View.Filter("amount", "Amount", "", null),
+				   new View.Filter("date", "Date", Core.Utilities.Chronos.today().format(StudentPages.DAY), null), new View.Filter("amount", "Amount", "", null),
 				   new View.Filter("to", "Into", "Bank", names(accounts, "asset")), new View.Filter("from", "From", "", names(accounts, "income", "equity")),
 				   new View.Filter("note", "Note", "", null)), "Record")));
 			view.add(movements(store, null, 30, "Latest entries"));
@@ -130,7 +130,7 @@ final class BooksPages {
 				return;
 			}
 			try {
-				Ledger.reverse(store, id, UUID.randomUUID(), LocalDate.now(), "Undoes: " + entry.memo(), SignedIn.adminID());
+				Ledger.reverse(store, id, UUID.randomUUID(), Core.Utilities.Chronos.today(), "Undoes: " + entry.memo(), SignedIn.adminID());
 			} catch ( java.sql.SQLException e ) { // reversed already (the database allows one reversal)
 				refused(ctx, "That entry was already undone.");
 				return;

@@ -76,7 +76,7 @@ final class KioskApi {
 
 		site.config().routes.get("/kiosk/api/today", inStudio(site, ( ctx, body, kiosk ) -> {
 			List<String> names = new ArrayList<>();
-			for ( var c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(LocalDate.now()) ) if ( !names.contains(c.get(NAME)) ) names.add(c.get(NAME));
+			for ( var c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(Core.Utilities.Chronos.today()) ) if ( !names.contains(c.get(NAME)) ) names.add(c.get(NAME));
 			names.add(AttendanceRegistry.OPEN_PRACTICE);
 			ok(ctx, Map.of("classes", names));
 		}, true));
@@ -87,13 +87,13 @@ final class KioskApi {
 			byte[] bytes = new byte[24];
 			RANDOM.nextBytes(bytes);
 			String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-			TOKENS.put(token, new Signed(Studio.current(), student, kiosk, LocalDateTime.now().plusMinutes(5)));
-			TOKENS.values().removeIf(s -> s.expires().isBefore(LocalDateTime.now()));
+			TOKENS.put(token, new Signed(Studio.current(), student, kiosk, Core.Utilities.Chronos.now().plusMinutes(5)));
+			TOKENS.values().removeIf(s -> s.expires().isBefore(Core.Utilities.Chronos.now()));
 			String[] info = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo();
 			Map<String, Object> reply = new LinkedHashMap<>();
 			reply.put("token", token);
 			reply.put("firstName", info[0]);
-			reply.put("birthday", Core.Utilities.Chronos.isBirthday(Core.Utilities.Chronos.birthDate(EntityMapper.get(StudentsRegistryEntity.class).getFieldValue(student, DATE_OF_BIRTH)), java.time.LocalDate.now()));
+			reply.put("birthday", Core.Utilities.Chronos.isBirthday(Core.Utilities.Chronos.birthDate(EntityMapper.get(StudentsRegistryEntity.class).getFieldValue(student, DATE_OF_BIRTH)), Core.Utilities.Chronos.today()));
 			reply.put("checkedIn", AttendanceRegistry.isStudentIn(student));
 			reply.put("choosePin", EntityMapper.get(StudentPinsRegistry.class).isStarter(student)); // the studio's starting PIN: the kiosk asks for their own
 			// their own classes first; the rest of today's at their level or below behind "Another class" (all of them if they're in none today)
@@ -158,8 +158,8 @@ final class KioskApi {
 
 		String level = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo()[2];
 		List<Map<String, String>> schedule = new ArrayList<>();
-		for ( PdfSchedule.Slot s : PdfSchedule.slots(Map.of("date", LocalDate.now().format(StudentPages.DAY), "view", PdfSchedule.WEEK, "level", level, "show", PdfSchedule.CLASSES)) )
-			if ( !s.date().isBefore(LocalDate.now()) )
+		for ( PdfSchedule.Slot s : PdfSchedule.slots(Map.of("date", Core.Utilities.Chronos.today().format(StudentPages.DAY), "view", PdfSchedule.WEEK, "level", level, "show", PdfSchedule.CLASSES)) )
+			if ( !s.date().isBefore(Core.Utilities.Chronos.today()) )
 				schedule.add(Map.of("day", s.date().format(java.time.format.DateTimeFormatter.ofPattern("EEE MM/dd", java.util.Locale.ENGLISH)),
 					   "time", StudentPages.time(s.start()) + " – " + StudentPages.time(s.end()), "name", s.name(), "note", s.note()));
 		return schedule;
@@ -233,7 +233,7 @@ final class KioskApi {
 		String token = text(body, "token", 100);
 		if ( token == null ) return student(ctx, body, kiosk);
 		Signed signed = TOKENS.get(token);
-		if ( signed == null || signed.studio() != Studio.current() || !signed.kiosk().equals(kiosk) || signed.expires().isBefore(LocalDateTime.now()) ) {
+		if ( signed == null || signed.studio() != Studio.current() || !signed.kiosk().equals(kiosk) || signed.expires().isBefore(Core.Utilities.Chronos.now()) ) {
 			fail(ctx, HttpStatus.UNAUTHORIZED, "Please sign in again.");
 			return null;
 		}
@@ -246,7 +246,7 @@ final class KioskApi {
 		String student = fromToken(ctx, body, kiosk);
 		if ( student == null ) return;
 		String id = text(body, "id", 64);
-		LocalDateTime at = LocalDateTime.now();
+		LocalDateTime at = Core.Utilities.Chronos.now();
 		String sent = text(body, "token", 100) == null ? text(body, "at", 40) : null; // only check-ins saved offline bring their own time
 		if ( sent != null ) {
 			try {
@@ -255,7 +255,7 @@ final class KioskApi {
 				fail(ctx, HttpStatus.BAD_REQUEST, "That time isn't readable.");
 				return;
 			}
-			if ( at.isAfter(LocalDateTime.now().plusMinutes(5)) || at.isBefore(LocalDateTime.now().minusDays(7)) ) {
+			if ( at.isAfter(Core.Utilities.Chronos.now().plusMinutes(5)) || at.isBefore(Core.Utilities.Chronos.now().minusDays(7)) ) {
 				fail(ctx, HttpStatus.BAD_REQUEST, "That check-in is too old or in the future.");
 				return;
 			}

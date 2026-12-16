@@ -104,7 +104,7 @@ final class TrialPages {
 		site.get(BASE + "/{t}", TrialPages::trialPage);
 		site.post(BASE + "/{t}/outcome", ctx -> onTrial(ctx, ( store, t ) -> {
 			String outcome = Map.of("Make them a student", "student", "No more trials", "no_more", "Didn't come", "no_show").get(form(ctx, "outcome"));
-			if ( outcome == null || !t.status().equals("booked") || t.outcome() != null || t.date().isAfter(LocalDate.now()) )
+			if ( outcome == null || !t.status().equals("booked") || t.outcome() != null || t.date().isAfter(Core.Utilities.Chronos.today()) )
 				return refuse(ctx, page(t), "Record what happened once, on or after the trial's day.");
 			String student = null, invite = null;
 			if ( outcome.equals("student") ) {
@@ -138,7 +138,7 @@ final class TrialPages {
 				params.put("payment_intent", t.intent());
 				params.put("amount", String.valueOf(t.price()));
 				site.stripe().post("v1/refunds", params, Accounts.account(site.studios().database(), key).connected(), "trial-refund-" + key + "-" + t.id());
-				Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":trial-refund:" + t.id()), LocalDate.now(), "Trial class refund (trial " + t.id() + ")", SignedIn.adminID(), null,
+				Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":trial-refund:" + t.id()), Core.Utilities.Chronos.today(), "Trial class refund (trial " + t.id() + ")", SignedIn.adminID(), null,
 					   List.of(new Ledger.Line(Ledger.account(store, "tuition"), t.price(), null), new Ledger.Line(Ledger.account(store, Payments.CARD), -t.price(), null))));
 			}
 			Sql.update(store, "update trials set status = 'cancelled', decided_by = ? where studio_id = {studio} and id = ?", SignedIn.adminID(), t.id());
@@ -209,7 +209,7 @@ final class TrialPages {
 				Map<String, String> params = new LinkedHashMap<>();
 				params.put("mode", "payment");
 				params.put("payment_method_types[0]", "card");
-				params.put("line_items[0][price_data][currency]", "usd");
+				params.put("line_items[0][price_data][currency]", Zones.currency());
 				params.put("line_items[0][price_data][unit_amount]", String.valueOf(s.price()));
 				params.put("line_items[0][price_data][product_data][name]", "Trial class: " + slot.label());
 				params.put("line_items[0][quantity]", "1");
@@ -242,7 +242,7 @@ final class TrialPages {
 				if ( rows.isEmpty() || !session.equals(rows.getFirst()[1]) || "booked".equals(rows.getFirst()[0]) ) return null;
 				Sql.update(store, "update trials set payment_intent = ? where studio_id = {studio} and id = ?", intent, trial);
 				Trial t = trial(store, trial);
-				Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":trial:" + trial), LocalDate.now(), "Trial class: " + t.className() + ", " + t.date().format(StudentPages.DAY)
+				Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":trial:" + trial), Core.Utilities.Chronos.today(), "Trial class: " + t.className() + ", " + t.date().format(StudentPages.DAY)
 					   + " (trial " + trial + ")", "Stripe", null, List.of(new Ledger.Line(Ledger.account(store, Payments.CARD), t.price(), null), new Ledger.Line(Ledger.account(store, "tuition"), -t.price(), null))));
 				booked(store, key, trial); // a late payment after the hold ran out still books: the family paid
 				return null;
@@ -288,8 +288,9 @@ final class TrialPages {
 		if ( studios.database() == null ) return;
 		List<String> keys = new ArrayList<>();
 		try ( Connection c = studios.database().getConnection(); PreparedStatement q = c.prepareStatement(
-			   "select distinct s.subdomain from studios s join trials t on t.studio_id = s.id where t.status = 'booked' and t.class_date = ?") ) {
-			q.setDate(1, java.sql.Date.valueOf(today.minusDays(1)));
+			   "select distinct s.subdomain from studios s join trials t on t.studio_id = s.id where t.status = 'booked' and t.class_date between ? and ?") ) { // a day either side: each studio's yesterday
+			q.setDate(1, java.sql.Date.valueOf(today.minusDays(2)));
+			q.setDate(2, java.sql.Date.valueOf(today));
 			try ( ResultSet r = q.executeQuery() ) { while ( r.next() ) keys.add(r.getString(1)); }
 		}
 		for ( String key : keys ) {
@@ -299,7 +300,7 @@ final class TrialPages {
 				synchronized ( studio ) {
 					studio.run(() -> SignedIn.run(null, () -> {
 						PostgresStore store = (PostgresStore) studio.store();
-						for ( Object[] r : Sql.rows(store, "select id from trials where studio_id = {studio} and status = 'booked' and class_date = ?", java.sql.Date.valueOf(today.minusDays(1))) ) {
+						for ( Object[] r : Sql.rows(store, "select id from trials where studio_id = {studio} and status = 'booked' and class_date = ?", java.sql.Date.valueOf(Zones.local(today).minusDays(1))) ) {
 							Trial t = trial(store, ((Number) r[0]).longValue());
 							Mail.queue(store, studioName(), new Mail.Message(t.email(), Payments.studioEmail(store, key), "How was " + t.first() + "'s trial class?",
 								   "Hello " + t.parent() + ",\n\nThank you for bringing " + t.first() + " to " + t.className() + " yesterday. We hope they loved it!"
@@ -348,7 +349,7 @@ final class TrialPages {
 		Rosters.Limits limits = Rosters.limits(store);
 		List<Slot> slots = new ArrayList<>();
 		for ( int d = 1; d <= s.daysAhead(); d++ ) {
-			LocalDate day = LocalDate.now().plusDays(d);
+			LocalDate day = Core.Utilities.Chronos.today().plusDays(d);
 			int age = Period.between(birth, day).getYears();
 			List<Map<EntityField, String>> held = new ArrayList<>(EntityMapper.get(SchedulesRegistry.class).getClassesOn(day));
 			held.sort(java.util.Comparator.comparing(c -> String.valueOf(c.get(START_TIME))));
@@ -479,7 +480,7 @@ final class TrialPages {
 
 		try {
 			LocalDate d = text == null || text.isBlank() ? null : LocalDate.parse(text.strip(), StudentPages.DAY);
-			return d == null || d.isAfter(LocalDate.now()) || d.isBefore(LocalDate.now().minusYears(100)) ? null : d;
+			return d == null || d.isAfter(Core.Utilities.Chronos.today()) || d.isBefore(Core.Utilities.Chronos.today().minusYears(100)) ? null : d;
 		} catch ( RuntimeException e ) {
 			return null;
 		}
@@ -516,7 +517,7 @@ final class TrialPages {
 			case "no_more" -> "Came; no more trials";
 			default -> "Didn't come";
 		};
-		return t.date().isAfter(LocalDate.now()) ? "Booked" : "To record";
+		return t.date().isAfter(Core.Utilities.Chronos.today()) ? "Booked" : "To record";
 
 	}
 
@@ -566,14 +567,14 @@ final class TrialPages {
 			if ( !t.phone().isEmpty() ) facts.add(new View.Fact("Phone", t.phone()));
 			if ( !t.experience().isEmpty() ) facts.add(new View.Fact("Experience", t.experience()));
 			if ( !t.heard().isEmpty() ) facts.add(new View.Fact("Heard about us", t.heard()));
-			if ( t.waiverName() != null ) facts.add(new View.Fact("Waiver", "Signed by " + t.waiverName() + " on " + t.waiverSigned().atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(StudentPages.DAY)));
+			if ( t.waiverName() != null ) facts.add(new View.Fact("Waiver", "Signed by " + t.waiverName() + " on " + t.waiverSigned().atZone(Core.Utilities.Chronos.zone()).toLocalDate().format(StudentPages.DAY)));
 			if ( t.price() > 0 ) facts.add(new View.Fact("Paid", Ledger.money(t.price())));
 			List<View.Action> actions = new ArrayList<>();
 			if ( t.student() != null ) actions.add(View.Action.link("Student page", "/students/" + t.student()));
 			if ( t.status().equals("booked") && t.outcome() == null )
 				actions.add(View.Action.danger("Cancel the trial", page(t) + "/cancel", "Cancel " + t.first() + "'s trial" + (t.price() > 0 ? " and refund " + Ledger.money(t.price()) : "") + "? The family is emailed."));
 			View view = new View("Trial: " + t.child(), BASE).add(View.Block.facts(null, facts, actions));
-			if ( t.status().equals("booked") && t.outcome() == null && !t.date().isAfter(LocalDate.now()) )
+			if ( t.status().equals("booked") && t.outcome() == null && !t.date().isAfter(Core.Utilities.Chronos.today()) )
 				view.add(View.Block.form("What happened?", "A new student is filled in from the trial (at its level) and the parent is invited to the portal. \"No more trials\" stops this dancer booking again.",
 					   new View.Inline(page(t) + "/outcome", List.of(new View.Filter("outcome", "Outcome", "Make them a student", List.of("Make them a student", "No more trials", "Didn't come"))), "Save")));
 			Web.render(ctx, view);

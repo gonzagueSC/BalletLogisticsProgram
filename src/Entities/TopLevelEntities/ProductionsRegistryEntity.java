@@ -106,7 +106,7 @@ public class ProductionsRegistryEntity extends SimpleRegistry {
 		production.removeStudentFromRole(studentID, role, casts);
 		production.addStudentToRole(studentID, role, casts);
 		EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID)
-			   .addLog(String.format(StudentEntity.CastingFormat, LocalDate.now(), role, Arrays.toString(casts)));
+			   .addLog(String.format(StudentEntity.CastingFormat, Core.Utilities.Chronos.today(), role, Arrays.toString(casts)));
 		
 	}
 	
@@ -119,7 +119,7 @@ public class ProductionsRegistryEntity extends SimpleRegistry {
 	/** "Name MM/dd/yyyy" rows sorted by date. upcoming keeps today and later, past keeps today and earlier. */
 	public String[] getProductionList ( boolean upcoming, boolean past ) {
 		
-		LocalDate today = LocalDate.now();
+		LocalDate today = Core.Utilities.Chronos.today();
 		return getOrderedIDs().stream()
 			   .map(ID -> getMapForID(ID))
 			   .map(m -> Map.entry(m.get(NAME), LocalDate.parse(m.get(END_DATE))))
@@ -153,7 +153,7 @@ public class ProductionsRegistryEntity extends SimpleRegistry {
 	public String[] getAllUpcomingRehearsals () throws AppWarning, IOException, IllegalClassFormatException {
 		
 		List<String> rehearsals = new ArrayList<>();
-		LocalDateTime now = LocalDateTime.now();
+		LocalDateTime now = Core.Utilities.Chronos.now();
 		for ( String name : upcomingProductionNames() ) {
 			for ( String rehearsal : getProduction(name).getRehearsalLines() ) {
 				String[] r = rehearsal.split(", ");

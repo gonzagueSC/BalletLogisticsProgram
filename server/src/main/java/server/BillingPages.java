@@ -103,7 +103,7 @@ final class BillingPages {
 		}
 		String status = switch ( account.billing() ) {
 			case "ok" -> "Paid up";
-			case "unpaid" -> "Payment missing since " + DAY.format(account.unpaidSince().atZone(ZoneId.systemDefault()))
+			case "unpaid" -> "Payment missing since " + DAY.format(account.unpaidSince().atZone(Core.Utilities.Chronos.zone()))
 				   + ". The studio becomes read-only " + Accounts.GRACE_DAYS + " days after that; nothing is ever deleted.";
 			default -> "No subscription on file (billed by arrangement)";
 		};

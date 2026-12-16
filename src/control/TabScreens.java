@@ -268,7 +268,7 @@ public final class TabScreens {
 					  ( id, tab ) -> ScheduleDialogs.editClass(id, tab::refresh),
 					  List.of(new RowAction("Change One Day…", ButtonStyle.NEUTRAL, null, ( id, tab ) -> ScheduleDialogs.changeDay(schedules.getMapForID(id).get(DataConstants.NAME), null, tab::refresh)),
 							 new RowAction("Pause…", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.pauseClass(id, tab::refresh)),
-							 new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ( id, tab ) -> AppError.attempt(() -> schedules.endClass(id, java.time.LocalDate.now())))),
+							 new RowAction("Remove", ButtonStyle.DANGER, Icons.TRASH, ( id, tab ) -> AppError.attempt(() -> schedules.endClass(id, Core.Utilities.Chronos.today())))),
 					  "Add Classes…", tab -> ScheduleDialogs.newClass(tab::refresh)))
 			   .tab("Changes", parent -> new ListTab(parent,
 					  ctx -> changes.upcoming().toArray(String[]::new),
@@ -328,13 +328,13 @@ public final class TabScreens {
 							 new RowAction("Deny\u2026", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.denyBooking(id, tab::refresh))),
 					  null, null))
 			   .tab("Approved", parent -> new ListTab(parent,
-					  ctx -> bookings.withStatus(DataConstants.APPROVED).stream().filter(id -> !bookings.date(id).isBefore(java.time.LocalDate.now())).toArray(String[]::new),
+					  ctx -> bookings.withStatus(DataConstants.APPROVED).stream().filter(id -> !bookings.date(id).isBefore(Core.Utilities.Chronos.today())).toArray(String[]::new),
 					  row, details,
 					  List.of(new RowAction("Cancel\u2026", ButtonStyle.NEUTRAL, null, ( id, tab ) -> FormDialogs.cancelBooking(id, tab::refresh))),
 					  null, null))
 			   .tab("History", parent -> list(parent, () -> {
 				   List<String> past = new ArrayList<>(bookings.getOrderedIDs().stream().filter(id -> !DataConstants.PENDING.equals(bookings.status(id))
-						  && !(DataConstants.APPROVED.equals(bookings.status(id)) && !bookings.date(id).isBefore(java.time.LocalDate.now()))).toList());
+						  && !(DataConstants.APPROVED.equals(bookings.status(id)) && !bookings.date(id).isBefore(Core.Utilities.Chronos.today()))).toList());
 				   java.util.Collections.reverse(past);
 				   return past.toArray(String[]::new);
 			   }, id -> row.apply(id) + " \u00B7 " + bookings.status(id), id -> details.accept(id, null))));

@@ -54,7 +54,7 @@ final class StudentRemoval {
 			StudentEntity student = students.getStudent(id);
 			if ( !"INACTIVE".equalsIgnoreCase(String.valueOf((Object) student.getFieldValue(ACTIVITY_STATUS))) ) {
 				student.saveField(ACTIVITY_STATUS, "INACTIVE", false);
-				student.addLog(Entities.ObjectEntities.StudentEntity.PROFILEDATA + " " + LocalDate.now() + ": Status Changed to INACTIVE");
+				student.addLog(Entities.ObjectEntities.StudentEntity.PROFILEDATA + " " + Core.Utilities.Chronos.today() + ": Status Changed to INACTIVE");
 				Session.logDecision(id, Entities.ObjectEntities.StudentEntity.PROFILEDATA, "Archived instead of deleted", "has " + String.join(", ", history));
 			}
 			Web.render(ctx, new View("Archived", "/students/" + id).add(View.Block.note(null, name + " has " + String.join(", ", history) + " on record, so they were archived (marked Inactive) "

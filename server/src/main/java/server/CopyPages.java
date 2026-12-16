@@ -137,7 +137,7 @@ final class CopyPages {
 		site.post("/schedules/new-season", ctx -> {
 			if ( !Web.allowed(ctx, PERM_SCHEDULES) ) return;
 			LocalDate last = date(form(ctx, "last")), first = date(form(ctx, "first"));
-			if ( last == null || first == null || !first.isAfter(last) || last.isBefore(LocalDate.now()) ) {
+			if ( last == null || first == null || !first.isAfter(last) || last.isBefore(Core.Utilities.Chronos.today()) ) {
 				refuse(ctx, "/schedules/new-season", "Enter this season's last day (today or later) and a first day for the new season after it, as MM/DD/YYYY.");
 				return;
 			}

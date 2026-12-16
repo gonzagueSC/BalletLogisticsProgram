@@ -84,7 +84,7 @@ final class SchedulePages {
 				Web.notFound(ctx);
 				return;
 			}
-			classes().endClass(id, LocalDate.now());
+			classes().endClass(id, Core.Utilities.Chronos.today());
 			ctx.redirect("/schedules");
 		});
 		site.post("/schedules/changes/{id}/remove", ctx -> {
@@ -157,7 +157,7 @@ final class SchedulePages {
 	private static View.Block calendar ( Context ctx ) {
 
 		Map<String, String> f = ScheduleCalendar.choices(ctx);
-		if ( ctx.queryParam("week") != null && ctx.queryParam("date") == null ) f.put("date", StudentPages.date(ctx.queryParam("week"), LocalDate.now()).format(StudentPages.DAY)); // older links
+		if ( ctx.queryParam("week") != null && ctx.queryParam("date") == null ) f.put("date", StudentPages.date(ctx.queryParam("week"), Core.Utilities.Chronos.today()).format(StudentPages.DAY)); // older links
 		List<String> rooms = new ArrayList<>(List.of("")), levels = new ArrayList<>(List.of("")), staff = new ArrayList<>(List.of(""));
 		rooms.addAll(EntityMapper.get(StudiosRegistry.class).getAllStudioNames());
 		levels.addAll(EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class).getAllLevelNames());
@@ -238,7 +238,7 @@ final class SchedulePages {
 				   String[] days = v.get("Days").strip().split("[ ,]+");
 				   for ( String d : days ) if ( !WEEKDAYS.contains(d) ) throw new Core.Utilities.FieldWarning("Days", "Use Mon, Tue, Wed, Thu, Fri, Sat, Sun.");
 				   String[] t = times(v.get("Times"));
-				   classes().addClass(v.get("Class Name").strip(), days, v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), t[0], t[1], LocalDate.now());
+				   classes().addClass(v.get("Class Name").strip(), days, v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), t[0], t[1], Core.Utilities.Chronos.today());
 			   });
 
 	}

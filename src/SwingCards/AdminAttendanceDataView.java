@@ -32,7 +32,7 @@ public class AdminAttendanceDataView extends Screen {
 	private final Graph graph;
 	private final StatsPanel stats;
 	private String ID;
-	private LocalDate currentDay = LocalDate.now();
+	private LocalDate currentDay = Core.Utilities.Chronos.today();
 	private ChronoUnit scope = ChronoUnit.MONTHS;
 	
 	public AdminAttendanceDataView () {
@@ -88,7 +88,7 @@ public class AdminAttendanceDataView extends Screen {
 		
 		this.ID = ID;
 		setTitle(EntityMapper.get(StudentsRegistryEntity.class).getDisplay(ID));
-		show(LocalDate.now(), ChronoUnit.MONTHS);
+		show(Core.Utilities.Chronos.today(), ChronoUnit.MONTHS);
 		
 	}
 	

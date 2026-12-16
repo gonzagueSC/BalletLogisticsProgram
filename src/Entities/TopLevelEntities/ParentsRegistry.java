@@ -85,7 +85,7 @@ public class ParentsRegistry extends SimpleRegistry {
 		RANDOM.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 		changeRegisterValue(id, INVITE_HASH, sha256(token), true);
-		changeRegisterValue(id, INVITE_EXPIRES, LocalDateTime.now().plusDays(INVITE_DAYS).toString(), true);
+		changeRegisterValue(id, INVITE_EXPIRES, Core.Utilities.Chronos.now().plusDays(INVITE_DAYS).toString(), true);
 		save();
 		return token;
 
@@ -113,7 +113,7 @@ public class ParentsRegistry extends SimpleRegistry {
 		RANDOM.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 		changeRegisterValue(id, INVITE_HASH, sha256(token), true);
-		changeRegisterValue(id, INVITE_EXPIRES, LocalDateTime.now().plusDays(INVITE_DAYS).toString(), true);
+		changeRegisterValue(id, INVITE_EXPIRES, Core.Utilities.Chronos.now().plusDays(INVITE_DAYS).toString(), true);
 		save();
 		return token;
 
@@ -131,7 +131,7 @@ public class ParentsRegistry extends SimpleRegistry {
 		RANDOM.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 		changeRegisterValue(id, INVITE_HASH, sha256(token), true);
-		changeRegisterValue(id, INVITE_EXPIRES, LocalDateTime.now().plusHours(1).toString(), true);
+		changeRegisterValue(id, INVITE_EXPIRES, Core.Utilities.Chronos.now().plusHours(1).toString(), true);
 		save();
 		return token;
 
@@ -145,7 +145,7 @@ public class ParentsRegistry extends SimpleRegistry {
 		for ( String id : getOrderedIDs() ) {
 			String hash = getFieldValue(id, INVITE_HASH), expires = getFieldValue(id, INVITE_EXPIRES);
 			if ( hash == null || hash.isBlank() || expires == null || expires.isBlank() ) continue;
-			if ( MessageDigest.isEqual(sent, hash.getBytes(StandardCharsets.UTF_8)) && LocalDateTime.now().isBefore(LocalDateTime.parse(expires)) ) return id;
+			if ( MessageDigest.isEqual(sent, hash.getBytes(StandardCharsets.UTF_8)) && Core.Utilities.Chronos.now().isBefore(LocalDateTime.parse(expires)) ) return id;
 		}
 		return null;
 

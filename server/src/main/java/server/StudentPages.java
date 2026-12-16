@@ -169,7 +169,7 @@ final class StudentPages {
 			Web.notFound(ctx);
 			return;
 		}
-		LocalDate to = date(ctx.queryParam("to"), LocalDate.now()), from = date(ctx.queryParam("from"), to.minusDays(90));
+		LocalDate to = date(ctx.queryParam("to"), Core.Utilities.Chronos.today()), from = date(ctx.queryParam("from"), to.minusDays(90));
 		List<View.Row> rows = new ArrayList<>();
 		List<AttendanceRegistry.Visit> visits = new ArrayList<>(AttendanceRegistry.visits(from, to, id));
 		visits.sort(Comparator.comparing(AttendanceRegistry.Visit::date).reversed());
@@ -209,7 +209,7 @@ final class StudentPages {
 	private static String age ( String iso ) {
 
 		try {
-			return String.valueOf(Period.between(LocalDate.parse(iso), LocalDate.now()).getYears());
+			return String.valueOf(Period.between(LocalDate.parse(iso), Core.Utilities.Chronos.today()).getYears());
 		} catch ( Exception e ) {
 			return "";
 		}

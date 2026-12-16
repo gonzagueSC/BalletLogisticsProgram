@@ -261,7 +261,7 @@ public final class ScheduleDialogs {
 				   String[] times = classChecks(v);
 				   need(v.picked("Level").length > 0, "Please Select at least one Level");
 				   EntityMapper.get(SchedulesRegistry.class).addClass(v.get("Class Name"), v.days(), v.get("Studio"), v.get("Teacher"),
-						  String.join("|", v.picked("Level")), times[0], times[1], LocalDate.now());
+						  String.join("|", v.picked("Level")), times[0], times[1], Core.Utilities.Chronos.today());
 			   })
 			   .after(after, "Classes added."));
 

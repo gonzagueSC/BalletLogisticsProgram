@@ -525,6 +525,7 @@ final class PlatformCheck {
 		classEdits(studios, database);
 		showEdits(studios, database);
 		moneyEdits(database);
+		zoneAndCurrency(studios, database);
 		copying(studios, database);
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
@@ -1579,6 +1580,43 @@ final class PlatformCheck {
 	}
 
 	/** Masterclasses: guest teachers, set-up, student sign-ups on the balance, outside dancers by card, the cap and waitlist, the guest's fee, the embed. */
+	/** Parent links are emailed; each studio has its own time zone ("today") and currency, locked once money is on record. */
+	private static void zoneAndCurrency ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie();
+		long mailBefore = DatabaseCheck.count(database, "select count(*) from mail_outbox");
+		String parents = get("alpha", "/students/STUDENT-0003/parents", admin).body();
+		Reply link = post("alpha", "/students/STUDENT-0003/parents/invite", admin, "csrf=" + enc(token(parents)) + "&email=" + enc("gran@alpha.test"));
+		check(link.body().contains("Sign-in link emailed") && link.body().contains("/parent/invite/") && DatabaseCheck.count(database, "select count(*) from mail_outbox") == mailBefore + 1,
+			   "a parent sign-in link is emailed by the studio and still shown once");
+
+		long beta = DatabaseCheck.count(database, "select id from studios where subdomain = 'beta'");
+		LocalDate server = LocalDate.now();
+		String far = LocalDate.now(java.time.ZoneId.of("Pacific/Kiritimati")).equals(server) ? "Pacific/Pago_Pago" : "Pacific/Kiritimati"; // one of the two is always another day
+		LocalDate there = LocalDate.now(java.time.ZoneId.of(far));
+		DatabaseCheck.count(database, "with z as (update studios set time_zone = '" + far + "' where id = " + beta + " returning 1) select count(*) from z");
+		Zones.forget(beta);
+		LocalDate[] seen = studios.find("beta").run(() -> new LocalDate[]{ Core.Utilities.Chronos.today(),
+			   ((java.sql.Date) Sql.rows((PostgresStore) studios.find("beta").store(), "select current_date").getFirst()[0]).toLocalDate() });
+		String betaAdmin = signIn("beta", "director", "pw").cookie();
+		check(!there.equals(server) && seen[0].equals(there) && seen[1].equals(there) && get("beta", "/settings/locale", betaAdmin).body().contains(there.format(StudentPages.DAY))
+			   && studios.find("alpha").run(Core.Utilities.Chronos::today).equals(server), "a studio in another time zone has its own today, in the code and the database, and other studios keep theirs");
+		String csrf = "csrf=" + enc(token(get("beta", "/settings/locale", betaAdmin).body()));
+		check(post("beta", "/settings/locale", betaAdmin, csrf + "&zone=" + enc("Europe/London") + "&currency=" + enc("US dollar (USD)")).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from studios where id = " + beta + " and time_zone = 'Europe/London'") == 1
+			   && post("beta", "/settings/locale", betaAdmin, csrf + "&zone=" + enc("Mars/Olympus") + "&currency=" + enc("US dollar (USD)")).status() == 400, "the studio sets its time zone from the list");
+		check(post("beta", "/settings/locale", betaAdmin, csrf + "&zone=" + enc("Europe/London") + "&currency=" + enc("Euro (EUR)")).status() == 400,
+			   "the currency can't change once money is on record");
+		DatabaseCheck.count(database, "with z as (update studios set currency = 'eur' where id = " + beta + " returning 1) select count(*) from z");
+		Zones.forget(beta);
+		boolean bank = studios.find("beta").run(() -> Payments.settings(database, beta).bank());
+		String tuition = get("beta", "/students/STUDENT-0001/tuition", betaAdmin).body();
+		check(tuition.contains("€") && !tuition.contains("$") && !bank, "amounts show in the studio's currency and style, and bank payments are off outside US dollars");
+		DatabaseCheck.count(database, "with z as (update studios set currency = 'usd', time_zone = null where id = " + beta + " returning 1) select count(*) from z");
+		Zones.forget(beta);
+
+	}
+
 	/** Money: a books account is renamed (not to another account's name). */
 	private static void moneyEdits ( DataSource database ) throws Exception {
 

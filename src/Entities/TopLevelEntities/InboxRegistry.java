@@ -34,7 +34,7 @@ public class InboxRegistry extends SimpleRegistry {
 
 		Map<EntityField, String> message = new HashMap<>();
 		message.put(STUDENT, studentID);
-		message.put(DATE, LocalDate.now().toString());
+		message.put(DATE, Core.Utilities.Chronos.today().toString());
 		message.put(INBOX_KIND, kind);
 		message.put(MESSAGE, text);
 		message.put(SEEN, "false");

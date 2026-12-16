@@ -70,7 +70,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 	/** Changes and one-offs from today on, soonest first. */
 	public List<String> upcoming () {
 
-		return getOrderedIDs().stream().filter(id -> !date(id).isBefore(LocalDate.now()))
+		return getOrderedIDs().stream().filter(id -> !date(id).isBefore(Core.Utilities.Chronos.today()))
 			   .sorted(Comparator.comparing(this::date).thenComparing(id -> Objects.toString(text(id, START_TIME), ""))).toList();
 
 	}
@@ -161,7 +161,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 	                       String reason, String admin ) throws Exception {
 
 		Map<EntityField, String> usual = weekly(className, date);
-		if ( date.isBefore(LocalDate.now()) ) throw new AppWarning("Pick today or a later date.");
+		if ( date.isBefore(Core.Utilities.Chronos.today()) ) throw new AppWarning("Pick today or a later date.");
 		if ( usual == null ) throw new AppWarning(className + " doesn't meet on " + weekday(date) + " " + date.format(DAY) + ".");
 		String existing = changeFor(className, date);
 
@@ -192,7 +192,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 	public String oneOff ( String name, LocalDate date, String startTime, String endTime, String studio, String teacher, String levels,
 	                       String reason, String admin, String editing ) throws Exception {
 
-		if ( date.isBefore(LocalDate.now()) ) throw new AppWarning("Pick today or a later date.");
+		if ( date.isBefore(Core.Utilities.Chronos.today()) ) throw new AppWarning("Pick today or a later date.");
 		LocalTime start = Chronos.getStandardizedTime(startTime), end = Chronos.getStandardizedTime(endTime);
 		if ( !end.isAfter(start) ) throw new AppWarning("The end time must be after the start time.");
 		if ( weekly(name, date) != null && changeFor(name, date) == null )
@@ -220,7 +220,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 
 		ValidateID(id);
 		LocalDate date = date(id);
-		if ( date.isBefore(LocalDate.now()) ) throw new AppWarning("That day has passed, so the change stays in the history.");
+		if ( date.isBefore(Core.Utilities.Chronos.today()) ) throw new AppWarning("That day has passed, so the change stays in the history.");
 		String name = text(id, NAME), day = weekday(date) + " " + date.format(DAY);
 		boolean once = ONE_OFF.equals(kind(id));
 		String levels = once ? text(id, LEVEL) : null;
@@ -246,7 +246,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 
 		record.put(REASON, reason == null || reason.isBlank() ? null : reason.strip());
 		record.put(DECIDED_BY, admin);
-		record.put(DECIDED_ON, LocalDateTime.now().withNano(0).toString());
+		record.put(DECIDED_ON, Core.Utilities.Chronos.now().withNano(0).toString());
 		record.values().removeIf(Objects::isNull);
 		if ( replacing != null ) deleteRegister(replacing);
 		return createNewEntry(record);

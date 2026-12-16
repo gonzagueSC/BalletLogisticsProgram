@@ -30,7 +30,7 @@ final class Injuries {
 
 	record Injury( long id, String student, String area, String what, String modifications, LocalDate started, LocalDate expectedBack, LocalDate cleared, String enteredBy ) {
 
-		boolean current () { return cleared == null || cleared.isAfter(LocalDate.now()); }
+		boolean current () { return cleared == null || cleared.isAfter(Core.Utilities.Chronos.today()); }
 
 		String since () { return started.format(StudentPages.DAY) + (expectedBack == null ? "" : ", back about " + expectedBack.format(StudentPages.DAY)); }
 
@@ -181,7 +181,7 @@ final class Injuries {
 	private static List<View.Filter> fields ( Injury i ) {
 
 		return List.of(new View.Filter("area", "Body area", i == null ? "" : i.area(), null),
-			   new View.Filter("started", "Since", i == null ? LocalDate.now().format(StudentPages.DAY) : i.started().format(StudentPages.DAY), null),
+			   new View.Filter("started", "Since", i == null ? Core.Utilities.Chronos.today().format(StudentPages.DAY) : i.started().format(StudentPages.DAY), null),
 			   new View.Filter("back", "Expected back (optional)", i == null || i.expectedBack() == null ? "" : i.expectedBack().format(StudentPages.DAY), null),
 			   View.Filter.textarea("what", "What happened", i == null ? "" : i.what()), View.Filter.textarea("modifications", "Modifications (what to do instead)", i == null ? "" : i.modifications()));
 

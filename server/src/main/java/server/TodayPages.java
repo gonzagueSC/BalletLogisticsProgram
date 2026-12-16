@@ -28,7 +28,7 @@ final class TodayPages {
 
 	static void home ( Context ctx ) throws Exception {
 
-		LocalDate today = LocalDate.now();
+		LocalDate today = Core.Utilities.Chronos.today();
 		View view = new View(today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)), null);
 
 		List<View.Row> waiting = new ArrayList<>();

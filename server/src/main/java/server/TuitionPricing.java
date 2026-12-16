@@ -169,7 +169,7 @@ final class TuitionPricing {
 				return;
 			}
 			String plan = QUARTERLY.equals(ctx.queryParam("plan")) ? QUARTERLY : MONTHLY;
-			Cycle c = cycle(settings(store), plan, "next".equals(ctx.queryParam("which")) ? nextStart(settings(store), plan) : LocalDate.now());
+			Cycle c = cycle(settings(store), plan, "next".equals(ctx.queryParam("which")) ? nextStart(settings(store), plan) : Core.Utilities.Chronos.today());
 			TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
 			int n = 0;
 			for ( Line l : lines(store, plan, c) ) {
@@ -177,7 +177,7 @@ final class TuitionPricing {
 				// recorded first, so a second press (or a retry) can't charge anyone twice
 				if ( Sql.update(store, "insert into tuition_charges (studio_id, student_id, cycle, per_week, amount, charged_by) values ({studio}, ?, ?, ?, ?, ?) on conflict do nothing",
 					   l.student(), c.key(), l.perWeek(), l.amount(), SignedIn.adminID()) != 1 ) continue;
-				entries.chargeTuition(l.student(), c.start().isAfter(LocalDate.now()) ? c.start() : LocalDate.now(), l.amount() / 100.0,
+				entries.chargeTuition(l.student(), c.start().isAfter(Core.Utilities.Chronos.today()) ? c.start() : Core.Utilities.Chronos.today(), l.amount() / 100.0,
 					   "Tuition, " + c.label() + " (" + l.perWeek() + (l.perWeek() == 1 ? " class" : l.perWeek() == 6 ? " or more classes" : " classes") + " a week)", SignedIn.adminID(), "tuition:" + c.key());
 				n++;
 			}
@@ -220,7 +220,7 @@ final class TuitionPricing {
 
 	}
 
-	private static LocalDate nextStart ( Settings s, String plan ) { return cycle(s, plan, LocalDate.now()).end().plusDays(1); }
+	private static LocalDate nextStart ( Settings s, String plan ) { return cycle(s, plan, Core.Utilities.Chronos.today()).end().plusDays(1); }
 
 	// ---- pages ----
 
@@ -244,7 +244,7 @@ final class TuitionPricing {
 		List<String> plans = s.billing().equals("both") ? List.of(MONTHLY, QUARTERLY) : List.of(s.billing().equals("quarterly") ? QUARTERLY : MONTHLY);
 		String plan = plans.contains(ctx.queryParam("plan")) ? ctx.queryParam("plan") : plans.getFirst();
 		boolean next = "next".equals(ctx.queryParam("which"));
-		Cycle c = cycle(s, plan, next ? nextStart(s, plan) : LocalDate.now());
+		Cycle c = cycle(s, plan, next ? nextStart(s, plan) : Core.Utilities.Chronos.today());
 		List<Line> lines = lines(store, plan, c);
 		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
 		List<View.Row> rows = new ArrayList<>();

@@ -66,7 +66,7 @@ public class AppError extends Exception {
 		// shortcut: the log is never rotated, add rotation if it grows past a few MB
 		try ( PrintWriter out = new PrintWriter(new FileWriter(logFile, true)) ) {
 			
-			out.println(LocalDateTime.now() + " " + cause);
+			out.println(Core.Utilities.Chronos.now() + " " + cause);
 			cause.printStackTrace(out);
 			
 		} catch ( IOException ignored ) { } // logging must never crash the app

@@ -59,7 +59,7 @@ public class StudentsRegistryEntity extends ComplexRegistry {
 			throw new AppWarning("Missing crucial data to create Student");
 		
 		Map<EntityField, String> values = new HashMap<>(entityValues);
-		values.putIfAbsent(DATE_JOINED, LocalDate.now().toString());
+		values.putIfAbsent(DATE_JOINED, Core.Utilities.Chronos.today().toString());
 		values.putIfAbsent(ACTIVITY_STATUS, "Active");
 		values.putIfAbsent(BALANCE, "0");
 		
@@ -188,7 +188,7 @@ public class StudentsRegistryEntity extends ComplexRegistry {
 				case F_FIRST -> info[0].equals(filter);
 				case F_LAST -> info[1].equals(filter);
 				case F_MEDICAL -> !info[5].equalsIgnoreCase("none");
-				case F_AGE -> Period.between(LocalDate.parse(info[6]), LocalDate.now()).getYears() == Integer.parseInt(filter);
+				case F_AGE -> Period.between(LocalDate.parse(info[6]), Core.Utilities.Chronos.today()).getYears() == Integer.parseInt(filter);
 				case F_GENDER -> info[7].toLowerCase().equals(filter);
 				case F_LEVEL -> info[2].toLowerCase().equals(filter);
 				case F_STATUS -> info[10].toLowerCase().equals(filter);

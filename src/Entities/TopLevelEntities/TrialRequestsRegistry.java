@@ -31,7 +31,7 @@ public class TrialRequestsRegistry extends SimpleRegistry {
 	public String add ( String name, String email, String phone, String details ) throws AppWarning, IOException {
 
 		Map<EntityField, String> request = new HashMap<>();
-		request.put(DATE, LocalDate.now().toString());
+		request.put(DATE, Core.Utilities.Chronos.today().toString());
 		request.put(NAME, name);
 		request.put(EMAIL, email);
 		request.put(PHONE_NUMBER, phone);

@@ -137,7 +137,7 @@ final class Families {
 				owed = r.getLong(1);
 			}
 		}
-		if ( owed != 0 ) Ledger.post(store, new Ledger.Entry(UUID.randomUUID(), LocalDate.now(), "{\"kind\":\"Moved to another family\"}", by, null,
+		if ( owed != 0 ) Ledger.post(store, new Ledger.Entry(UUID.randomUUID(), Core.Utilities.Chronos.today(), "{\"kind\":\"Moved to another family\"}", by, null,
 			   List.of(new Ledger.Line(toAccount, owed, student), new Ledger.Line(fromAccount, -owed, student))));
 		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement("update family_students set family_id = ? where studio_id = ? and student_id = ?") ) {
 			q.setLong(1, to);

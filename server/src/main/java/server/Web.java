@@ -241,7 +241,8 @@ public final class Web {
 		TuitionPages.register(site);
 		BookingPages.register(site);
 		site.get("/menu", ctx -> render(ctx, menu(frame(ctx))));
-		Entities.TopLevelEntities.TuitionEntriesRegistry.checkInPrice = TuitionPricing::checkInPrice; // tuition by classes a week: drop-ins and extras pay per class
+		Entities.TopLevelEntities.TuitionEntriesRegistry.checkInPrice = TuitionPricing::checkInPrice;
+		Zones.install(); // each studio's time zone and currency // tuition by classes a week: drop-ins and extras pay per class
 		StatsPages.register(site);
 		TuitionPricing.register(site);
 		AccountPages.register(site);
@@ -260,6 +261,7 @@ public final class Web {
 		ProductionPages.register(site);
 		PrintPages.register(site);
 		Terms.register(site);
+		Zones.register(site);
 		SettingsEdits.register(site);
 		SettingsPages.register(site);
 

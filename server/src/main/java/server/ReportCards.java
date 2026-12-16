@@ -226,7 +226,7 @@ final class ReportCards {
 				return "";
 			}
 			String asked = ctx.queryParam("term");
-			Terms.Term now = Terms.at(store, LocalDate.now()), term = terms.stream().filter(t -> t.name().equals(asked) || String.valueOf(t.id()).equals(asked)).findFirst().orElse(null);
+			Terms.Term now = Terms.at(store, Core.Utilities.Chronos.today()), term = terms.stream().filter(t -> t.name().equals(asked) || String.valueOf(t.id()).equals(asked)).findFirst().orElse(null);
 			if ( term == null ) term = now != null ? now : terms.getLast();
 			List<String> levels = Rosters.levelOrder();
 			String level = ctx.queryParam("level") != null && levels.contains(ctx.queryParam("level")) ? ctx.queryParam("level") : levels.isEmpty() ? "" : levels.getFirst();
@@ -311,7 +311,7 @@ final class ReportCards {
 	/** The term's attendance so far: compliance, classes taken and missed. */
 	private static List<View.Fact> attendance ( Terms.Term term, String student ) throws Exception {
 
-		LocalDate until = term.last().isAfter(LocalDate.now()) ? LocalDate.now() : term.last();
+		LocalDate until = term.last().isAfter(Core.Utilities.Chronos.today()) ? Core.Utilities.Chronos.today() : term.last();
 		if ( until.isBefore(term.first()) ) return List.of(new View.Fact("Attendance", "The term hasn't started"));
 		List<AttendanceRegistry.Visit> visits = AttendanceRegistry.visits(term.first(), until, student);
 		return List.of(new View.Fact("Compliance", Math.round(AttendanceRegistry.getComplianceScoreOverRange(term.first(), until, student, visits)) + "%"),

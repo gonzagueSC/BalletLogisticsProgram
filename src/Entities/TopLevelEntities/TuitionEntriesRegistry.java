@@ -36,7 +36,17 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 
 	}
 
-	public static String money ( double amount ) { return NumberFormat.getCurrencyInstance(Locale.US).format(amount); }
+	/** How amounts are written: the web server sets the studio's currency; unset (the desktop), US dollars. */
+	public interface Formatter { String format ( double amount ); }
+
+	public static volatile Formatter formatter;
+
+	public static String money ( double amount ) {
+
+		Formatter f = formatter;
+		return f == null ? NumberFormat.getCurrencyInstance(Locale.US).format(amount) : f.format(amount);
+
+	}
 
 	/** "$45.00 credit", "owes $20.00" or "$0.00". */
 	public static String balanceText ( double balance ) {
@@ -87,7 +97,7 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 		double amount = positive(amountText);
 		LocalDate date;
 		try {
-			date = dateText == null || dateText.isBlank() ? LocalDate.now() : Core.Utilities.Chronos.getStandardizedDate(dateText);
+			date = dateText == null || dateText.isBlank() ? Core.Utilities.Chronos.today() : Core.Utilities.Chronos.getStandardizedDate(dateText);
 		} catch ( AppWarning e ) {
 			throw new FieldWarning("Date", e.getMessage());
 		}
@@ -104,7 +114,7 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 		if ( voidOf(paymentID) != null ) throw new AppWarning("This payment was already voided.");
 		if ( reason == null || reason.isBlank() ) throw new FieldWarning("Reason", "Enter why the payment is being voided.");
 		String studentID = getFieldValue(paymentID, STUDENT);
-		String id = add(studentID, LocalDate.now(), VOID, -amount(paymentID), admin, null, reason.strip(), paymentID);
+		String id = add(studentID, Core.Utilities.Chronos.today(), VOID, -amount(paymentID), admin, null, reason.strip(), paymentID);
 		log(studentID, admin, "Voided the " + money(amount(paymentID)) + " payment of " + date(paymentID).format(DateFormat), reason);
 		return id;
 
@@ -115,7 +125,7 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 
 		double amount = positive(amountText);
 		if ( reason == null || reason.isBlank() ) throw new FieldWarning("Reason", "Enter why the balance is being adjusted.");
-		String id = add(studentID, LocalDate.now(), ADJUSTMENT, credit ? amount : -amount, admin, null, reason.strip(), null);
+		String id = add(studentID, Core.Utilities.Chronos.today(), ADJUSTMENT, credit ? amount : -amount, admin, null, reason.strip(), null);
 		log(studentID, admin, "Adjusted the balance by " + (credit ? "+" : "-") + money(amount), reason);
 		return id;
 
@@ -124,7 +134,7 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 	// ---- automatic charges ----
 
 	/** A check-in to a class costs the class price less the student's discount; Open Practice never reaches here. */
-	public void chargeClass ( String studentID, String className ) throws Exception { chargeClass(studentID, className, LocalDate.now()); }
+	public void chargeClass ( String studentID, String className ) throws Exception { chargeClass(studentID, className, Core.Utilities.Chronos.today()); }
 
 	/**
 	 * What a check-in costs before the student's discount, when the web service prices it (tuition by classes a week:
@@ -164,7 +174,7 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 		Object rate = studios.checkForStudio(studio) ? studios.getFieldValue(studios.getStudioID(studio), PRICE) : null;
 		double cost = rate == null ? 0 : round(bookings.hours(bookingID) * Double.parseDouble(String.valueOf(rate)));
 		if ( cost <= 0 ) return;
-		add(bookings.getFieldValue(bookingID, STUDENT), LocalDate.now(), STUDIO_CHARGE, -cost, admin, null, bookings.describe(bookingID), bookingID);
+		add(bookings.getFieldValue(bookingID, STUDENT), Core.Utilities.Chronos.today(), STUDIO_CHARGE, -cost, admin, null, bookings.describe(bookingID), bookingID);
 
 	}
 
@@ -174,7 +184,7 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 		String charge = getOrderedIDs().stream().filter(id -> STUDIO_CHARGE.equals(kind(id)) && bookingID.equals(getFieldValue(id, LINK))).findFirst().orElse(null);
 		boolean refunded = getOrderedIDs().stream().anyMatch(id -> REFUND.equals(kind(id)) && bookingID.equals(getFieldValue(id, LINK)));
 		if ( charge == null || refunded ) return 0;
-		add(getFieldValue(charge, STUDENT), LocalDate.now(), REFUND, -amount(charge), by, null, getFieldValue(charge, NOTES), bookingID);
+		add(getFieldValue(charge, STUDENT), Core.Utilities.Chronos.today(), REFUND, -amount(charge), by, null, getFieldValue(charge, NOTES), bookingID);
 		return -amount(charge);
 
 	}
@@ -221,7 +231,7 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 			Object typed = students.getStudent(studentID).getFieldValue(BALANCE);
 			double balance = typed == null ? 0 : Double.parseDouble(String.valueOf(typed));
 			if ( balance != 0 && balance != -1 ) // -1 was the old "not set"
-				add(studentID, LocalDate.now(), STARTING, balance, "update", null, "Balance typed before entries existed", null);
+				add(studentID, Core.Utilities.Chronos.today(), STARTING, balance, "update", null, "Balance typed before entries existed", null);
 		}
 
 	}

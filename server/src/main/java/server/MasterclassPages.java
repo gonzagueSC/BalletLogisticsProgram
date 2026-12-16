@@ -172,7 +172,7 @@ final class MasterclassPages {
 			if ( !Session.allows(PERM_FINANCES) ) return refuse(ctx, page(m), "Recording the guest's fee needs Finances.");
 			String from = Map.of("Bank", "bank", "Cash drawer", "cash", "Card payments (at Stripe)", Payments.CARD).get(form(ctx, "from"));
 			if ( m.guest() == null || m.guestFee() == 0 || m.feePaid() != null || from == null ) return refuse(ctx, page(m), "Record a guest's fee once, from the bank, the cash drawer or Stripe.");
-			Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":guest-fee:" + m.id()), LocalDate.now(), "Guest teacher fee: " + guestName(store, m) + ", " + m.title(),
+			Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":guest-fee:" + m.id()), Core.Utilities.Chronos.today(), "Guest teacher fee: " + guestName(store, m) + ", " + m.title(),
 				   SignedIn.adminID(), null, List.of(new Ledger.Line(Ledger.account(store, "guest_teachers"), m.guestFee(), null), new Ledger.Line(Ledger.account(store, from), -m.guestFee(), null))));
 			Sql.update(store, "update masterclasses set fee_paid = now(), fee_paid_by = ? where studio_id = {studio} and id = ?", SignedIn.adminID(), m.id());
 			return page(m);
@@ -184,7 +184,7 @@ final class MasterclassPages {
 			if ( !ServerMain.csrfMatches(ctx) ) return;
 			PostgresStore store = Uploads.store();
 			Masterclass m = store == null ? null : masterclass(store, ctx.pathParam("m"));
-			if ( m == null || !m.open() || !m.outside() || m.day().isBefore(LocalDate.now()) ) {
+			if ( m == null || !m.open() || !m.outside() || m.day().isBefore(Core.Utilities.Chronos.today()) ) {
 				Web.notFound(ctx);
 				return;
 			}
@@ -220,7 +220,7 @@ final class MasterclassPages {
 			List<Object[]> rows = store == null || !token.matches("[A-Za-z0-9_-]{24}") ? List.of() : Sql.rows(store,
 				   "select id, masterclass_id from masterclass_signups where studio_id = {studio} and pay_token = ? and status = 'pending'", token);
 			Masterclass m = rows.isEmpty() ? null : masterclass(store, String.valueOf(rows.getFirst()[1]));
-			if ( m == null || m.day().isBefore(LocalDate.now()) || !CardPayments.available(site, ctx) ) {
+			if ( m == null || m.day().isBefore(Core.Utilities.Chronos.today()) || !CardPayments.available(site, ctx) ) {
 				Web.notFound(ctx);
 				return;
 			}
@@ -235,7 +235,7 @@ final class MasterclassPages {
 			Masterclass m = store == null ? null : masterclass(store, ctx.pathParam("m"));
 			String parent = ParentPages.signedIn(ctx), child = form(ctx, "child");
 			String student = ParentPages.parents().children(parent).stream().filter(s -> students().getDisplay(s).equals(child)).findFirst().orElse(null);
-			if ( m == null || !m.open() || m.day().isBefore(LocalDate.now()) || student == null || !m.forLevel(Rosters.activeLevels().getOrDefault(student, "")) ) {
+			if ( m == null || !m.open() || m.day().isBefore(Core.Utilities.Chronos.today()) || student == null || !m.forLevel(Rosters.activeLevels().getOrDefault(student, "")) ) {
 				Web.notFound(ctx);
 				return;
 			}
@@ -311,7 +311,7 @@ final class MasterclassPages {
 			params.put("payment_intent", s.intent());
 			params.put("amount", String.valueOf(s.paid()));
 			site.stripe().post("v1/refunds", params, Accounts.account(site.studios().database(), key).connected(), "masterclass-refund-" + key + "-" + s.id());
-			Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":masterclass-refund:" + s.id()), LocalDate.now(), "Masterclass refund: " + m.title(), SignedIn.adminID(), null,
+			Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":masterclass-refund:" + s.id()), Core.Utilities.Chronos.today(), "Masterclass refund: " + m.title(), SignedIn.adminID(), null,
 				   List.of(new Ledger.Line(Ledger.account(store, "tuition"), s.paid(), null), new Ledger.Line(Ledger.account(store, Payments.CARD), -s.paid(), null))));
 		}
 		Sql.update(store, "update masterclass_signups set status = 'cancelled' where studio_id = {studio} and id = ?", s.id());
@@ -329,7 +329,7 @@ final class MasterclassPages {
 			Map<String, String> params = new LinkedHashMap<>();
 			params.put("mode", "payment");
 			params.put("payment_method_types[0]", "card");
-			params.put("line_items[0][price_data][currency]", "usd");
+			params.put("line_items[0][price_data][currency]", Zones.currency());
 			params.put("line_items[0][price_data][unit_amount]", String.valueOf(m.price()));
 			params.put("line_items[0][price_data][product_data][name]", "Masterclass: " + m.title() + ", " + m.when());
 			params.put("line_items[0][quantity]", "1");
@@ -359,7 +359,7 @@ final class MasterclassPages {
 				if ( rows.isEmpty() || !session.equals(rows.getFirst()[1]) || "in".equals(rows.getFirst()[0]) ) return null;
 				Masterclass m = masterclass(store, String.valueOf(rows.getFirst()[2]));
 				Sql.update(store, "update masterclass_signups set status = 'in', paid = ?, payment_intent = ?, pay_token = null where studio_id = {studio} and id = ?", m.price(), intent, signup);
-				Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":masterclass:" + signup), LocalDate.now(), "Masterclass: " + m.title() + " (sign-up " + signup + ")", "Stripe", null,
+				Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":masterclass:" + signup), Core.Utilities.Chronos.today(), "Masterclass: " + m.title() + " (sign-up " + signup + ")", "Stripe", null,
 					   List.of(new Ledger.Line(Ledger.account(store, Payments.CARD), m.price(), null), new Ledger.Line(Ledger.account(store, "tuition"), -m.price(), null))));
 				Signup s = signup(store, signup);
 				Mail.queue(store, studioName(), new Mail.Message(s.email(), Payments.studioEmail(store, key), "You're in: " + m.title(), "Hello " + s.name() + ",\n\nThank you! You're signed up for "
@@ -627,9 +627,9 @@ final class MasterclassPages {
 			guests(store).forEach(g -> guestChoices.add(g.name()));
 			view.add(View.Block.form("New masterclass", "Its own price and sign-ups. Students' sign-ups go on the family balance; outside dancers pay by card on the public link.", new View.Inline(BASE,
 				   List.of(new View.Filter("title", "Title", "", null), new View.Filter("day", "Day (MM/DD/YYYY)", "", null), new View.Filter("starts", "Starts", "10:00 AM", null),
-					   new View.Filter("ends", "Ends", "12:00 PM", null), new View.Filter("room", "Room", NO_ROOM, roomChoices), new View.Filter("price", "Price ($)", "", null),
+					   new View.Filter("ends", "Ends", "12:00 PM", null), new View.Filter("room", "Room", NO_ROOM, roomChoices), new View.Filter("price", "Price (" + Zones.symbol() + ")", "", null),
 					   new View.Filter("capacity", "Places (empty: the room's limit)", "", null), new View.Filter("guest", "Guest teacher", NO_GUEST, guestChoices),
-					   new View.Filter("fee", "Guest's fee ($)", "", null)), "Create")));
+					   new View.Filter("fee", "Guest's fee (" + Zones.symbol() + ")", "", null)), "Create")));
 			Web.render(ctx, view);
 			return "";
 		});
@@ -688,9 +688,9 @@ final class MasterclassPages {
 			Masterclass c = m;
 			view.add(View.Block.form("Details", "The title, day, times, room, price, places and guest.", new View.Inline(page(m) + "/details",
 				   List.of(new View.Filter("title", "Title", c.title(), null), new View.Filter("day", "Day (MM/DD/YYYY)", c.day().format(StudentPages.DAY), null), new View.Filter("starts", "Starts", c.starts(), null),
-					   new View.Filter("ends", "Ends", c.ends(), null), new View.Filter("room", "Room", c.room().isEmpty() ? NO_ROOM : c.room(), roomChoices), new View.Filter("price", "Price ($)", Payments.dollars(c.price()), null),
+					   new View.Filter("ends", "Ends", c.ends(), null), new View.Filter("room", "Room", c.room().isEmpty() ? NO_ROOM : c.room(), roomChoices), new View.Filter("price", "Price (" + Zones.symbol() + ")", Payments.dollars(c.price()), null),
 					   new View.Filter("capacity", "Places (empty: the room's limit)", c.capacity() == null ? "" : String.valueOf(c.capacity()), null),
-					   new View.Filter("guest", "Guest teacher", c.guest() == null ? NO_GUEST : guestName(store, c), guestChoices), new View.Filter("fee", "Guest's fee ($)", Payments.dollars(c.guestFee()), null)), "Save details")));
+					   new View.Filter("guest", "Guest teacher", c.guest() == null ? NO_GUEST : guestName(store, c), guestChoices), new View.Filter("fee", "Guest's fee (" + Zones.symbol() + ")", Payments.dollars(c.guestFee()), null)), "Save details")));
 			List<String> choices = new ArrayList<>();
 			for ( String s : Rosters.activeLevels().keySet() ) choices.add(students().getDisplay(s) + " · " + s);
 			choices.sort(String.CASE_INSENSITIVE_ORDER);
@@ -713,7 +713,7 @@ final class MasterclassPages {
 
 		PostgresStore store = Uploads.store();
 		Masterclass m = store == null ? null : masterclass(store, ctx.pathParam("m"));
-		if ( m == null || !m.open() || !m.outside() || m.day().isBefore(LocalDate.now()) ) {
+		if ( m == null || !m.open() || !m.outside() || m.day().isBefore(Core.Utilities.Chronos.today()) ) {
 			Web.notFound(ctx);
 			return;
 		}

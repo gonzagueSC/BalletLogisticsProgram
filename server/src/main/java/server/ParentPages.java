@@ -269,7 +269,7 @@ final class ParentPages {
 		try {
 			Object born = students().getFieldValue(student, DATE_OF_BIRTH);
 			LocalDate birthday = Chronos.getStandardizedDate(String.valueOf(born));
-			return !birthday.plusYears(EntityMapper.get(ConfigEntity.class).adultAge()).isAfter(LocalDate.now());
+			return !birthday.plusYears(EntityMapper.get(ConfigEntity.class).adultAge()).isAfter(Core.Utilities.Chronos.today());
 		} catch ( Exception unknown ) {
 			return false;
 		}
@@ -558,14 +558,25 @@ final class ParentPages {
 
 	}
 
-	private static void showLink ( Web.Site site, Context ctx, String student, String email, String token ) {
+	/**
+	 * Emails the sign-in link from the studio (through Resend) and shows it once, so staff can pass it on another way if
+	 * the email doesn't arrive. Without the database (files only) there's no mail queue, so the admin's own mail opens.
+	 */
+	private static void showLink ( Web.Site site, Context ctx, String student, String email, String token ) throws Exception {
 
-		String link = site.origin(ctx) + "/parent/invite/" + token, studio = EntityMapper.get(ConfigEntity.class).studioName();
-		String mail = "mailto:" + URLEncoder.encode(email.strip(), StandardCharsets.UTF_8).replace("%40", "@") + "?subject=" + enc("Your " + studio + " parent account")
-			   + "&body=" + enc("Hello,\n\nFollow this link to set up your " + studio + " parent account. It works once, within " + ParentsRegistry.INVITE_DAYS + " days:\n\n" + link + "\n");
-		Web.render(ctx, new View("Parent Sign-in Link", "/students/" + student + "/parents").add(View.Block.facts(null, List.of(new View.Fact("For", email.strip()), new View.Fact("Link", link)),
-			   List.of(View.Action.link("Email it", mail), View.Action.link("Done", "/students/" + student + "/parents")))).add(View.Block.note(null,
-			   "Copy the link now: it's shown only once. Following it, the parent sets their name and a password (a new link also replaces a forgotten password).", List.of())));
+		String link = site.origin(ctx) + "/parent/invite/" + token, studio = EntityMapper.get(ConfigEntity.class).studioName(), to = email.strip();
+		String subject = "Your " + studio + " account", body = "Hello,\n\nFollow this link to set up your " + studio + " account on PointeHQ: you choose your name and a password. "
+			   + "It works once, within " + ParentsRegistry.INVITE_DAYS + " days:\n\n" + link + "\n";
+		PostgresStore store = Uploads.store();
+		boolean sent = store != null && Mail.isAddress(to);
+		if ( sent ) Mail.queue(store, studio, new Mail.Message(to, Payments.studioEmail(store, ServerMain.studioKey(ctx)), subject, body), null);
+		List<View.Action> actions = sent ? List.of(View.Action.link("Done", "/students/" + student + "/parents").asMain())
+			   : List.of(View.Action.link("Email it", "mailto:" + URLEncoder.encode(to, StandardCharsets.UTF_8).replace("%40", "@") + "?subject=" + enc(subject) + "&body=" + enc(body)),
+				   View.Action.link("Done", "/students/" + student + "/parents"));
+		Web.render(ctx, new View(sent ? "Sign-in link emailed" : "Parent Sign-in Link", "/students/" + student + "/parents")
+			   .add(View.Block.facts(null, List.of(new View.Fact(sent ? "Emailed to" : "For", to), new View.Fact("Link", link)), actions))
+			   .add(View.Block.note(null, (sent ? "If the email doesn't arrive, copy the link now and send it another way: it's shown only once. " : "Copy the link now: it's shown only once. ")
+				   + "Following it, they set their name and a password (a new link also replaces a forgotten password).", List.of())));
 
 	}
 

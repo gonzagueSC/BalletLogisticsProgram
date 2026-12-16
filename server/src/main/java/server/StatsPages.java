@@ -48,11 +48,11 @@ final class StatsPages {
 			String asked = ctx.queryParam("by"), by = asked != null && List.of("week", "month", "year").contains(asked) ? asked : "month";
 			LocalDate at;
 			try {
-				at = ctx.queryParam("at") == null ? LocalDate.now() : LocalDate.parse(ctx.queryParam("at"));
+				at = ctx.queryParam("at") == null ? Core.Utilities.Chronos.today() : LocalDate.parse(ctx.queryParam("at"));
 			} catch ( RuntimeException e ) {
-				at = LocalDate.now();
+				at = Core.Utilities.Chronos.today();
 			}
-			if ( at.getYear() < 2000 || at.getYear() > 2100 ) at = LocalDate.now();
+			if ( at.getYear() < 2000 || at.getYear() > 2100 ) at = Core.Utilities.Chronos.today();
 			return new Period(by, at);
 
 		}
@@ -152,7 +152,7 @@ final class StatsPages {
 			actions.add(by.equals(p.by()) ? a.asMain() : a);
 		}
 		actions.add(View.Action.link("← Earlier", path + "?" + p.shift(-1).query()));
-		actions.add(View.Action.link("This " + p.by(), path + "?by=" + p.by() + "&at=" + LocalDate.now()));
+		actions.add(View.Action.link("This " + p.by(), path + "?by=" + p.by() + "&at=" + Core.Utilities.Chronos.today()));
 		actions.add(View.Action.link("Later →", path + "?" + p.shift(1).query()));
 		return actions;
 
@@ -401,7 +401,7 @@ final class StatsPages {
 		List<Double> hours = Charts.zeros(p.buckets().size());
 		for ( AttendanceRegistry.Visit v : visits ) { int i = p.index(v.date()); if ( i >= 0 ) hours.set(i, hours.get(i) + v.minutes() / 60.0); }
 		double total = hours.stream().mapToDouble(Double::doubleValue).sum();
-		LocalDate until = p.end().isAfter(LocalDate.now()) ? LocalDate.now() : p.end(); // compliance counts only the days so far
+		LocalDate until = p.end().isAfter(Core.Utilities.Chronos.today()) ? Core.Utilities.Chronos.today() : p.end(); // compliance counts only the days so far
 		String compliance = until.isBefore(p.start()) ? "Not started" : Math.round(AttendanceRegistry.getComplianceScoreOverRange(p.start(), until, student, visits)) + "%";
 		String missed = until.isBefore(p.start()) ? "Not started" : String.valueOf(Math.round(AttendanceRegistry.missedOverRange(p.start(), p.end(), student, visits)));
 		return View.Block.chart("Attendance: " + p.title(), null, List.of(new View.Fact("Hours", Charts.format("hours", total)), new View.Fact("Compliance score", compliance),
@@ -421,7 +421,7 @@ final class StatsPages {
 		}
 		int meetings = 0;
 		SchedulesRegistry schedules = EntityMapper.get(SchedulesRegistry.class);
-		LocalDate last = p.end().isAfter(LocalDate.now()) ? LocalDate.now() : p.end();
+		LocalDate last = p.end().isAfter(Core.Utilities.Chronos.today()) ? Core.Utilities.Chronos.today() : p.end();
 		for ( LocalDate d = p.start(); !d.isAfter(last); d = d.plusDays(1) )
 			for ( Map<EntityField, String> held : schedules.getClassesOn(d) ) if ( c.name().equals(held.get(NAME)) ) { meetings++; break; }
 		double total = came.stream().mapToDouble(Double::doubleValue).sum();

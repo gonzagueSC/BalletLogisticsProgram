@@ -245,7 +245,7 @@ public class AuditionsRegistry extends SimpleRegistry {
 		if ( !unscored.isEmpty() ) throw new AppWarning(unscored.size() + (unscored.size() == 1 ? " student still needs" : " students still need") + " scores.");
 
 		changeRegisterValue(id, DECIDED_BY, admin, true);
-		changeRegisterValue(id, DECIDED_ON, LocalDateTime.now().withNano(0).toString(), true);
+		changeRegisterValue(id, DECIDED_ON, Core.Utilities.Chronos.now().withNano(0).toString(), true);
 		save();
 		for ( String row : participants ) {
 			String studentID = scores.getFieldValue(row, STUDENT);

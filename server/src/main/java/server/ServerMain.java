@@ -76,11 +76,11 @@ public final class ServerMain {
 				}
 				try {
 					String base = env("BASE_DOMAIN", "pointehq.com"), scheme = "false".equals(env("SECURE", "true")) ? "http://" : "https://";
-					Autopay.run(inDatabase, stripe, java.time.LocalDate.now(), key -> scheme + key + "." + base);
-					Volunteers.remind(inDatabase, java.time.LocalDate.now(), key -> scheme + key + "." + base);
-					Meetings.remind(inDatabase, java.time.LocalDate.now(), key -> scheme + key + "." + base);
-					TrialPages.followUp(inDatabase, java.time.LocalDate.now());
-					Birthdays.weekly(inDatabase, java.time.LocalDate.now());
+					Autopay.run(inDatabase, stripe, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
+					Volunteers.remind(inDatabase, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
+					Meetings.remind(inDatabase, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
+					TrialPages.followUp(inDatabase, Core.Utilities.Chronos.today());
+					Birthdays.weekly(inDatabase, Core.Utilities.Chronos.today());
 				} catch ( Exception e ) {
 					LOG.log(java.util.logging.Level.SEVERE, "Auto-pay failed; tried again in an hour", e);
 				}

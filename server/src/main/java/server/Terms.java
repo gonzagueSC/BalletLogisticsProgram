@@ -38,7 +38,7 @@ final class Terms {
 			}
 			List<View.Row> rows = new ArrayList<>();
 			for ( Term t : all(store) )
-				rows.add(new View.Row(List.of(View.Cell.of(t.name()), View.Cell.of(t.dates()), View.Cell.of(t.has(LocalDate.now()) ? "Now" : "")),
+				rows.add(new View.Row(List.of(View.Cell.of(t.name()), View.Cell.of(t.dates()), View.Cell.of(t.has(Core.Utilities.Chronos.today()) ? "Now" : "")),
 					   List.of(View.Action.link("Edit", PAGE + "/" + t.id()), View.Action.danger("Delete", PAGE + "/" + t.id() + "/delete", "Delete " + t.name() + "? Strikes and report cards keep their dates; they're just no longer grouped under it."))));
 			Web.render(ctx, new View("Terms", "/settings")
 				   .add(View.Block.table(null, new View.Table(List.of("Term", "Dates", ""), rows, "No terms yet."), List.of()))

@@ -77,7 +77,7 @@ final class MedicalPages {
 		for ( Uploads.File f : Uploads.medical(store, student) ) {
 			List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Download", base + "/" + f.id())));
 			if ( staff ) actions.add(View.Action.danger("Remove", base + "/" + f.id() + "/remove", "Remove this document for good?"));
-			rows.add(new View.Row(List.of(View.Cell.of(f.name()), View.Cell.of(FormPages.uploader(f.by())), View.Cell.of(DAY.format(f.at().atZone(ZoneId.systemDefault())))), actions));
+			rows.add(new View.Row(List.of(View.Cell.of(f.name()), View.Cell.of(FormPages.uploader(f.by())), View.Cell.of(DAY.format(f.at().atZone(Core.Utilities.Chronos.zone())))), actions));
 		}
 		return new View("Medical Documents: " + EntityMapper.get(StudentsRegistryEntity.class).getDisplay(student), back)
 			   .add(View.Block.table(null, new View.Table(List.of("Document", "Uploaded by", "Date"), rows, "No documents yet."), List.of()))

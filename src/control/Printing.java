@@ -374,7 +374,7 @@ public final class Printing {
 			return;
 		}
 
-		String title = report.title(settings.spanish()), stamp = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd-yyyy"));
+		String title = report.title(settings.spanish()), stamp = Core.Utilities.Chronos.today().format(DateTimeFormatter.ofPattern("MM-dd-yyyy"));
 		if ( report.paged() && Report.FILE_EACH.equals(report.option(settings.filters(), Report.FILES)) ) {
 			saveEach(report, settings, config, title, stamp);
 			return;

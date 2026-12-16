@@ -44,7 +44,7 @@ public class WeekCalendar extends View {
 	private final Label title;
 	private final View[] cells = new View[7];
 	private final Set<String> selectedDays = new LinkedHashSet<>();
-	private LocalDate monday = mondayOf(LocalDate.now());
+	private LocalDate monday = mondayOf(Core.Utilities.Chronos.today());
 	private LocalDate selectedDate;
 	private Function<LocalDate, List<String>> events = date -> List.of();
 	private boolean wheelReady = true;

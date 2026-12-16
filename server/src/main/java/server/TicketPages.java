@@ -229,13 +229,13 @@ final class TicketPages {
 				params.put("payment_method_types[0]", "card");
 				int line = 0;
 				for ( ; line < lineTypes.size(); line++ ) {
-					params.put("line_items[" + line + "][price_data][currency]", "usd");
+					params.put("line_items[" + line + "][price_data][currency]", Zones.currency());
 					params.put("line_items[" + line + "][price_data][unit_amount]", String.valueOf(lineTypes.get(line).price()));
 					params.put("line_items[" + line + "][price_data][product_data][name]", lineTypes.get(line).name() + " ticket: " + e.production() + ", " + performance);
 					params.put("line_items[" + line + "][quantity]", String.valueOf(counts.get(line)));
 				}
 				if ( feeCents > 0 ) {
-					params.put("line_items[" + line + "][price_data][currency]", "usd");
+					params.put("line_items[" + line + "][price_data][currency]", Zones.currency());
 					params.put("line_items[" + line + "][price_data][unit_amount]", String.valueOf(feeCents));
 					params.put("line_items[" + line + "][price_data][product_data][name]", "Service fee");
 					params.put("line_items[" + line + "][quantity]", "1");
@@ -320,7 +320,7 @@ final class TicketPages {
 		Sql.update(store, "update ticket_orders set status = 'paid', paid = now() where studio_id = {studio} and id = ?", id);
 		Order o = order(store, id);
 		if ( o.total() > 0 )
-			Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":tickets:" + id), LocalDate.now(),
+			Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":tickets:" + id), Core.Utilities.Chronos.today(),
 				   "Tickets: " + e.production() + ", " + o.performance() + " (order " + id + ")", o.kind().equals("sale") ? "Stripe" : "unknown", null,
 				   List.of(new Ledger.Line(Ledger.account(store, Payments.CARD), o.total(), null), new Ledger.Line(Ledger.account(store, "tickets"), -o.total(), null))));
 		email(store, key, e, o, true);
@@ -333,7 +333,7 @@ final class TicketPages {
 
 		if ( !o.status().equals("paid") ) return "Only a paid order can be refunded or cancelled.";
 		LocalDateTime starts = starts(e, o.performance());
-		if ( starts != null && LocalDateTime.now().isAfter(starts.minusHours(e.refundHours())) )
+		if ( starts != null && Core.Utilities.Chronos.now().isAfter(starts.minusHours(e.refundHours())) )
 			return "Refunds for this performance closed " + (e.refundHours() == 0 ? "when it started." : e.refundHours() + " hours before it (Ticket settings).");
 		if ( o.total() > 0 && (o.intent() == null || o.intent().isBlank()) ) return "This order has no card payment to refund; refund it in Stripe.";
 		return null;
@@ -352,7 +352,7 @@ final class TicketPages {
 			params.put("metadata[studio]", key);
 			params.put("metadata[order]", String.valueOf(o.id()));
 			site.stripe().post("v1/refunds", params, Accounts.account(site.studios().database(), key).connected(), "ticket-refund-" + key + "-" + o.id());
-			Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":tickets-refund:" + o.id()), LocalDate.now(),
+			Ledger.post(store, new Ledger.Entry(Ledger.idFor(store.studio() + ":tickets-refund:" + o.id()), Core.Utilities.Chronos.today(),
 				   "Ticket refund: " + e.production() + ", " + o.performance() + " (order " + o.id() + ")", SignedIn.adminID(), null,
 				   List.of(new Ledger.Line(Ledger.account(store, "tickets"), back, null), new Ledger.Line(Ledger.account(store, Payments.CARD), -back, null))));
 		}
@@ -497,7 +497,7 @@ final class TicketPages {
 		}
 		if ( r[2] != null ) {
 			Instant used = ((java.sql.Timestamp) r[2]).toInstant();
-			Web.render(ctx, new View("Already used", BASE).add(View.Block.note(null, about + ". It was scanned in at " + TIME.format(used.atZone(java.time.ZoneId.systemDefault())) + ".", List.of())));
+			Web.render(ctx, new View("Already used", BASE).add(View.Block.note(null, about + ". It was scanned in at " + TIME.format(used.atZone(Core.Utilities.Chronos.zone())) + ".", List.of())));
 			return;
 		}
 		if ( admit ) {
@@ -821,7 +821,7 @@ final class TicketPages {
 		List<String> forPerformances = new ArrayList<>(List.of(EVERY));
 		forPerformances.addAll(performances);
 		view.add(View.Block.form("Add a ticket type", "Adult, Child, Senior, or anything you like. For a different price at one performance, add the type again for it.", new View.Inline(page(e) + "/types",
-			   List.of(new View.Filter("name", "Type", "", null), new View.Filter("performance", "Performance", EVERY, forPerformances), new View.Filter("price", "Price ($)", "", null),
+			   List.of(new View.Filter("name", "Type", "", null), new View.Filter("performance", "Performance", EVERY, forPerformances), new View.Filter("price", "Price (" + Zones.symbol() + ")", "", null),
 				   new View.Filter("who", "Sold to", "Anyone", List.of("Anyone", "Staff only (comps)"))), "Add")));
 		if ( !capacities.isEmpty() && !types.isEmpty() ) {
 			List<String> typeNames = types.stream().map(Type::name).distinct().toList(), onSale = new ArrayList<>(capacities.keySet());
@@ -836,7 +836,7 @@ final class TicketPages {
 		view.add(View.Block.form("Ticket settings", null, new View.Inline(page(e) + "/settings", List.of(new View.Filter("open", "Sales", e.open() ? "On sale" : "Not on sale", List.of("Not on sale", "On sale")),
 			   new View.Filter("fee", "Who pays the card fee", e.buyerPaysFee() ? "The buyer (a service fee)" : "The studio", List.of("The studio", "The buyer (a service fee)")),
 			   new View.Filter("tickets", "Tickets", e.venueTickets() ? "The venue's own tickets" : "QR codes from PointeHQ", List.of("QR codes from PointeHQ", "The venue's own tickets")),
-			   new View.Filter("refund_hours", "Refunds close (hours before)", String.valueOf(e.refundHours()), null), new View.Filter("refund_fee", "Refund fee per order ($)", Payments.dollars(e.refundFee()), null),
+			   new View.Filter("refund_hours", "Refunds close (hours before)", String.valueOf(e.refundHours()), null), new View.Filter("refund_fee", "Refund fee per order (" + Zones.symbol() + ")", Payments.dollars(e.refundFee()), null),
 			   new View.Filter("comps", "Free tickets per dancer (0: none)", String.valueOf(e.performerComps()), null), new View.Filter("details", "Venue, address, doors", e.details(), null)), "Save")));
 		view.add(Archives.card(store, Archives.TICKETS, e.id(), "ticketed show"));
 		Web.render(ctx, view);
@@ -853,7 +853,7 @@ final class TicketPages {
 			if ( !o.phone().isEmpty() ) facts.add(new View.Fact("Phone", o.phone()));
 			if ( o.seatRequest() != null ) facts.add(new View.Fact("Seat request", o.seatRequest()));
 			if ( o.seatReply() != null ) facts.add(new View.Fact("Seats sent", o.seatReply()));
-			if ( e.venueTickets() ) facts.add(new View.Fact("Venue tickets", o.venueSent() == null ? "Not sent yet" : "Sent " + o.venueSent().atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(StudentPages.DAY)));
+			if ( e.venueTickets() ) facts.add(new View.Fact("Venue tickets", o.venueSent() == null ? "Not sent yet" : "Sent " + o.venueSent().atZone(Core.Utilities.Chronos.zone()).toLocalDate().format(StudentPages.DAY)));
 			List<View.Action> actions = new ArrayList<>();
 			if ( o.status().equals("paid") && !e.venueTickets() ) actions.add(View.Action.post("Email the tickets again", orderPath(e, o) + "/resend"));
 			if ( o.status().equals("paid") && control.Session.allows(PERM_FINANCES) && refundProblem(e, o) == null )
@@ -864,7 +864,7 @@ final class TicketPages {
 				List<View.Row> rows = new ArrayList<>();
 				for ( Ticket t : tickets(store, o.id() ) )
 					rows.add(new View.Row(List.of(View.Cell.of(t.type()), View.Cell.of(t.code().substring(0, 6).toUpperCase(Locale.US)),
-						   View.Cell.of(t.used() == null ? "" : "In at " + TIME.format(t.used().atZone(java.time.ZoneId.systemDefault())))), List.of()));
+						   View.Cell.of(t.used() == null ? "" : "In at " + TIME.format(t.used().atZone(Core.Utilities.Chronos.zone())))), List.of()));
 				view.add(View.Block.table("Tickets", new View.Table(List.of("Type", "Code", "Checked in"), rows, "No tickets."), List.of()));
 			}
 			if ( o.status().equals("paid") && o.seatRequest() != null )

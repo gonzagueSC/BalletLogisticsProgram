@@ -39,7 +39,7 @@ public class AdminRegistry extends SimpleRegistry {
 		String ID = createAdmin(newAdminName);
 		
 		this.changeRegisterValue(ID, PASSWORD, Passwords.hash(password), false);
-		this.changeRegisterValue(ID, DATE_JOINED, LocalDate.now().toString(), false);
+		this.changeRegisterValue(ID, DATE_JOINED, Core.Utilities.Chronos.today().toString(), false);
 		this.changeRegisterValue(ID, IS_ACTIVE, "true", false);
 		
 		return ID;

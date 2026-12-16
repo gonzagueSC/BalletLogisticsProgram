@@ -161,7 +161,7 @@ final class PrintPages {
 			PdfReport.Studio studio = Printing.studio(EntityMapper.get(ConfigEntity.class));
 			if ( report.isDrawn() ) PdfReport.draw(file, studio, title, subtitle, settings.spanish(), settings.styleOrDefault(), canvas -> report.draw(canvas, settings));
 			else PdfReport.write(file, studio, title, subtitle, report.parts(settings), settings.spanish(), settings.styleOrDefault());
-			String name = (title + " " + java.time.LocalDate.now()).replaceAll("[^A-Za-z0-9 ._-]", "") + ".pdf"; // safe in a header
+			String name = (title + " " + Core.Utilities.Chronos.today()).replaceAll("[^A-Za-z0-9 ._-]", "") + ".pdf"; // safe in a header
 			ctx.contentType("application/pdf").header("Content-Disposition", "attachment; filename=\"" + name + "\"").result(Files.readAllBytes(file.toPath()));
 		} finally {
 			Files.deleteIfExists(file.toPath());

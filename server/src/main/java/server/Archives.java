@@ -49,7 +49,7 @@ final class Archives {
 			if ( t == null ) return;
 			Web.render(ctx, new View("Edit ticket type", "/tickets/" + ctx.pathParam("e")).add(View.Block.form(null, "Tickets already sold keep what they were sold as.",
 				   new View.Inline("/tickets/" + ctx.pathParam("e") + "/types/" + ctx.pathParam("t"), List.of(new View.Filter("name", "Name", (String) t.getFirst()[0], null),
-					   new View.Filter("price", "Price ($)", Payments.dollars(((Number) t.getFirst()[1]).longValue()), null)), "Save"))));
+					   new View.Filter("price", "Price (" + Zones.symbol() + ")", Payments.dollars(((Number) t.getFirst()[1]).longValue()), null)), "Save"))));
 		});
 		site.post("/tickets/{e}/types/{t}", ctx -> {
 			if ( !Web.allowed(ctx, PERM_PRODUCTIONS) ) return;

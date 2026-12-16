@@ -44,7 +44,7 @@ final class Payments {
 
 	}
 
-	static Settings settings ( DataSource database, long studio ) throws SQLException {
+	private static Settings stored ( DataSource database, long studio ) throws SQLException {
 
 		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement(
 			   "select bank, card_fee, bank_fee, returned_fee, autopay, autopay_day, card_autopay from payment_settings where studio_id = ?") ) {
@@ -54,6 +54,14 @@ final class Payments {
 				return new Settings(r.getBoolean(1), "family".equals(r.getString(2)), "family".equals(r.getString(3)), r.getLong(4), r.getBoolean(5), r.getInt(6), r.getBoolean(7));
 			}
 		}
+
+	}
+
+	/** The studio's payment settings; bank payments (ACH) only in US dollars, so another currency has none (and auto-pay is by card). */
+	static Settings settings ( DataSource database, long studio ) throws SQLException {
+
+		Settings s = stored(database, studio);
+		return Zones.bankPayments() ? s : new Settings(false, s.cardFeeFamily(), false, s.returnedFee(), s.autopay(), s.autopayDay(), true);
 
 	}
 

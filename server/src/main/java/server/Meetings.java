@@ -52,7 +52,7 @@ final class Meetings {
 
 		boolean open () { return account == null; }
 
-		String when () { return starts.atZone(ZoneId.systemDefault()).format(WHEN) + " (" + minutes + " min)"; }
+		String when () { return starts.atZone(Core.Utilities.Chronos.zone()).format(WHEN) + " (" + minutes + " min)"; }
 
 		String where () { return mode.equals("video") ? "Video" + (link == null || link.isBlank() ? "" : ": " + link) : "In person" + (room == null || room.isBlank() ? "" : ", " + room); }
 
@@ -79,7 +79,7 @@ final class Meetings {
 			int minutes = Integer.parseInt(length), made = 0;
 			for ( LocalDate day = first; !day.isAfter(last); day = day.plusDays(1) )
 				for ( LocalTime t = from; !t.plusMinutes(minutes).isAfter(to) && t.isAfter(from.minusMinutes(1)); t = t.plusMinutes(minutes) ) {
-					Instant starts = LocalDateTime.of(day, t).atZone(ZoneId.systemDefault()).toInstant();
+					Instant starts = LocalDateTime.of(day, t).atZone(Core.Utilities.Chronos.zone()).toInstant();
 					if ( starts.isBefore(Instant.now()) ) continue;
 					for ( String teacher : teachers ) {
 						boolean clash = Sql.one(store, "select count(*) from meeting_slots where studio_id = {studio} and starts < ? and starts + make_interval(mins => minutes) > ? and (teacher = ?"
@@ -204,9 +204,9 @@ final class Meetings {
 				synchronized ( studio ) {
 					studio.run(() -> SignedIn.run(null, () -> {
 						PostgresStore store = (PostgresStore) studio.store();
-						LocalDate tomorrow = today.plusDays(1);
-						for ( Slot s : slots(store, " and account is not null and starts >= ? and starts < ?", Timestamp.from(tomorrow.atStartOfDay(ZoneId.systemDefault()).toInstant()),
-							   Timestamp.from(tomorrow.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant())) )
+						LocalDate tomorrow = Zones.local(today).plusDays(1);
+						for ( Slot s : slots(store, " and account is not null and starts >= ? and starts < ?", Timestamp.from(tomorrow.atStartOfDay(Core.Utilities.Chronos.zone()).toInstant()),
+							   Timestamp.from(tomorrow.plusDays(1).atStartOfDay(Core.Utilities.Chronos.zone()).toInstant())) )
 							send(store, s, "reminder", "Reminder: meeting tomorrow", origin.apply(key));
 						return null;
 					}));

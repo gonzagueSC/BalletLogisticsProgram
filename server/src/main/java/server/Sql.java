@@ -15,7 +15,12 @@ final class Sql {
 
 	private Sql () { }
 
-	private static String scoped ( PostgresStore store, String sql ) { return sql.replace("{studio}", String.valueOf(store.studio())); }
+	/** {studio} is the studio's id; current_date is today in the studio's time zone (the database's own clock may be elsewhere). */
+	private static String scoped ( PostgresStore store, String sql ) {
+
+		return sql.replace("{studio}", String.valueOf(store.studio())).replace("current_date", "date '" + Core.Utilities.Chronos.today() + "'");
+
+	}
 
 	static int update ( PostgresStore store, String sql, Object... values ) throws SQLException {
 

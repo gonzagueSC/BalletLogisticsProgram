@@ -38,7 +38,7 @@ final class PunchCards {
 
 		boolean usable ( LocalDate day ) { return used < classes && !day.isBefore(starts) && !day.isAfter(expires); }
 
-		String state () { return LocalDate.now().isAfter(expires) ? "Expired " + expires.format(StudentPages.DAY) : used >= classes ? "Used up" : (classes - used) + " left, until " + expires.format(StudentPages.DAY); }
+		String state () { return Core.Utilities.Chronos.today().isAfter(expires) ? "Expired " + expires.format(StudentPages.DAY) : used >= classes ? "Used up" : (classes - used) + " left, until " + expires.format(StudentPages.DAY); }
 
 	}
 
@@ -67,7 +67,7 @@ final class PunchCards {
 				   .add(View.Block.table(null, new View.Table(List.of("Card", "Classes", "Price", "Valid for", ""), rows, "No punch cards yet."), List.of()))
 				   .add(View.Block.form("New punch card", "Students on the Punch card plan use one punch per check-in. With no card left, a check-in costs the drop-in price. Unused punches "
 					   + "are lost when the card expires (staff can extend a card).", new View.Inline(TYPES, List.of(new View.Filter("name", "Name", "", null), new View.Filter("classes", "Classes", "10", null),
-					   new View.Filter("price", "Price ($)", "", null), new View.Filter("days", "Valid for (days)", "60", null)), "Add card"))));
+					   new View.Filter("price", "Price (" + Zones.symbol() + ")", "", null), new View.Filter("days", "Valid for (days)", "60", null)), "Add card"))));
 		});
 		site.post(TYPES, ctx -> {
 			if ( !Web.allowed(ctx, PERM_FINANCES) ) return;
@@ -92,7 +92,7 @@ final class PunchCards {
 			}
 			Web.render(ctx, new View("Edit " + t.name(), TYPES).add(View.Block.form(null, "Cards already sold keep what they were sold with.", new View.Inline(TYPES + "/" + t.id(),
 				   List.of(new View.Filter("name", "Name", t.name(), null), new View.Filter("classes", "Classes", String.valueOf(t.classes()), null),
-					   new View.Filter("price", "Price ($)", Payments.dollars(t.price()), null), new View.Filter("days", "Valid for (days)", String.valueOf(t.daysValid()), null)), "Save"))));
+					   new View.Filter("price", "Price (" + Zones.symbol() + ")", Payments.dollars(t.price()), null), new View.Filter("days", "Valid for (days)", String.valueOf(t.daysValid()), null)), "Save"))));
 		});
 		site.post(TYPES + "/{t}", ctx -> {
 			if ( !Web.allowed(ctx, PERM_FINANCES) ) return;
@@ -200,7 +200,7 @@ final class PunchCards {
 			String first = form(ctx, "first"), last = form(ctx, "last"), level = form(ctx, "level"), contact = form(ctx, "contact"), phone = form(ctx, "phone");
 			LocalDate born = StudentPages.date(form(ctx, "born"), null);
 			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
-			if ( first.isEmpty() || last.isEmpty() || first.length() > 60 || last.length() > 60 || born == null || born.isAfter(LocalDate.now()) || contact.isEmpty() || contact.length() > 100
+			if ( first.isEmpty() || last.isEmpty() || first.length() > 60 || last.length() > 60 || born == null || born.isAfter(Core.Utilities.Chronos.today()) || contact.isEmpty() || contact.length() > 100
 				   || !phone.matches("[0-9+()\\-. ]{7,25}") || !level.equals("No level") && !Rosters.levelOrder().contains(level) ) {
 				refuse(ctx, "/students/short-stay", "A short-stay dancer needs a first and last name, a date of birth (MM/DD/YYYY), an emergency contact and their phone number.");
 				return;

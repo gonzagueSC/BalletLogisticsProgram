@@ -44,7 +44,7 @@ final class CardPayments {
 					   new View.Inline("/settings/payments", List.of(new View.Filter("bank", "Bank payments", s.bank() ? "On" : "Off", List.of("Off", "On")),
 						   new View.Filter("card_fee", "Card processing fee", s.cardFeeFamily() ? "Family pays" : "Studio pays", List.of("Studio pays", "Family pays")),
 						   new View.Filter("bank_fee", "Bank processing fee", s.bankFeeFamily() ? "Family pays" : "Studio pays", List.of("Studio pays", "Family pays")),
-						   new View.Filter("returned_fee", "Returned bank payment fee ($)", Payments.dollars(s.returnedFee()), null),
+						   new View.Filter("returned_fee", "Returned bank payment fee (" + Zones.symbol() + ")", Payments.dollars(s.returnedFee()), null),
 						   new View.Filter("autopay", "Auto-pay", s.autopay() ? "On" : "Off", List.of("Off", "On")),
 						   new View.Filter("day", "Auto-pay charges on day", String.valueOf(s.autopayDay()), days),
 						   new View.Filter("card_autopay", "Auto-pay by card", s.cardAutopay() ? "Allowed" : "Bank accounts only", List.of("Allowed", "Bank accounts only"))), "Save")));
@@ -159,12 +159,12 @@ final class CardPayments {
 			Map<String, String> params = new LinkedHashMap<>();
 			params.put("mode", "payment");
 			params.put("payment_method_types[0]", method.equals(Payments.BANK) ? "us_bank_account" : "card");
-			params.put("line_items[0][price_data][currency]", "usd"); // shortcut: US dollars only; add a studio currency setting for studios elsewhere
+			params.put("line_items[0][price_data][currency]", Zones.currency());
 			params.put("line_items[0][price_data][unit_amount]", String.valueOf(cents));
 			params.put("line_items[0][price_data][product_data][name]", "Tuition: " + name);
 			params.put("line_items[0][quantity]", "1");
 			if ( fee > 0 ) {
-				params.put("line_items[1][price_data][currency]", "usd");
+				params.put("line_items[1][price_data][currency]", Zones.currency());
 				params.put("line_items[1][price_data][unit_amount]", String.valueOf(fee));
 				params.put("line_items[1][price_data][product_data][name]", "Processing fee");
 				params.put("line_items[1][quantity]", "1");
