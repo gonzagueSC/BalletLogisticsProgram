@@ -75,3 +75,45 @@ for (const list of document.querySelectorAll("[data-reorder]")) {
     }
     addEventListener("scroll", () => { tip.hidden = true; }, { passive: true });
 })();
+
+// Quick search: ⌘K (Ctrl K elsewhere) or the menu's Search button opens it; results are pages this person can open and
+// students, from /search. Enter opens the first one; arrows move through them. Text is set with textContent.
+(() => {
+    const dialog = document.getElementById("search");
+    if (!dialog) return;
+    const input = dialog.querySelector("input"), list = dialog.querySelector(".search-results"), empty = dialog.querySelector(".search-empty");
+    let timer = null, asked = 0;
+    const open = () => { if (!dialog.open) { dialog.showModal(); input.select(); } };
+    document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open(); }
+    });
+    for (const button of document.querySelectorAll("[data-search]")) button.addEventListener("click", open);
+    dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // a click outside the box
+    const show = (found) => {
+        list.replaceChildren(...found.map((f) => {
+            const li = document.createElement("li"), a = document.createElement("a"), detail = document.createElement("span");
+            a.href = f.href;
+            a.textContent = f.label;
+            detail.textContent = f.detail;
+            a.append(detail);
+            li.append(a);
+            return li;
+        }));
+        empty.hidden = found.length > 0 || input.value.trim() === "";
+    };
+    input.addEventListener("input", () => {
+        clearTimeout(timer);
+        const q = input.value.trim(), mine = ++asked;
+        if (!q) { show([]); return; }
+        timer = setTimeout(async () => {
+            const reply = await fetch("/search?q=" + encodeURIComponent(q), { headers: { Accept: "application/json" } });
+            if (reply.ok && mine === asked) show(await reply.json());
+        }, 120);
+    });
+    dialog.addEventListener("keydown", (e) => {
+        const links = [...list.querySelectorAll("a")], at = links.indexOf(document.activeElement);
+        if (e.key === "Enter" && document.activeElement === input && links.length) { e.preventDefault(); location.href = links[0].href; }
+        else if (e.key === "ArrowDown" && links.length) { e.preventDefault(); links[Math.min(at + 1, links.length - 1)].focus(); }
+        else if (e.key === "ArrowUp" && at >= 0) { e.preventDefault(); (at === 0 ? input : links[at - 1]).focus(); }
+    });
+})();

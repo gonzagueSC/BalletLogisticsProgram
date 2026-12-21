@@ -146,6 +146,7 @@ final class PlatformCheck {
 		parents(studios);
 		calendars(studios);
 		bookingsPermission(studios);
+		navigation(studios);
 		embeds(studios);
 		publicSite(studios.database() != null);
 		if ( studios.database() != null ) withDatabase(studios, studios.database());
@@ -267,6 +268,55 @@ final class PlatformCheck {
 		String desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie(), planner = signIn("alpha", "planner", "pw-planner").cookie();
 		check(get("alpha", "/bookings", desk).status() == 200 && get("alpha", "/bookings", planner).status() == 403,
 			   "the Bookings pages open with the Bookings permission and not with Schedules alone");
+
+	}
+
+	/**
+	 * The menu shows only what a role can open (the pages still refuse the rest); Costumes works alone for a seamstress;
+	 * quick search finds only what the person can open; with the service, workspaces cut the menu and Today down.
+	 */
+	private static void navigation ( StudioDirectory studios ) throws Exception {
+
+		String deskRole = studios.find("alpha").run(() -> {
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			if ( !admins.checkForAdmin("seamstress") ) {
+				String role = roles.createRole("Seamstress");
+				roles.editRole(role, "Seamstress", Map.of(PERM_COSTUMES, true), false);
+				admins.update(admins.createAdmin("seamstress", "pw-seamstress"), role, true, "", "");
+			}
+			return roles.getOrderedIDs().stream().filter(r -> "Bookings desk".equals(roles.getFieldValue(r, NAME))).findFirst().orElse(null);
+		});
+		String director = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie(),
+			   seamstress = signIn("alpha", "seamstress", "pw-seamstress").cookie();
+		String deskHome = get("alpha", "/", desk).body(), seamHome = get("alpha", "/", seamstress).body();
+		check(deskHome.contains("href=\"/bookings\"") && !deskHome.contains("href=\"/tuition\"") && !deskHome.contains("href=\"/auditions\"")
+			   && get("alpha", "/tuition", desk).status() == 403 && get("alpha", "/", director).body().contains("href=\"/tuition\""),
+			   "the menu leaves out pages a role can't open, and those pages still refuse it");
+		check(get("alpha", "/costumes/new-type", seamstress).status() == 200 && get("alpha", "/tickets", seamstress).status() == 403 && get("alpha", "/productions/new", seamstress).status() == 403
+			   && seamHome.contains("href=\"/costumes\"") && !seamHome.contains("href=\"/tickets\""), "a role with only Costumes edits costumes and nothing else of the shows");
+		check(get("alpha", "/costumes/new-type", director).status() == 200, "Productions & Costumes still includes costumes");
+		check(get("alpha", "/search?q=tuition", director).body().contains("\"/tuition\"") && !get("alpha", "/search?q=tuition", desk).body().contains("\"/tuition\"")
+			   && get("alpha", "/search?q=lopez", desk).body().contains("/students/STUDENT-0001") && get("alpha", "/search?q=lopez", null).status() == 302,
+			   "quick search finds pages only for roles that can open them, and students for any signed-in admin");
+
+		if ( studios.database() == null ) return; // workspaces are kept on the service
+		String csrf = "csrf=" + enc(token(get("alpha", "/", director).body()));
+		check(post("alpha", "/workspace", director, csrf + "&workspace=Shows").status() == 302, "a person picks a workspace");
+		String shows = get("alpha", "/", director).body();
+		check(shows.contains("href=\"/costumes\"") && !shows.contains("href=\"/tuition\"") && !shows.contains("Today&#39;s classes") && !shows.contains("Today's classes")
+			   && get("alpha", "/tuition", director).status() == 200, "the Shows workspace shows the shows pages, and Today follows it; other pages still open");
+		check(post("alpha", "/workspace", director, csrf + "&workspace=Nope").status() == 400, "only the listed workspaces can be picked");
+		post("alpha", "/workspace", director, csrf + "&workspace=Everything");
+		String deskCsrf = "csrf=" + enc(token(deskHome));
+		check(get("alpha", "/settings/roles/" + deskRole + "/workspace", desk).status() == 403 && post("alpha", "/settings/roles/" + deskRole + "/workspace", desk, deskCsrf + "&workspace=Money").status() == 403,
+			   "only the top role sets a role's default workspace");
+		check(post("alpha", "/settings/roles/" + deskRole + "/workspace", director, csrf + "&workspace=Money").status() == 302 && !get("alpha", "/", desk).body().contains("href=\"/bookings\""),
+			   "a role's default workspace shapes its menu");
+		post("alpha", "/workspace", desk, deskCsrf + "&workspace=Front+desk");
+		check(get("alpha", "/", desk).body().contains("href=\"/bookings\""), "a person's own workspace wins over the role's default");
+		post("alpha", "/workspace", desk, deskCsrf + "&workspace=Everything");
+		post("alpha", "/settings/roles/" + deskRole + "/workspace", director, csrf + "&workspace=Everything");
 
 	}
 

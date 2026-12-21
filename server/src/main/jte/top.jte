@@ -4,6 +4,18 @@
 !{var open = frame.group();}
 <aside class="side" aria-label="Menu">
     <a class="studio" href="${frame.nav().getFirst().href()}">${frame.studioName()}</a>
+    @if(frame.workspace() != null)
+    <details class="workspace">
+        <summary>Workspace: ${frame.workspace()}</summary>
+        <form method="post" action="/workspace">
+            <input type="hidden" name="csrf" value="${frame.csrf()}">
+            @for(var w : frame.workspaces())<button type="submit" name="workspace" value="${w}" aria-pressed="${w.equals(frame.workspace()) ? "true" : "false"}">${w}</button>@endfor
+        </form>
+    </details>
+    @endif
+    @if(frame.who() != null && frame.workspace() != null)
+    <button type="button" class="search-open" data-search>Search<kbd>⌘K</kbd></button>
+    @endif
     <nav aria-label="Sections">
         @for(var g : frame.nav())
             @if(g.items().size() > 1)
@@ -51,4 +63,13 @@
 <nav class="subnav" aria-label="${open.label()}">
     @for(var i : open.items())<a href="${i.href()}" aria-current="${i.href().equals(frame.current()) ? "page" : null}">${i.label()}</a>@endfor
 </nav>
+@endif
+@if(frame.who() != null && frame.workspace() != null)
+<dialog class="search" id="search" aria-label="Search">
+    <form method="dialog" class="search-box">
+        <input type="search" name="q" placeholder="Search pages and students" aria-label="Search pages and students" autocomplete="off" maxlength="80">
+    </form>
+    <ul class="search-results" role="listbox" aria-label="Results"></ul>
+    <p class="search-empty" hidden>Nothing found.</p>
+</dialog>
 @endif

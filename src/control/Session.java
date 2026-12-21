@@ -38,7 +38,9 @@ public final class Session {
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
 		String adminID = adminID();
 		if ( adminID == null || !admins.getOrderedIDs().contains(adminID) || !admins.isActive(adminID) ) return false;
-		return EntityMapper.get(AdminRolesRegistry.class).allows(admins.roleOf(adminID), permission);
+		AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
+		String role = admins.roleOf(adminID);
+		return roles.allows(role, permission) || permission == PERM_COSTUMES && roles.allows(role, PERM_PRODUCTIONS); // Productions & Costumes includes costumes
 
 	}
 

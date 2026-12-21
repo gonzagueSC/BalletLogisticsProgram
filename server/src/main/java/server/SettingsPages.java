@@ -133,9 +133,12 @@ final class SettingsPages {
 		if ( Session.allows(TOP_ROLE) ) {
 			AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
 			List<View.Row> roleRows = new ArrayList<>();
-			for ( String id : roles.getOrderedIDs() )
-				roleRows.add(new View.Row(List.of(View.Cell.of(roles.getFieldValue(id, NAME))), roles.isTopRole(id) ? List.of(View.Action.link("Edit…", "/settings/roles/" + id))
-					   : List.of(View.Action.link("Edit…", "/settings/roles/" + id), View.Action.danger("Remove", "/settings/roles/" + id + "/remove", "Remove this role? It's refused while an admin has it."))));
+			for ( String id : roles.getOrderedIDs() ) {
+				List<View.Action> actions = new ArrayList<>(List.of(View.Action.link("Edit…", "/settings/roles/" + id)));
+				if ( Workspaces.canSetDefaults() ) actions.add(View.Action.link("Workspace…", "/settings/roles/" + id + "/workspace"));
+				if ( !roles.isTopRole(id) ) actions.add(View.Action.danger("Remove", "/settings/roles/" + id + "/remove", "Remove this role? It's refused while an admin has it."));
+				roleRows.add(new View.Row(List.of(View.Cell.of(roles.getFieldValue(id, NAME))), actions));
+			}
 			view.add(View.Block.table("Roles", new View.Table(List.of("Role"), roleRows, "No roles."), List.of(View.Action.link("Add a role", "/settings/new-role"))));
 		}
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);

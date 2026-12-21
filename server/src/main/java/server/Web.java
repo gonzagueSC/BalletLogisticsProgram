@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import static Core.Utilities.DataConstants.*;
+
 /**
  * What every admin page shares: it runs inside its studio with a signed-in admin (others are sent to sign in), forms
  * need the CSRF token, permissions are checked here on the server with the desktop's own rules, and pages are rendered
@@ -32,9 +34,14 @@ public final class Web {
 	static final TemplateEngine PAGES = TemplateEngine.createPrecompiled(ContentType.Html); // escapes HTML by default
 
 	/** One place in the menu: its label, where it goes, and other paths that belong to it ("/intensives" under Auditions). */
-	public record NavItem( String label, String href, List<String> also ) {
+	public record NavItem( String label, String href, List<String> also, java.util.function.BooleanSupplier shown ) {
 
-		NavItem ( String label, String href, String... also ) { this(label, href, List.of(also)); }
+		NavItem ( String label, String href, String... also ) { this(label, href, List.of(also), () -> true); }
+
+		/** Shown only to roles with permission (the page checks it again). */
+		NavItem ( String label, String href, EntityField permission, String... also ) { this(label, href, List.of(also), () -> Session.allows(permission)); }
+
+		NavItem ( String label, String href, java.util.function.BooleanSupplier shown, String... also ) { this(label, href, List.of(also), shown); }
 
 		/** How closely path falls under this item: the length of the longest prefix it matches, or -1. */
 		int match ( String path ) {
@@ -67,19 +74,27 @@ public final class Web {
 	 * it that's open (its href), where Sign out posts, and a warning to show on every page (null: none). Computers get a
 	 * sidebar; phones a bottom bar of the first groups and More (the whole menu) when there are more than five.
 	 */
-	public record Frame( String studioName, String who, String csrf, String current, List<NavGroup> nav, String signOut, String notice ) {
+	public record Frame( String studioName, String who, String csrf, String current, List<NavGroup> nav, String signOut, String notice, String workspace, List<String> workspaces ) {
 
+		/** Without workspaces (parents, the operator). */
+		public Frame ( String studioName, String who, String csrf, String current, List<NavGroup> nav, String signOut, String notice ) {
+			this(studioName, who, csrf, current, nav, signOut, notice, null, List.of());
+		}
+
+		/** Every staff page, each with the permission its page checks (a role only sees what it can open); Workspaces cuts it down further. */
 		public static final List<NavGroup> STAFF = List.of(
 			   new NavGroup("Today", "today", List.of(new NavItem("Today", "/"))),
-			   new NavGroup("Messages", "message", List.of(new NavItem("Messages", "/messages"))),
-			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families"), new NavItem("Trial classes", "/trials"),
-				   new NavItem("Forms", "/students/forms"), new NavItem("Kiosk PINs", "/students/pins"))),
-			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings"), new NavItem("Masterclasses", "/masterclasses"), new NavItem("Meetings", "/meetings"), new NavItem("Stats", "/stats"))),
-			   new NavGroup("Care", "heart", List.of(new NavItem("Absences", "/students/absences"), new NavItem("Injuries", "/students/injuries"), new NavItem("Strikes", "/students/strikes"),
-				   new NavItem("Report cards", "/report-cards"))),
-			   new NavGroup("Shows", "shows", List.of(new NavItem("Productions", "/productions"), new NavItem("Auditions", "/auditions", "/intensives"), new NavItem("Costumes", "/costumes"),
-				   new NavItem("Tickets", "/tickets"), new NavItem("Volunteers", "/volunteers"))),
-			   new NavGroup("Money", "money", List.of(new NavItem("Tuition", "/tuition"), new NavItem("Books", "/books"), new NavItem("Printing", "/print"))),
+			   new NavGroup("Messages", "message", List.of(new NavItem("Messages", "/messages", PERM_MESSAGES))),
+			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families", PERM_FINANCES),
+				   new NavItem("Trial classes", "/trials", PERM_STUDENTS), new NavItem("Forms", "/students/forms", PERM_STUDENTS), new NavItem("Kiosk PINs", "/students/pins", PERM_ADMINS))),
+			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings", PERM_BOOKINGS),
+				   new NavItem("Masterclasses", "/masterclasses", PERM_SCHEDULES), new NavItem("Meetings", "/meetings"),
+				   new NavItem("Stats", "/stats", () -> Session.allows(PERM_ATTENDANCE) || Session.allows(PERM_STUDENTS) || Session.allows(PERM_FINANCES) || Session.allows(PERM_PRODUCTIONS)))),
+			   new NavGroup("Care", "heart", List.of(new NavItem("Absences", "/students/absences", PERM_ATTENDANCE), new NavItem("Injuries", "/students/injuries", Injuries::canSee),
+				   new NavItem("Strikes", "/students/strikes", PERM_ADMINS), new NavItem("Report cards", "/report-cards", PERM_STUDENTS))),
+			   new NavGroup("Shows", "shows", List.of(new NavItem("Productions", "/productions"), new NavItem("Auditions", "/auditions", PERM_AUDITIONS, "/intensives"),
+				   new NavItem("Costumes", "/costumes"), new NavItem("Tickets", "/tickets", PERM_PRODUCTIONS), new NavItem("Volunteers", "/volunteers", PERM_PRODUCTIONS))),
+			   new NavGroup("Money", "money", List.of(new NavItem("Tuition", "/tuition", PERM_FINANCES), new NavItem("Books", "/books", PERM_FINANCES), new NavItem("Printing", "/print"))),
 			   new NavGroup("Settings", "settings", List.of(new NavItem("Settings", "/settings"))));
 
 		/** The href of the place path falls under (the closest match), or "" when none does. */
@@ -264,6 +279,8 @@ public final class Web {
 		Zones.register(site);
 		SettingsEdits.register(site);
 		SettingsPages.register(site);
+		Workspaces.register(site);
+		Search.register(site);
 
 	}
 
@@ -274,6 +291,8 @@ public final class Web {
 	static View menu ( Frame frame ) {
 
 		View view = new View("Menu", null);
+		if ( frame.workspace() != null ) view.add(View.Block.form(null, "Your workspace shows the pages for one kind of work.",
+			   new View.Inline("/workspace", List.of(new View.Filter("workspace", "Workspace", frame.workspace(), frame.workspaces())), "Switch")));
 		for ( NavGroup g : frame.nav() ) view.add(View.Block.note(g.label(), null, g.items().stream().map(i -> View.Action.link(i.label(), i.href())).toList()));
 		return view;
 
@@ -282,7 +301,15 @@ public final class Web {
 	static Frame frame ( Context ctx ) {
 
 		String who = SignedIn.adminID() == null ? null : Session.adminName();
-		return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), who, ServerMain.csrf(ctx), Frame.place(Frame.STAFF, ctx.path()), Frame.STAFF, "/logout", who == null ? null : ServerMain.notice(ctx));
+		if ( who == null ) return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), null, ServerMain.csrf(ctx), "", List.of(), "/logout", null);
+		try {
+			List<NavGroup> nav = Workspaces.menu(ctx);
+			boolean switchable = Uploads.store() != null;
+			return new Frame(EntityMapper.get(ConfigEntity.class).studioName(), who, ServerMain.csrf(ctx), Frame.place(Frame.STAFF, ctx.path()), nav, "/logout", ServerMain.notice(ctx),
+				   switchable ? Workspaces.current(ctx) : null, switchable ? Workspaces.names() : List.of());
+		} catch ( Exception e ) {
+			throw new IllegalStateException("Couldn't build the menu", e);
+		}
 
 	}
 

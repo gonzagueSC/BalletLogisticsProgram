@@ -47,19 +47,19 @@ final class ProductionPages {
 
 		site.get("/costumes", ProductionPages::costumes);
 		site.get("/costumes/add", ctx -> { // the first step of adding a costume: what kind it is
-			if ( !Web.allowed(ctx, PERM_PRODUCTIONS) ) return;
+			if ( !Web.allowed(ctx, PERM_COSTUMES) ) return;
 			List<View.Action> kinds = EntityMapper.get(PieceTypesRegistry.class).getTypeNames().stream().map(t -> View.Action.link(t, "/costumes/new?type=" + StudentPages.enc(t))).toList();
 			Web.render(ctx, new View("Add a costume", "/costumes").add(View.Block.note("What kind of piece is it?", null, kinds)));
 		});
-		site.form("/costumes/new", PERM_PRODUCTIONS, ctx -> {
+		site.form("/costumes/new", PERM_COSTUMES, ctx -> {
 			String type = ctx.queryParam("type");
 			return type != null && EntityMapper.get(PieceTypesRegistry.class).getTypeNames().contains(type) ? FormDialogs.capture(() -> FormDialogs.costumeForm(type, null)) : null;
 		}, ctx -> "/costumes", ctx -> "/costumes");
-		site.form("/costumes/{id}/edit", PERM_PRODUCTIONS, ctx -> {
+		site.form("/costumes/{id}/edit", PERM_COSTUMES, ctx -> {
 			String id = Web.id(ctx.pathParam("id"));
 			return id != null && EntityMapper.get(Entities.TopLevelEntities.CostumesRegistry.class).idTaken(id) ? FormDialogs.capture(() -> FormDialogs.editCostume(id)) : null;
 		}, ctx -> "/costumes", ctx -> "/costumes");
-		site.form("/costumes/new-type", PERM_PRODUCTIONS, ctx -> FormDialogs.capture(FormDialogs::newPieceType), ctx -> "/costumes", ctx -> "/costumes");
+		site.form("/costumes/new-type", PERM_COSTUMES, ctx -> FormDialogs.capture(FormDialogs::newPieceType), ctx -> "/costumes", ctx -> "/costumes");
 
 		site.form("/auditions/new", PERM_AUDITIONS, ctx -> FormDialogs.capture(() -> FormDialogs.newAudition(() -> { })), ctx -> "/auditions", ctx -> "/auditions");
 		site.get("/auditions", ProductionPages::auditionList);
@@ -180,12 +180,12 @@ final class ProductionPages {
 		var report = ReportCatalog.REPORTS.get("costumes");
 		View.Table table = PrintPages.table(report.table(report.defaultSettings()), "No costumes yet.");
 		List<View.Action> actions = new ArrayList<>();
-		if ( Session.allows(PERM_PRODUCTIONS) ) {
+		if ( Session.allows(PERM_COSTUMES) ) {
 			actions.add(View.Action.link("Add a costume", "/costumes/add").asMain());
 			actions.add(View.Action.link("Add a piece type", "/costumes/new-type"));
 		}
 		View view = new View("Costumes", null).add(View.Block.table("Inventory", table, actions));
-		if ( Session.allows(PERM_PRODUCTIONS) ) ProductionEdits.manage().forEach(view::add);
+		if ( Session.allows(PERM_COSTUMES) ) ProductionEdits.manage().forEach(view::add);
 		Web.render(ctx, view);
 
 	}

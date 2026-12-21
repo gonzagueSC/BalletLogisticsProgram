@@ -122,7 +122,7 @@ final class ProductionEdits {
 			ctx.redirect("/auditions");
 		});
 		site.post("/costumes/{id}/remove", ctx -> {
-			if ( !Web.allowed(ctx, PERM_PRODUCTIONS) ) return;
+			if ( !Web.allowed(ctx, PERM_COSTUMES) ) return;
 			CostumesRegistry costumes = EntityMapper.get(CostumesRegistry.class);
 			String id = ctx.pathParam("id");
 			if ( !costumes.getOrderedIDs().contains(id) ) {
@@ -138,7 +138,7 @@ final class ProductionEdits {
 			ctx.redirect("/costumes");
 		});
 		site.post("/costumes/types/{id}/remove", ctx -> {
-			if ( !Web.allowed(ctx, PERM_PRODUCTIONS) ) return;
+			if ( !Web.allowed(ctx, PERM_COSTUMES) ) return;
 			PieceTypesRegistry types = EntityMapper.get(PieceTypesRegistry.class);
 			String id = ctx.pathParam("id");
 			if ( !types.getOrderedIDs().contains(id) ) {
