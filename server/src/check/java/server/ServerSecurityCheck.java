@@ -117,7 +117,7 @@ public final class ServerSecurityCheck {
 		check(unknownUser.status() == 401 && unknownUser.body().contains("The username or password is incorrect."), "an unknown username gets the same message");
 
 		// signing in: a new session ID, and the admin's name on the home page
-		Reply signedIn = post("alpha", "/login", session, form(token, "director", "pw"));
+		Reply signedIn = signIn("alpha", "director", "pw"); // with two-step on the service
 		String alphaSession = signedIn.cookie();
 		check(signedIn.status() == 302 && alphaSession != null && !alphaSession.equals(session), "signing in works and issues a new session ID");
 		Reply alphaHome = get("alpha", "/", alphaSession);
@@ -388,12 +388,46 @@ public final class ServerSecurityCheck {
 
 	}
 
+	/** Each staff member's two-step secret and remembered browser, as their phone and browser would keep them. */
+	static final Map<String, String> TWO_STEP = new java.util.concurrent.ConcurrentHashMap<>(), DEVICES = new java.util.concurrent.ConcurrentHashMap<>(),
+		   BACKUPS = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/**
+	 * Signs in as a person would: the password, then (on the service) two-step, set up the first time with "remember
+	 * this computer" ticked, so later sign-ins skip the code. Answers 302 with the signed-in session once it worked.
+	 */
 	static Reply signIn ( String studio, String user, String password ) throws Exception {
 
 		Reply page = get(studio, "/login", null);
-		return post(studio, "/login", page.cookie(), form(token(page.body()), user, password));
+		String who = studio + "|" + user, device = DEVICES.get(who);
+		Reply sent = sendTo(studio + ".localhost", "/login", null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(form(token(page.body()), user, password)))
+			   .header("Content-Type", "application/x-www-form-urlencoded").header("Cookie", "pointehq_session=" + page.cookie() + (device == null ? "" : "; pointehq_device=" + device)));
+		if ( sent.cookie() == null ) sent = new Reply(sent.status(), sent.body(), page.cookie(), sent.headers());
+		String next = sent.headers().firstValue("Location").orElse("");
+		if ( !next.equals("/login/setup") && !next.equals("/login/code") ) return sent;
+		Reply step = get(studio, next, sent.cookie());
+		if ( next.equals("/login/setup") ) TWO_STEP.put(who, setupKey(step.body()));
+		String secret = TWO_STEP.get(who);
+		if ( secret == null ) return step;
+		Reply done = post(studio, next, step.cookie(), "csrf=" + enc(token(step.body())) + "&remember=yes&code=" + freshCode(secret, next.equals("/login/setup") ? 0 : 1));
+		Matcher backup = Pattern.compile("<li><code>([a-z0-9-]+)</code>").matcher(done.body());
+		if ( backup.find() ) BACKUPS.put(who, backup.group(1));
+		done.headers().allValues("Set-Cookie").stream().filter(c -> c.startsWith("pointehq_device=")).findFirst()
+			   .ifPresent(c -> DEVICES.put(who, c.substring("pointehq_device=".length(), c.indexOf(';'))));
+		return done.status() == 200 || done.status() == 302 ? new Reply(302, done.body(), done.cookie(), sent.headers()) : done;
 
 	}
+
+	/** The key shown under the QR code, as typed into an app. */
+	static String setupKey ( String html ) {
+
+		Matcher m = Pattern.compile("Type this key into the app: <code>([A-Z2-7 ]+)</code>").matcher(html);
+		return m.find() ? m.group(1).replace(" ", "") : null;
+
+	}
+
+	/** The app's code ahead steps of 30 seconds from now: setting up uses now's, signing in the next one's, so the server (which takes one step either side, each once) hasn't seen it. */
+	static String freshCode ( String secret, int ahead ) { return TwoStep.code(secret, TwoStep.step(java.time.Instant.now().getEpochSecond()) + ahead); }
 
 	static String form ( String token, String user, String password ) {
 

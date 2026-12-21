@@ -45,7 +45,7 @@ public final class ServerMain {
 	private static final SecureRandom RANDOM = new SecureRandom();
 	static final String STUDIO = "studio", ADMIN = "admin", PARENT = "parent", CSRF = "csrf";
 	private static final String KEY = "pointehq.studio", NOTICE = "pointehq.notice"; // request attributes set by inStudio
-	private static final java.util.Set<String> OPEN_WHILE_READ_ONLY = java.util.Set.of("/login", "/logout", "/parent/login", "/parent/logout",
+	private static final java.util.Set<String> OPEN_WHILE_READ_ONLY = java.util.Set.of("/login", "/login/code", "/login/setup", "/logout", "/parent/login", "/parent/logout",
 		   "/settings/billing/subscribe", "/settings/billing/manage", StudioDeletion.UNDO, "/forgot", "/parent/forgot");
 	private static final String WRONG = "The username or password is incorrect.";
 
@@ -165,15 +165,17 @@ public final class ServerMain {
 					return;
 				}
 				limiter.succeeded(account);
-				ctx.req().changeSessionId(); // a session ID planted before sign-in is worthless after it
-				HttpSession session = ctx.req().getSession();
-				session.removeAttribute(PARENT); // one person per session
-				session.setAttribute(STUDIO, studioKey(ctx));
-				session.setAttribute(ADMIN, admins.getAdminID(username.strip()));
-				session.setAttribute(CSRF, randomToken());
-				LOG.info("Signed in: studio=" + studioKey(ctx) + " admin=" + admins.getAdminID(username.strip()));
+				String admin = admins.getAdminID(username.strip());
+				PostgresStore store = Uploads.store();
+				if ( store != null && !TwoStep.trusted(ctx, store, admin) ) { // on the service, staff always take the second step
+					TwoStep.begin(ctx, studioKey(ctx), admin);
+					ctx.redirect(TwoStep.enrolled(store, admin) ? "/login/code" : "/login/setup");
+					return;
+				}
+				signInAdmin(ctx, admin);
 				ctx.redirect("/");
 			}));
+			TwoStep.register(config, directory, baseDomain, secure);
 
 			config.routes.post("/logout", inStudio(directory, baseDomain, ctx -> {
 				if ( !csrfMatches(ctx) ) return;
@@ -253,6 +255,19 @@ public final class ServerMain {
 		if ( ctx.path().startsWith("/parent/invite/") || ctx.path().startsWith("/reset/") || ctx.path().startsWith("/parent/children/") && ctx.path().endsWith("/pay") ) return false; // parents can still join and pay the studio
 		ctx.status(HttpStatus.PAYMENT_REQUIRED).result("Changes can't be saved right now: this studio's PointeHQ subscription needs attention.");
 		return true;
+
+	}
+
+	/** Signs admin in on a fresh session ID (one planted before sign-in is worthless after it), with nothing else of an earlier sign-in left. */
+	static void signInAdmin ( Context ctx, String admin ) {
+
+		ctx.req().changeSessionId();
+		HttpSession session = ctx.req().getSession();
+		for ( String left : new String[]{ PARENT, TwoStep.PENDING, TwoStep.PENDING_AT, TwoStep.SECRET } ) session.removeAttribute(left); // one person per session
+		session.setAttribute(STUDIO, studioKey(ctx));
+		session.setAttribute(ADMIN, admin);
+		session.setAttribute(CSRF, randomToken());
+		LOG.info("Signed in: studio=" + studioKey(ctx) + " admin=" + admin);
 
 	}
 

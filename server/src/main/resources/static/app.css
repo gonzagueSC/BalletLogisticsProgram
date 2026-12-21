@@ -480,3 +480,8 @@ body.public .sitefoot { border-top: 1px solid var(--line); }
     .screen .fx:not(.hid), .screen .part.on { animation: none; }
     .screen { scroll-behavior: auto; }
 }
+/* Two-step sign-in: the QR code stays white (cameras need the contrast) and the backup codes read as a list to copy. */
+.qr-box { width: 200px; margin: 0 auto 16px; }
+.qr-box .qr { display: block; width: 100%; height: auto; border-radius: 8px; }
+.backup-codes { list-style: none; padding: 0; margin: 0 0 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.backup-codes code { font-size: 17px; font-variant-numeric: tabular-nums; }

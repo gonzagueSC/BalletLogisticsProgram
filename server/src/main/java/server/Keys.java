@@ -106,6 +106,11 @@ final class Keys {
 
 	private static String label ( long studio ) { return "studio-key:" + studio; }
 
+	/** The operator's own secrets (they belong to no studio), sealed with the master key. */
+	byte[] sealOperator ( byte[] plain ) { return seal(master, plain, "operator"); }
+
+	byte[] openOperator ( byte[] sealed ) { return open(master, sealed, "operator"); }
+
 	/**
 	 * AES-256-GCM: a format byte, a fresh random nonce, then the encrypted bytes with their tag. about is bound in, so
 	 * a sealed value moved to another studio or document fails to open instead of being read as that one.

@@ -55,6 +55,27 @@ final class SettingsPages {
 			if ( age != null && age.matches("1[6-9]|2[01]") ) EntityMapper.get(ConfigEntity.class).setAdultAge(Integer.parseInt(age));
 			ctx.redirect("/settings");
 		});
+		site.post("/settings/admins/{id}/two-step/reset", ctx -> { // a lost phone: only the top role, so nobody turns off a colleague's second step
+			if ( !Web.allowed(ctx, TOP_ROLE) ) return;
+			String id = Web.id(ctx.pathParam("id"));
+			PostgresStore store = Uploads.store();
+			if ( id != null && store != null && EntityMapper.get(AdminRegistry.class).getOrderedIDs().contains(id) ) {
+				TwoStep.reset(store, id);
+				ServerMain.LOG.info("Two-step reset: studio=" + ServerMain.studioKey(ctx) + " admin=" + id + " by=" + Core.Databases.SignedIn.adminID());
+			}
+			ctx.redirect("/settings");
+		});
+
+	}
+
+	/** actions, plus "Reset two-step" when store is given (the viewer has the top role) and admin has it set up. */
+	private static List<View.Action> resetTwoStep ( String admin, PostgresStore store, List<View.Action> actions ) throws java.sql.SQLException {
+
+		if ( store == null || !TwoStep.enrolled(store, admin) ) return actions;
+		List<View.Action> all = new ArrayList<>(actions);
+		all.add(all.size() - 1, View.Action.danger("Reset two-step", "/settings/admins/" + admin + "/two-step/reset",
+			   "Reset two-step sign-in? Use this when they've lost their phone: they'll set it up again the next time they sign in."));
+		return all;
 
 	}
 
@@ -104,8 +125,8 @@ final class SettingsPages {
 			for ( String id : admins.getOrderedIDs() ) {
 				String role = admins.roleOf(id);
 				adminRows.add(new View.Row(List.of(View.Cell.of(admins.getFieldValue(id, USERNAME)), View.Cell.of(role == null ? "" : roles.getFieldValue(role, NAME)),
-					   View.Cell.of(admins.isActive(id) ? "Active" : "Inactive")), List.of(View.Action.link("Edit…", "/settings/admins/" + id),
-					   View.Action.danger("Remove", "/settings/admins/" + id + "/remove", "Remove " + admins.getFieldValue(id, USERNAME) + "? They can't sign in again. To pause someone instead, mark them inactive under Edit."))));
+					   View.Cell.of(admins.isActive(id) ? "Active" : "Inactive")), resetTwoStep(id, Session.allows(TOP_ROLE) ? Uploads.store() : null, List.of(View.Action.link("Edit…", "/settings/admins/" + id),
+					   View.Action.danger("Remove", "/settings/admins/" + id + "/remove", "Remove " + admins.getFieldValue(id, USERNAME) + "? They can't sign in again. To pause someone instead, mark them inactive under Edit.")))));
 			}
 			view.add(View.Block.table("Admins", new View.Table(List.of("Username", "Role", "Status"), adminRows, "No admins."), List.of(View.Action.link("Add an admin", "/settings/new-admin"))));
 		}

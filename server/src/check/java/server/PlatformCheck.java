@@ -499,6 +499,7 @@ final class PlatformCheck {
 			   && sendTo("portal.unknown.test", "/login", null, HttpRequest.newBuilder().GET()).status() == 404, "a studio is served at its own address, and unknown addresses get a 404");
 
 		pilot(database);
+		twoStep(database);
 		formsAndDocuments(studios, database);
 		familiesAndBooks();
 		rostersOnTheWeb(studios);
@@ -651,11 +652,28 @@ final class PlatformCheck {
 			   .header("Content-Type", "application/x-www-form-urlencoded"));
 		Reply right = sendTo("localhost", "/ops/login", login.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(opsToken) + "&password=" + enc(OPS_PASSWORD)))
 			   .header("Content-Type", "application/x-www-form-urlencoded"));
-		Reply ops = sendTo("localhost", "/ops", right.cookie(), HttpRequest.newBuilder().GET());
-		check(login.body().contains("Operator Sign-in") && wrong.status() == 401 && right.status() == 302 && !right.cookie().equals(login.cookie())
-			   && ops.body().contains("The tuition page shows Ana Lopez twice") && ops.body().contains("problem from admin"), "the operator signs in with the password and reads reports, opened with each studio's key");
+		Reply halfway = sendTo("localhost", "/ops", right.cookie(), HttpRequest.newBuilder().GET());
+		Reply setup = sendTo("localhost", "/ops/setup", right.cookie(), HttpRequest.newBuilder().GET());
+		String opsSecret = setupKey(setup.body());
+		Reply opsIn = sendTo("localhost", "/ops/setup", setup.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(token(setup.body())) + "&code=" + freshCode(opsSecret, 0)))
+			   .header("Content-Type", "application/x-www-form-urlencoded"));
+		Reply ops = sendTo("localhost", "/ops", opsIn.cookie(), HttpRequest.newBuilder().GET());
+		check(login.body().contains("Operator Sign-in") && wrong.status() == 401 && right.status() == 302 && "/ops/setup".equals(right.headers().firstValue("Location").orElse(""))
+			   && !halfway.body().contains("Ana Lopez") && opsSecret != null && opsIn.status() == 200 && opsIn.body().contains("backup codes") && !opsIn.cookie().equals(right.cookie())
+			   && count(database, "select count(*) from operator_two_step") == 1
+			   && ops.body().contains("The tuition page shows Ana Lopez twice") && ops.body().contains("problem from admin"),
+			   "the operator signs in with the password, then sets up two-step, and only then reads reports, opened with each studio's key");
+		Reply login2 = sendTo("localhost", "/ops", null, HttpRequest.newBuilder().GET());
+		Reply again = sendTo("localhost", "/ops/login", login2.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(token(login2.body())) + "&password=" + enc(OPS_PASSWORD)))
+			   .header("Content-Type", "application/x-www-form-urlencoded"));
+		Reply codePage = sendTo("localhost", "/ops/code", again.cookie(), HttpRequest.newBuilder().GET());
+		Reply opsAgain = sendTo("localhost", "/ops/code", codePage.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(token(codePage.body())) + "&code=" + freshCode(opsSecret, 1)))
+			   .header("Content-Type", "application/x-www-form-urlencoded"));
+		check("/ops/code".equals(again.headers().firstValue("Location").orElse("")) && sendTo("localhost", "/ops/setup", again.cookie(), HttpRequest.newBuilder().GET()).status() == 302
+			   && opsAgain.status() == 302 && sendTo("localhost", "/ops", opsAgain.cookie(), HttpRequest.newBuilder().GET()).body().contains("Ana Lopez"),
+			   "once set up, the operator signs in with a code (and can't set two-step up again over it)");
 		Matcher done = Pattern.compile("action=\"(/ops/reports/\\d+/done)\"").matcher(ops.body());
-		check(done.find() && sendTo("localhost", done.group(1), right.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(token(ops.body()))))
+		check(done.find() && sendTo("localhost", done.group(1), opsIn.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(token(ops.body()))))
 			   .header("Content-Type", "application/x-www-form-urlencoded")).status() == 302 && count(database, "select count(*) from reports where done is not null") == 1
 			   && sendTo("localhost", done.group(1), null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(""))).status() == 403, "the operator closes a report; nobody else can");
 
@@ -664,6 +682,60 @@ final class PlatformCheck {
 		check(waitFor(() -> { try { return count(database, "select coalesce(max(count), 0) from server_errors where what = 'Check: deliberate failure for ID after N tries'") == 2; } catch ( Exception e ) { return false; } })
 			   && CHATS.stream().skip(before).filter(c -> c.contains("deliberate failure")).count() == 1 && CHATS.stream().noneMatch(c -> c.contains("STUDENT-0001")),
 			   "a server error is counted once per kind (IDs and numbers blanked) and sent to Chat once, not for every repeat");
+
+	}
+
+	/** Two-step sign-in for staff: the password alone signs nobody in; codes and backup codes work once; a remembered browser skips it; only the top role resets it. */
+	private static void twoStep ( DataSource database ) throws Exception {
+
+		String director = signIn("alpha", "director", "pw").cookie(), teacher = signIn("alpha", "teacher", "pw5").cookie();
+		check(director != null && teacher != null && count(database, "select count(*) from two_step") >= 2
+			   && count(database, "select count(*) from two_step where position(convert_to('" + TWO_STEP.get("alpha|teacher") + "', 'UTF8') in secret) > 0") == 0
+			   && count(database, "select count(*) from two_step_devices") >= 2, "staff set up two-step on their first sign-in; the secret is stored encrypted");
+
+		Reply page = get("alpha", "/login", null);
+		Reply password = post("alpha", "/login", page.cookie(), form(token(page.body()), "teacher", "pw5"));
+		Reply codePage = get("alpha", "/login/code", password.cookie());
+		check("/login/code".equals(password.headers().firstValue("Location").orElse("")) && get("alpha", "/students", password.cookie()).status() != 200
+			   && get("alpha", "/", password.cookie()).status() == 302, "the right password alone signs nobody in: the code comes first");
+		String secret = TWO_STEP.get("alpha|teacher");
+		Reply wrong = post("alpha", "/login/code", codePage.cookie(), "csrf=" + enc(token(codePage.body())) + "&code=" + TwoStep.code(secret, TwoStep.step(Instant.now().getEpochSecond()) - 20));
+		Reply backup = post("alpha", "/login/code", codePage.cookie(), "csrf=" + enc(token(codePage.body())) + "&code=" + BACKUPS.get("alpha|teacher"));
+		check(wrong.status() == 401 && backup.status() == 302 && get("alpha", "/students", backup.cookie()).status() == 200, "an old code is refused; a backup code signs in");
+		page = get("alpha", "/login", null);
+		password = post("alpha", "/login", page.cookie(), form(token(page.body()), "teacher", "pw5"));
+		codePage = get("alpha", "/login/code", password.cookie());
+		check(post("alpha", "/login/code", codePage.cookie(), "csrf=" + enc(token(codePage.body())) + "&code=" + BACKUPS.get("alpha|teacher")).status() == 401, "a backup code works only once");
+
+		check("/".equals(signIn("alpha", "teacher", "pw5").headers().firstValue("Location").orElse("")), "a remembered browser skips the code");
+		page = get("alpha", "/login", null);
+		Reply borrowed = sendTo("alpha.localhost", "/login", null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(form(token(page.body()), "director", "pw")))
+			   .header("Content-Type", "application/x-www-form-urlencoded").header("Cookie", "pointehq_session=" + page.cookie() + "; pointehq_device=" + DEVICES.get("alpha|teacher")));
+		check("/login/code".equals(borrowed.headers().firstValue("Location").orElse("")), "one person's remembered browser doesn't skip another's code");
+
+		Matcher row = Pattern.compile("<tr>(?:(?!</tr>)[\\s\\S])*?>teacher</td>(?:(?!</tr>)[\\s\\S])*?/settings/admins/([^/\"]+)/two-step/reset").matcher(get("alpha", "/settings", director).body());
+		check(row.find(), "the director sees Reset two-step for a staff member who has it");
+		String reset = "/settings/admins/" + row.group(1) + "/two-step/reset", settings = get("alpha", "/settings", teacher).body();
+		check(post("alpha", reset, teacher, "csrf=" + enc(token(settings))).status() == 403 && count(database, "select count(*) from two_step where admin_id = '" + row.group(1) + "'") == 1
+			   && !settings.contains("/two-step/reset"), "only the top role can reset someone's two-step");
+		check(post("alpha", reset, director, "csrf=" + enc(token(get("alpha", "/settings", director).body()))).status() == 302
+			   && count(database, "select count(*) from two_step where admin_id = '" + row.group(1) + "'") == 0
+			   && count(database, "select count(*) from two_step_devices where admin_id = '" + row.group(1) + "'") == 0, "the director resets a lost phone's two-step, and its remembered browsers are forgotten");
+		check("/login/setup".equals(signIn("alpha", "teacher", "pw5").headers().firstValue("Location").orElse("")), "after a reset, the next sign-in sets two-step up again");
+
+		DEVICES.remove("alpha|teacher");
+		page = get("alpha", "/login", null);
+		password = post("alpha", "/login", page.cookie(), form(token(page.body()), "teacher", "pw5"));
+		codePage = get("alpha", "/login/code", password.cookie());
+		String code = freshCode(TWO_STEP.get("alpha|teacher"), 1);
+		Reply first = post("alpha", "/login/code", codePage.cookie(), "csrf=" + enc(token(codePage.body())) + "&remember=yes&code=" + code);
+		first.headers().allValues("Set-Cookie").stream().filter(c -> c.startsWith("pointehq_device=")).findFirst()
+			   .ifPresent(c -> DEVICES.put("alpha|teacher", c.substring("pointehq_device=".length(), c.indexOf(';')))); // later checks sign in without a code again
+		page = get("alpha", "/login", null);
+		password = post("alpha", "/login", page.cookie(), form(token(page.body()), "teacher", "pw5"));
+		codePage = get("alpha", "/login/code", password.cookie());
+		check(first.status() == 302 && post("alpha", "/login/code", codePage.cookie(), "csrf=" + enc(token(codePage.body())) + "&code=" + code).status() == 401,
+			   "an authenticator code signs in once; the same code can't be used again");
 
 	}
 

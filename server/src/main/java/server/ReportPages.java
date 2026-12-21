@@ -26,7 +26,7 @@ final class ReportPages {
 
 	private ReportPages () { }
 
-	private static final String OPS = "pointehq.ops";
+	private static final String OPS = "pointehq.ops", OPS_PENDING = "pointehq.ops.pending", HEADING = "PointeHQ operations";
 	private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MM/dd/yyyy h:mm a");
 
 	/** opsPassword: OPS_PASSWORD (the checks pass their own through the pointehq.opsPassword property). */
@@ -43,6 +43,7 @@ final class ReportPages {
 		// ---- the operator's page, at the bare domain ----
 		if ( opsPassword == null || opsPassword.isBlank() || site.studios().database() == null ) return;
 		byte[] expected = opsPassword.getBytes(StandardCharsets.UTF_8);
+		TwoStep.Account operator = TwoStep.operator(site.studios().database(), site.studios().keys());
 		LoginLimiter limiter = new LoginLimiter();
 		site.config().routes.get("/ops", ctx -> {
 			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) ) {
@@ -70,9 +71,53 @@ final class ReportPages {
 			}
 			limiter.succeeded(address);
 			ctx.req().changeSessionId();
-			ctx.req().getSession().setAttribute(OPS, "yes");
-			ServerMain.LOG.info("Operator signed in: ip=" + ctx.ip());
+			ctx.req().getSession().setAttribute(OPS_PENDING, String.valueOf(System.currentTimeMillis())); // signed in only after the code
+			ctx.redirect(operator.enrollment() == null ? "/ops/setup" : "/ops/code");
+		});
+		site.config().routes.get("/ops/code", ctx -> {
+			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) ) ServerMain.notFound(ctx);
+			else if ( !opsPending(ctx) ) ctx.redirect("/ops");
+			else TwoStep.page(ctx, HEADING, "/ops/code", null, null, null, null, false);
+		});
+		site.config().routes.post("/ops/code", ctx -> {
+			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) || !ServerMain.csrfMatches(ctx) ) return;
+			if ( !opsPending(ctx) ) {
+				ctx.redirect("/ops");
+				return;
+			}
+			if ( !TwoStep.tried(ctx, "ops") ) return;
+			if ( !TwoStep.accept(operator, ctx.formParam("code")) ) {
+				TwoStep.refused(ctx, "ops", "/ops/code", HEADING);
+				return;
+			}
+			TwoStep.TRIES.succeeded("ops");
+			signedIn(ctx);
 			ctx.redirect("/ops");
+		});
+		site.config().routes.get("/ops/setup", ctx -> {
+			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) ) ServerMain.notFound(ctx);
+			else if ( !opsPending(ctx) || operator.enrollment() != null ) ctx.redirect("/ops");
+			else TwoStep.setupPage(ctx, HEADING, "/ops/setup", "operator", null);
+		});
+		site.config().routes.post("/ops/setup", ctx -> {
+			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) || !ServerMain.csrfMatches(ctx) ) return;
+			String secret = ServerMain.sessionValue(ctx, TwoStep.SECRET, null);
+			if ( !opsPending(ctx) || secret == null || operator.enrollment() != null ) {
+				ctx.redirect("/ops");
+				return;
+			}
+			if ( !TwoStep.tried(ctx, "ops") ) return;
+			List<String> codes = TwoStep.confirm(operator, secret, ctx.formParam("code"));
+			if ( codes == null ) {
+				TwoStep.TRIES.failed("ops", "code@" + ctx.ip());
+				ctx.status(HttpStatus.UNAUTHORIZED);
+				TwoStep.setupPage(ctx, HEADING, "/ops/setup", "operator", "That code didn't match. Type the 6 digits the app shows now.");
+				return;
+			}
+			TwoStep.TRIES.succeeded("ops");
+			signedIn(ctx);
+			ServerMain.LOG.info("Operator two-step set up: ip=" + ctx.ip());
+			TwoStep.codesPage(ctx, HEADING, codes, "/ops");
 		});
 		site.config().routes.post("/ops/logout", ctx -> {
 			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) || !ServerMain.csrfMatches(ctx) ) return;
@@ -90,6 +135,26 @@ final class ReportPages {
 			if ( id.matches("\\d{1,18}") ) Accounts.update(site.studios().database(), "update reports set done = now() where id = ? and done is null", Long.parseLong(id));
 			ctx.redirect("/ops");
 		});
+
+	}
+
+	/** The password was right in this session less than 10 minutes ago, and the code is still to come. */
+	private static boolean opsPending ( Context ctx ) {
+
+		String at = ServerMain.sessionValue(ctx, OPS_PENDING, null);
+		return at != null && System.currentTimeMillis() - Long.parseLong(at) < 10 * 60_000;
+
+	}
+
+	private static void signedIn ( Context ctx ) {
+
+		ctx.req().changeSessionId();
+		var session = ctx.req().getSession();
+		session.removeAttribute(OPS_PENDING);
+		session.removeAttribute(TwoStep.SECRET);
+		session.setAttribute(OPS, "yes");
+		session.setAttribute(ServerMain.CSRF, ServerMain.randomToken());
+		ServerMain.LOG.info("Operator signed in: ip=" + ctx.ip());
 
 	}
 

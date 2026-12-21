@@ -89,6 +89,7 @@ final class SettingsEdits {
 			if ( roles.isTopRole(admins.roleOf(id)) && !Session.allows(TOP_ROLE) )
 				throw new AppWarning("Only an admin with the " + roles.getFieldValue(roles.topRoleID(), NAME) + " role can remove one who has it.");
 			admins.deleteAdmin(id);
+			forgetTwoStep(id); // IDs are reused: a new admin must not inherit this one's two-step
 		}));
 		site.post("/settings/roles/{id}/remove", ctx -> change(ctx, TOP_ROLE, () -> {
 			AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
@@ -122,6 +123,18 @@ final class SettingsEdits {
 	}
 
 	/** Runs a change with the permission, then back to Settings; a refusal (AppWarning) shows what to change first. */
+	private static void forgetTwoStep ( String admin ) {
+
+		PostgresStore store = Uploads.store();
+		if ( store == null ) return;
+		try {
+			TwoStep.reset(store, admin);
+		} catch ( java.sql.SQLException e ) {
+			throw new IllegalStateException("Couldn't remove the admin's two-step", e);
+		}
+
+	}
+
 	private static void change ( Context ctx, EntityField permission, Change change ) throws Exception { change(ctx, permission, "/settings", change); }
 
 	private static void change ( Context ctx, EntityField permission, String back, Change change ) throws Exception {
