@@ -6,6 +6,7 @@ import Entities.TopLevelEntities.AttendanceRegistry;
 import Entities.TopLevelEntities.ConfigEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import Entities.TopLevelEntities.TuitionEntriesRegistry;
+import control.Session;
 import io.javalin.http.Context;
 
 import java.time.LocalDate;
@@ -235,6 +236,7 @@ final class TuitionPricing {
 		Settings s = settings(store);
 		Map<Integer, Long[]> prices = prices(store);
 		View view = new View("Tuition", null);
+		if ( Session.allows(PERM_FINANCES) ) view.aside(View.Block.note("Late fees", "A fee on tuition left unpaid past a grace period, with a warning first.", List.of(View.Action.link("Late fees…", LateFees.PAGE))));
 		if ( prices.isEmpty() ) {
 			view.add(View.Block.note("Set your prices first", "Enter what 1 to 6 classes a week cost for a month and for a quarter, and the drop-in price. Until then, every check-in is charged the class price, as before.",
 				   List.of(View.Action.link("Set the prices", "/tuition/pricing").asMain())));

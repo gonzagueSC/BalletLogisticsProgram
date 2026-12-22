@@ -637,6 +637,7 @@ final class PlatformCheck {
 		substitutes(studios, database);
 		locations(studios, database);
 		waitlists(studios, database);
+		lateFees(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2703,6 +2704,61 @@ final class PlatformCheck {
 			Rosters.enroll(store, Rosters.classes().get(found[1]), other, true);
 			Rosters.limit(store, Rosters.CLASS, found[1], null);
 			Sql.update(store, "update waitlist set status = 'removed' where studio_id = {studio} and status in ('waiting', 'offered')");
+			return null;
+		});
+
+	}
+
+	private static void lateFees ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		PostgresStore store = (PostgresStore) alpha.store();
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		Reply page = get("alpha", LateFees.PAGE, admin);
+		String csrf = "csrf=" + enc(token(page.body()));
+		check(page.status() == 200 && get("alpha", LateFees.PAGE, desk).status() == 403, "late fees are for staff with Finances");
+		String rule = "&mode=" + enc("Flat amount") + "&amount=15&grace=10&warn=3&active=" + enc("Charge late fees");
+		check(post("alpha", LateFees.PAGE, admin, csrf + "&mode=" + enc("Percent of the charge") + "&amount=150&grace=10&warn=3").status() == 400
+			   && post("alpha", LateFees.PAGE, admin, csrf + rule.replace("grace=10", "grace=200")).status() == 400
+			   && post("alpha", LateFees.PAGE, admin, csrf + rule).status() == 302 && get("alpha", LateFees.PAGE, admin).body().contains("10 days after the due date"),
+			   "the studio sets a flat or percent fee and its grace period, within limits");
+
+		String student = "STUDENT-0001";
+		LocalDate today = Core.Utilities.Chronos.today();
+		double before = alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student));
+		String[] charges = alpha.run(() -> {
+			var entries = EntityMapper.get(TuitionEntriesRegistry.class);
+			return new String[]{ entries.chargeTuition(student, today.minusDays(12), 5000, "Check: overdue tuition", "check", null),
+				   entries.chargeTuition(student, today.minusDays(8), 5000, "Check: tuition due soon", "check", null) };
+		});
+		alpha.run(() -> {
+			LateFees.run(store, today, "http://alpha.localhost");
+			LateFees.run(store, today, "http://alpha.localhost"); // twice: still once
+			return null;
+		});
+		check(DatabaseCheck.count(database, "select count(*) from late_fees where charge = '" + charges[0] + "' and status = 'charged' and cents = 1500 and fee is not null") == 1
+			   && alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).forStudent(student).stream().filter(e -> String.valueOf((Object) EntityMapper.get(TuitionEntriesRegistry.class).getFieldValue(e, NOTES)).startsWith("Late fee: ")).count()) == 1,
+			   "past the grace period an overdue charge gets one late fee, however often the job runs");
+		check(DatabaseCheck.count(database, "select count(*) from late_fees where charge = '" + charges[1] + "' and status = 'warned'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'late-fee-warning:" + charges[1] + ":%'") >= 1,
+			   "the family is warned a few days before a fee lands");
+		String fee = alpha.run(() -> (String) Sql.rows(store, "select fee from late_fees where studio_id = {studio} and charge = ?", charges[0]).getFirst()[0]);
+		check(alpha.run(() -> LateFees.overdue(store)).stream().noneMatch(o -> o.charge().equals(fee)), "a late fee never gets a fee of its own");
+
+		long id = DatabaseCheck.count(database, "select id from late_fees where charge = '" + charges[0] + "'");
+		String waive = LateFees.PAGE + "/" + id + "/waive", deskCsrf = "csrf=" + enc(token(get("alpha", "/", desk).body()));
+		check(post("alpha", waive, desk, deskCsrf + "&reason=x").status() == 403 && post("alpha", waive, admin, csrf + "&reason=+").status() == 400, "waiving needs Finances and a reason");
+		double owed = alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student));
+		check(post("alpha", waive, admin, csrf + "&reason=" + enc("First time, family was traveling")).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from late_fees where id = " + id + " and status = 'waived' and reason = 'First time, family was traveling'") == 1
+			   && Math.abs(alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student)) - owed - 15) < 0.005
+			   && get("alpha", LateFees.PAGE, admin).body().contains("First time, family was traveling"), "a waived fee is credited back and its reason kept");
+
+		alpha.run(() -> { // the rule off and the student's balance as it was
+			Sql.update(store, "update late_fee_rules set active = false where studio_id = {studio}");
+			var entries = EntityMapper.get(TuitionEntriesRegistry.class);
+			double gap = before - entries.balance(student);
+			if ( gap > 0.005 ) entries.adjust(student, true, String.format(java.util.Locale.ROOT, "%.2f", gap), "Check: put back", "check");
 			return null;
 		});
 

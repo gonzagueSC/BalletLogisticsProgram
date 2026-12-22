@@ -82,6 +82,7 @@ public final class ServerMain {
 				hourly("Meeting reminders", () -> Meetings.remind(inDatabase, Core.Utilities.Chronos.today(), origin));
 				hourly("Trial follow-ups", () -> TrialPages.followUp(inDatabase, Core.Utilities.Chronos.today()));
 				hourly("Birthday emails", () -> Birthdays.weekly(inDatabase, Core.Utilities.Chronos.today()));
+				hourly("Late fees", () -> LateFees.hourly(inDatabase, Core.Utilities.Chronos.today(), origin));
 				hourly("Waitlists", () -> Waitlists.hourly(inDatabase, origin));
 				hourly("Weekly emails", () -> WeeklyEmail.send(inDatabase, Core.Utilities.Chronos.today(), origin));
 				hourly("Paid-until reminders", () -> OpsPages.remind(database, keys, Core.Utilities.Chronos.today(), origin));

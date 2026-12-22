@@ -288,6 +288,7 @@ public final class Web {
 		SubstitutePages.register(site);
 		Locations.register(site);
 		Waitlists.register(site);
+		LateFees.register(site);
 		Search.register(site);
 
 	}
