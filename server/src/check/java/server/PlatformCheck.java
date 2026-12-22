@@ -2407,6 +2407,56 @@ final class PlatformCheck {
 		check(post("alpha", "/messages/" + omarID, admin, "csrf=" + enc(token(thread.body())) + "&body=" + enc("Hi Omar")).status() == 302 && get("alpha", "/parent", omar).body().contains("You have a new message")
 			   && get("alpha", "/parent/messages", omar).body().contains("Hi Omar") && !get("alpha", "/parent", omar).body().contains("You have a new message"), "staff can write to one account, and the family's home page says it's waiting");
 
+		// a class, everyone with a closure notice, all staff; a teacher writes only to their own classes
+		var alpha = studios.find("alpha");
+		String[] classes = alpha.run(() -> {
+			var levels = Rosters.activeLevels();
+			var changes = Rosters.changes((PostgresStore) alpha.store());
+			String niaClass = null, other = null;
+			for ( Rosters.SchoolClass c : Rosters.classes().values() ) {
+				boolean hers = Rosters.roster(c, levels, changes).contains("STUDENT-0001");
+				if ( hers && niaClass == null && !Entities.TopLevelEntities.SchedulesRegistry.teachers(c.teacher()).isEmpty() ) niaClass = c.name();
+				else if ( !hers && other == null ) other = c.name();
+			}
+			return new String[]{ niaClass, other };
+		});
+		String fresh = "csrf=" + enc(token(get("alpha", "/messages/new", admin).body()));
+		check(post("alpha", "/messages/class", admin, fresh + "&class=" + enc(classes[0]) + "&body=" + enc("Class photo day next week.")).status() == 302
+			   && get("alpha", "/parent/messages", nia).body().contains("Class photo day") && post("alpha", "/messages/class", admin, fresh + "&class=" + enc("No such class") + "&body=x").status() == 400,
+			   "a message to a class reaches its families; an unknown class is refused");
+		LocalDate last = Core.Utilities.Chronos.today().plusDays(2);
+		check(post("alpha", "/messages/everyone", admin, fresh + "&body=" + enc("Snow day: we're closed.") + "&closure=on&notice=" + enc("Closed today for snow") + "&until=" + last.plusDays(100)).status() == 400,
+			   "a closure notice shows for at most 90 days");
+		check(post("alpha", "/messages/everyone", admin, fresh + "&body=" + enc("Snow day: we're closed.") + "&closure=on&notice=" + enc("Closed today for snow") + "&until=" + last).status() == 302
+			   && get("alpha", "/parent/messages", omar).body().contains("Snow day") && get("alpha", "/parent", nia).body().contains("Closed today for snow")
+			   && get("alpha", "/kiosk", null).body().contains("Closed today for snow"), "a message to everyone reaches every family; a closure shows in the portal and on the kiosk");
+		Matcher end = Pattern.compile("/messages/closures/(\\d+)/end").matcher(get("alpha", "/messages/new", admin).body());
+		check(end.find() && post("alpha", end.group(0), admin, fresh).status() == 302 && !get("alpha", "/kiosk", null).body().contains("Closed today for snow"), "staff end a closure notice early");
+		long staffBefore = DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'staff:%'");
+		check(post("alpha", "/messages/staff", admin, fresh + "&body=" + enc("Staff meeting at 9.")).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'staff:%'") > staffBefore, "a message to all staff is emailed to each staff member with an email");
+
+		alpha.run(() -> {
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			if ( !admins.checkForAdmin("teachmsg") ) {
+				String role = roles.createRole("Messaging teacher");
+				roles.editRole(role, "Messaging teacher", Map.of(PERM_MESSAGES, true), true);
+				String[] name = Rosters.classes().get(classes[0]).teacher().split("\\|")[0].strip().split(" ", 2);
+				String id = admins.createAdmin("teachmsg", "pw-teachmsg");
+				admins.update(id, role, true, name[0], name.length > 1 ? name[1] : "Teacher");
+				admins.syncTeacher(id);
+			}
+			return null;
+		});
+		String teacher = signIn("alpha", "teachmsg", "pw-teachmsg").cookie();
+		String teacherCsrf = "csrf=" + enc(token(get("alpha", "/messages/new", teacher).body()));
+		check(get("alpha", "/messages/new", teacher).body().contains("To one of your classes") && !get("alpha", "/messages/new", teacher).body().contains("To every family")
+			   && post("alpha", "/messages/class", teacher, teacherCsrf + "&class=" + enc(classes[0]) + "&body=" + enc("See you Tuesday.")).status() == 302
+			   && (classes[1] == null || post("alpha", "/messages/class", teacher, teacherCsrf + "&class=" + enc(classes[1]) + "&body=x").status() == 400)
+			   && post("alpha", "/messages/everyone", teacher, teacherCsrf + "&body=x").status() == 403 && post("alpha", "/messages/levels", teacher, teacherCsrf + "&levels=" + enc(level) + "&body=x").status() == 403
+			   && post("alpha", "/messages/staff", teacher, teacherCsrf + "&body=x").status() == 403, "a teacher writes only to their own classes");
+
 	}
 
 	private static void masterclasses ( StudioDirectory studios, DataSource database ) throws Exception {

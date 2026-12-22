@@ -1,4 +1,5 @@
 @param String studioName
+@param java.util.List<String> notices
 <!doctype html>
 <html lang="en">
 <head>
@@ -10,6 +11,7 @@
     <script src="/static/kiosk.js" defer></script>
 </head>
 <body class="kiosk">
+@for(var notice : notices)<p class="kiosk-notice" role="status">${notice}</p>@endfor
 <main id="app" aria-live="polite" data-studio="${studioName}">
     <h1>${studioName}</h1>
     <p class="note">Loading…</p>

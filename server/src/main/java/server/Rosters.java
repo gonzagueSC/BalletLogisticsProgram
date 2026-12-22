@@ -223,6 +223,17 @@ final class Rosters {
 
 	}
 
+	/** True when the admin is one of the class's teachers (their linked teacher entry, by ID or full name). */
+	static boolean teaches ( SchoolClass c, String admin ) {
+
+		Entities.TopLevelEntities.TeachersRegistry teachers = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class);
+		String mine = admin == null ? null : teachers.linkedTo(admin);
+		if ( mine == null ) return false;
+		String name = teachers.getFieldValue(mine, FIRST_NAME) + " " + teachers.getFieldValue(mine, LAST_NAME);
+		return SchedulesRegistry.teachers(c.teacher()).stream().anyMatch(t -> t.equals(mine) || t.equalsIgnoreCase(name));
+
+	}
+
 	/** The teacher's email, from the class's teacher (an ID or a full name), or null. */
 	static String teacherEmail ( String teacher ) {
 

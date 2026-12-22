@@ -177,6 +177,18 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 		
 	}
 	
+	/** The teachers in a stored teacher field: one or more names (or IDs) separated by "|"; the first shows where space is short. */
+	public static java.util.List<String> teachers ( String stored ) {
+		if ( stored == null ) return java.util.List.of();
+		return java.util.Arrays.stream(stored.split("\\|")).map(String::strip).filter(t -> !t.isEmpty()).toList();
+	}
+	
+	/** True when two stored teacher fields name a teacher in common (a clash). */
+	public static boolean shareTeacher ( String a, String b ) {
+		java.util.List<String> theirs = teachers(b).stream().map(t -> t.toLowerCase(java.util.Locale.ROOT)).toList();
+		return teachers(a).stream().anyMatch(t -> theirs.contains(t.toLowerCase(java.util.Locale.ROOT)));
+	}
+	
 	public static String displayTime ( String storedTime ) {
 		
 		try {

@@ -2,14 +2,18 @@ package server;
 
 import Core.Databases.EntityMapper;
 import Core.Databases.SignedIn;
+import Entities.TopLevelEntities.AdminRegistry;
+import Entities.TopLevelEntities.AdminRolesRegistry;
 import Entities.TopLevelEntities.ConfigEntity;
 import Entities.TopLevelEntities.ParentsRegistry;
+import Entities.TopLevelEntities.ProductionsRegistryEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 import control.Session;
 import io.javalin.http.Context;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -49,23 +53,78 @@ final class MessagePages {
 		MessageReports.register(site); // first: /messages/reports isn't an account
 		site.get(BASE, MessagePages::inbox);
 		site.get(BASE + "/new", MessagePages::compose);
+		site.post(BASE + "/class", ctx -> staff(ctx, store -> {
+			Rosters.SchoolClass c = Rosters.classes().get(form(ctx, "class"));
+			String body = body(ctx);
+			if ( c == null || teacherOnly() && !Rosters.teaches(c, SignedIn.adminID()) || body == null )
+				return refuse(ctx, teacherOnly() ? "Choose one of your classes and write a message (up to 4,000 characters)." : "Choose a class and write a message (up to 4,000 characters).");
+			return sendTo(site, ctx, store, Rosters.roster(c, Rosters.activeLevels(), Rosters.changes(store)), body);
+		}));
+		site.post(BASE + "/cast", ctx -> staff(ctx, store -> {
+			if ( teacherOnly() ) return forbid(ctx);
+			String production = form(ctx, "production"), body = body(ctx);
+			ProductionsRegistryEntity productions = EntityMapper.get(ProductionsRegistryEntity.class);
+			if ( !productions.getAllProductions().contains(production) || body == null ) return refuse(ctx, "Choose a show and write a message (up to 4,000 characters).");
+			Set<String> cast = new LinkedHashSet<>();
+			for ( String role : productions.read(production, p -> p.getAllRoles(), List.<String>of()) ) cast.addAll(List.of(productions.read(production, p -> p.getStudentsByRole(role), new String[0])));
+			return sendTo(site, ctx, store, cast, body);
+		}));
+		site.post(BASE + "/everyone", ctx -> staff(ctx, store -> {
+			if ( teacherOnly() ) return forbid(ctx);
+			String body = body(ctx);
+			if ( body == null ) return refuse(ctx, "Write a message of up to 4,000 characters.");
+			if ( ctx.formParam("closure") != null ) {
+				LocalDate until;
+				try {
+					until = LocalDate.parse(form(ctx, "until"));
+				} catch ( RuntimeException e ) {
+					until = null;
+				}
+				String notice = form(ctx, "notice");
+				LocalDate today = Core.Utilities.Chronos.today();
+				if ( until == null || until.isBefore(today) || until.isAfter(today.plusDays(90)) || notice.isEmpty() || notice.length() > 300 )
+					return refuse(ctx, "For a closure, write the short notice (up to 300 characters) and the last day to show it (within 90 days).");
+				Sql.update(store, "insert into closures (studio_id, notice, until, created_by) values ({studio}, ?, ?, ?)", notice, java.sql.Date.valueOf(until), Session.adminName());
+			}
+			ParentsRegistry parents = ParentPages.parents();
+			List<String> all = parents.getOrderedIDs().stream().filter(parents::isActive).toList();
+			send(site, ctx, store, all, body);
+			return BASE + "?sent=" + all.size() + "&missing=0";
+		}));
+		site.post(BASE + "/staff", ctx -> staff(ctx, store -> {
+			if ( teacherOnly() ) return forbid(ctx);
+			String body = body(ctx);
+			if ( body == null ) return refuse(ctx, "Write a message of up to 4,000 characters.");
+			AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+			String studio = EntityMapper.get(ConfigEntity.class).studioName(), from = Session.adminName(), batch = java.util.UUID.randomUUID().toString();
+			int sent = 0;
+			for ( String admin : admins.getOrderedIDs() ) {
+				String email = admins.getFieldValue(admin, EMAIL);
+				if ( !admins.isActive(admin) || !Mail.isAddress(email) ) continue;
+				Mail.queue(store, studio, new Mail.Message(email, null, "Message from " + from + " to all staff", body + "\n\n- " + from + "\n"), "staff:" + batch + ":" + admin);
+				sent++;
+			}
+			return BASE + "?staff=" + sent;
+		}));
+		site.post(BASE + "/closures/{id}/end", ctx -> staff(ctx, store -> {
+			if ( teacherOnly() ) return forbid(ctx);
+			if ( ctx.pathParam("id").matches("\\d{1,18}") )
+				Sql.update(store, "update closures set until = current_date - 1 where studio_id = {studio} and id = ?", Long.parseLong(ctx.pathParam("id")));
+			return BASE + "/new";
+		}));
 		site.post(BASE + "/levels", ctx -> staff(ctx, store -> {
+			if ( teacherOnly() ) return forbid(ctx);
 			List<String> levels = ctx.formParams("levels").stream().filter(Rosters.levelOrder()::contains).distinct().toList();
 			String body = body(ctx);
 			if ( levels.isEmpty() || body == null ) return refuse(ctx, "Choose at least one level and write a message (up to 4,000 characters).");
-			List<String> students = Rosters.activeLevels().entrySet().stream().filter(e -> levels.contains(e.getValue())).map(java.util.Map.Entry::getKey).toList();
-			Set<String> to = accountsFor(students);
-			long missing = students.stream().filter(s -> accountsFor(List.of(s)).isEmpty()).count();
-			send(site, ctx, store, to, body);
-			return BASE + "?sent=" + to.size() + "&missing=" + missing;
+			return sendTo(site, ctx, store, Rosters.activeLevels().entrySet().stream().filter(e -> levels.contains(e.getValue())).map(java.util.Map.Entry::getKey).toList(), body);
 		}));
 		site.post(BASE + "/student", ctx -> staff(ctx, store -> {
+			if ( teacherOnly() ) return forbid(ctx);
 			String picked = form(ctx, "student"), student = picked.contains(" · ") ? picked.substring(picked.lastIndexOf(" · ") + 3) : "";
 			String body = body(ctx);
 			if ( !Rosters.activeLevels().containsKey(student) || body == null ) return refuse(ctx, "Choose one of the studio's active students and write a message (up to 4,000 characters).");
-			Set<String> to = accountsFor(List.of(student));
-			send(site, ctx, store, to, body);
-			return BASE + "?sent=" + to.size() + "&missing=" + (to.isEmpty() ? 1 : 0);
+			return sendTo(site, ctx, store, List.of(student), body);
 		}));
 		site.get(BASE + "/{account}", MessagePages::conversation);
 		site.post(BASE + "/{account}", ctx -> staff(ctx, store -> {
@@ -110,6 +169,8 @@ final class MessagePages {
 		staff(ctx, store -> {
 			View view = new View("Messages", null);
 			String sent = ctx.queryParam("sent"), missing = ctx.queryParam("missing");
+			String staffSent = ctx.queryParam("staff");
+			if ( staffSent != null && staffSent.matches("\\d{1,6}") ) view.add(View.Block.note(null, "Emailed to " + staffSent + " staff.", List.of()));
 			if ( sent != null && sent.matches("\\d{1,6}") && missing != null && missing.matches("\\d{1,6}") ) {
 				long n = Long.parseLong(sent), m = Long.parseLong(missing);
 				view.add(View.Block.note(null, (n == 1 ? "Sent to 1 family account." : "Sent to " + n + " family accounts.")
@@ -150,10 +211,34 @@ final class MessagePages {
 			}
 			choices.sort(String.CASE_INSENSITIVE_ORDER);
 			View view = new View("New message", BASE);
+			String me = SignedIn.adminID();
+			List<String> classNames = Rosters.classes().values().stream().filter(c -> !teacherOnly() || Rosters.teaches(c, me)).map(Rosters.SchoolClass::name).toList();
+			if ( teacherOnly() ) {
+				view.add(classNames.isEmpty() ? View.Block.note("To one of your classes", "You aren't listed as teaching a class yet.", List.of())
+					   : View.Block.form("To one of your classes", "Each family gets its own copy; replies come back to the studio one by one.",
+					   new View.Inline(BASE + "/class", List.of(new View.Filter("class", "Class", classNames.getFirst(), classNames), View.Filter.textarea("body", "Message", "")), "Send")));
+				Web.render(ctx, view);
+				return "";
+			}
 			view.add(View.Block.form("To one student's family", "Every parent account linked to the student gets it (or the student's own account, for an adult).",
 				   new View.Inline(BASE + "/student", List.of(new View.Filter("student", "Student", chosen, choices), View.Filter.textarea("body", "Message", "")), "Send")));
+			if ( !classNames.isEmpty() ) view.add(View.Block.form("To a class", "Every family with a dancer in the class, as the roster stands today.",
+				   new View.Inline(BASE + "/class", List.of(new View.Filter("class", "Class", classNames.getFirst(), classNames), View.Filter.textarea("body", "Message", "")), "Send to this class")));
 			view.add(View.Block.form("To whole levels", "Each family gets its own copy, and their replies come back to you one by one, never to the other families.",
 				   new View.Inline(BASE + "/levels", List.of(new View.Filter("levels", "Levels", "", Rosters.levelOrder(), "checks"), View.Filter.textarea("body", "Message", "")), "Send to these levels")));
+			List<String> shows = EntityMapper.get(ProductionsRegistryEntity.class).getAllProductions();
+			if ( !shows.isEmpty() ) view.add(View.Block.form("To a show's cast", "Every family with a dancer cast in the show.",
+				   new View.Inline(BASE + "/cast", List.of(new View.Filter("production", "Show", shows.getFirst(), shows), View.Filter.textarea("body", "Message", "")), "Send to the cast")));
+			view.add(View.Block.form("To every family", "Every active family account, and adult students' own accounts. For a closure, tick the box: the notice shows in the portal and on the kiosk until its last day.",
+				   new View.Inline(BASE + "/everyone", List.of(View.Filter.textarea("body", "Message", ""), View.Filter.checkbox("closure", "This is a closure: show a notice"),
+					   new View.Filter("notice", "Notice (short)", "", null), new View.Filter("until", "Show it until", "", null, "date")), "Send to everyone")));
+			view.add(View.Block.form("To all staff", "An email to every active staff member who has an email address.",
+				   new View.Inline(BASE + "/staff", List.of(View.Filter.textarea("body", "Message", "")), "Email all staff")));
+			List<View.Row> current = new ArrayList<>();
+			for ( Object[] r : Sql.rows(store, "select id, notice, until from closures where studio_id = {studio} and until >= current_date order by until") )
+				current.add(new View.Row(List.of(View.Cell.of((String) r[1]), View.Cell.of(((java.sql.Date) r[2]).toLocalDate().format(StudentPages.DAY))),
+					   List.of(View.Action.danger("End now", BASE + "/closures/" + r[0] + "/end", "Stop showing this notice?"))));
+			if ( !current.isEmpty() ) view.add(View.Block.table("Closure notices showing now", new View.Table(List.of("Notice", "Until"), current, ""), List.of()));
 			Web.render(ctx, view);
 			return "";
 		});
@@ -310,6 +395,43 @@ final class MessagePages {
 
 		String body = form(ctx, "body").replace("\r\n", "\n");
 		return body.isEmpty() || body.length() > MOST ? null : body;
+
+	}
+
+	/** A sender whose role counts as teacher (and isn't the top role) writes only to their own classes. */
+	static boolean teacherOnly () {
+
+		String admin = SignedIn.adminID();
+		AdminRolesRegistry roles = EntityMapper.get(AdminRolesRegistry.class);
+		String role = admin == null ? null : EntityMapper.get(AdminRegistry.class).roleOf(admin);
+		return roles.countsAsTeacher(role) && !roles.isTopRole(role);
+
+	}
+
+	/** Sends to every account linked to these students; the inbox then says how many got it. */
+	private static String sendTo ( Web.Site site, Context ctx, PostgresStore store, Collection<String> students, String body ) throws Exception {
+
+		Set<String> to = accountsFor(students);
+		long missing = students.stream().distinct().filter(st -> accountsFor(List.of(st)).isEmpty()).count();
+		send(site, ctx, store, to, body);
+		return BASE + "?sent=" + to.size() + "&missing=" + missing;
+
+	}
+
+	private static String forbid ( Context ctx ) {
+
+		ctx.status(403);
+		Web.render(ctx, new View("Not sent", BASE).add(View.Block.note(null, "Your role sends messages only to your own classes.", List.of(View.Action.link("Back", BASE + "/new")))));
+		return "";
+
+	}
+
+	/** The closure notices showing today, newest last. */
+	static List<String> closures ( PostgresStore store ) throws Exception {
+
+		List<String> notices = new ArrayList<>();
+		if ( store != null ) for ( Object[] r : Sql.rows(store, "select notice from closures where studio_id = {studio} and until >= current_date order by id") ) notices.add((String) r[0]);
+		return notices;
 
 	}
 

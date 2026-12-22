@@ -181,6 +181,7 @@ final class ParentPages {
 			List<String> kids = children(ctx);
 			PostgresStore unreadStore = Uploads.store();
 			long unread = unreadStore == null ? 0 : MessagePages.unreadFor(unreadStore, signedIn(ctx));
+			for ( String closure : MessagePages.closures(unreadStore) ) view.add(View.Block.note("Notice", closure, List.of()));
 			if ( unread > 0 ) view.add(View.Block.note(null, unread == 1 ? "You have a new message from the studio." : "You have " + unread + " new messages from the studio.",
 				   List.of(View.Action.link("Read messages", "/parent/messages").asMain())));
 			if ( kids.isEmpty() ) view.add(View.Block.note(null, "No children are linked to this account yet. Please ask the studio.", List.of()));

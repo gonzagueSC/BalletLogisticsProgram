@@ -506,3 +506,5 @@ dialog.search::backdrop { background: rgb(0 0 0 / .3); }
 .search-results span { opacity: .7; font-size: 14px; }
 .search-empty { margin: 12px; }
 @media (max-width: 767px) { .search-open kbd { display: none; } }
+
+.kiosk-notice { margin: 0; padding: 12px 24px; background: var(--raised); border-bottom: 1px solid var(--line); font-size: 18px; text-align: center; }
