@@ -2,6 +2,7 @@
 @param View.Block block
 @param String csrf
 @param boolean primaryForm
+@param String download = null
         <section class="block">
             @if(block.heading() != null)<h2>${block.heading()}</h2>@endif
             @if(block.note() != null)<p class="note">${block.note()}</p>@endif
@@ -29,9 +30,9 @@
                     <button type="submit">Show</button>
                 </form>
             @endif
-            @if(!block.facts().isEmpty() && block.chart() != null)
+            @if(!block.facts().isEmpty() && (block.chart() != null || block.facts().stream().anyMatch(f -> f.change() != null)))
                 <dl class="tiles">
-                    @for(var fact : block.facts())<div><dt>${fact.label()}</dt><dd>${fact.value()}</dd></div>@endfor
+                    @for(var fact : block.facts())<div><dt>${fact.label()}</dt><dd>${fact.value()}</dd>@if(fact.change() != null)<dd class="change">${fact.change()}</dd>@endif</div>@endfor
                 </dl>
             @elseif(!block.facts().isEmpty())
                 <dl class="facts">
@@ -73,7 +74,7 @@
                         @for(var row : block.table().rows())
                             <tr>
                                 @for(var cell : row.cells())
-                                    <td class="${cell.flagged() ? "flagged" : ""}">@if(cell.href() != null)<a href="${cell.href()}">${cell.text()}</a>@else${cell.text()}@endif</td>
+                                    <td class="${cell.flagged() ? "flagged" : ""}">@if(cell.meter() != null)<meter min="0" max="1" value="${cell.meter()}"></meter> @endif@if(cell.href() != null)<a href="${cell.href()}">${cell.text()}</a>@else${cell.text()}@endif</td>
                                 @endfor
                                 @if(!row.actions().isEmpty())
                                     <td class="rowactions">@template.actions(actions = row.actions(), csrf = csrf)</td>
@@ -84,6 +85,7 @@
                     </table></div>
                 @endif
             @endif
+            @if(download != null)<p class="download"><a href="${download}" download>Download as a spreadsheet</a></p>@endif
             @if(!block.thread().isEmpty())
                 <ol class="thread">
                     @for(var b : block.thread())

@@ -55,6 +55,10 @@ final class TodayPages {
 				waiting(ctx, waiting, count(store, "select count(*) from intensive_applications i join auditioners a on a.id = i.auditioner_id where i.studio_id = {studio} and i.decision is null and a.paid"),
 					   "summer intensive application to decide", "summer intensive applications to decide", "/intensives");
 		}
+		if ( store != null ) {
+			List<View.Fact> tiles = tiles(ctx, store, today);
+			if ( !tiles.isEmpty() ) view.add(View.Block.tiles(null, tiles, List.of()));
+		}
 		if ( waiting.isEmpty() ) view.add(View.Block.note("Waiting for you", "Nothing is waiting. You're all caught up.", List.of()));
 		else view.add(View.Block.table("Waiting for you", new View.Table(List.of("What"), waiting, ""), List.of()));
 
@@ -67,6 +71,11 @@ final class TodayPages {
 			String name = c.get(NAME) + (c.get(CHANGE_NOTE) == null || c.get(CHANGE_NOTE).isBlank() ? "" : " (" + c.get(CHANGE_NOTE) + ")");
 			rows.add(new View.Row(List.of(View.Cell.of(SchedulesRegistry.displayTime(c.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(c.get(END_TIME))),
 				   sc == null ? View.Cell.of(name) : View.Cell.link(name, "/schedules/classes/" + sc.id() + "/roster"), View.Cell.of(StudentPages.blank(c.get(LOCATION))), View.Cell.of(StudentPages.blank(c.get(TEACHER)))), List.of()));
+		}
+		if ( store != null ) {
+			List<GoalPages.Goal> goals = new ArrayList<>();
+			for ( GoalPages.Goal g : GoalPages.visible(store, today) ) if ( Workspaces.shows(ctx, g.kind().page()) ) goals.add(g);
+			if ( !goals.isEmpty() ) view.add(GoalPages.table(goals, today, false));
 		}
 		if ( Workspaces.shows(ctx, "/schedules") ) view.add(View.Block.table("Today's classes", new View.Table(List.of("Time", "Class", "Studio", "Teacher"), rows, "No classes today."),
 			   Session.allows(PERM_STUDENTS) ? List.of(View.Action.link("Add a student", "/students/new").asMain(), View.Action.link("The full schedule", "/schedules"))
@@ -86,6 +95,37 @@ final class TodayPages {
 	private static void waiting ( Context ctx, List<View.Row> rows, long n, String one, String many, String href ) throws Exception {
 
 		if ( n > 0 && Workspaces.shows(ctx, href) ) rows.add(new View.Row(List.of(View.Cell.link(n == 1 ? "1 " + one : n + " " + many, href)), List.of()));
+
+	}
+
+	/** The headline numbers this person's role and workspace cover, each with how it moved. */
+	static List<View.Fact> tiles ( Context ctx, PostgresStore store, LocalDate today ) throws Exception {
+
+		List<View.Fact> tiles = new ArrayList<>();
+		if ( Session.allows(PERM_STUDENTS) && Workspaces.shows(ctx, "/students") ) {
+			int now = BillingPages.billableStudents();
+			Integer before = Metrics.studentsMonthAgo(store, now, today);
+			tiles.add(new View.Fact("Active students", String.valueOf(now), before == null ? null : Metrics.change("count", now, before) + " vs last month"));
+			Double back = Metrics.retention(today.minusDays(29), today), earlier = Metrics.retention(today.minusDays(59), today.minusDays(30));
+			if ( back != null ) tiles.add(new View.Fact("Came back this month", Charts.format("percent", back), earlier == null ? null : Metrics.change("percent", back, earlier) + " vs the month before"));
+		}
+		if ( Session.allows(PERM_STUDENTS) && Workspaces.shows(ctx, "/trials") ) {
+			Double joined = Metrics.trials(store, today.minusDays(89), today), earlier = Metrics.trials(store, today.minusDays(179), today.minusDays(90));
+			if ( joined != null ) tiles.add(new View.Fact("Trials who joined", Charts.format("percent", joined), earlier == null ? null : Metrics.change("percent", joined, earlier) + " vs the 90 days before"));
+		}
+		if ( Session.allows(PERM_FINANCES) && Workspaces.shows(ctx, "/tuition") ) {
+			LocalDate lastMonth = today.minusMonths(1);
+			long now = Metrics.income(store, today.withDayOfMonth(1), today), before = Metrics.income(store, lastMonth.withDayOfMonth(1), lastMonth);
+			tiles.add(new View.Fact("Income this month", Ledger.money(now), Metrics.change("money", now, before) + " vs the same days last month"));
+			long[] owed = Metrics.owedByAge(store, today);
+			long all = java.util.Arrays.stream(owed).sum();
+			tiles.add(new View.Fact("Families owe", Ledger.money(all), all == 0 ? null : Ledger.money(owed[2] + owed[3]) + " of it over 60 days old"));
+		}
+		if ( Session.allows(PERM_SCHEDULES) && Workspaces.shows(ctx, "/schedules") ) {
+			Double fill = Metrics.fill(store);
+			if ( fill != null ) tiles.add(new View.Fact("Class places taken", Charts.format("percent", fill)));
+		}
+		return tiles;
 
 	}
 

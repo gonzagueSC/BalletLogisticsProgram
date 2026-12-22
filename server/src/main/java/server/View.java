@@ -63,7 +63,12 @@ public record View( String title, String back, List<Block> blocks, List<Block> s
 	}
 
 	/** A table cell: text, optionally a link, optionally flagged (shown in red, like low compliance). */
-	public record Cell( String text, String href, boolean flagged ) {
+	public record Cell( String text, String href, boolean flagged, Double meter ) {
+
+		public Cell ( String text, String href, boolean flagged ) { this(text, href, flagged, null); }
+
+		/** A progress bar (0 to 1) with its text beside it. */
+		public static Cell meter ( String text, double share ) { return new Cell(text == null ? "" : text, null, false, Math.max(0, Math.min(1, share))); }
 
 		public static Cell of ( String text ) { return new Cell(text == null ? "" : text, null, false); }
 
@@ -75,7 +80,12 @@ public record View( String title, String back, List<Block> blocks, List<Block> s
 
 	public record Table( List<String> columns, List<Row> rows, String empty ) { }
 
-	public record Fact( String label, String value ) { }
+	/** A labelled value; change (optional) says how it moved and against what, like "+6 vs last month". */
+	public record Fact( String label, String value, String change ) {
+
+		public Fact ( String label, String value ) { this(label, value, null); }
+
+	}
 
 	/**
 	 * A filter in a GET form above a table, or a field of an Inline form: a text box, or a dropdown when options are
@@ -137,6 +147,12 @@ public record View( String title, String back, List<Block> blocks, List<Block> s
 		public Block ( String heading, String note, List<Fact> facts, List<Action> actions, List<Filter> filters, Table table, Inline inline ) {
 			this(heading, note, facts, actions, filters, table, inline, null, null);
 		}
+
+		/** Tables with rows and charts can be downloaded as a spreadsheet (CSV). */
+		public boolean downloadable () { return chart != null || table != null && !table.rows().isEmpty(); }
+
+		/** Number tiles, each with its change. */
+		public static Block tiles ( String heading, List<Fact> facts, List<Action> actions ) { return new Block(heading, null, facts, actions, List.of(), null, null); }
 
 		/** A conversation, oldest first, with a reply form under it. */
 		public static Block thread ( List<Bubble> thread, String empty, Inline reply ) { return new Block(null, thread.isEmpty() ? empty : null, List.of(), List.of(), List.of(), null, reply, null, null, thread); }

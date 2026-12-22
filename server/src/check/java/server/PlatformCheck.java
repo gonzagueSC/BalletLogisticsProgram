@@ -147,6 +147,7 @@ final class PlatformCheck {
 		calendars(studios);
 		bookingsPermission(studios);
 		navigation(studios);
+		numbers(studios);
 		embeds(studios);
 		publicSite(studios.database() != null);
 		if ( studios.database() != null ) withDatabase(studios, studios.database());
@@ -317,6 +318,49 @@ final class PlatformCheck {
 		check(get("alpha", "/", desk).body().contains("href=\"/bookings\""), "a person's own workspace wins over the role's default");
 		post("alpha", "/workspace", desk, deskCsrf + "&workspace=Everything");
 		post("alpha", "/settings/roles/" + deskRole + "/workspace", director, csrf + "&workspace=Everything");
+
+	}
+
+	/** Today's number tiles, spreadsheet downloads, the new Stats charts and goals: each shown only to roles that cover it. */
+	private static void numbers ( StudioDirectory studios ) throws Exception {
+
+		String director = signIn("alpha", "director", "pw").cookie(), seamstress = signIn("alpha", "seamstress", "pw-seamstress").cookie();
+		check(Csv.cell("=HYPERLINK(\"x\")").equals("\"'=HYPERLINK(\"\"x\"\")\"") && Csv.cell("-3").equals("\"-3\"") && Csv.cell("@x").startsWith("\"'@"),
+			   "a spreadsheet cell can't start a formula; plain numbers stay numbers");
+		Reply stats = get("alpha", "/stats", director);
+		Reply sheet = get("alpha", "/stats?csv=1", director);
+		check(stats.body().contains("csv=1") && sheet.status() == 200 && sheet.headers().firstValue("Content-Type").orElse("").startsWith("text/csv")
+			   && sheet.headers().firstValue("Content-Disposition").orElse("").contains(".csv") && get("alpha", "/stats?csv=99", director).status() == 404
+			   && get("alpha", "/stats?csv=1", seamstress).status() == 403, "every table and chart downloads as a spreadsheet, only for those who may see the page");
+		Reply printed = get("alpha", "/print/students/csv", director);
+		check(printed.status() == 200 && printed.body().contains("Lopez") && get("alpha", "/print/students/csv", seamstress).status() == 403
+			   && get("alpha", "/print/students", director).body().contains("/print/students/csv"), "printable reports download as a spreadsheet too");
+
+		if ( studios.database() == null ) return; // tiles, goals and the new charts read the books and trials on the service
+		String home = get("alpha", "/", director).body(), seamHome = get("alpha", "/", seamstress).body();
+		check(home.contains("Active students") && home.contains("Income this month") && home.contains("vs the same days last month")
+			   && !seamHome.contains("Active students") && !seamHome.contains("Income this month"), "Today's number tiles show only what a role covers, each with its change");
+		check(stats.body().contains("Students who came back") && stats.body().contains("Trial classes") && stats.body().contains("Income by source") && stats.body().contains("s owed, by age"),
+			   "Stats has retention, the trial funnel, income by source and what's owed by age");
+		var alpha = studios.find("alpha");
+		long[] ages = alpha.run(() -> Metrics.owedByAge((PostgresStore) alpha.store(), Core.Utilities.Chronos.today()));
+		long owed = count(studios.database(), "select coalesce(sum(b), 0) from (select sum(l.cents) b from ledger_lines l join ledger_accounts a on a.id = l.account_id join studios s on s.id = l.studio_id"
+			   + " where s.subdomain = 'alpha' and a.family_id is not null group by l.account_id having sum(l.cents) > 0) x");
+		check(java.util.Arrays.stream(ages).sum() == owed, "what's owed by age adds up to what families owe");
+
+		String csrf = "csrf=" + enc(token(home)), seamCsrf = "csrf=" + enc(token(seamHome));
+		String ends = Core.Utilities.Chronos.today().plusDays(90).toString();
+		check(post("alpha", "/goals", seamstress, seamCsrf + "&kind=Active+students&target=500&ends=" + ends).status() == 403
+			   && post("alpha", "/goals", director, csrf + "&kind=Class+fill&target=150&ends=" + ends).status() == 422
+			   && post("alpha", "/goals", director, csrf + "&kind=Active+students&target=500&ends=2000-01-01").status() == 422
+			   && post("alpha", "/goals", director, csrf + "&kind=Tickets+sold&production=Nope&target=5&ends=" + ends).status() == 422, "only the director sets goals, and a goal must make sense");
+		check(post("alpha", "/goals", director, csrf + "&kind=Active+students&target=500&ends=" + ends).status() == 302, "the director sets a goal");
+		String goals = get("alpha", "/goals", director).body(), today = get("alpha", "/", director).body();
+		check(goals.contains("<meter") && goals.contains("On pace") && today.contains("Goals") && today.contains("500") && !get("alpha", "/", seamstress).body().contains("<meter"),
+			   "goals show a progress bar and pace, on Today too, only to roles that cover them");
+		Matcher remove = Pattern.compile("/goals/(\\d+)/remove").matcher(goals);
+		check(remove.find() && post("alpha", remove.group(0), seamstress, seamCsrf).status() == 403 && post("alpha", remove.group(0), director, csrf).status() == 302
+			   && count(studios.database(), "select count(*) from goals") == 0, "only the director removes a goal");
 
 	}
 

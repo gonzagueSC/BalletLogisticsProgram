@@ -181,8 +181,21 @@ final class StatsPages {
 			missed(p, visits).forEach(view::add);
 			view.add(late(p, visits));
 		}
-		if ( students ) view.add(growth(p));
+		PostgresStore store = Uploads.store();
+		if ( students ) {
+			view.add(growth(p));
+			view.add(retention(p));
+			if ( store != null ) view.add(funnel(store, p));
+		}
+		if ( Session.allows(PERM_SCHEDULES) && store != null ) {
+			View.Block fill = fill(store);
+			if ( fill != null ) view.add(fill);
+		}
 		if ( money ) tuition(p).forEach(view::add);
+		if ( money && store != null ) {
+			view.add(income(store, p));
+			view.add(owedByAge(store));
+		}
 		if ( shows && Uploads.store() != null ) view.add(events(p));
 		Web.render(ctx, view);
 
@@ -367,6 +380,87 @@ final class StatsPages {
 				   new View.Chart("bars", p.labels(), List.of(new View.Chart.Series("Charged", charged), new View.Chart.Series("Paid", paid)), "money"), List.of()),
 			   View.Block.chart("What families owe", "The total owed at the end of each column (less any credit).", List.of(new View.Fact("Owed now", Ledger.money(Math.round(owed.getLast())))),
 				   new View.Chart("line", p.labels(), List.of(new View.Chart.Series("Owed", owed)), "money"), List.of()));
+
+	}
+
+	/** In each column, the percent of students who came in the span just before it and came again in it. */
+	private static View.Block retention ( Period p ) throws Exception {
+
+		List<LocalDate[]> buckets = p.buckets();
+		List<Double> back = new ArrayList<>();
+		LocalDate today = Core.Utilities.Chronos.today();
+		for ( LocalDate[] b : buckets ) {
+			Double r = b[0].isAfter(today) ? null : Metrics.retention(b[0], b[1].isAfter(today) ? today : b[1]);
+			back.add(r == null ? 0 : r);
+		}
+		Double whole = p.start().isAfter(today) ? null : Metrics.retention(p.start(), p.end().isAfter(today) ? today : p.end());
+		return View.Block.chart("Students who came back", "Of the students who checked in during the same number of days just before each column, the percent who checked in again.",
+			   List.of(new View.Fact("Over the period", whole == null ? "No check-ins before it" : Charts.format("percent", whole))),
+			   new View.Chart("line", p.labels(), List.of(new View.Chart.Series("Came back", back)), "percent"), List.of());
+
+	}
+
+	/** Trials whose class fell in the period: booked, came, joined. */
+	private static View.Block funnel ( PostgresStore store, Period p ) throws Exception {
+
+		long[] f = Metrics.trialFunnel(store, p.start(), p.end());
+		return View.Block.chart("Trial classes", "From booking to joining, for trials whose class falls in this period. No-shows don't count as came.",
+			   List.of(new View.Fact("Joined", f[0] == 0 ? "No trials booked" : f[2] + " of " + f[0] + " (" + Math.round(f[2] * 100.0 / f[0]) + "%)")),
+			   new View.Chart("bars", List.of("Booked", "Came", "Joined"), List.of(new View.Chart.Series("Trials", List.of((double) f[0], (double) f[1], (double) f[2]))), "count"), List.of());
+
+	}
+
+	/** How full each class with a limit is now. */
+	private static View.Block fill ( PostgresStore store ) throws Exception {
+
+		List<Metrics.Fill> fills = Metrics.fills(store);
+		if ( fills.isEmpty() ) return null;
+		List<String> names = new ArrayList<>();
+		List<Double> shares = new ArrayList<>();
+		for ( Metrics.Fill f : fills ) {
+			names.add(f.name());
+			shares.add(f.enrolled() * 100.0 / f.most());
+		}
+		return View.Block.chart("Class fill", "Places taken in each class that has a limit, as of today (not for the period).",
+			   List.of(new View.Fact("All these classes", Charts.format("percent", Metrics.fill(store)))),
+			   new View.Chart("bars", names, List.of(new View.Chart.Series("Places taken", shares)), "percent"), List.of());
+
+	}
+
+	/** Income in each column by where it came from: the two biggest sources, then everything else. */
+	private static View.Block income ( PostgresStore store, Period p ) throws Exception {
+
+		Map<String, Long> whole = Metrics.incomeBySource(store, p.start(), p.end());
+		List<String> names = new ArrayList<>(whole.keySet());
+		if ( names.size() > 3 ) { // three colors: the two biggest, then everything else
+			names = new ArrayList<>(names.subList(0, 2));
+			names.add("Everything else");
+		}
+		if ( names.isEmpty() ) names.add("Income");
+		List<LocalDate[]> buckets = p.buckets();
+		List<List<Double>> values = new ArrayList<>();
+		for ( String ignored : names ) values.add(Charts.zeros(buckets.size()));
+		for ( int b = 0; b < buckets.size(); b++ )
+			for ( var e : Metrics.incomeBySource(store, buckets.get(b)[0], buckets.get(b)[1]).entrySet() ) {
+				int i = names.indexOf(e.getKey()), at = i >= 0 ? i : names.size() - 1;
+				values.get(at).set(b, values.get(at).get(b) + e.getValue());
+			}
+		List<View.Chart.Series> series = new ArrayList<>();
+		for ( int i = 0; i < names.size(); i++ ) series.add(new View.Chart.Series(names.get(i), values.get(i)));
+		return View.Block.chart("Income by source", "From the books, before discounts and credits.",
+			   List.of(new View.Fact("In all", Ledger.money(whole.values().stream().mapToLong(Long::longValue).sum()))),
+			   new View.Chart("bars", p.labels(), series, "money"), List.of());
+
+	}
+
+	/** What families owe now, by how old the unpaid charges are. */
+	private static View.Block owedByAge ( PostgresStore store ) throws Exception {
+
+		long[] ages = Metrics.owedByAge(store, Core.Utilities.Chronos.today());
+		List<Double> values = new ArrayList<>();
+		for ( long a : ages ) values.add((double) a);
+		return View.Block.chart("What's owed, by age", "Each family's balance matched against its newest charges, so what's unpaid is the oldest. As of today.",
+			   List.of(new View.Fact("Over 60 days", Ledger.money(ages[2] + ages[3]))), new View.Chart("bars", Metrics.AGES, List.of(new View.Chart.Series("Owed", values)), "money"), List.of());
 
 	}
 

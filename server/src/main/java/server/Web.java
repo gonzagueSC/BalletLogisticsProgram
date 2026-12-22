@@ -280,6 +280,7 @@ public final class Web {
 		SettingsEdits.register(site);
 		SettingsPages.register(site);
 		Workspaces.register(site);
+		GoalPages.register(site);
 		Search.register(site);
 
 	}
@@ -315,9 +316,19 @@ public final class Web {
 
 	static void render ( Context ctx, View view ) {
 
+		String asked = ctx.queryParam("csv");
+		if ( asked != null && ctx.status() == HttpStatus.OK ) { // ?csv=N: the page's Nth table or chart (from 1, main column then side) as a spreadsheet
+			List<View.Block> tables = java.util.stream.Stream.concat(view.blocks().stream(), view.side().stream()).filter(View.Block::downloadable).toList();
+			int n = asked.matches("\\d{1,3}") ? Integer.parseInt(asked) : 0;
+			if ( n < 1 || n > tables.size() ) notFound(ctx);
+			else Csv.send(ctx, tables.get(n - 1).heading() == null ? view.title() : view.title() + " " + tables.get(n - 1).heading(), Csv.of(tables.get(n - 1)));
+			return;
+		}
 		Map<String, Object> values = new HashMap<>();
 		values.put("frame", ctx.attribute(FRAME) instanceof Frame f ? f : frame(ctx));
 		values.put("view", view);
+		String query = ctx.queryString() == null ? "" : ctx.queryString().replaceAll("(^|&)csv=[^&]*", "");
+		values.put("csv", ctx.path() + "?" + (query.isEmpty() || query.equals("&") ? "" : query.replaceFirst("^&", "") + "&") + "csv=");
 		html(ctx, "view.jte", values);
 
 	}

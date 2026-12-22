@@ -222,6 +222,10 @@ p.legend { gap: 4px; }
 .tiles { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0 0 8px; }
 .tiles dt { color: var(--soft); font-size: 15px; }
 .tiles dd { margin: 2px 0 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; }
+.tiles dd { font-variant-numeric: tabular-nums; }
+.tiles dd.change { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
+td meter { width: 120px; height: 10px; vertical-align: middle; margin-right: 8px; }
+.download { margin: 8px 0 0; font-size: 14px; }
 .chart-tip { position: fixed; z-index: 30; pointer-events: none; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 15px;
     line-height: 1.4; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); max-width: 18rem; }
 .chart-tip strong { display: block; font-weight: 600; }

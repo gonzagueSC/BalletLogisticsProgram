@@ -28,6 +28,7 @@ final class PrintPages {
 		site.get("/print", PrintPages::list);
 		site.get("/print/{key}", ctx -> report(ctx, false));
 		site.get("/print/{key}/pdf", ctx -> report(ctx, true));
+		site.get("/print/{key}/csv", PrintPages::spreadsheet);
 		site.post("/print/{key}/save", ctx -> { // the choices on the page become the admin's open preset, as on the desktop
 			Report<?> report = ReportCatalog.REPORTS.get(ctx.pathParam("key"));
 			if ( report == null ) {
@@ -131,6 +132,27 @@ final class PrintPages {
 
 	}
 
+	/** The report's tables as one spreadsheet: each section's heading on a row of its own, then its table. */
+	private static void spreadsheet ( Context ctx ) throws Exception {
+
+		Report<?> report = ReportCatalog.REPORTS.get(ctx.pathParam("key"));
+		if ( report == null || report.isDrawn() ) {
+			Web.notFound(ctx);
+			return;
+		}
+		if ( !Web.allowed(ctx, report.permission) ) return;
+		Report.Settings saved = Printing.settings(report.key);
+		Report.Settings settings = ctx.queryParam("chosen") == null ? saved
+			   : saved.with(saved.columns(), chosen(ctx, report, saved.filters()), saved.sort(), saved.descending(), saved.group(), saved.spanish());
+		StringBuilder csv = new StringBuilder();
+		for ( Report.Part part : report.parts(settings) ) {
+			if ( part.section() != null ) csv.append(Csv.lines(List.of(List.of(part.section().heading()))));
+			csv.append(Csv.of(View.Block.table(null, table(part.table(), ""), List.of())));
+		}
+		Csv.send(ctx, report.title(settings.spanish()), csv.toString());
+
+	}
+
 	private static void report ( Context ctx, boolean pdf ) throws Exception {
 
 		String key = ctx.pathParam("key");
@@ -149,7 +171,8 @@ final class PrintPages {
 			View view = new View(title, "/print");
 			if ( !report.filters.isEmpty() ) view.add(new View.Block("What to include", "Tick what the report should cover, then Show to update the preview below.", List.of(),
 				   List.of(View.Action.post("Keep these choices for next time", query(ctx, "/print/" + key + "/save"))), choices(report, settings.filters()), null, null));
-			view.add(View.Block.note("Ready to print", subtitle, List.of(View.Action.link("Download PDF", query(ctx, "/print/" + key + "/pdf")).asMain())));
+			view.add(View.Block.note("Ready to print", subtitle, report.isDrawn() ? List.of(View.Action.link("Download PDF", query(ctx, "/print/" + key + "/pdf")).asMain())
+				   : List.of(View.Action.link("Download PDF", query(ctx, "/print/" + key + "/pdf")).asMain(), View.Action.link("Download as a spreadsheet", query(ctx, "/print/" + key + "/csv")))));
 			if ( report.isDrawn() ) view.add(View.Block.note("Preview", "This report is drawn as a picture: download the PDF to see it.", List.of()));
 			else for ( Report.Part part : report.parts(settings) )
 				view.add(View.Block.table(part.section() == null ? "Preview" : part.section().heading(), table(part.table(), "Nothing matches these choices."), List.of()));
