@@ -103,6 +103,34 @@ public final class StudioDirectory {
 
 	}
 
+	/** A background job's work inside one studio, as nobody signed in. */
+	interface Job { void run ( PostgresStore store, String key ) throws Exception; }
+
+	/** Runs job inside each studio in turn; one studio failing is logged and the rest still run. */
+	void each ( String what, Job job ) throws SQLException {
+
+		if ( database == null ) return;
+		java.util.List<String> keys = new java.util.ArrayList<>();
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select subdomain from studios"); ResultSet r = q.executeQuery() ) {
+			while ( r.next() ) keys.add(r.getString(1));
+		}
+		for ( String key : keys ) {
+			Studio studio = find(key);
+			if ( studio == null ) continue;
+			try {
+				synchronized ( studio ) {
+					studio.run(() -> Core.Databases.SignedIn.run(null, () -> {
+						job.run((PostgresStore) studio.store(), key);
+						return null;
+					}));
+				}
+			} catch ( Exception e ) {
+				ServerMain.LOG.log(java.util.logging.Level.SEVERE, what + " failed for a studio: studio=" + key, e);
+			}
+		}
+
+	}
+
 	/** Stops serving an opened studio (after suspending it), so the next request looks it up again. */
 	public void forget ( String key ) { opened.remove(key); }
 

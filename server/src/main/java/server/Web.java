@@ -281,6 +281,7 @@ public final class Web {
 		SettingsPages.register(site);
 		Workspaces.register(site);
 		GoalPages.register(site);
+		WeeklyEmail.register(site);
 		Search.register(site);
 
 	}

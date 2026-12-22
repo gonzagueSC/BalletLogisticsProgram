@@ -81,6 +81,7 @@ public final class ServerMain {
 					Meetings.remind(inDatabase, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
 					TrialPages.followUp(inDatabase, Core.Utilities.Chronos.today());
 					Birthdays.weekly(inDatabase, Core.Utilities.Chronos.today());
+					WeeklyEmail.send(inDatabase, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
 					OpsPages.remind(database, keys, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
 					OpsPages.daily(database, java.time.ZonedDateTime.now(Core.Utilities.Chronos.zone()));
 				} catch ( Exception e ) {

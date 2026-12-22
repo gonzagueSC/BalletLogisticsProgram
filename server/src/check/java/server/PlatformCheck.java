@@ -358,6 +358,24 @@ final class PlatformCheck {
 		String goals = get("alpha", "/goals", director).body(), today = get("alpha", "/", director).body();
 		check(goals.contains("<meter") && goals.contains("On pace") && today.contains("Goals") && today.contains("500") && !get("alpha", "/", seamstress).body().contains("<meter"),
 			   "goals show a progress bar and pace, on Today too, only to roles that cover them");
+		alpha.run(() -> {
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			admins.editAdminData(admins.getAdminID("director"), EMAIL, "director@alpha.test");
+			return null;
+		});
+		LocalDate monday = Core.Utilities.Chronos.today().with(java.time.DayOfWeek.MONDAY);
+		for ( int i = 0; i < 2; i++ ) alpha.run(() -> Core.Databases.SignedIn.run(null, () -> { WeeklyEmail.send((PostgresStore) alpha.store(), monday, "https://alpha.example"); return null; }));
+		String sent = lastMail(studios, studios.database(), "alpha");
+		check(count(studios.database(), "select count(*) from mail_outbox where once like 'weekly:%:" + monday + "'") == 1 && sent.contains("Active students:") && sent.contains("Goals:")
+			   && sent.contains("on pace") && sent.contains("https://alpha.example/settings/weekly-email") && !sent.contains("Lopez"),
+			   "each director gets the weekly email once, with numbers and goals and no one's details");
+		check(get("alpha", "/settings", director).body().contains(WeeklyEmail.PATH) && get("alpha", WeeklyEmail.PATH, seamstress).status() == 403
+			   && post("alpha", WeeklyEmail.PATH, seamstress, seamCsrf).status() == 403, "only directors manage the weekly email");
+		post("alpha", WeeklyEmail.PATH, director, csrf);
+		alpha.run(() -> Core.Databases.SignedIn.run(null, () -> { WeeklyEmail.send((PostgresStore) alpha.store(), monday.plusWeeks(1), "https://alpha.example"); return null; }));
+		boolean off = get("alpha", WeeklyEmail.PATH, director).body().contains("is off") && count(studios.database(), "select count(*) from mail_outbox where once like 'weekly:%:" + monday.plusWeeks(1) + "'") == 0;
+		post("alpha", WeeklyEmail.PATH, director, csrf);
+		check(off && get("alpha", WeeklyEmail.PATH, director).body().contains("Every Monday"), "a director turns the weekly email off, and back on");
 		Matcher remove = Pattern.compile("/goals/(\\d+)/remove").matcher(goals);
 		check(remove.find() && post("alpha", remove.group(0), seamstress, seamCsrf).status() == 403 && post("alpha", remove.group(0), director, csrf).status() == 302
 			   && count(studios.database(), "select count(*) from goals") == 0, "only the director removes a goal");

@@ -140,6 +140,7 @@ final class SettingsPages {
 				roleRows.add(new View.Row(List.of(View.Cell.of(roles.getFieldValue(id, NAME))), actions));
 			}
 			view.add(View.Block.table("Roles", new View.Table(List.of("Role"), roleRows, "No roles."), List.of(View.Action.link("Add a role", "/settings/new-role"))));
+			if ( Uploads.store() != null ) view.add(View.Block.note("Weekly email", "Last week's numbers and your goals, every Monday.", List.of(View.Action.link("Weekly email…", WeeklyEmail.PATH))));
 		}
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
 		boolean admins = Session.allows(PERM_ADMINS), finances = Session.allows(PERM_FINANCES);

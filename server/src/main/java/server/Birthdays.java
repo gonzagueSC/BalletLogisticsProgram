@@ -1,15 +1,10 @@
 package server;
 
 import Core.Databases.EntityMapper;
-import Core.Databases.SignedIn;
-import Core.Databases.Studio;
 import Core.Utilities.Chronos;
 import Entities.TopLevelEntities.ConfigEntity;
 import Entities.TopLevelEntities.StudentsRegistryEntity;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Period;
@@ -37,26 +32,10 @@ final class Birthdays {
 	/** On a Monday, emails every studio's teachers their week's birthdays (once per teacher and week). Run hourly. */
 	static void weekly ( StudioDirectory studios, LocalDate today ) throws Exception {
 
-		if ( studios.database() == null ) return;
-		List<String> keys = new ArrayList<>();
-		try ( Connection c = studios.database().getConnection(); PreparedStatement q = c.prepareStatement("select subdomain from studios"); ResultSet r = q.executeQuery() ) {
-			while ( r.next() ) keys.add(r.getString(1));
-		}
-		for ( String key : keys ) {
-			Studio studio = studios.find(key);
-			if ( studio == null ) continue;
-			try {
-				synchronized ( studio ) {
-					studio.run(() -> SignedIn.run(null, () -> {
-						LocalDate here = Zones.local(today); // Monday at this studio
-						if ( here.getDayOfWeek() == DayOfWeek.MONDAY ) send((PostgresStore) studio.store(), key, here);
-						return null;
-					}));
-				}
-			} catch ( Exception e ) {
-				ServerMain.LOG.log(java.util.logging.Level.SEVERE, "Birthday emails failed for a studio: studio=" + key, e);
-			}
-		}
+		studios.each("Birthday emails", (store, key) -> {
+			LocalDate here = Zones.local(today); // Monday at this studio
+			if ( here.getDayOfWeek() == DayOfWeek.MONDAY ) send(store, key, here);
+		});
 
 	}
 

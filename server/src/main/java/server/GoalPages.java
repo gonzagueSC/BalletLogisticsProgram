@@ -54,10 +54,17 @@ final class GoalPages {
 	/** The goals the signed-in admin may see, newest end date last, measured now. */
 	static List<Goal> visible ( PostgresStore store, LocalDate today ) throws Exception {
 
+		return all(store, today).stream().filter(g -> Session.allows(g.kind().permission())).toList();
+
+	}
+
+	/** Every goal, measured now (for the director's weekly email). */
+	static List<Goal> all ( PostgresStore store, LocalDate today ) throws Exception {
+
 		List<Goal> goals = new ArrayList<>();
 		for ( Object[] r : Sql.rows(store, "select id, kind, production, target, start_value, starts, ends from goals where studio_id = {studio} order by ends, id") ) {
 			Metrics.Kind kind = Metrics.Kind.of((String) r[1]);
-			if ( kind == null || !Session.allows(kind.permission()) ) continue;
+			if ( kind == null ) continue;
 			goals.add(new Goal(((Number) r[0]).longValue(), kind, (String) r[2], ((BigDecimal) r[3]).doubleValue(), ((BigDecimal) r[4]).doubleValue(),
 				   ((java.sql.Date) r[5]).toLocalDate(), ((java.sql.Date) r[6]).toLocalDate(), Metrics.now(store, kind.key(), (String) r[2], today)));
 		}
