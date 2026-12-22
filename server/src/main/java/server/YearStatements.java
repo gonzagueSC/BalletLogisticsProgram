@@ -16,7 +16,11 @@ import io.javalin.http.Context;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import static Core.Utilities.DataConstants.*;
@@ -70,18 +74,30 @@ final class YearStatements {
 	static String link ( long family, int year, boolean parent ) { return (parent ? PARENT : STAFF).replace("{family}", String.valueOf(family)) + "?year=" + year; }
 
 	/** The year's payments by the family's students, by date; voided payments left out. */
-	static List<Payment> payments ( Families.Family f, int year ) {
+	static List<Payment> payments ( Families.Family f, int year ) { return payments(f, paid(year)); }
 
-		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
+	static List<Payment> payments ( Families.Family f, Map<String, List<Payment>> paid ) {
+
 		List<Payment> list = new ArrayList<>();
-		for ( String student : f.students() )
-			for ( String e : entries.forStudent(student) )
-				if ( PAYMENT.equals(entries.kind(e)) && entries.date(e).getYear() == year && entries.voidOf(e) == null ) {
-					String method = entries.getFieldValue(e, METHOD);
-					list.add(new Payment(student, entries.date(e), method == null ? "" : method, Math.round(entries.amount(e) * 100)));
-				}
+		for ( String student : f.students() ) list.addAll(paid.getOrDefault(student, List.of()));
 		list.sort(java.util.Comparator.comparing(Payment::on));
 		return list;
+
+	}
+
+	/** Every student's payments in the year, voided ones left out, in two passes over the studio's entries. */
+	static Map<String, List<Payment>> paid ( int year ) {
+
+		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
+		Set<String> voided = new HashSet<>();
+		for ( String e : entries.getOrderedIDs() ) if ( VOID.equals(entries.kind(e)) && entries.getFieldValue(e, LINK) != null ) voided.add(entries.getFieldValue(e, LINK));
+		Map<String, List<Payment>> paid = new HashMap<>();
+		for ( String e : entries.getOrderedIDs() )
+			if ( PAYMENT.equals(entries.kind(e)) && entries.date(e).getYear() == year && !voided.contains(e) ) {
+				String student = entries.getFieldValue(e, STUDENT), method = entries.getFieldValue(e, METHOD);
+				paid.computeIfAbsent(student, k -> new ArrayList<>()).add(new Payment(student, entries.date(e), method == null ? "" : method, Math.round(entries.amount(e) * 100)));
+			}
+		return paid;
 
 	}
 
@@ -156,8 +172,9 @@ final class YearStatements {
 		int year = today.getYear() - 1;
 		if ( today.getMonthValue() != 1 || !Sql.rows(store, "select 1 from statement_years where studio_id = {studio} and year = ?", year).isEmpty() ) return;
 		String studio = EntityMapper.get(ConfigEntity.class).studioName();
+		Map<String, List<Payment>> paid = paid(year);
 		for ( Families.Family f : Families.all(store) ) {
-			if ( payments(f, year).isEmpty() ) continue;
+			if ( payments(f, paid).isEmpty() ) continue;
 			List<String> told = new ArrayList<>();
 			for ( String student : f.students() )
 				for ( String parent : ParentPages.parents().parentsOf(student) ) {

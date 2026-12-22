@@ -81,7 +81,7 @@ final class Waitlists {
 				case "leave" -> List.of("waiting", "offered").contains(e.status());
 				default -> false;
 			};
-			if ( !fits ) return "";
+			if ( !fits ) return e != null && e.student().equals(ctx.pathParam("id")) && "expired".equals(e.status()) ? "That offer ran out after " + HOURS + " hours, so the spot went to the next on the list." : "";
 			if ( "yes".equals(answer) ) {
 				Rosters.SchoolClass c = Rosters.classes().get(e.className());
 				if ( c == null ) return "That class has ended.";

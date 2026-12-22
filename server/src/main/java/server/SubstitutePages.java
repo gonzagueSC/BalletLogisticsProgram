@@ -59,7 +59,7 @@ final class SubstitutePages {
 				view.add(View.Block.note(null, c.name() + " doesn't meet on " + day.format(StudentPages.DAY) + ", or that day has passed. Pick another day.", List.of()));
 			else if ( held != null ) {
 				List<View.Row> rows = new ArrayList<>();
-				for ( String t : free(held, c.name(), day) )
+				for ( String t : free(held, usual(store, c.name(), day, held), c.name(), day) )
 					rows.add(new View.Row(List.of(View.Cell.of(t)), List.of(View.Action.post("Ask to sub", base + "?date=" + day + "&teacher=" + java.net.URLEncoder.encode(t, java.nio.charset.StandardCharsets.UTF_8)))));
 				view.add(View.Block.table("Free then: " + day.format(StudentPages.DAY) + ", " + SchedulesRegistry.displayTime(held.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(held.get(END_TIME)),
 					   new View.Table(List.of("Teacher"), rows, "No teacher is free then."), List.of()));
@@ -75,15 +75,21 @@ final class SubstitutePages {
 			LocalDate day = date(ctx.queryParam("date"));
 			String teacher = ctx.queryParam("teacher");
 			Map<EntityField, String> held = c == null || day == null ? null : held(c.name(), day);
-			if ( held == null || day.isBefore(Core.Utilities.Chronos.today()) || teacher == null || !free(held, c.name(), day).contains(teacher) ) {
+			String usual = held == null ? null : usual(store, c.name(), day, held);
+			if ( held == null || day.isBefore(Core.Utilities.Chronos.today()) || teacher == null || !free(held, usual, c.name(), day).contains(teacher) ) {
 				refuse(ctx, "That teacher isn't free for that class then, or the day isn't one the class meets.", c == null ? "/schedules" : "/schedules/classes/" + c.id() + "/substitute");
 				return;
 			}
 			ClassChangesRegistry changes = EntityMapper.get(ClassChangesRegistry.class);
 			changes.change(c.name(), day, false, held.get(START_TIME), held.get(END_TIME), held.get(LOCATION), teacher, REASON, Session.adminName());
+			for ( Sub earlier : subs(store, " and class_name = ? and day = ? and status = 'asked'", c.name(), java.sql.Date.valueOf(day)) ) { // asked before: no longer needed
+				String was = Rosters.teacherEmail(earlier.teacher());
+				if ( was != null ) Mail.queue(store, studio(), new Mail.Message(was, null, "No longer needed: " + c.name() + " on " + day.format(StudentPages.DAY), "Hello,\n\nAnother teacher is covering "
+					   + c.name() + " on " + day.format(StudentPages.DAY) + ", so you're not needed for it. Thank you.\n"), "sub-replaced:" + earlier.id());
+			}
 			Sql.update(store, "update substitutes set status = 'replaced' where studio_id = {studio} and class_name = ? and day = ? and status in ('asked', 'declined')", c.name(), java.sql.Date.valueOf(day));
 			Long id = Sql.one(store, "insert into substitutes (studio_id, class_name, day, teacher, usual, asked_by) values ({studio}, ?, ?, ?, ?, ?) returning id",
-				   c.name(), java.sql.Date.valueOf(day), teacher, held.get(TEACHER), SignedIn.adminID());
+				   c.name(), java.sql.Date.valueOf(day), teacher, usual, SignedIn.adminID());
 			String email = Rosters.teacherEmail(teacher);
 			if ( email != null ) Mail.queue(store, studio(), new Mail.Message(email, null, "Can you substitute " + c.name() + "?", "Hello,\n\n" + Session.adminName() + " asked you to teach "
 				   + c.name() + " on " + day.format(StudentPages.DAY) + ", " + SchedulesRegistry.displayTime(held.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(held.get(END_TIME))
@@ -103,7 +109,7 @@ final class SubstitutePages {
 			View view = new View("Substitutes", null);
 			if ( me != null ) {
 				List<View.Row> rows = new ArrayList<>();
-				for ( Sub s : subs(store, " and status = 'asked' and day >= current_date and lower(teacher) = lower(?) order by day", me) ) {
+				for ( Sub s : subs(store, " and status = 'asked' and day >= ? and lower(teacher) = lower(?) order by day", java.sql.Date.valueOf(Core.Utilities.Chronos.today()), me) ) {
 					Map<EntityField, String> held = held(s.className(), s.day());
 					rows.add(new View.Row(List.of(View.Cell.of(s.day().format(StudentPages.DAY)), View.Cell.of(s.className()),
 						   View.Cell.of(held == null ? "" : SchedulesRegistry.displayTime(held.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(held.get(END_TIME))),
@@ -115,7 +121,7 @@ final class SubstitutePages {
 			}
 			if ( schedules ) {
 				List<View.Row> declined = new ArrayList<>(), coming = new ArrayList<>();
-				for ( Sub s : subs(store, " and status in ('asked', 'declined') and day >= current_date order by day") ) {
+				for ( Sub s : subs(store, " and status in ('asked', 'declined') and day >= ? order by day", java.sql.Date.valueOf(Core.Utilities.Chronos.today())) ) {
 					Rosters.SchoolClass c = Rosters.classes().get(s.className());
 					String find = c == null ? null : "/schedules/classes/" + c.id() + "/substitute?date=" + s.day();
 					if ( "declined".equals(s.status()) )
@@ -133,7 +139,7 @@ final class SubstitutePages {
 			if ( store == null ) return;
 			String me = myName(), reason = ctx.formParam("reason") == null ? "" : ctx.formParam("reason").strip();
 			Sub s = !ctx.pathParam("id").matches("\\d{1,18}") || me == null ? null
-				   : subs(store, " and id = ? and status = 'asked' and day >= current_date and lower(teacher) = lower(?)", Long.parseLong(ctx.pathParam("id")), me).stream().findFirst().orElse(null);
+				   : subs(store, " and id = ? and status = 'asked' and day >= ? and lower(teacher) = lower(?)", Long.parseLong(ctx.pathParam("id")), java.sql.Date.valueOf(Core.Utilities.Chronos.today()), me).stream().findFirst().orElse(null);
 			if ( s == null ) {
 				Web.notFound(ctx);
 				return;
@@ -159,7 +165,7 @@ final class SubstitutePages {
 	static long askedOfMe ( PostgresStore store ) throws Exception {
 
 		String me = myName();
-		Long n = me == null ? null : Sql.one(store, "select count(*) from substitutes where studio_id = {studio} and status = 'asked' and day >= current_date and lower(teacher) = lower(?)", me);
+		Long n = me == null ? null : Sql.one(store, "select count(*) from substitutes where studio_id = {studio} and status = 'asked' and day >= ? and lower(teacher) = lower(?)", java.sql.Date.valueOf(Core.Utilities.Chronos.today()), me);
 		return n == null ? 0 : n;
 
 	}
@@ -167,7 +173,7 @@ final class SubstitutePages {
 	/** Declined substitutes still to be replaced. */
 	static long declined ( PostgresStore store ) throws Exception {
 
-		Long n = Sql.one(store, "select count(*) from substitutes where studio_id = {studio} and status = 'declined' and day >= current_date");
+		Long n = Sql.one(store, "select count(*) from substitutes where studio_id = {studio} and status = 'declined' and day >= ?", java.sql.Date.valueOf(Core.Utilities.Chronos.today()));
 		return n == null ? 0 : n;
 
 	}
@@ -204,9 +210,18 @@ final class SubstitutePages {
 	}
 
 	/** The active teachers who aren't teaching this class and aren't busy then. */
-	private static List<String> free ( Map<EntityField, String> held, String className, LocalDate day ) throws Exception {
+	/** The class's usual teachers that day: from a substitute still being asked (the day already shows them), else as held. */
+	private static String usual ( PostgresStore store, String className, LocalDate day, Map<EntityField, String> held ) throws Exception {
 
-		List<String> free = new ArrayList<>(), usual = SchedulesRegistry.teachers(held.get(TEACHER));
+		List<Sub> asked = subs(store, " and class_name = ? and day = ? and status = 'asked' order by id", className, java.sql.Date.valueOf(day));
+		return asked.isEmpty() ? held.get(TEACHER) : asked.getFirst().usual();
+
+	}
+
+	private static List<String> free ( Map<EntityField, String> held, String usualTeachers, String className, LocalDate day ) throws Exception {
+
+		List<String> free = new ArrayList<>(), usual = new ArrayList<>(SchedulesRegistry.teachers(held.get(TEACHER)));
+		usual.addAll(SchedulesRegistry.teachers(usualTeachers));
 		java.time.LocalTime start = Core.Utilities.Chronos.getStandardizedTime(held.get(START_TIME)), end = Core.Utilities.Chronos.getStandardizedTime(held.get(END_TIME));
 		for ( String t : EntityMapper.get(TeachersRegistry.class).getAllTeacherNames() )
 			if ( usual.stream().noneMatch(t::equalsIgnoreCase) && ConflictChecker.teacherBusy(day, start, end, t, className) == null ) free.add(t);

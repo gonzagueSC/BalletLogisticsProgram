@@ -195,6 +195,8 @@ final class ParentPages {
 				List<View.Row> balances = new ArrayList<>();
 				Payments.Settings pay = Payments.settings(store.database(), store.studio());
 				boolean autopay = pay.autopay() && CardPayments.available(site, ctx);
+				int last = Core.Utilities.Chronos.today().getYear() - 1;
+				var paid = YearStatements.paid(last); // once for the page, whatever the number of families
 				for ( long family : families(ctx, store) ) {
 					List<View.Cell> cells = new ArrayList<>(List.of(View.Cell.of(FamilyPages.name(Families.find(store, family))), FamilyPages.owes(Families.owes(store, family))));
 					List<View.Action> actions = List.of();
@@ -204,8 +206,7 @@ final class ParentPages {
 						actions = on == null ? List.of(View.Action.link("Set up auto-pay", "/parent/families/" + family + "/autopay"))
 							   : List.of(View.Action.danger("Turn off auto-pay", "/parent/families/" + family + "/autopay/off", "Turn off auto-pay? You can set it up again any time."));
 					}
-					int last = Core.Utilities.Chronos.today().getYear() - 1;
-					if ( !YearStatements.payments(Families.find(store, family), last).isEmpty() ) {
+					if ( !YearStatements.payments(Families.find(store, family), paid).isEmpty() ) {
 						actions = new ArrayList<>(actions);
 						actions.add(View.Action.link(last + " payment statement", YearStatements.link(family, last, true)));
 					}

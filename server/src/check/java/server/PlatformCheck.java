@@ -2473,6 +2473,21 @@ final class PlatformCheck {
 			   && (classes[1] == null || post("alpha", "/messages/class", teacher, teacherCsrf + "&class=" + enc(classes[1]) + "&body=x").status() == 400)
 			   && post("alpha", "/messages/everyone", teacher, teacherCsrf + "&body=x").status() == 403 && post("alpha", "/messages/levels", teacher, teacherCsrf + "&levels=" + enc(level) + "&body=x").status() == 403
 			   && post("alpha", "/messages/staff", teacher, teacherCsrf + "&body=x").status() == 403, "a teacher writes only to their own classes");
+		String[] accounts = alpha.run(() -> { // a family with a dancer in the teacher's classes, and one without
+			String me = Rosters.classes().get(classes[0]).teacher().split("\\|")[0].strip();
+			var levels = Rosters.activeLevels();
+			var changes = Rosters.changes((PostgresStore) alpha.store());
+			java.util.Set<String> inside = new java.util.HashSet<>();
+			for ( Rosters.SchoolClass c : Rosters.classes().values() )
+				if ( Entities.TopLevelEntities.SchedulesRegistry.teachers(c.teacher()).stream().anyMatch(me::equalsIgnoreCase) )
+					for ( String st : Rosters.roster(c, levels, changes) ) inside.addAll(ParentPages.parents().parentsOf(st));
+			String outside = ParentPages.parents().getOrderedIDs().stream().filter(a -> !inside.contains(a)).findFirst().orElse(null);
+			return new String[]{ inside.stream().findFirst().orElse(null), outside };
+		});
+		check(accounts[1] != null && get("alpha", "/messages/" + accounts[1], teacher).status() == 403
+			   && post("alpha", "/messages/" + accounts[1], teacher, teacherCsrf + "&body=" + enc("Hello")).status() == 403
+			   && (accounts[0] == null || get("alpha", "/messages/" + accounts[0], teacher).status() == 200) && get("alpha", "/messages/" + accounts[1], admin).status() == 200,
+			   "a teacher can't open or write to the thread of a family outside their classes");
 
 	}
 
@@ -2504,6 +2519,7 @@ final class PlatformCheck {
 				String id = teachers.createTeacher("Sub", "Stitute");
 				teachers.editTeacherData(id, EMAIL, "sub@alpha.test");
 			}
+			if ( !teachers.getAllTeacherNames().contains("Cara Cover") ) teachers.createTeacher("Cara", "Cover"); // a second free substitute
 			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
 			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
 			if ( !admins.checkForAdmin("subteach") ) {
@@ -2556,6 +2572,25 @@ final class PlatformCheck {
 			   "a decline puts the class back to its usual teacher");
 		check(get("alpha", SubstitutePages.BASE, admin).body().contains("out of town") && get("alpha", "/", admin).body().contains("declined substitute"),
 			   "staff with Schedules see the decline and its reason, on Substitutes and Today");
+
+		// asked again, then someone else asked before the first answers: the usual teacher stays the usual one
+		check(post("alpha", page + "?date=" + day + "&teacher=" + enc("Sub Stitute"), admin, csrf).status() == 302, "a substitute is asked again");
+		long again = DatabaseCheck.count(database, "select max(id) from substitutes where teacher = 'Sub Stitute'");
+		String poolNow = get("alpha", page + "?date=" + day, admin).body();
+		String second = "Cara Cover";
+		check(!poolNow.contains("teacher=" + enc(first)) && poolNow.contains(second), "while a substitute is asked, the usual teacher isn't offered as a substitute for their own class");
+		check(post("alpha", page + "?date=" + day + "&teacher=" + enc(second), admin, csrf).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from substitutes where id = " + again + " and status = 'replaced'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from substitutes where teacher = '" + second.replace("'", "''") + "' and status = 'asked' and usual = '" + found[3].replace("'", "''") + "'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'sub-replaced:" + again + "'") <= 1,
+			   "asking a second substitute keeps the class's usual teacher, and the first is told they're not needed");
+		alpha.run(() -> { // the class back as it was
+			var changes = EntityMapper.get(Entities.TopLevelEntities.ClassChangesRegistry.class);
+			String change = changes.changeFor(name, date);
+			if ( change != null ) changes.remove(change);
+			Sql.update((PostgresStore) alpha.store(), "update substitutes set status = 'replaced' where studio_id = {studio} and status = 'asked'");
+			return null;
+		});
 
 	}
 
@@ -2834,15 +2869,23 @@ final class PlatformCheck {
 		});
 		alpha.run(() -> {
 			LateFees.run(store, today, "http://alpha.localhost");
-			LateFees.run(store, today, "http://alpha.localhost"); // twice: still once
+			LateFees.run(store, today.plusDays(3), "http://alpha.localhost"); // the last day the warning gives: still no fee
 			return null;
 		});
-		check(DatabaseCheck.count(database, "select count(*) from late_fees where charge = '" + charges[0] + "' and status = 'charged' and cents = 1500 and fee is not null") == 1
-			   && alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).forStudent(student).stream().filter(e -> String.valueOf((Object) EntityMapper.get(TuitionEntriesRegistry.class).getFieldValue(e, NOTES)).startsWith("Late fee: ")).count()) == 1,
-			   "past the grace period an overdue charge gets one late fee, however often the job runs");
+		check(DatabaseCheck.count(database, "select count(*) from late_fees where charge = '" + charges[0] + "' and status = 'warned' and charge_on = '" + today.plusDays(3) + "'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'late-fee-warning:" + charges[0] + ":%'") >= 1,
+			   "a charge already past its fee date is warned first and given the full warning period, not charged at once");
 		check(DatabaseCheck.count(database, "select count(*) from late_fees where charge = '" + charges[1] + "' and status = 'warned'") == 1
 			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'late-fee-warning:" + charges[1] + ":%'") >= 1,
 			   "the family is warned a few days before a fee lands");
+		alpha.run(() -> {
+			LateFees.run(store, today.plusDays(4), "http://alpha.localhost");
+			LateFees.run(store, today.plusDays(4), "http://alpha.localhost"); // twice: still once
+			return null;
+		});
+		check(DatabaseCheck.count(database, "select count(*) from late_fees where charge = '" + charges[0] + "' and status = 'charged' and cents = 1500 and fee is not null") == 1
+			   && alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).forStudent(student).stream().filter(e -> String.valueOf((Object) EntityMapper.get(TuitionEntriesRegistry.class).getFieldValue(e, NOTES)).equals("Late fee: Tuition of " + today.minusDays(12).format(StudentPages.DAY))).count()) == 1,
+			   "past the grace period an overdue charge gets one late fee, however often the job runs");
 		String fee = alpha.run(() -> (String) Sql.rows(store, "select fee from late_fees where studio_id = {studio} and charge = ?", charges[0]).getFirst()[0]);
 		check(alpha.run(() -> LateFees.overdue(store)).stream().noneMatch(o -> o.charge().equals(fee)), "a late fee never gets a fee of its own");
 

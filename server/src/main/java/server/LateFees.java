@@ -13,6 +13,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.function.Function;
 
@@ -74,7 +76,7 @@ final class LateFees {
 			PostgresStore store = Uploads.store();
 			String id = ctx.pathParam("id"), reason = form(ctx, "reason");
 			List<Object[]> found = store == null || !id.matches("\\d{1,18}") ? List.of()
-				   : Sql.rows(store, "select student_id, cents, status from late_fees where studio_id = {studio} and id = ? and status in ('warned', 'charged')", Long.parseLong(id));
+				   : Sql.rows(store, "select student_id, cents, status, fee from late_fees where studio_id = {studio} and id = ? and status in ('warned', 'charged')", Long.parseLong(id));
 			if ( found.isEmpty() ) {
 				Web.notFound(ctx);
 				return;
@@ -84,7 +86,7 @@ final class LateFees {
 				return;
 			}
 			Object[] f = found.getFirst();
-			if ( "charged".equals(f[2]) ) // the fee is already on the books: a credit takes it back
+			if ( "charged".equals(f[2]) && f[3] != null ) // the fee is on the books: a credit takes it back
 				EntityMapper.get(TuitionEntriesRegistry.class).adjust((String) f[0], true, dollars(((Number) f[1]).longValue()), "Late fee waived: " + reason, Session.adminName());
 			Sql.update(store, "update late_fees set status = 'waived', reason = ?, decided_by = ? where studio_id = {studio} and id = ?", reason, SignedIn.adminID(), Long.parseLong(id));
 			ctx.redirect(PAGE);
@@ -100,28 +102,32 @@ final class LateFees {
 
 	}
 
-	/** Warns about fees coming in the next few days, and charges those due, each once. */
+	/**
+	 * Warns about fees coming in the next few days, and charges those due, each once. A fee is never charged without
+	 * its warning first: a charge already past its fee date (an old debt when the rule is turned on) is warned now and
+	 * charged after the full warning period. The warning names the last day to pay; the fee comes the day after.
+	 */
 	static void run ( PostgresStore store, LocalDate today, String origin ) throws Exception {
 
 		Rule rule = rule(store);
 		if ( !rule.active() || rule.amount().signum() == 0 ) return;
-		List<String> done = new ArrayList<>();
-		for ( Object[] r : Sql.rows(store, "select charge, status from late_fees where studio_id = {studio}") ) if ( !"warned".equals(r[1]) ) done.add((String) r[0]);
+		Map<String, Object[]> known = new HashMap<>(); // charge -> status, charge_on
+		for ( Object[] r : Sql.rows(store, "select charge, status, charge_on from late_fees where studio_id = {studio}") ) known.put((String) r[0], r);
 		for ( Overdue o : overdue(store) ) {
-			if ( done.contains(o.charge()) ) continue;
-			LocalDate feeOn = o.due().plusDays(rule.graceDays());
+			Object[] row = known.get(o.charge());
+			if ( row != null && !"warned".equals(row[1]) ) continue;
 			long fee = rule.fee(o.cents());
-			if ( fee <= 0 || today.isBefore(feeOn.minusDays(rule.warnDays())) ) continue;
-			if ( today.isBefore(feeOn) ) {
-				if ( Sql.update(store, "insert into late_fees (studio_id, charge, student_id, due_on, cents, status) values ({studio}, ?, ?, ?, ?, 'warned') on conflict do nothing",
-					   o.charge(), o.student(), java.sql.Date.valueOf(o.due()), fee) == 1 ) warn(store, o, fee, feeOn, origin);
+			if ( fee <= 0 ) continue;
+			if ( row == null ) {
+				LocalDate feeOn = o.due().plusDays(rule.graceDays()), chargeOn = later(feeOn, today.plusDays(rule.warnDays()));
+				if ( !today.isBefore(feeOn.minusDays(rule.warnDays()))
+					   && Sql.update(store, "insert into late_fees (studio_id, charge, student_id, due_on, cents, status, charge_on) values ({studio}, ?, ?, ?, ?, 'warned', ?) on conflict do nothing",
+					   o.charge(), o.student(), java.sql.Date.valueOf(o.due()), fee, java.sql.Date.valueOf(chargeOn)) == 1 ) warn(store, o, fee, chargeOn, origin);
 				continue;
 			}
+			if ( !today.isAfter(((java.sql.Date) row[2]).toLocalDate()) ) continue;
 			// claimed first, so a crash after can't charge twice (it would leave the fee uncharged, never doubled)
-			int claimed = Sql.update(store, """
-				   insert into late_fees (studio_id, charge, student_id, due_on, cents, status) values ({studio}, ?, ?, ?, ?, 'charged')
-				   on conflict (studio_id, charge) do update set status = 'charged', cents = excluded.cents where late_fees.status = 'warned'""",
-				   o.charge(), o.student(), java.sql.Date.valueOf(o.due()), fee);
+			int claimed = Sql.update(store, "update late_fees set status = 'charged', cents = ? where studio_id = {studio} and charge = ? and status = 'warned'", fee, o.charge());
 			if ( claimed == 0 ) continue;
 			String entry = EntityMapper.get(TuitionEntriesRegistry.class).adjust(o.student(), false, dollars(fee), "Late fee: " + o.kind() + " of " + o.due().format(StudentPages.DAY), BY);
 			Sql.update(store, "update late_fees set fee = ? where studio_id = {studio} and charge = ?", entry, o.charge());
@@ -129,23 +135,29 @@ final class LateFees {
 
 	}
 
-	/** Each student's charges still owed in part, oldest first: payments and credits pay the oldest charges first. */
+	private static LocalDate later ( LocalDate a, LocalDate b ) { return a.isAfter(b) ? a : b; }
+
+	/**
+	 * Each student's charges still owed in part, oldest first: payments and credits pay the oldest charges first.
+	 * Late fees (the entries this job records) are never charges that get a fee of their own.
+	 */
 	static List<Overdue> overdue ( PostgresStore store ) throws Exception {
 
 		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
-		List<String> fees = new ArrayList<>();
-		for ( Object[] r : Sql.rows(store, "select fee from late_fees where studio_id = {studio} and fee is not null") ) fees.add((String) r[0]);
+		Map<String, List<String>> byStudent = new HashMap<>(); // one pass over the entries, not one per student
+		for ( String e : entries.getOrderedIDs() ) byStudent.computeIfAbsent(entries.getFieldValue(e, STUDENT), k -> new ArrayList<>()).add(e);
 		List<Overdue> owed = new ArrayList<>();
-		for ( var b : entries.balances().entrySet() ) {
-			if ( b.getValue() > -0.005 ) continue;
-			List<String> list = entries.forStudent(b.getKey());
+		for ( var b : byStudent.entrySet() ) {
+			List<String> list = new ArrayList<>(b.getValue());
+			list.sort(java.util.Comparator.comparing(entries::date)); // stable: entry order within a day, as forStudent
+			if ( list.stream().mapToDouble(entries::amount).sum() > -0.005 ) continue;
 			long credit = 0; // payments and credits, less voided payments
 			for ( String e : list ) if ( entries.amount(e) > 0 || VOID.equals(entries.kind(e)) ) credit += Math.round(entries.amount(e) * 100);
 			for ( String e : list ) {
 				if ( entries.amount(e) >= 0 || VOID.equals(entries.kind(e)) ) continue;
 				long cents = Math.round(-entries.amount(e) * 100), paid = Math.max(0, Math.min(credit, cents));
 				credit -= paid;
-				if ( cents > paid && !fees.contains(e) ) owed.add(new Overdue(e, b.getKey(), entries.date(e), cents - paid, kind(entries, e)));
+				if ( cents > paid && !BY.equals(entries.getFieldValue(e, DECIDED_BY)) ) owed.add(new Overdue(e, b.getKey(), entries.date(e), cents - paid, kind(entries, e)));
 			}
 		}
 		return owed;

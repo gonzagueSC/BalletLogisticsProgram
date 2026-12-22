@@ -109,7 +109,7 @@ final class MessagePages {
 		site.post(BASE + "/closures/{id}/end", ctx -> staff(ctx, store -> {
 			if ( teacherOnly() ) return forbid(ctx);
 			if ( ctx.pathParam("id").matches("\\d{1,18}") )
-				Sql.update(store, "update closures set until = current_date - 1 where studio_id = {studio} and id = ?", Long.parseLong(ctx.pathParam("id")));
+				Sql.update(store, "update closures set until = ? where studio_id = {studio} and id = ?", java.sql.Date.valueOf(Core.Utilities.Chronos.today().minusDays(1)), Long.parseLong(ctx.pathParam("id")));
 			return BASE + "/new";
 		}));
 		site.post(BASE + "/levels", ctx -> staff(ctx, store -> {
@@ -130,6 +130,7 @@ final class MessagePages {
 		site.post(BASE + "/{account}", ctx -> staff(ctx, store -> {
 			String account = account(ctx);
 			if ( account == null ) return null;
+			if ( !mayWrite(store, account) ) return forbid(ctx);
 			String body = body(ctx);
 			if ( body == null ) return refuse(ctx, "Write a reply of up to 4,000 characters.");
 			send(site, ctx, store, List.of(account), body);
@@ -182,6 +183,10 @@ final class MessagePages {
 				          exists (select 1 from messages u where u.studio_id = m.studio_id and u.account = m.account and not u.from_staff and u.id > coalesce(r.staff_read, 0))
 				   from messages m left join message_reads r on r.studio_id = m.studio_id and r.account = m.account
 				   where m.studio_id = {studio} order by m.account, m.id desc"""));
+			if ( teacherOnly() ) {
+				Set<String> mine = myFamilies(store);
+				rows.removeIf(r -> !mine.contains((String) r[1]));
+			}
 			rows.sort(Comparator.comparing(( Object[] r ) -> !(Boolean) r[6]).thenComparing(r -> -((Number) r[0]).longValue())); // unread first, then newest
 			List<View.Row> table = new ArrayList<>();
 			for ( Object[] r : rows ) {
@@ -235,7 +240,7 @@ final class MessagePages {
 			view.add(View.Block.form("To all staff", "An email to every active staff member who has an email address.",
 				   new View.Inline(BASE + "/staff", List.of(View.Filter.textarea("body", "Message", "")), "Email all staff")));
 			List<View.Row> current = new ArrayList<>();
-			for ( Object[] r : Sql.rows(store, "select id, notice, until from closures where studio_id = {studio} and until >= current_date order by until") )
+			for ( Object[] r : Sql.rows(store, "select id, notice, until from closures where studio_id = {studio} and until >= ? order by until", java.sql.Date.valueOf(Core.Utilities.Chronos.today())) )
 				current.add(new View.Row(List.of(View.Cell.of((String) r[1]), View.Cell.of(((java.sql.Date) r[2]).toLocalDate().format(StudentPages.DAY))),
 					   List.of(View.Action.danger("End now", BASE + "/closures/" + r[0] + "/end", "Stop showing this notice?"))));
 			if ( !current.isEmpty() ) view.add(View.Block.table("Closure notices showing now", new View.Table(List.of("Notice", "Until"), current, ""), List.of()));
@@ -250,6 +255,7 @@ final class MessagePages {
 		staff(ctx, store -> {
 			String account = account(ctx);
 			if ( account == null ) return null;
+			if ( !mayWrite(store, account) ) return forbid(ctx);
 			ParentsRegistry parents = ParentPages.parents();
 			List<Message> thread = thread(store, account);
 			if ( !thread.isEmpty() ) Sql.update(store, "insert into message_reads (studio_id, account, staff_read) values ({studio}, ?, ?) on conflict (studio_id, account) "
@@ -399,6 +405,22 @@ final class MessagePages {
 	}
 
 	/** A sender whose role counts as teacher (and isn't the top role) writes only to their own classes. */
+	/** A sender who counts as teacher writes only to families with a dancer in one of their classes; everyone else to any. */
+	private static boolean mayWrite ( PostgresStore store, String account ) throws Exception { return !teacherOnly() || myFamilies(store).contains(account); }
+
+	/** The portal accounts of the dancers in the signed-in teacher's classes. */
+	private static Set<String> myFamilies ( PostgresStore store ) throws Exception {
+
+		var levels = Rosters.activeLevels();
+		var changes = Rosters.changes(store);
+		Set<String> accounts = new java.util.HashSet<>();
+		for ( Rosters.SchoolClass c : Rosters.classes().values() )
+			if ( Rosters.teaches(c, SignedIn.adminID()) )
+				for ( String student : Rosters.roster(c, levels, changes) ) accounts.addAll(ParentPages.parents().parentsOf(student));
+		return accounts;
+
+	}
+
 	static boolean teacherOnly () {
 
 		String admin = SignedIn.adminID();
@@ -430,7 +452,7 @@ final class MessagePages {
 	static List<String> closures ( PostgresStore store ) throws Exception {
 
 		List<String> notices = new ArrayList<>();
-		if ( store != null ) for ( Object[] r : Sql.rows(store, "select notice from closures where studio_id = {studio} and until >= current_date order by id") ) notices.add((String) r[0]);
+		if ( store != null ) for ( Object[] r : Sql.rows(store, "select notice from closures where studio_id = {studio} and until >= ? order by id", java.sql.Date.valueOf(Core.Utilities.Chronos.today())) ) notices.add((String) r[0]);
 		return notices;
 
 	}

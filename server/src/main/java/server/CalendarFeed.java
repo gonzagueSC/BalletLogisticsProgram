@@ -235,8 +235,8 @@ final class CalendarFeed {
 		line(out, "CALSCALE:GREGORIAN");
 		line(out, "METHOD:PUBLISH");
 		line(out, "X-WR-CALNAME:" + text(studio));
-		line(out, "REFRESH-INTERVAL;VALUE=DURATION:PT1H");
-		line(out, "X-PUBLISHED-TTL:PT1H");
+		line(out, "REFRESH-INTERVAL;VALUE=DURATION:PT3H"); // shortcut: each fetch rebuilds ~7 months of schedule; cache per studio if fetches pile up
+		line(out, "X-PUBLISHED-TTL:PT3H");
 		String stamp = UTC.format(Instant.now().atOffset(ZoneOffset.UTC));
 		for ( Event e : events ) {
 			line(out, "BEGIN:VEVENT");
