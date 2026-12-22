@@ -481,6 +481,8 @@ final class ParentPages {
 		view.add(View.Block.table("Messages from the studio", new View.Table(List.of("Date", "About", "Message"), messages, "No messages."), List.of()));
 		if ( balance > -0.5 ) view.add(tuition);
 
+		View.Block waitlists = Waitlists.forPortal(Uploads.store(), id);
+		if ( waitlists != null ) view.add(waitlists);
 		View.Block reports = ReportCards.forPortal(id);
 		if ( reports != null ) view.add(reports);
 		View.Block cards = PunchCards.forPortal(site, ctx, id);

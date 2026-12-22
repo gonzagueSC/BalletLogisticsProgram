@@ -636,6 +636,7 @@ final class PlatformCheck {
 		messages(studios, database);
 		substitutes(studios, database);
 		locations(studios, database);
+		waitlists(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2634,6 +2635,76 @@ final class PlatformCheck {
 		check(post("alpha", Locations.PAGE + "/campuses/" + eastID + "/remove", admin, csrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from travel_times where studio_id = " + alphaID) == 0
 			   && post("alpha", Locations.PAGE + "/campuses/" + DatabaseCheck.count(database, "select min(id) from campuses where studio_id = " + alphaID) + "/remove", admin, csrf).status() == 400,
 			   "an empty campus is removed with its travel times; the last campus stays");
+
+	}
+
+	private static void waitlists ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		PostgresStore store = (PostgresStore) alpha.store();
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		// a class with three or more dancers: two are taken out (child and other), the rest fill it (made full below)
+		String[] found = alpha.run(() -> {
+			var levels = Rosters.activeLevels();
+			var changes = Rosters.changes(store);
+			for ( Rosters.SchoolClass c : Rosters.classes().values() ) {
+				List<String> roster = Rosters.roster(c, levels, changes);
+				if ( roster.size() < 3 ) continue;
+				Rosters.enroll(store, c, roster.get(0), false);
+				Rosters.enroll(store, c, roster.get(1), false);
+				return new String[]{ c.id(), c.name(), String.valueOf(roster.size() - 2), roster.get(0), roster.get(1) };
+			}
+			return null;
+		});
+		check(found != null, "the seeded studio has a class with three or more dancers");
+		if ( found == null ) return;
+		String child = found[3], other = found[4];
+		String roster = "/schedules/classes/" + found[0] + "/roster", csrf = "csrf=" + enc(token(get("alpha", roster, admin).body()));
+		check(post("alpha", "/schedules/classes/" + found[0] + "/limit", admin, csrf + "&limit=" + found[2]).status() == 302, "a class is made full");
+
+		String family = invite("alpha", admin, child, "wait@alpha.test", "Wren Park", "wren-long-password"), stranger = invite("alpha", admin, other, "other@alpha.test", "Otto Vale", "otto-long-password");
+		String page = "/parent/children/" + child, portal = "csrf=" + enc(token(get("alpha", page, family).body()));
+		check(get("alpha", page, family).body().contains("Join the waitlist") && post("alpha", page + "/waitlist?class=" + found[0], stranger, "csrf=" + enc(token(get("alpha", "/parent", stranger).body()))).status() == 404,
+			   "a family sees full classes their child can wait for; another family can't add them");
+		check(post("alpha", page + "/waitlist?class=" + found[0], family, portal).status() == 302 && get("alpha", page, family).body().contains("number 1 on the list"),
+			   "a family joins a full class's waitlist from the portal, free");
+		String deskCsrf = "csrf=" + enc(token(get("alpha", "/", desk).body()));
+		check(post("alpha", "/schedules/classes/" + found[0] + "/waitlist?student=" + other, desk, deskCsrf).status() == 403
+			   && post("alpha", "/schedules/classes/" + found[0] + "/waitlist?student=" + other, admin, csrf).status() == 302
+			   && post("alpha", "/schedules/classes/" + found[0] + "/waitlist?student=" + other, admin, csrf).status() == 400
+			   && get("alpha", roster, admin).body().contains("Waitlist"), "staff with Students add a dancer to a waitlist, once");
+
+		// a spot opens: the first waiting is offered it and emailed
+		check(post("alpha", "/schedules/classes/" + found[0] + "/limit", admin, csrf + "&limit=" + (Integer.parseInt(found[2]) + 1)).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from waitlist where student_id = '" + child + "' and status = 'offered'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from waitlist where student_id = '" + other + "' and status = 'waiting'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'waitlist:%'") >= 1 && get("alpha", page, family).body().contains("Take the spot"),
+			   "when a spot opens the first on the list is offered it, by email and in the portal");
+		Sql.update(store, "update waitlist set offered_at = now() - interval '49 hours' where studio_id = " + store.studio() + " and student_id = ?", child);
+		alpha.run(() -> {
+			Waitlists.tick(store, "http://alpha.localhost");
+			return null;
+		});
+		check(DatabaseCheck.count(database, "select count(*) from waitlist where student_id = '" + child + "' and status = 'expired'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from waitlist where student_id = '" + other + "' and status = 'offered'") == 1, "after 48 hours without an answer the spot goes to the next");
+
+		// staff skip the order; the family takes the spot
+		check(post("alpha", page + "/waitlist?class=" + found[0], family, portal).status() == 302, "a family can ask again after an offer lapsed");
+		long entry = DatabaseCheck.count(database, "select id from waitlist where student_id = '" + child + "' and status = 'waiting'");
+		check(post("alpha", page + "/waitlist/" + entry + "/yes", family, portal).status() == 404, "a spot can only be taken once it's offered");
+		check(post("alpha", "/schedules/classes/" + found[0] + "/waitlist/" + entry + "/offer", admin, csrf).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from waitlist where id = " + entry + " and status = 'offered'") == 1, "staff can offer a spot out of order");
+		check(post("alpha", page + "/waitlist/" + entry + "/yes", stranger, "csrf=" + enc(token(get("alpha", "/parent", stranger).body()))).status() == 404
+			   && post("alpha", page + "/waitlist/" + entry + "/yes", family, portal).status() == 302
+			   && alpha.run(() -> Rosters.classesOf(store, child).stream().anyMatch(c -> c.name().equals(found[1]))), "the family takes the spot and the child is in the class; nobody else can answer for them");
+
+		alpha.run(() -> { // put the class back as it was
+			Rosters.enroll(store, Rosters.classes().get(found[1]), child, true);
+			Rosters.enroll(store, Rosters.classes().get(found[1]), other, true);
+			Rosters.limit(store, Rosters.CLASS, found[1], null);
+			Sql.update(store, "update waitlist set status = 'removed' where studio_id = {studio} and status in ('waiting', 'offered')");
+			return null;
+		});
 
 	}
 

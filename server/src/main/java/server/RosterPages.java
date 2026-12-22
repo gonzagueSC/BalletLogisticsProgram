@@ -48,6 +48,7 @@ final class RosterPages {
 				return;
 			}
 			Rosters.enroll(Uploads.store(), c, student, false);
+			Waitlists.tick(Uploads.store(), site.origin(ctx)); // a spot may have opened
 			ctx.redirect("/schedules/classes/" + c.id() + "/roster");
 		});
 		site.post("/schedules/classes/{id}/limit", ctx -> {
@@ -59,6 +60,7 @@ final class RosterPages {
 				return;
 			}
 			Rosters.limit(Uploads.store(), Rosters.CLASS, c.name(), most);
+			Waitlists.tick(Uploads.store(), site.origin(ctx));
 			ctx.redirect("/schedules/classes/" + c.id() + "/roster");
 		});
 
@@ -81,6 +83,7 @@ final class RosterPages {
 				return;
 			}
 			Rosters.enroll(Uploads.store(), c, student, false);
+			Waitlists.tick(Uploads.store(), site.origin(ctx));
 			ctx.redirect("/students/" + student);
 		});
 		site.post("/students/{id}/promotion-review", ctx -> {
@@ -198,7 +201,7 @@ final class RosterPages {
 	}
 
 	/** Active students not in the class, as "Last, First (Level)" → ID (the ID added when two would read the same). */
-	private static Map<String, String> choices ( Rosters.SchoolClass c ) throws Exception {
+	static Map<String, String> choices ( Rosters.SchoolClass c ) throws Exception {
 
 		Map<String, String> levels = Rosters.activeLevels();
 		List<String> in = Rosters.roster(c, levels, Rosters.changes(Uploads.store()));
@@ -223,7 +226,8 @@ final class RosterPages {
 		if ( count.full() && ctx.queryParam("anyway") == null ) {
 			ctx.status(409);
 			View view = new View(c.name() + " is full", back).add(View.Block.note(null, c.name() + " is at its limit: " + count.text() + " students ("
-				   + (count.from().equals("this class") ? "set for this class" : "the limit for " + count.from()) + "). Enroll " + name(student) + " anyway?", List.of(View.Action.post("Enroll anyway", ctx.path() + "?student=" + student + "&class=" + c.id() + "&anyway=1"), View.Action.link("Cancel", back))));
+				   + (count.from().equals("this class") ? "set for this class" : "the limit for " + count.from()) + "). Enroll " + name(student) + " anyway?", List.of(View.Action.post("Enroll anyway", ctx.path() + "?student=" + student + "&class=" + c.id() + "&anyway=1"),
+				   View.Action.post("Add to the waitlist", "/schedules/classes/" + c.id() + "/waitlist?student=" + student), View.Action.link("Cancel", back))));
 			List<View.Row> open = new ArrayList<>();
 			for ( Rosters.SchoolClass o : Rosters.open(store, student, true) )
 				open.add(new View.Row(List.of(View.Cell.of(o.name()), View.Cell.of(o.when()), View.Cell.of(String.join(", ", o.levels()))),
@@ -279,6 +283,8 @@ final class RosterPages {
 			rows.add(new View.Row(List.of(View.Cell.link(s[1], "/students/" + s[0]), View.Cell.of(s[2]), View.Cell.of(changed.containsKey(s[0]) ? "Added by hand" : "By level")),
 				   edit ? List.of(View.Action.danger("Take out", path + "/" + s[0] + "/remove", "Take " + s[1] + " out of " + c.name() + "?")) : List.of()));
 		view.add(View.Block.table("Roster", new View.Table(List.of("Student", "Level", "How"), rows, "No students in this class."), List.of()));
+		View.Block waitlist = store == null ? null : Waitlists.forRoster(store, c, count.full(), edit);
+		if ( waitlist != null ) view.add(waitlist);
 		if ( store != null ) view.add(TrialPages.forRoster(store, c.name()));
 		if ( Session.allows(PERM_ATTENDANCE) ) view.add(StatsPages.forClass(ctx, c, roster.size()));
 		if ( edit ) {

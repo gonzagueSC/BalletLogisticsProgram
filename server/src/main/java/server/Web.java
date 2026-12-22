@@ -287,6 +287,7 @@ public final class Web {
 		WeeklyEmail.register(site);
 		SubstitutePages.register(site);
 		Locations.register(site);
+		Waitlists.register(site);
 		Search.register(site);
 
 	}
