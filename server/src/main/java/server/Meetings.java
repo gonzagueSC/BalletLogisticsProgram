@@ -325,7 +325,7 @@ final class Meetings {
 
 	}
 
-	private static String teacherName ( String admin ) {
+	static String teacherName ( String admin ) {
 
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
 		String first = admins.getFieldValue(admin, FIRST_NAME), last = admins.getFieldValue(admin, LAST_NAME), user = admins.getFieldValue(admin, USERNAME);
@@ -337,7 +337,7 @@ final class Meetings {
 	/** The signed-in admin may change the slot: it's theirs, or they have Schedules. */
 	private static boolean mine ( Slot s ) { return s.teacher().equals(SignedIn.adminID()) || Session.allows(PERM_SCHEDULES); }
 
-	private static List<Slot> slots ( PostgresStore store, String where, Object... values ) throws Exception {
+	static List<Slot> slots ( PostgresStore store, String where, Object... values ) throws Exception {
 
 		List<Slot> list = new ArrayList<>();
 		for ( Object[] r : Sql.rows(store, ROW + where, values) )

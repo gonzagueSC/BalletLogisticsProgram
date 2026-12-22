@@ -41,7 +41,7 @@ final class ParentPages {
 	/** The parent's menu: their home, and (with the PointeHQ service) the studio's events. */
 	static final List<Web.NavGroup> NAV = List.of(new Web.NavGroup("Home", "today", List.of(new Web.NavItem("Home", "/parent", "/parent/children"))),
 		   new Web.NavGroup("Messages", "message", List.of(new Web.NavItem("Messages", "/parent/messages"))),
-		   new Web.NavGroup("Meetings", "classes", List.of(new Web.NavItem("Meetings", "/parent/meetings"))),
+		   new Web.NavGroup("Calendar", "classes", List.of(new Web.NavItem("Meetings", "/parent/meetings"), new Web.NavItem("Calendar feed", CalendarFeed.PARENT))),
 		   new Web.NavGroup("Tickets", "shows", List.of(new Web.NavItem("Tickets", "/parent/tickets"))),
 		   new Web.NavGroup("Masterclasses", "star", List.of(new Web.NavItem("Masterclasses", "/parent/masterclasses"))),
 		   new Web.NavGroup("Auditions", "clipboard", List.of(new Web.NavItem("Auditions", "/parent/auditions"))),
@@ -509,6 +509,13 @@ final class ParentPages {
 
 		Map<String, String> f = ScheduleCalendar.choices(ctx);
 		for ( String key : List.of("campus", "room", "level", "teacher", "show") ) f.remove(key); // a parent sees their child's schedule only
+		return ScheduleCalendar.build(back(ctx), f, childSlots(student, level, Reports.PdfSchedule.slots(f)), s -> null);
+
+	}
+
+	/** Of these slots, a dancer's own: classes at their level, and rehearsals and shows of productions they're cast in. */
+	static List<Reports.PdfSchedule.Slot> childSlots ( String student, String level, List<Reports.PdfSchedule.Slot> all ) {
+
 		java.util.Set<String> cast = new java.util.HashSet<>();
 		var productions = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class);
 		for ( String production : productions.getAllProductions() )
@@ -516,12 +523,11 @@ final class ParentPages {
 				for ( String role : p.getAllRoles() ) if ( List.of(p.getStudentsByRole(role)).contains(student) ) cast.add(production);
 				return null;
 			}, null);
-		List<Reports.PdfSchedule.Slot> mine = Reports.PdfSchedule.slots(f).stream().filter(s -> switch ( s.kind() ) {
+		return all.stream().filter(s -> switch ( s.kind() ) {
 			case Reports.PdfSchedule.CLASSES, Reports.PdfSchedule.ONE_OFF -> s.levels().contains(level);
 			case Reports.PdfSchedule.REHEARSALS, Reports.PdfSchedule.PERFORMANCES -> cast.contains(s.ref());
 			default -> false;
 		}).toList();
-		return ScheduleCalendar.build(back(ctx), f, mine, s -> null);
 
 	}
 

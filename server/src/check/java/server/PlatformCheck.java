@@ -638,6 +638,7 @@ final class PlatformCheck {
 		locations(studios, database);
 		waitlists(studios, database);
 		lateFees(studios, database);
+		calendarFeed(studios);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2706,6 +2707,45 @@ final class PlatformCheck {
 			Sql.update(store, "update waitlist set status = 'removed' where studio_id = {studio} and status in ('waiting', 'offered')");
 			return null;
 		});
+
+	}
+
+	private static void calendarFeed ( StudioDirectory studios ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		String admin = signIn("alpha", "director", "pw").cookie();
+		LocalDate today = Core.Utilities.Chronos.today();
+		// a dancer with classes in the next 6 months, the names of those, and the names on the schedule that aren't theirs
+		Object[] pick = alpha.run(() -> {
+			List<Reports.PdfSchedule.Slot> all = CalendarFeed.slots(today.minusDays(30), today.plusMonths(6));
+			for ( var e : Rosters.activeLevels().entrySet() ) {
+				var mine = ParentPages.childSlots(e.getKey(), e.getValue(), all).stream().map(Reports.PdfSchedule.Slot::name).collect(java.util.stream.Collectors.toSet());
+				var others = all.stream().map(Reports.PdfSchedule.Slot::name).filter(n -> !mine.contains(n)).collect(java.util.stream.Collectors.toSet());
+				if ( !mine.isEmpty() && !others.isEmpty() ) return new Object[]{ e.getKey(), mine, others };
+			}
+			return null;
+		});
+		check(pick != null, "the seeded studio has a dancer with classes and classes that aren't theirs");
+		if ( pick == null ) return;
+		String parent = invite("alpha", admin, (String) pick[0], "feed@alpha.test", "Fern Lowe", "fern-long-password");
+		Pattern link = Pattern.compile("/feeds/([A-Za-z0-9_-]{43})\\.ics");
+		Matcher m = link.matcher(get("alpha", CalendarFeed.PARENT, parent).body());
+		check(m.find(), "a family's calendar feed page shows their link");
+		String token = m.group(1);
+		Reply feed = get("alpha", "/feeds/" + token + ".ics", null);
+		List<String> titles = Pattern.compile("SUMMARY:(?:Cancelled: )?(.*)\r\n").matcher(feed.body().replaceAll("\r\n ", "")).results().map(r -> r.group(1).replace("\\,", ",").replace("\\;", ";")).toList();
+		check(feed.status() == 200 && feed.headers().firstValue("Content-Type").orElse("").startsWith("text/calendar") && feed.body().startsWith("BEGIN:VCALENDAR") && !titles.isEmpty(),
+			   "the link gives an iCalendar feed without signing in");
+		@SuppressWarnings("unchecked") java.util.Set<String> mine = (java.util.Set<String>) pick[1], others = (java.util.Set<String>) pick[2];
+		check(titles.stream().allMatch(t -> mine.contains(t) || t.startsWith("Meeting")) && titles.stream().noneMatch(others::contains), "a family's feed holds their own child's schedule only");
+		check(get("alpha", "/feeds/" + token.substring(1) + "x.ics", null).status() == 404 && get("beta", "/feeds/" + token + ".ics", null).status() == 404,
+			   "a wrong link, or the link at another studio, finds nothing");
+		check(post("alpha", CalendarFeed.PARENT + "/reset", parent, "csrf=x").status() == 403 && get("alpha", "/feeds/" + token + ".ics", null).status() == 200, "resetting needs the form token");
+		check(post("alpha", CalendarFeed.PARENT + "/reset", parent, "csrf=" + enc(token(get("alpha", CalendarFeed.PARENT, parent).body()))).status() == 302
+			   && get("alpha", "/feeds/" + token + ".ics", null).status() == 404, "after a reset the old link stops working");
+		Matcher n = link.matcher(get("alpha", CalendarFeed.STAFF, admin).body());
+		check(n.find() && !n.group(1).equals(token) && get("alpha", "/feeds/" + n.group(1) + ".ics", null).body().startsWith("BEGIN:VCALENDAR") && get("alpha", CalendarFeed.STAFF, null).status() == 302,
+			   "staff get their own calendar link");
 
 	}
 
