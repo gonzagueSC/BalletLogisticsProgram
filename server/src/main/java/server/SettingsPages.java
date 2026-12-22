@@ -147,7 +147,7 @@ final class SettingsPages {
 		}
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
 		boolean admins = Session.allows(PERM_ADMINS), finances = Session.allows(PERM_FINANCES);
-		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Report color", config.studioColor()),
+		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Tax ID", config.taxID().isEmpty() ? "Not set" : config.taxID()), new View.Fact("Report color", config.studioColor()),
 			   new View.Fact("Adult age", String.valueOf(config.adultAge()))), admins ? List.of(View.Action.link("Studio info", "/settings/studio-info"), View.Action.link("Adult age", "/settings/adult-age")) : List.of()));
 		List<View.Action> money = new ArrayList<>();
 		if ( finances ) money.add(View.Action.link("Prices and billing", Uploads.store() != null ? "/tuition/pricing" : "/settings/pricing"));
@@ -174,8 +174,10 @@ final class SettingsPages {
 		return FormDialogs.form("Studio Info")
 			   .field("Studio Name").value("Studio Name", config.studioName())
 			   .optional("Address", null).value("Address", config.studioAddress())
+			   .optional("Tax ID", "Your EIN or tax number, printed on year-end payment statements").value("Tax ID", config.taxID())
 			   .choice("Report Color", colors).value("Report Color", config.studioColor())
 			   .save(v -> {
+				   config.setTaxID(v.get("Tax ID"));
 				   config.setStudio(v.get("Studio Name"), v.get("Address"));
 				   config.setStudioLook(v.get("Report Color"), config.studioLogo());
 			   });

@@ -204,6 +204,11 @@ final class ParentPages {
 						actions = on == null ? List.of(View.Action.link("Set up auto-pay", "/parent/families/" + family + "/autopay"))
 							   : List.of(View.Action.danger("Turn off auto-pay", "/parent/families/" + family + "/autopay/off", "Turn off auto-pay? You can set it up again any time."));
 					}
+					int last = Core.Utilities.Chronos.today().getYear() - 1;
+					if ( !YearStatements.payments(Families.find(store, family), last).isEmpty() ) {
+						actions = new ArrayList<>(actions);
+						actions.add(View.Action.link(last + " payment statement", YearStatements.link(family, last, true)));
+					}
 					balances.add(new View.Row(cells, actions));
 				}
 				if ( !balances.isEmpty() ) view.add(View.Block.table("Family balance", new View.Table(autopay ? List.of("Family", "Balance", "Auto-pay") : List.of("Family", "Balance"), balances, ""), List.of()));
@@ -400,7 +405,7 @@ final class ParentPages {
 	}
 
 	/** The family in the path when it's one of the parent's; otherwise answers 404 and null. */
-	private static Long ownFamily ( Context ctx ) throws java.sql.SQLException {
+	static Long ownFamily ( Context ctx ) throws java.sql.SQLException {
 
 		String id = ctx.pathParam("family");
 		PostgresStore store = Uploads.store();

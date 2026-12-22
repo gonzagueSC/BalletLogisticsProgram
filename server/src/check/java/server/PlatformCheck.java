@@ -639,6 +639,7 @@ final class PlatformCheck {
 		waitlists(studios, database);
 		lateFees(studios, database);
 		calendarFeed(studios);
+		yearStatements(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2707,6 +2708,66 @@ final class PlatformCheck {
 			Sql.update(store, "update waitlist set status = 'removed' where studio_id = {studio} and status in ('waiting', 'offered')");
 			return null;
 		});
+
+	}
+
+	private static void yearStatements ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		PostgresStore store = (PostgresStore) alpha.store();
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String student = "STUDENT-0002";
+		int last = Core.Utilities.Chronos.today().getYear() - 1;
+		boolean refused = alpha.run(() -> {
+			var config = EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class);
+			config.setTaxID("12-3456789");
+			try {
+				config.setTaxID("12<script>");
+				return false;
+			} catch ( Core.Utilities.AppWarning e ) {
+				return config.taxID().equals("12-3456789");
+			}
+		});
+		check(refused && get("alpha", "/settings", admin).body().contains("12-3456789"), "the studio's tax ID is a Studio info setting, checked for odd characters");
+		long family = alpha.run(() -> {
+			var entries = EntityMapper.get(TuitionEntriesRegistry.class);
+			entries.recordPayment(student, "120.00", LocalDate.of(last, 3, 1).format(StudentPages.DAY), "Card", "Check: March", "check");
+			String voided = entries.recordPayment(student, "75.00", LocalDate.of(last, 4, 1).format(StudentPages.DAY), "Cash", "Check: voided", "check");
+			entries.voidPayment(voided, "Check: bounced", "check");
+			entries.recordPayment(student, "30.00", LocalDate.of(last - 1, 12, 31).format(StudentPages.DAY), "Cash", "Check: the year before", "check");
+			return Families.of(store, student);
+		});
+		List<YearStatements.Payment> paid = alpha.run(() -> YearStatements.payments(Families.find(store, family), last));
+		check(paid.stream().filter(p -> p.student().equals(student) && p.on().getYear() == last).mapToLong(YearStatements.Payment::cents).sum() >= 12000
+			   && paid.stream().noneMatch(p -> p.cents() == 7500 && p.on().equals(LocalDate.of(last, 4, 1))) && paid.stream().allMatch(p -> p.on().getYear() == last),
+			   "a statement holds the year's payments only, without voided ones");
+		String text = alpha.run(() -> new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(YearStatements.pdf(Families.find(store, family), last))).getTextFromPage(1));
+		check(text.contains("Tax ID: 12-3456789") && text.contains("Payment statement for " + last) && text.contains("$120.00"), "the statement shows the studio's tax ID and each payment, by child");
+
+		String staff = YearStatements.link(family, last, false);
+		Reply pdf = get("alpha", staff, admin);
+		check(pdf.status() == 200 && pdf.headers().firstValue("Content-Type").orElse("").startsWith("application/pdf") && get("alpha", staff, desk).status() == 403
+			   && get("alpha", staff.replace("year=" + last, "year=" + (last + 2)), admin).status() == 404, "staff with Finances print any family's statement");
+		String parent = invite("alpha", admin, student, "statement@alpha.test", "Sol Reyes", "sol-long-password"), elsewhere = alpha.run(() -> {
+			for ( String s : EntityMapper.get(StudentsRegistryEntity.class).getOrderedIDs() ) if ( Families.of(store, s) != family ) return s;
+			return null;
+		}), stranger = invite("alpha", admin, elsewhere, "stranger@alpha.test", "Ivo Stone", "ivo-long-password");
+		String mine = YearStatements.link(family, last, true);
+		check(get("alpha", "/parent", parent).body().contains(last + " payment statement") && get("alpha", mine, parent).status() == 200
+			   && get("alpha", mine, stranger).status() == 404 && get("alpha", mine.replace("year=" + last, "year=" + (last + 1)), parent).status() == 404,
+			   "a family downloads last year's statement from the portal; not another family's, and not this year's until it ends");
+		alpha.run(() -> {
+			YearStatements.email(store, LocalDate.of(last + 1, 6, 1), "http://alpha.localhost"); // not January: nothing
+			return null;
+		});
+		long none = DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'statement:" + last + ":" + family + ":%'");
+		alpha.run(() -> {
+			YearStatements.email(store, LocalDate.of(last + 1, 1, 2), "http://alpha.localhost");
+			YearStatements.email(store, LocalDate.of(last + 1, 1, 2), "http://alpha.localhost");
+			return null;
+		});
+		check(none == 0 && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'statement:" + last + ":" + family + ":%'") >= 1
+			   && DatabaseCheck.count(database, "select count(*) from statement_years where year = " + last) >= 1, "in January each family that paid is emailed once that its statement is ready");
 
 	}
 

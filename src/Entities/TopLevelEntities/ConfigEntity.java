@@ -12,7 +12,7 @@ import static Core.Utilities.DataConstants.*;
 
 public class ConfigEntity extends JSONObjectEntity {
 	
-	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO, DATA_VERSION, EMBEDS, ADULT_AGE };
+	private static final EntityField[] FIELDS = { LAST_STUDENT_ID, CLASS_PRICE, STUDIO_NAME, STUDIO_ADDRESS, STUDIO_COLOR, STUDIO_LOGO, DATA_VERSION, EMBEDS, ADULT_AGE, TAX_ID };
 	
 	@Override
 	protected EntityField[] fields () { return FIELDS; }
@@ -83,6 +83,15 @@ public class ConfigEntity extends JSONObjectEntity {
 	public int adultAge () {
 		String age = getFieldValue(ADULT_AGE);
 		return age == null || !age.matches("\\d{1,2}") ? 18 : Integer.parseInt(age);
+	}
+
+	/** The studio's tax ID for year-end statements; blank when not set. */
+	public String taxID () { String id = getFieldValue(TAX_ID); return id == null ? "" : id; }
+
+	public void setTaxID ( String id ) throws IOException, AppWarning {
+		String clean = id == null ? "" : id.strip();
+		if ( !clean.matches("[A-Za-z0-9 .-]{0,30}") ) throw new AppWarning("Enter the tax ID with letters, numbers and dashes only (up to 30).");
+		saveField(TAX_ID, clean, false);
 	}
 
 	public void setAdultAge ( int age ) throws IOException, AppWarning {

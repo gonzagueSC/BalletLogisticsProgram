@@ -290,6 +290,7 @@ public final class Web {
 		Waitlists.register(site);
 		LateFees.register(site);
 		CalendarFeed.register(site);
+		YearStatements.register(site);
 		Search.register(site);
 
 	}

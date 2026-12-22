@@ -168,6 +168,7 @@ public class DataConstants {
 	public static final EntityField SELF = new EntityField("self", true, String.class);
 	/** The age from which a student signs their own forms and uploads their own medical documents. Data version 2. */
 	public static final EntityField ADULT_AGE = new EntityField("adult_age", true, String.class);
+	public static final EntityField TAX_ID = new EntityField("tax_id", true, String.class); // the studio's EIN or tax number, for year-end statements
 	/** Forms to sign: the current PDF (an uploaded file's ID on the server), its version, and who must sign it. */
 	public static final EntityField FORM_FILE = new EntityField("form_file", true, String.class);
 	public static final EntityField FORM_VERSION = new EntityField("form_version", true, String.class);

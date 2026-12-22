@@ -65,7 +65,9 @@ final class FamilyPages {
 			for ( String s : f.students() )
 				members.add(new View.Row(List.of(View.Cell.link(students.getDisplay(s), "/students/" + s)), f.students().size() < 2 ? List.of()
 					   : List.of(View.Action.danger("Take out", BASE + "/" + f.id() + "/remove?student=" + s, "Take " + students.getDisplay(s) + " out into a family of their own? What they owe (or their credit) goes with them."))));
-			View view = new View(name(f), BASE).add(View.Block.facts(null, List.of(new View.Fact("Balance", owes(Families.owes(store, f.id())).text())), List.of()))
+			int year = Core.Utilities.Chronos.today().getYear();
+			View view = new View(name(f), BASE).add(View.Block.facts(null, List.of(new View.Fact("Balance", owes(Families.owes(store, f.id())).text())),
+					   List.of(View.Action.link((year - 1) + " payment statement", YearStatements.link(f.id(), year - 1, false)), View.Action.link(year + " so far", YearStatements.link(f.id(), year, false)))))
 				   .add(View.Block.table("Students", new View.Table(List.of("Student"), members, ""), List.of()))
 				   .add(View.Block.table("Statement", new View.Table(List.of("Date", "Student", "What", "Amount"), lines, "Nothing yet."), List.of()));
 			Autopay.Running autopay = Autopay.running(store, f.id());
