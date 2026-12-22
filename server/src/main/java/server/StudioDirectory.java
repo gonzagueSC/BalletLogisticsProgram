@@ -115,9 +115,9 @@ public final class StudioDirectory {
 			while ( r.next() ) keys.add(r.getString(1));
 		}
 		for ( String key : keys ) {
-			Studio studio = find(key);
-			if ( studio == null ) continue;
 			try {
+				Studio studio = find(key);
+				if ( studio == null ) continue;
 				synchronized ( studio ) {
 					studio.run(() -> Core.Databases.SignedIn.run(null, () -> {
 						job.run((PostgresStore) studio.store(), key);

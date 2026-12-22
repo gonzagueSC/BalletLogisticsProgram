@@ -52,11 +52,11 @@ final class Csv {
 
 	}
 
-	/** Quoted, and a leading = + - @ (a formula to a spreadsheet) made plain text, unless it's a plain number. */
+	/** Quoted, and a leading = + - @ (a formula to a spreadsheet) made plain text, unless it's a plain number or amount. */
 	static String cell ( String text ) {
 
 		String t = text == null ? "" : text;
-		if ( !t.isEmpty() && "=+-@\t\r".indexOf(t.charAt(0)) >= 0 && !t.matches("-?\\d[\\d,]*(\\.\\d+)?") ) t = "'" + t;
+		if ( !t.isEmpty() && "=+-@\t\r".indexOf(t.charAt(0)) >= 0 && !t.matches("-?[$€£]?\\d[\\d,.]*%?") ) t = "'" + t;
 		return "\"" + t.replace("\"", "\"\"") + "\"";
 
 	}

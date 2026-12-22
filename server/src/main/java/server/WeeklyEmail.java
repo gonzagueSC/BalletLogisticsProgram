@@ -45,9 +45,11 @@ final class WeeklyEmail {
 		for ( String admin : admins.getOrderedIDs() ) {
 			String email = admins.getFieldValue(admin, EMAIL);
 			if ( !admins.isActive(admin) || !roles.isTopRole(admins.roleOf(admin)) || email == null || !email.contains("@") ) continue;
-			if ( Sql.one(store, "select count(*) from weekly_email_off where studio_id = {studio} and admin_id = ?", admin) > 0 ) continue;
+			String once = "weekly:" + admin + ":" + monday;
+			if ( Sql.one(store, "select count(*) from weekly_email_off where studio_id = {studio} and admin_id = ?", admin) > 0
+				   || Sql.one(store, "select count(*) from mail_outbox where studio_id = {studio} and once = ?", once) > 0 ) continue; // already sent: skip building it again
 			if ( text == null ) text = text(store, monday, origin);
-			Mail.queue(store, EntityMapper.get(ConfigEntity.class).studioName(), new Mail.Message(email, null, "Your week at the studio", text), "weekly:" + admin + ":" + monday);
+			Mail.queue(store, EntityMapper.get(ConfigEntity.class).studioName(), new Mail.Message(email, null, "Your week at the studio", text), once);
 		}
 
 	}

@@ -129,7 +129,6 @@ final class GoalPages {
 
 		List<String> kinds = new ArrayList<>(), shows = new ArrayList<>(List.of(""));
 		Metrics.KINDS.forEach(k -> kinds.add(k.label()));
-		shows.addAll(Metrics.tickets(store).keySet());
 		for ( Object[] r : Sql.rows(store, "select production from ticket_events where studio_id = {studio} order by production") ) if ( !shows.contains((String) r[0]) ) shows.add((String) r[0]);
 		return View.Block.form("Set a goal", "Money in dollars, percents as a number (75 for 75%). Progress counts from where the number stands today.",
 			   new View.Inline(BASE, List.of(new View.Filter("kind", "Number", kinds.getFirst(), kinds), new View.Filter("production", "Show (for tickets)", "", shows),
@@ -163,6 +162,7 @@ final class GoalPages {
 		}
 		if ( !ends.isAfter(today) || ends.isAfter(today.plusYears(3)) ) return "Pick a date after today and within three years.";
 		Double now = Metrics.now(store, kind.key(), production, today);
+		if ( now != null && target <= now ) return "It's already at " + Charts.format(kind.unit(), now) + ". Pick a higher target.";
 		Sql.update(store, "insert into goals (studio_id, kind, production, target, start_value, starts, ends) values ({studio}, ?, ?, ?, ?, ?, ?)",
 			   kind.key(), production, BigDecimal.valueOf(target), BigDecimal.valueOf(now == null ? 0 : now), java.sql.Date.valueOf(today), java.sql.Date.valueOf(ends));
 		return null;

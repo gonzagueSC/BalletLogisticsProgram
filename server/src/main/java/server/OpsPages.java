@@ -277,7 +277,7 @@ final class OpsPages {
 			return;
 		}
 		long id = Importer.newStudio(db, site.studios().keys(), key, email);
-		String origin = (site.secure() ? "https://" : "http://") + key + "." + ctx.host();
+		String origin = (site.secure() ? "https://" : "http://") + key + "." + ctx.host().replaceFirst("^www\\.", ""); // the host keeps a dev port; /ops also opens on www
 		try {
 			File root = new File("/pointehq-studios", key);
 			PostgresStore store = new PostgresStore(db, site.studios().keys(), id, root);
@@ -329,7 +329,7 @@ final class OpsPages {
 		if ( "free".equals(s[3]) ) view.add(View.Block.form("Record a payment", "Moves the paid-until date, which ends any read-only time.", new View.Inline("/ops/studios/" + id + "/payments",
 			   List.of(new View.Filter("paid_on", "Paid on", today.toString(), null, "date"), new View.Filter("amount", "Amount", "", null),
 				   new View.Filter("method", "How", "Check", List.of("Check", "Cash")), new View.Filter("check_number", "Check number (checks)", "", null),
-				   new View.Filter("paid_until", "Now paid until", paidUntil == null ? "" : paidUntil.plusMonths("yearly".equals(s[5]) ? 12 : 1).toString(), null, "date")), "Record")));
+				   new View.Filter("paid_until", "Now paid until", paidUntil == null ? "" : (paidUntil.isBefore(today) ? today : paidUntil).plusMonths("yearly".equals(s[5]) ? 12 : 1).toString(), null, "date")), "Record")));
 		Web.render(ctx, view);
 
 	}
@@ -348,7 +348,7 @@ final class OpsPages {
 			   : cents == null ? "Enter the amount, like 120 or 120.50."
 			   : method == null ? "Choose check or cash."
 			   : "check".equals(method) && (number.isEmpty() || number.length() > 40) ? "Enter the check number."
-			   : until == null || was != null && until.isBefore(was) || until.isAfter(today.plusYears(2)) ? "Enter the new paid-until date (not earlier than now, within 2 years)." : null;
+			   : until == null || was != null && until.isBefore(was) || until.isBefore(today) || until.isAfter(today.plusYears(2)) ? "Enter the new paid-until date (not earlier than now, within 2 years)." : null;
 		if ( problem != null ) return problem;
 		try ( Connection c = db.getConnection() ) {
 			c.setAutoCommit(false);

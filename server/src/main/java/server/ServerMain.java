@@ -74,19 +74,17 @@ public final class ServerMain {
 				} catch ( Exception e ) {
 					LOG.log(java.util.logging.Level.SEVERE, "Deleting studios failed; tried again in an hour", e);
 				}
-				try {
-					String base = env("BASE_DOMAIN", "pointehq.com"), scheme = "false".equals(env("SECURE", "true")) ? "http://" : "https://";
-					Autopay.run(inDatabase, stripe, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
-					Volunteers.remind(inDatabase, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
-					Meetings.remind(inDatabase, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
-					TrialPages.followUp(inDatabase, Core.Utilities.Chronos.today());
-					Birthdays.weekly(inDatabase, Core.Utilities.Chronos.today());
-					WeeklyEmail.send(inDatabase, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
-					OpsPages.remind(database, keys, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
-					OpsPages.daily(database, java.time.ZonedDateTime.now(Core.Utilities.Chronos.zone()));
-				} catch ( Exception e ) {
-					LOG.log(java.util.logging.Level.SEVERE, "Auto-pay failed; tried again in an hour", e);
-				}
+				String base = env("BASE_DOMAIN", "pointehq.com"), scheme = "false".equals(env("SECURE", "true")) ? "http://" : "https://";
+				java.util.function.Function<String, String> origin = key -> scheme + key + "." + base;
+				// each job on its own: one failing doesn't stop the others
+				hourly("Auto-pay", () -> Autopay.run(inDatabase, stripe, Core.Utilities.Chronos.today(), origin));
+				hourly("Volunteer reminders", () -> Volunteers.remind(inDatabase, Core.Utilities.Chronos.today(), origin));
+				hourly("Meeting reminders", () -> Meetings.remind(inDatabase, Core.Utilities.Chronos.today(), origin));
+				hourly("Trial follow-ups", () -> TrialPages.followUp(inDatabase, Core.Utilities.Chronos.today()));
+				hourly("Birthday emails", () -> Birthdays.weekly(inDatabase, Core.Utilities.Chronos.today()));
+				hourly("Weekly emails", () -> WeeklyEmail.send(inDatabase, Core.Utilities.Chronos.today(), origin));
+				hourly("Paid-until reminders", () -> OpsPages.remind(database, keys, Core.Utilities.Chronos.today(), origin));
+				hourly("The daily summary", () -> OpsPages.daily(database, java.time.ZonedDateTime.now(Core.Utilities.Chronos.zone())));
 			}, 1, 60, java.util.concurrent.TimeUnit.MINUTES);
 			Mail.Sender mail = Mail.Sender.fromEnvironment(env("BASE_DOMAIN", "pointehq.com"));
 			if ( mail == null ) LOG.warning("RESEND_API_KEY isn't set: emails are recorded (see /ops), not sent");
@@ -264,6 +262,19 @@ public final class ServerMain {
 	}
 
 	/** Signs admin in on a fresh session ID (one planted before sign-in is worthless after it), with nothing else of an earlier sign-in left. */
+	private interface Job { void run () throws Exception; }
+
+	/** Runs one hourly job, logging (not throwing) a failure. */
+	private static void hourly ( String what, Job job ) {
+
+		try {
+			job.run();
+		} catch ( Exception e ) {
+			LOG.log(java.util.logging.Level.SEVERE, what + " failed; tried again in an hour", e);
+		}
+
+	}
+
 	static void signInAdmin ( Context ctx, String admin ) {
 
 		ctx.req().changeSessionId();

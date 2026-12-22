@@ -325,7 +325,7 @@ final class PlatformCheck {
 	private static void numbers ( StudioDirectory studios ) throws Exception {
 
 		String director = signIn("alpha", "director", "pw").cookie(), seamstress = signIn("alpha", "seamstress", "pw-seamstress").cookie();
-		check(Csv.cell("=HYPERLINK(\"x\")").equals("\"'=HYPERLINK(\"\"x\"\")\"") && Csv.cell("-3").equals("\"-3\"") && Csv.cell("@x").startsWith("\"'@"),
+		check(Csv.cell("=HYPERLINK(\"x\")").equals("\"'=HYPERLINK(\"\"x\"\")\"") && Csv.cell("-3").equals("\"-3\"") && Csv.cell("@x").startsWith("\"'@") && Csv.cell("-$20.00").equals("\"-$20.00\"") && Csv.cell("-1+cmd|x").startsWith("\"'"),
 			   "a spreadsheet cell can't start a formula; plain numbers stay numbers");
 		Reply stats = get("alpha", "/stats", director);
 		Reply sheet = get("alpha", "/stats?csv=1", director);
@@ -354,6 +354,7 @@ final class PlatformCheck {
 			   && post("alpha", "/goals", director, csrf + "&kind=Class+fill&target=150&ends=" + ends).status() == 422
 			   && post("alpha", "/goals", director, csrf + "&kind=Active+students&target=500&ends=2000-01-01").status() == 422
 			   && post("alpha", "/goals", director, csrf + "&kind=Tickets+sold&production=Nope&target=5&ends=" + ends).status() == 422, "only the director sets goals, and a goal must make sense");
+		check(post("alpha", "/goals", director, csrf + "&kind=Active+students&target=1&ends=" + ends).status() == 422, "a goal's target must be above where the number stands");
 		check(post("alpha", "/goals", director, csrf + "&kind=Active+students&target=500&ends=" + ends).status() == 302, "the director sets a goal");
 		String goals = get("alpha", "/goals", director).body(), today = get("alpha", "/", director).body();
 		check(goals.contains("<meter") && goals.contains("On pace") && today.contains("Goals") && today.contains("500") && !get("alpha", "/", seamstress).body().contains("<meter"),
@@ -896,6 +897,8 @@ final class PlatformCheck {
 			   && today.plusDays(80).equals(Accounts.account(database, "epsilon").paidUntil()) && count(database, "select count(*) from offline_payments where amount_cents = 12000 and check_number = '1001'") == 1,
 			   "a check payment needs its number; recording it moves paid-until");
 		check(ops(page + "/payments", null, pay + "&check_number=1002").status() == 403, "nobody else records payments");
+		check(ops(page + "/payments", operator, pay.replace("paid_until=" + today.plusDays(80), "paid_until=" + today.minusDays(1)) + "&check_number=1003").status() == 422
+			   && count(database, "select count(*) from offline_payments where check_number = '1003'") == 0, "a payment can't set paid-until in the past (the studio would stay read-only)");
 
 		Accounts.update(database, "update studios set paid_until = ? where id = ?", today.plusDays(10), epsilon.id());
 		OpsPages.remind(database, studios.keys(), today, k -> "http://" + k);

@@ -148,8 +148,8 @@ public record View( String title, String back, List<Block> blocks, List<Block> s
 			this(heading, note, facts, actions, filters, table, inline, null, null);
 		}
 
-		/** Tables with rows and charts can be downloaded as a spreadsheet (CSV). */
-		public boolean downloadable () { return chart != null || table != null && !table.rows().isEmpty(); }
+		/** Charts and tables of data (two or more columns, with rows) download as a spreadsheet (CSV); a one-column list doesn't. */
+		public boolean downloadable () { return chart != null || table != null && table.columns().size() > 1 && !table.rows().isEmpty(); }
 
 		/** Number tiles, each with its change. */
 		public static Block tiles ( String heading, List<Fact> facts, List<Action> actions ) { return new Block(heading, null, facts, actions, List.of(), null, null); }
