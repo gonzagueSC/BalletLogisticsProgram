@@ -548,7 +548,7 @@ final class PlatformCheck {
 		check(sendTo("portal.gamma.test", "/login", null, HttpRequest.newBuilder().GET()).body().contains("Gamma Dance")
 			   && sendTo("portal.unknown.test", "/login", null, HttpRequest.newBuilder().GET()).status() == 404, "a studio is served at its own address, and unknown addresses get a 404");
 
-		pilot(database);
+		pilot(studios, database);
 		twoStep(database);
 		formsAndDocuments(studios, database);
 		familiesAndBooks();
@@ -679,7 +679,7 @@ final class PlatformCheck {
 	}
 
 	/** The pilot: reports from staff and parents, server errors counted and sent to Chat without personal data, and the operator's page. */
-	private static void pilot ( DataSource database ) throws Exception {
+	private static void pilot ( StudioDirectory studios, DataSource database ) throws Exception {
 
 		Alerts.installForCheck(database, URI.create("http://127.0.0.1:" + stripePort + "/chat"));
 		String director = signIn("alpha", "director", "pw").cookie();
@@ -726,6 +726,7 @@ final class PlatformCheck {
 		check(done.find() && sendTo("localhost", done.group(1), opsIn.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("csrf=" + enc(token(ops.body()))))
 			   .header("Content-Type", "application/x-www-form-urlencoded")).status() == 302 && count(database, "select count(*) from reports where done is not null") == 1
 			   && sendTo("localhost", done.group(1), null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(""))).status() == 403, "the operator closes a report; nobody else can");
+		operatorPanel(studios, database, opsAgain.cookie());
 
 		int before = CHATS.size();
 		for ( int i = 0; i < 2; i++ ) ServerMain.LOG.severe("Check: deliberate failure for STUDENT-0001 after " + (40 + i) + " tries");
@@ -786,6 +787,81 @@ final class PlatformCheck {
 		codePage = get("alpha", "/login/code", password.cookie());
 		check(first.status() == 302 && post("alpha", "/login/code", codePage.cookie(), "csrf=" + enc(token(codePage.body())) + "&code=" + code).status() == 401,
 			   "an authenticator code signs in once; the same code can't be used again");
+
+	}
+
+	private static Reply ops ( String path, String session, String body ) throws Exception {
+
+		HttpRequest.Builder request = body == null ? HttpRequest.newBuilder().GET()
+			   : HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(body)).header("Content-Type", "application/x-www-form-urlencoded");
+		return sendTo("localhost", path, session, request);
+
+	}
+
+	/**
+	 * The operator's panel: counts only; a studio started by hand for a check or cash payment (welcome email, invite,
+	 * payments, reminders once, read-only after the grace, card later with the paid time free); visits counted; the daily
+	 * summary in Chat once, without anyone's details.
+	 */
+	private static void operatorPanel ( StudioDirectory studios, DataSource database, String operator ) throws Exception {
+
+		Reply overview = ops("/ops", operator, null);
+		check(overview.status() == 200 && overview.body().contains("Studios and money") && overview.body().contains("People signed in a week") && !overview.body().contains("Ana Lopez</td>"),
+			   "the operator's overview shows counts and weekly charts");
+		check(ops("/ops/studios", null, null).status() == 302 && ops("/ops/studios/new", null, "csrf=x&name=Hack").status() == 403 && get("alpha", "/ops/studios", null).status() == 404,
+			   "only the signed-in operator opens the studios pages, and only on the bare domain");
+		String csrf = "csrf=" + enc(token(overview.body()));
+		LocalDate today = Core.Utilities.Chronos.today();
+		String form = csrf + "&name=Epsilon+Dance&address=1+Main+St&director=Eve&email=eve%40epsilon.test&plan=Monthly&paid_until=" + today.plusDays(50);
+		check(ops("/ops/studios/new", operator, form.replace("Epsilon+Dance", "") + "&subdomain=epsilon").status() == 422
+			   && ops("/ops/studios/new", operator, form + "&subdomain=alpha").status() == 422, "a studio needs a name and a free web address");
+		Reply made = ops("/ops/studios/new", operator, form + "&subdomain=epsilon");
+		Accounts.Account epsilon = Accounts.account(database, "epsilon");
+		String welcome = lastMail(studios, database, "epsilon");
+		Matcher invite = Pattern.compile("/staff/invite/([A-Za-z0-9_-]{43})").matcher(welcome);
+		check(made.status() == 302 && epsilon != null && "active".equals(epsilon.status()) && "free".equals(epsilon.billing()) && today.plusDays(50).equals(epsilon.paidUntil())
+			   && welcome.contains("Hello Eve") && invite.find(), "the operator starts a studio paid by check or cash; the director gets a welcome email with an invite");
+		Reply joined = open("epsilon", "/staff/invite/" + invite.group(1), Map.of("Username", "eve", "First name", "Eve", "Last name", "Stone", "Password", "a-long-eve-password"));
+		String eve = signIn("epsilon", "eve", "a-long-eve-password").cookie();
+		check(joined.status() == 302 && get("epsilon", "/settings", eve).body().contains("Add a role"), "the director joins from the welcome email with the top role");
+		check(count(database, "select count(*) from active_weeks a join studios s on s.id = a.studio_id where s.subdomain = 'epsilon' and a.who like 'a:%'") == 1,
+			   "a visit is counted once a week, by ID, never by name");
+
+		String page = "/ops/studios/" + epsilon.id();
+		Reply studio = ops(page, operator, null);
+		String pay = "csrf=" + enc(token(studio.body())) + "&paid_on=" + today + "&amount=120&method=Check&paid_until=" + today.plusDays(80);
+		check(studio.status() == 200 && ops(page + "/payments", operator, pay).status() == 422 && ops(page + "/payments", operator, pay + "&check_number=1001").status() == 302
+			   && today.plusDays(80).equals(Accounts.account(database, "epsilon").paidUntil()) && count(database, "select count(*) from offline_payments where amount_cents = 12000 and check_number = '1001'") == 1,
+			   "a check payment needs its number; recording it moves paid-until");
+		check(ops(page + "/payments", null, pay + "&check_number=1002").status() == 403, "nobody else records payments");
+
+		Accounts.update(database, "update studios set paid_until = ? where id = ?", today.plusDays(10), epsilon.id());
+		OpsPages.remind(database, studios.keys(), today, k -> "http://" + k);
+		OpsPages.remind(database, studios.keys(), today, k -> "http://" + k);
+		Accounts.update(database, "update studios set paid_until = ? where id = ?", today.plusDays(2), epsilon.id());
+		OpsPages.remind(database, studios.keys(), today, k -> "http://" + k);
+		check(count(database, "select count(*) from mail_outbox where studio_id = " + epsilon.id() + " and once like 'paid-until-14-%'") == 1
+			   && count(database, "select count(*) from mail_outbox where studio_id = " + epsilon.id() + " and once like 'paid-until-3-%'") == 1, "reminders go 14 and 3 days ahead, once each");
+
+		Accounts.update(database, "update studios set paid_until = ? where id = ?", today.minusDays(3), epsilon.id());
+		Accounts.Standing grace = Accounts.standing(database, "epsilon", Instant.now());
+		Accounts.update(database, "update studios set paid_until = ? where id = ?", today.minusDays(8), epsilon.id());
+		Accounts.Standing late = Accounts.standing(database, "epsilon", Instant.now());
+		Reply refused = post("epsilon", "/workspace", eve, "csrf=" + enc(token(get("epsilon", "/", eve).body())) + "&workspace=Money");
+		check(!grace.readOnly() && grace.notice() != null && late.readOnly() && refused.status() == 402 && get("epsilon", "/students", eve).status() == 200,
+			   "past paid-until there's a 7-day grace, then the studio is read-only (nothing is deleted)");
+		Accounts.update(database, "update studios set paid_until = ? where id = ?", today.plusDays(50), epsilon.id());
+		Reply card = post("epsilon", "/settings/billing/subscribe", eve, "csrf=" + enc(token(get("epsilon", "/settings/billing", eve).body())));
+		check(card.status() == 303 && String.valueOf(today.plusDays(51).atStartOfDay(Core.Utilities.Chronos.zone()).toEpochSecond())
+			   .equals(last("/v1/checkout/sessions").params().get("subscription_data[trial_end]")), "moving to card keeps the paid time free");
+
+		int chats = CHATS.size();
+		java.time.ZonedDateTime morning = java.time.ZonedDateTime.now(Core.Utilities.Chronos.zone()).withHour(9);
+		OpsPages.daily(database, morning.withHour(6));
+		OpsPages.daily(database, morning);
+		OpsPages.daily(database, morning);
+		check(waitFor(() -> CHATS.size() == chats + 1) && CHATS.getLast().contains("PointeHQ today") && !CHATS.getLast().contains("Lopez") && !CHATS.getLast().contains("@"),
+			   "the daily summary goes to Chat once a day, from 8 in the morning, with counts only");
 
 	}
 

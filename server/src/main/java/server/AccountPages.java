@@ -36,7 +36,7 @@ final class AccountPages {
 
 	private AccountPages () { }
 
-	private static final int INVITE_DAYS = 7;
+	static final int INVITE_DAYS = 7;
 	private static final SecureRandom RANDOM = new SecureRandom();
 	private static final String SENT = "If that matches an account here, we've emailed a link to choose a new password. It works for an hour. Check your spam folder if it doesn't arrive.";
 
@@ -62,10 +62,7 @@ final class AccountPages {
 				invitePage(ctx, problem);
 				return;
 			}
-			String token = token();
-			Sql.update(store, "insert into account_links (token_hash, studio_id, kind, email, role_id, made_by, expires) values (?, {studio}, 'admin-invite', ?, ?, ?, ?)",
-				   hash(token), store.seal(email.getBytes(StandardCharsets.UTF_8), "account-link"), role, SignedIn.adminID(), Timestamp.from(Instant.now().plus(INVITE_DAYS, ChronoUnit.DAYS)));
-			String link = site.origin(ctx) + "/staff/invite/" + token, studio = studioName();
+			String link = site.origin(ctx) + invite(store, email, role, SignedIn.adminID()), studio = studioName();
 			Mail.queue(store, studio, new Mail.Message(email, Payments.studioEmail(store, ServerMain.studioKey(ctx)), "You're invited to " + studio + " on PointeHQ",
 				   "Hello,\n\n" + Session.adminName() + " invited you to help run " + studio + " on PointeHQ as " + roleName + ".\n\nChoose your username, name and password here (the link works once, for "
 				   + INVITE_DAYS + " days):\n" + link), null);
@@ -244,6 +241,16 @@ final class AccountPages {
 		AdminRegistry admins = admins();
 		for ( String id : admins.getOrderedIDs() ) if ( username.equalsIgnoreCase(String.valueOf((Object) admins.getFieldValue(id, USERNAME))) ) return id;
 		return null;
+
+	}
+
+	/** An admin invite for email with role, made by madeBy (an admin ID, or "operator"): its path, which works once, for INVITE_DAYS days. */
+	static String invite ( PostgresStore store, String email, String role, String madeBy ) throws Exception {
+
+		String token = token();
+		Sql.update(store, "insert into account_links (token_hash, studio_id, kind, email, role_id, made_by, expires) values (?, {studio}, 'admin-invite', ?, ?, ?, ?)",
+			   hash(token), store.seal(email.getBytes(StandardCharsets.UTF_8), "account-link"), role, madeBy, Timestamp.from(Instant.now().plus(INVITE_DAYS, ChronoUnit.DAYS)));
+		return "/staff/invite/" + token;
 
 	}
 

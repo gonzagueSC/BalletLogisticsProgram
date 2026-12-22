@@ -33,7 +33,7 @@ final class PublicSite {
 	private PublicSite () { }
 
 	/** Subdomains a studio can't take: ours, or ones people would mistake for ours. */
-	private static final Set<String> RESERVED = Set.of("www", "api", "admin", "app", "mail", "email", "staging", "status", "help", "support",
+	static final Set<String> RESERVED = Set.of("www", "api", "admin", "app", "mail", "email", "staging", "status", "help", "support",
 		   "billing", "kiosk", "static", "login", "signup", "pointehq", "test", "dev", "demo");
 	private static final String SIGNUP = "signup"; // the session's own unpaid sign-up, so going back to fix something can retry it
 

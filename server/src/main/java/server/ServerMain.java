@@ -81,6 +81,8 @@ public final class ServerMain {
 					Meetings.remind(inDatabase, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
 					TrialPages.followUp(inDatabase, Core.Utilities.Chronos.today());
 					Birthdays.weekly(inDatabase, Core.Utilities.Chronos.today());
+					OpsPages.remind(database, keys, Core.Utilities.Chronos.today(), key -> scheme + key + "." + base);
+					OpsPages.daily(database, java.time.ZonedDateTime.now(Core.Utilities.Chronos.zone()));
 				} catch ( Exception e ) {
 					LOG.log(java.util.logging.Level.SEVERE, "Auto-pay failed; tried again in an hour", e);
 				}
@@ -215,11 +217,13 @@ public final class ServerMain {
 				return;
 			}
 			if ( refusedWhileReadOnly(ctx, directory, key) ) return;
-			String sessionAdmin = key.equals(sessionValue(ctx, STUDIO, null)) ? sessionValue(ctx, ADMIN, null) : null;
+			String sessionAdmin = key.equals(sessionValue(ctx, STUDIO, null)) ? sessionValue(ctx, ADMIN, null) : null,
+			       sessionParent = key.equals(sessionValue(ctx, STUDIO, null)) ? sessionValue(ctx, PARENT, null) : null;
 			synchronized ( studio ) { // see oneAtATime
 				studio.run(() -> {
 					AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
 					String admin = sessionAdmin != null && admins.getOrderedIDs().contains(sessionAdmin) && admins.isActive(sessionAdmin) ? sessionAdmin : null;
+					OpsPages.seen(directory.database(), key, admin != null ? "a:" + admin : sessionParent != null ? "p:" + sessionParent : null); // counted for the operator, never named
 					return SignedIn.run(admin, () -> {
 						handler.handle(ctx);
 						return null;

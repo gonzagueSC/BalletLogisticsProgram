@@ -77,7 +77,8 @@ final class BillingPages {
 			}
 			String back = site.origin(ctx) + "/settings/billing";
 			int students = billableStudents();
-			redirectTo(ctx, () -> checkoutSession(site.stripe(), account.id(), account.customer(), account.email(), students, back, back).path("url").asText());
+			Long freeUntil = freeUntil(account, Instant.now());
+			redirectTo(ctx, () -> checkoutSession(site.stripe(), account.id(), account.customer(), account.email(), students, back, back, freeUntil).path("url").asText());
 		});
 		site.post("/settings/billing/manage", ctx -> {
 			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
@@ -105,7 +106,8 @@ final class BillingPages {
 			case "ok" -> "Paid up";
 			case "unpaid" -> "Payment missing since " + DAY.format(account.unpaidSince().atZone(Core.Utilities.Chronos.zone()))
 				   + ". The studio becomes read-only " + Accounts.GRACE_DAYS + " days after that; nothing is ever deleted.";
-			default -> "No subscription on file (billed by arrangement)";
+			default -> account.paidUntil() != null ? "Paid by check or cash through " + DAY.format(account.paidUntil()) + ". To pay by card instead, subscribe: the time already paid stays free."
+				   : "No subscription on file (billed by arrangement)";
 		};
 		List<View.Action> actions = new java.util.ArrayList<>();
 		if ( !"ok".equals(account.billing()) && account.deleteAfter() == null ) actions.add(View.Action.post("Subscribe", "/settings/billing/subscribe")); // also after a cancelled subscription
@@ -122,12 +124,32 @@ final class BillingPages {
 	 */
 	static JsonNode checkoutSession ( Stripe stripe, long studioId, String customer, String email, int students, String success, String cancel ) throws Exception {
 
+		return checkoutSession(stripe, studioId, customer, email, students, success, cancel, null);
+
+	}
+
+	/**
+	 * A studio paid by check or cash moving to card: the time already paid stays free (the card is first charged the day
+	 * after paid-until), as epoch seconds; null when nothing is left or it's too soon for Stripe (it needs 2 days ahead).
+	 */
+	static Long freeUntil ( Accounts.Account account, Instant now ) {
+
+		if ( !"free".equals(account.billing()) || account.paidUntil() == null ) return null;
+		Instant end = account.paidUntil().plusDays(1).atStartOfDay(Core.Utilities.Chronos.zone()).toInstant();
+		return end.isAfter(now.plus(java.time.Duration.ofDays(2))) ? end.getEpochSecond() : null;
+
+	}
+
+	/** As above; trialEnd (epoch seconds, or null) is when the first charge happens. */
+	static JsonNode checkoutSession ( Stripe stripe, long studioId, String customer, String email, int students, String success, String cancel, Long trialEnd ) throws Exception {
+
 		Map<String, String> params = new LinkedHashMap<>();
 		params.put("mode", "subscription");
 		params.put("line_items[0][price]", stripe.price);
 		params.put("line_items[0][quantity]", String.valueOf(Math.max(1, students)));
 		params.put("client_reference_id", String.valueOf(studioId));
 		params.put("subscription_data[metadata][studio]", String.valueOf(studioId));
+		if ( trialEnd != null ) params.put("subscription_data[trial_end]", String.valueOf(trialEnd));
 		params.put("success_url", success);
 		params.put("cancel_url", cancel);
 		if ( customer != null ) params.put("customer", customer);

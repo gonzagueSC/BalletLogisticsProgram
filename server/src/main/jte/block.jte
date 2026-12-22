@@ -102,6 +102,8 @@
                             <label>${f.label()} <input type="file" name="${f.name()}" accept="${f.value()}" required></label>
                         @elseif("password".equals(f.type()))
                             <label>${f.label()} <input type="password" name="${f.name()}" maxlength="200" autocomplete="current-password" required></label>
+                        @elseif("date".equals(f.type()))
+                            <label>${f.label()} <input type="date" name="${f.name()}" value="${f.value()}" required></label>
                         @elseif("textarea".equals(f.type()))
                             <label class="wide">${f.label()} <textarea name="${f.name()}" rows="4" maxlength="4000" required>${f.value()}</textarea></label>
                         @elseif("checkbox".equals(f.type()))

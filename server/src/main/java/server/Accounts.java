@@ -35,20 +35,24 @@ final class Accounts {
 	 * deleteAfter is when the studio is deleted, when a top-level admin asked for that.
 	 */
 	record Account( long id, String status, String billing, Instant unpaidSince, String email, String customer, String subscription, String checkout,
-	                String connected, boolean cardPayments, Instant deleteAfter ) { }
+	                String connected, boolean cardPayments, Instant deleteAfter, java.time.LocalDate paidUntil ) { }
+
+	/** Days after an offline-paid studio's paid-until date before it becomes read-only. */
+	static final int OFFLINE_GRACE_DAYS = 7;
 
 	static Account account ( DataSource database, String key ) {
 
 		if ( database == null ) return null;
 		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("""
-			   select id, status, billing, unpaid_since, email, stripe_customer, stripe_subscription, checkout_session, stripe_account, card_payments, delete_after
+			   select id, status, billing, unpaid_since, email, stripe_customer, stripe_subscription, checkout_session, stripe_account, card_payments, delete_after, paid_until
 			   from studios where subdomain = ?""") ) {
 			q.setString(1, key);
 			try ( ResultSet r = q.executeQuery() ) {
 				if ( !r.next() ) return null;
 				Timestamp since = r.getTimestamp(4), delete = r.getTimestamp(11);
 				return new Account(r.getLong(1), r.getString(2), r.getString(3), since == null ? null : since.toInstant(), r.getString(5), r.getString(6),
-					   r.getString(7), r.getString(8), r.getString(9), r.getBoolean(10), delete == null ? null : delete.toInstant());
+					   r.getString(7), r.getString(8), r.getString(9), r.getBoolean(10), delete == null ? null : delete.toInstant(),
+					   r.getDate(12) == null ? null : r.getDate(12).toLocalDate());
 			}
 		} catch ( SQLException e ) {
 			throw new IllegalStateException("Couldn't read the studio's account", e);
@@ -65,6 +69,15 @@ final class Accounts {
 		if ( account != null && account.deleteAfter() != null )
 			return new Standing(true, "This studio will be deleted on " + day(account.deleteAfter())
 				   + ". Until then it's read-only. An admin with the top role can cancel this under Settings > Delete studio.");
+		if ( account != null && "free".equals(account.billing()) && account.paidUntil() != null ) { // paid by check or cash
+			java.time.LocalDate today = now.atZone(Core.Utilities.Chronos.zone()).toLocalDate(), readOnly = account.paidUntil().plusDays(OFFLINE_GRACE_DAYS + 1);
+			if ( !today.isAfter(account.paidUntil()) ) return Standing.OK;
+			if ( !today.isBefore(readOnly) )
+				return new Standing(true, "This studio is read-only until the next PointeHQ payment is recorded: everything can be seen and printed, but changes aren't saved. "
+					   + "Send the payment, or pay by card under Settings > Billing.");
+			return new Standing(false, "The PointeHQ payment was due " + DAY.format(account.paidUntil()) + ". Send it by " + DAY.format(readOnly.minusDays(1))
+				   + ", or pay by card under Settings > Billing, or the studio becomes read-only (nothing is deleted).");
+		}
 		if ( account == null || !"unpaid".equals(account.billing()) || account.unpaidSince() == null ) return Standing.OK;
 		Instant until = account.unpaidSince().plusSeconds(GRACE_DAYS * 86_400L);
 		if ( now.isAfter(until) )

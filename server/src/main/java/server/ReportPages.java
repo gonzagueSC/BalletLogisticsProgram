@@ -125,6 +125,7 @@ final class ReportPages {
 			if ( session != null ) session.invalidate();
 			ctx.redirect("/ops");
 		});
+		OpsPages.register(site);
 		site.config().routes.post("/ops/reports/{id}/done", ctx -> {
 			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) || ServerMain.sessionValue(ctx, OPS, null) == null ) {
 				ctx.status(HttpStatus.FORBIDDEN).result("Sign in first.");
@@ -260,17 +261,33 @@ final class ReportPages {
 		for ( String[] e : Alerts.recent(database, 50) ) errors.add(new View.Row(List.of(View.Cell.of(e[0]), View.Cell.of(e[1]), View.Cell.of(e[2]), View.Cell.of(e[3])), List.of()));
 		List<View.Row> mail = new ArrayList<>();
 		for ( String[] m : Mail.recent(database, keys, 50) ) mail.add(new View.Row(java.util.Arrays.stream(m).map(View.Cell::of).toList(), List.of()));
-		Web.render(ctx, new View("Pilot Reports", null)
-			   .add(View.Block.table("Open", new View.Table(columns, open, "Nothing open."), List.of()))
+		View view = new View("Operations", null);
+		OpsPages.overview(site, Core.Utilities.Chronos.today()).forEach(view::add);
+		Web.render(ctx, view
+			   .add(View.Block.table("Open reports", new View.Table(columns, open, "Nothing open."), List.of()))
 			   .add(View.Block.table("Recent errors", new View.Table(List.of("What", "Times", "First", "Last"), errors, "No errors."), List.of()))
 			   .add(View.Block.table("Recent emails", new View.Table(List.of("Queued", "Studio", "Status", "Tries", "Problem", "Recorded (not sent)"), mail, "No emails yet."), List.of()))
 			   .add(View.Block.table("Done lately", new View.Table(columns, closed, "None yet."), List.of())));
 
 	}
 
-	private static Web.Frame frame ( Context ctx, String who ) {
+	/** The operator's menu: the overview (with reports) and the studios. */
+	static Web.Frame frame ( Context ctx, String who ) {
 
-		return new Web.Frame("PointeHQ operations", who, ServerMain.csrf(ctx), "/ops", List.of(new Web.NavGroup("Reports", "report", List.of(new Web.NavItem("Reports", "/ops")))), "/ops/logout", null);
+		List<Web.NavGroup> nav = who == null ? List.of(new Web.NavGroup("Overview", "today", List.of(new Web.NavItem("Overview", "/ops"))))
+			   : List.of(new Web.NavGroup("Overview", "today", List.of(new Web.NavItem("Overview", "/ops"))), new Web.NavGroup("Studios", "students", List.of(new Web.NavItem("Studios", "/ops/studios"))));
+		return new Web.Frame("PointeHQ operations", who, ServerMain.csrf(ctx), Web.Frame.place(nav, ctx.path()), nav, "/ops/logout", null);
+
+	}
+
+	/** True on the bare domain with the operator signed in; otherwise answers (404 elsewhere, sign in first here) and returns false. */
+	static boolean operator ( Web.Site site, Context ctx ) {
+
+		if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) ) ServerMain.notFound(ctx);
+		else if ( ServerMain.sessionValue(ctx, OPS, null) != null ) return true;
+		else if ( "GET".equals(ctx.req().getMethod()) ) ctx.redirect("/ops");
+		else ctx.status(HttpStatus.FORBIDDEN).result("Sign in first.");
+		return false;
 
 	}
 
