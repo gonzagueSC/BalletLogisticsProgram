@@ -199,6 +199,7 @@ public final class Web {
 			notFound(ctx);
 			return;
 		}
+		WARNING.remove();
 		Map<String, String> values = new HashMap<>();
 		List<FormDialogs.WebField> fields = FormDialogs.fields(form);
 		for ( int i = 0; i < fields.size(); i++ ) {
@@ -208,6 +209,8 @@ public final class Web {
 		FormDialogs.Outcome outcome = FormDialogs.submit(form, values);
 		if ( outcome.saved() ) {
 			ServerMain.LOG.info("Saved \"" + FormDialogs.title(form) + "\": studio=" + ServerMain.studioKey(ctx) + " admin=" + SignedIn.adminID());
+			if ( WARNING.get() != null ) ctx.req().getSession().setAttribute(WARNED, WARNING.get());
+			WARNING.remove();
 			ctx.redirect(after.apply(ctx));
 			return;
 		}
@@ -283,6 +286,7 @@ public final class Web {
 		GoalPages.register(site);
 		WeeklyEmail.register(site);
 		SubstitutePages.register(site);
+		Locations.register(site);
 		Search.register(site);
 
 	}
@@ -326,6 +330,13 @@ public final class Web {
 			else Csv.send(ctx, tables.get(n - 1).heading() == null ? view.title() : view.title() + " " + tables.get(n - 1).heading(), Csv.of(tables.get(n - 1)));
 			return;
 		}
+		var session = ctx.req().getSession(false);
+		if ( session != null && session.getAttribute(WARNED) instanceof String warned ) { // a warning from the last save, shown once
+			session.removeAttribute(WARNED);
+			List<View.Block> blocks = new ArrayList<>(view.blocks());
+			blocks.addFirst(View.Block.note("Heads up", warned, List.of()));
+			view = new View(view.title(), view.back(), blocks, view.side());
+		}
 		Map<String, Object> values = new HashMap<>();
 		values.put("frame", ctx.attribute(FRAME) instanceof Frame f ? f : frame(ctx));
 		values.put("view", view);
@@ -334,6 +345,13 @@ public final class Web {
 		html(ctx, "view.jte", values);
 
 	}
+
+	// a warning a form's save raises (it's saved anyway), shown on the next page
+	private static final ThreadLocal<String> WARNING = new ThreadLocal<>();
+	private static final String WARNED = "pointehq.warned";
+
+	/** From inside a form's save: tell the person something after it's saved (null: nothing). */
+	static void warnAfterSave ( String text ) { if ( text != null ) WARNING.set(text); }
 
 	/** Where a page's frame comes from when it isn't an admin page (parents' pages set their own). */
 	static final String FRAME = "pointehq.frame";

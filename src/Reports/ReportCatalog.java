@@ -403,6 +403,7 @@ public final class ReportCatalog {
 		Report<PdfSchedule.Slot> schedule = new Report<PdfSchedule.Slot>("schedule", "Schedule", "Horario", PERM_SCHEDULES, PdfSchedule::slots)
 			   .option("view", "View", "Vista", PdfSchedule.WEEK, PdfSchedule.MONTH, PdfSchedule.DAY)
 			   .typed("date", "Date", "Fecha")
+			   .choice("campus", "Campus", "Sede", () -> PdfSchedule.campusNames.get())
 			   .choice("room", "Studio", "Estudio", () -> EntityMapper.get(StudiosRegistry.class).getAllStudioNames())
 			   .choice("level", "Level", "Nivel", ReportCatalog::levels)
 			   .choice("teacher", "Teacher", "Maestro(a)", () -> EntityMapper.get(TeachersRegistry.class).getAllTeacherNames())

@@ -162,10 +162,13 @@ final class SchedulePages {
 		rooms.addAll(EntityMapper.get(StudiosRegistry.class).getAllStudioNames());
 		levels.addAll(EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class).getAllLevelNames());
 		staff.addAll(EntityMapper.get(TeachersRegistry.class).getAllTeacherNames());
-		List<View.Filter> filters = List.of(new View.Filter("view", "View", f.get("view"), List.of(PdfSchedule.MONTH, PdfSchedule.WEEK, PdfSchedule.DAY)),
+		List<String> campuses = new ArrayList<>(List.of(""));
+		campuses.addAll(PdfSchedule.campusNames.get());
+		List<View.Filter> filters = new ArrayList<>(List.of(new View.Filter("view", "View", f.get("view"), List.of(PdfSchedule.MONTH, PdfSchedule.WEEK, PdfSchedule.DAY)),
 			   new View.Filter("date", "Date", f.get("date"), null), new View.Filter("room", "Studio", f.getOrDefault("room", ""), rooms),
 			   new View.Filter("level", "Level", f.getOrDefault("level", ""), levels), new View.Filter("teacher", "Teacher", f.getOrDefault("teacher", ""), staff),
-			   new View.Filter("show", "Show", f.getOrDefault("show", String.join("\n", PdfSchedule.KINDS)), List.of(PdfSchedule.KINDS), "checks"));
+			   new View.Filter("show", "Show", f.getOrDefault("show", String.join("\n", PdfSchedule.KINDS)), List.of(PdfSchedule.KINDS), "checks")));
+		if ( campuses.size() > 2 ) filters.add(2, new View.Filter("campus", "Campus", f.getOrDefault("campus", ""), campuses)); // only with two campuses or more
 		View.Calendar calendar = ScheduleCalendar.build("/schedules", f, PdfSchedule.slots(f), SchedulePages::opens);
 		return View.Block.calendar(filters, calendar, Session.allows(PERM_SCHEDULES)
 			   ? List.of(View.Action.link("Print this view", ScheduleCalendar.link("/print/schedule", f, "chosen", "1"))) : List.of());
@@ -201,6 +204,13 @@ final class SchedulePages {
 		String[] times = FieldRules.timeRange(typed);
 		if ( times == null ) throw new Core.Utilities.FieldWarning("Times", "Enter the times like 4:30 - 6 PM or 16:30 - 18:00.");
 		return times;
+
+	}
+
+	/** Warns after saving when a teacher can't get to another campus in time that day. */
+	private static void travel ( LocalDate date, String[] t, Map<String, String> v, String name ) throws Exception {
+
+		Web.warnAfterSave(Locations.travel(Uploads.store(), date, Chronos.getStandardizedTime(t[0]), Chronos.getStandardizedTime(t[1]), v.get("Studio"), teachersOf(v), name));
 
 	}
 
@@ -265,6 +275,7 @@ final class SchedulePages {
 				   for ( String d : days ) if ( !WEEKDAYS.contains(d) ) throw new Core.Utilities.FieldWarning("Days", "Use Mon, Tue, Wed, Thu, Fri, Sat, Sun.");
 				   String[] t = times(v.get("Times"));
 				   classes().addClass(v.get("Class Name").strip(), days, v.get("Studio"), teachersOf(v), levels(v.get("Levels")), t[0], t[1], Core.Utilities.Chronos.today());
+				   Web.warnAfterSave(Locations.travelWeekly(Uploads.store(), days, Chronos.getStandardizedTime(t[0]), Chronos.getStandardizedTime(t[1]), v.get("Studio"), teachersOf(v), v.get("Class Name").strip()));
 			   });
 
 	}
@@ -284,6 +295,7 @@ final class SchedulePages {
 				   for ( String d : days ) if ( !WEEKDAYS.contains(d) ) throw new Core.Utilities.FieldWarning("Days", "Use Mon, Tue, Wed, Thu, Fri, Sat, Sun.");
 				   String[] t = times(v.get("Times"));
 				   classes().editClass(id, days, v.get("Studio"), teachersOf(v), levels(v.get("Levels")), t[0], t[1]);
+				   Web.warnAfterSave(Locations.travelWeekly(Uploads.store(), days, Chronos.getStandardizedTime(t[0]), Chronos.getStandardizedTime(t[1]), v.get("Studio"), teachersOf(v), c.get(NAME)));
 			   });
 
 	}
@@ -302,6 +314,7 @@ final class SchedulePages {
 			   .save(v -> {
 				   String[] t = times(v.get("Times"));
 				   c.oneOff(v.get("Class Name"), day(v.get("Date")), t[0], t[1], v.get("Studio"), teachersOf(v), levels(v.get("Levels")), v.get("Reason"), Session.adminName(), id);
+				   travel(day(v.get("Date")), t, v, v.get("Class Name").strip());
 			   });
 
 	}
@@ -325,6 +338,7 @@ final class SchedulePages {
 				   productions.removeRehearsal(row);
 				   try {
 					   productions.addRehearsal(r[0], v.get("Rehearsal Name").strip(), day(v.get("Date")).toString(), v.get("Studio"), teachersOf(v), roles, t[0], t[1]);
+					   travel(day(v.get("Date")), t, v, v.get("Rehearsal Name").strip());
 				   } catch ( Exception clash ) { // put it back as it was, then say why
 					   productions.addRehearsal(r[0], r[1], r[2], r.length > 5 ? r[5] : "", r.length > 6 ? r[6] : "", oldRoles, r[3], r[4]);
 					   throw clash;
@@ -359,6 +373,7 @@ final class SchedulePages {
 				   boolean cancel = CANCEL.equals(v.get("This Day"));
 				   String[] t = cancel ? new String[2] : times(v.get("Times"));
 				   changes().change(className, day(v.get("Date")), cancel, t[0], t[1], v.get("Studio"), teachersOf(v), v.get("Reason"), Session.adminName());
+				   if ( !cancel ) travel(day(v.get("Date")), t, v, className);
 			   });
 
 	}
@@ -372,6 +387,7 @@ final class SchedulePages {
 			   .save(v -> {
 				   String[] t = times(v.get("Times"));
 				   changes().oneOff(v.get("Class Name"), day(v.get("Date")), t[0], t[1], v.get("Studio"), teachersOf(v), levels(v.get("Levels")), v.get("Reason"), Session.adminName(), null);
+				   travel(day(v.get("Date")), t, v, v.get("Class Name").strip());
 			   });
 
 	}
@@ -390,6 +406,7 @@ final class SchedulePages {
 				   for ( String role : roles ) if ( !production.roleExists(role) ) throw new Core.Utilities.FieldWarning("Roles", "\"" + role + "\" isn't a role in " + v.get("Production") + ".");
 				   if ( roles.length == 0 ) throw new Core.Utilities.FieldWarning("Roles", "Enter at least one role.");
 				   productions.addRehearsal(v.get("Production"), v.get("Rehearsal Name").strip(), day(v.get("Date")).toString(), v.get("Studio"), teachersOf(v), roles, t[0], t[1]);
+				   travel(day(v.get("Date")), t, v, v.get("Rehearsal Name").strip());
 			   });
 
 	}

@@ -76,6 +76,22 @@ public final class PdfSchedule {
 	// ---- what's on ----
 
 	/** Everything in the view's dates that passes the filters, by date and start time. */
+	/** The rooms in the picked campuses, or null for all (the server sets this; the desktop has no campuses). */
+	public static java.util.function.Function<List<String>, List<String>> campusRooms = picked -> null;
+	/** The studio's campuses, for the filter (none on the desktop). */
+	public static java.util.function.Supplier<List<String>> campusNames = List::of;
+
+	private static List<String> inCampus ( Map<String, String> f ) { return Report.picked(f, "campus").isEmpty() ? null : campusRooms.apply(Report.picked(f, "campus")); }
+
+	/** The studios shown as columns: those picked, else every one, kept to the picked campuses. */
+	public static List<String> rooms ( Map<String, String> f ) {
+
+		List<String> in = inCampus(f);
+		return new ArrayList<>((Report.picked(f, "room").isEmpty() ? EntityMapper.get(StudiosRegistry.class).getAllStudioNames() : Report.picked(f, "room")).stream()
+			   .filter(r -> in == null || in.stream().anyMatch(r::equalsIgnoreCase)).distinct().toList()); // two studios with one name share a column
+
+	}
+
 	public static List<Slot> slots ( Map<String, String> f ) {
 
 		LocalDate[] dates = dates(f);
@@ -86,7 +102,9 @@ public final class PdfSchedule {
 			all.addAll(on(d));
 			shows.stream().filter(s -> s.date().equals(day)).forEach(all::add);
 		}
+		List<String> in = inCampus(f); // a slot with no studio (a performance) shows whatever the campus
 		return all.stream()
+			   .filter(s -> in == null || s.studio().isBlank() || in.stream().anyMatch(s.studio()::equalsIgnoreCase))
 			   .filter(s -> Report.allows(f, "room", s.studio()) && (Report.picked(f, "teacher").isEmpty() || Entities.TopLevelEntities.SchedulesRegistry.teachers(s.teacher()).stream().anyMatch(t -> Report.allows(f, "teacher", t))) && shows(f, s.kind()))
 			   .filter(s -> Report.picked(f, "level").isEmpty() || s.levels().stream().anyMatch(l -> Report.allows(f, "level", l)))
 			   .sorted(Comparator.comparing(Slot::date).thenComparing(Slot::start, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
@@ -284,7 +302,7 @@ public final class PdfSchedule {
 			}
 			canvas.document().add(also);
 		}
-		List<String> rooms = new ArrayList<>((Report.picked(f, "room").isEmpty() ? EntityMapper.get(StudiosRegistry.class).getAllStudioNames() : Report.picked(f, "room")).stream().distinct().toList()); // two studios with one name share a column
+		List<String> rooms = rooms(f);
 		for ( Slot s : slots ) if ( !rooms.contains(s.studio()) ) rooms.add(s.studio()); // something booked in a studio since removed
 		if ( rooms.isEmpty() ) {
 			canvas.document().add(new Paragraph(canvas.spanish ? "No hay estudios todavía." : "No studios yet.", canvas.font(canvas.italic, 10, SOFT)));

@@ -108,7 +108,10 @@ final class SettingsPages {
 			if ( schedules ) actions.add(View.Action.danger("Remove", "/settings/studios/" + id + "/remove", "Remove " + name + "? It's refused while a running class meets there."));
 			studioRows.add(new View.Row(List.of(View.Cell.of(name), View.Cell.of(most.of(Rosters.ROOM, name) == null ? "None" : String.valueOf(most.of(Rosters.ROOM, name)))), actions));
 		}
-		view.add(View.Block.table("Studios", new View.Table(List.of("Studio", "Room limit"), studioRows, "No studios yet."), schedules ? List.of(View.Action.link("Add a studio", "/settings/new-studio")) : List.of()));
+		List<View.Action> studioActions = new ArrayList<>();
+		if ( schedules ) studioActions.add(View.Action.link("Add a studio", "/settings/new-studio"));
+		if ( Uploads.store() != null && (schedules || Session.allows(PERM_ADMINS)) ) studioActions.add(View.Action.link("Campuses and locations…", Locations.PAGE));
+		view.add(View.Block.table("Studios", new View.Table(List.of("Studio", "Room limit"), studioRows, "No studios yet."), studioActions));
 		TeachersRegistry teachers = EntityMapper.get(TeachersRegistry.class);
 		List<View.Row> teacherRows = new ArrayList<>();
 		for ( String id : teachers.getOrderedIDs() )

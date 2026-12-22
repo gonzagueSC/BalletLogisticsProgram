@@ -139,7 +139,7 @@ final class PlatformCheck {
 
 	}
 
-	static Stripe stripe ( int port ) { return new Stripe("sk_test_check", "price_check", List.of(PLATFORM, CONNECT), URI.create("http://127.0.0.1:" + port + "/")); }
+	static Stripe stripe ( int port ) { return new Stripe("sk_test_check", "price_check", "price_campus_check", List.of(PLATFORM, CONNECT), URI.create("http://127.0.0.1:" + port + "/")); }
 
 	static void run ( StudioDirectory studios ) throws Exception {
 
@@ -520,6 +520,16 @@ final class PlatformCheck {
 		check("loyalty-4".equals(last("/v1/subscriptions/sub_delta").params().get("discounts[0][coupon]")) && "3".equals(last("/v1/subscriptions/sub_delta").params().get("items[0][quantity]"))
 			   && "4".equals(last("/v1/coupons").params().get("percent_off")) && CALLS.stream().filter(c -> c.path().equals("/v1/coupons")).count() == 2,
 			   "after 7 months the next renewal gets 4% off with the tier kept (the coupon is made once and reused)");
+		var delta = studios.find("delta");
+		delta.run(() -> {
+			PostgresStore store = (PostgresStore) delta.store();
+			Locations.campuses(store); // the first, named after the studio
+			for ( String name : List.of("North campus", "South campus") ) Sql.update(store, "insert into campuses (studio_id, name) values ({studio}, ?)", name);
+			return null;
+		});
+		webhook(event("invoice.upcoming", Instant.now().getEpochSecond(), null, "{\"subscription\":\"sub_delta\"}"), PLATFORM, Instant.now());
+		check("price_campus_check".equals(last("/v1/subscriptions/sub_delta").params().get("items[1][price]")) && "2".equals(last("/v1/subscriptions/sub_delta").params().get("items[1][quantity]")),
+			   "before a renewal, each campus past the first is added to the bill");
 
 		// trying again from the same browser closes the first Checkout first; if it can't be closed (paid), the first try stays
 		String browser = sendTo("localhost", "/signup", null, HttpRequest.newBuilder().GET()).cookie();
@@ -625,6 +635,7 @@ final class PlatformCheck {
 		masterclasses(studios, database);
 		messages(studios, database);
 		substitutes(studios, database);
+		locations(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2541,6 +2552,88 @@ final class PlatformCheck {
 			   "a decline puts the class back to its usual teacher");
 		check(get("alpha", SubstitutePages.BASE, admin).body().contains("out of town") && get("alpha", "/", admin).body().contains("declined substitute"),
 			   "staff with Schedules see the decline and its reason, on Substitutes and Today");
+
+	}
+
+	private static void locations ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		PostgresStore store = (PostgresStore) alpha.store();
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		Reply page = get("alpha", Locations.PAGE, admin);
+		long alphaID = studioID(database, "alpha");
+		check(page.status() == 200 && get("alpha", Locations.PAGE, desk).status() == 403 && DatabaseCheck.count(database, "select count(*) from campuses where studio_id = " + alphaID) == 1,
+			   "campuses and locations are for Schedules or Admins staff; the first campus is made on its own");
+		String csrf = "csrf=" + enc(token(page.body())), deskCsrf = "csrf=" + enc(token(get("alpha", "/", desk).body()));
+		String home = alpha.run(() -> Locations.campuses(store).getFirst().name());
+		check(post("alpha", Locations.PAGE + "/campuses", desk, deskCsrf + "&name=" + enc("East campus")).status() == 403
+			   && post("alpha", Locations.PAGE + "/campuses", admin, csrf + "&name=" + enc("East campus")).status() == 302
+			   && post("alpha", Locations.PAGE + "/campuses", admin, csrf + "&name=" + enc("east CAMPUS")).status() == 400, "only Admins add a campus (it's on the bill), and names don't repeat");
+
+		// a class with a teacher, the day it next meets, and another studio free just after it
+		String[] found = alpha.run(() -> {
+			var schedules = EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class);
+			for ( int d = 1; d < 15; d++ ) {
+				LocalDate day = Core.Utilities.Chronos.today().plusDays(d);
+				for ( var c : schedules.getClassesOn(day) ) {
+					if ( Entities.TopLevelEntities.SchedulesRegistry.teachers(c.get(TEACHER)).isEmpty() ) continue;
+					java.time.LocalTime end = Core.Utilities.Chronos.getStandardizedTime(c.get(END_TIME)), from = end.plusMinutes(10), to = end.plusMinutes(25);
+					if ( to.isBefore(end) || Core.Utilities.ConflictChecker.teacherBusy(day, from, to, c.get(TEACHER), c.get(NAME)) != null ) continue;
+					for ( String room : Locations.rooms() )
+						if ( !room.equals(c.get(LOCATION)) && Core.Utilities.ConflictChecker.studioClash(day, from, to, room, null) == null )
+							return new String[]{ c.get(NAME), day.format(StudentPages.DAY), c.get(TEACHER).split("\\|")[0], room, Entities.TopLevelEntities.SchedulesRegistry.displayTime(Core.Utilities.Chronos.standardizeTime(from)),
+								   Entities.TopLevelEntities.SchedulesRegistry.displayTime(Core.Utilities.Chronos.standardizeTime(to)), EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class).getAllLevelNames().getFirst(), c.get(LOCATION) };
+				}
+			}
+			return null;
+		});
+		check(found != null, "the seeded studio has a class with a free studio just after it");
+		if ( found == null ) return;
+		String room = found[3];
+		check(post("alpha", Locations.PAGE + "/rooms", admin, csrf + "&room=" + enc(room) + "&campus=" + enc("East campus")).status() == 302
+			   && post("alpha", Locations.PAGE + "/rooms", admin, csrf + "&room=" + enc("No such room") + "&campus=" + enc("East campus")).status() == 400, "a studio (room) is moved to a campus");
+		check(post("alpha", Locations.PAGE + "/places", admin, csrf + "&kind=meeting&name=" + enc("Lobby") + "&campus=" + enc(Locations.OUTSIDE)).status() == 400
+			   && post("alpha", Locations.PAGE + "/places", admin, csrf + "&kind=storage&name=" + enc("Rented unit") + "&campus=" + enc(Locations.OUTSIDE)).status() == 302
+			   && post("alpha", Locations.PAGE + "/places", admin, csrf + "&kind=meeting&name=" + enc("Lobby") + "&campus=" + enc("East campus")).status() == 302
+			   && get("alpha", "/meetings", admin).body().contains("Lobby"), "storage can be outside a campus; a meeting area is in one, and meetings can use it");
+		check(post("alpha", Locations.PAGE + "/travel", admin, csrf + "&from=" + enc(home) + "&to=" + enc("East campus") + "&minutes=700").status() == 400
+			   && post("alpha", Locations.PAGE + "/travel", admin, csrf + "&from=" + enc(home) + "&to=" + enc("East campus") + "&minutes=30").status() == 302
+			   && get("alpha", Locations.PAGE, admin).body().contains("30 min"), "travel time is set once per pair of campuses");
+
+		Reply saved = submit("alpha", "/schedules/one-off", admin, Map.of("Class Name", "Campus hop", "Date", found[1], "Times", found[4] + " - " + found[5], "Studio", room, "Teacher", found[2], "Levels", found[6]));
+		String warned = get("alpha", "/schedules", admin).body();
+		check(saved.status() == 302 && warned.contains("Heads up") && warned.contains("10 minutes between this and " + found[0]) && !get("alpha", "/schedules", admin).body().contains("Heads up"),
+			   "a teacher with too little time to get to another campus is warned about once, after saving (it's still saved)");
+		List<String> east = alpha.run(() -> Reports.PdfSchedule.slots(new java.util.HashMap<>(Map.of("view", Reports.PdfSchedule.DAY, "date", found[1], "campus", "East campus"))).stream().map(Reports.PdfSchedule.Slot::name).toList());
+		List<String> main = alpha.run(() -> Reports.PdfSchedule.slots(new java.util.HashMap<>(Map.of("view", Reports.PdfSchedule.DAY, "date", found[1], "campus", home))).stream().map(Reports.PdfSchedule.Slot::name).toList());
+		check(east.contains("Campus hop") && !east.contains(found[0]) && main.contains(found[0]) && !main.contains("Campus hop"), "schedules and printouts are filtered by campus");
+
+		// a kiosk at East shows only East's classes
+		String code = alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.KioskRegistry.class).startPairing("Campus kiosk", "check"));
+		String key = field(api("alpha", "/kiosk/api/pair", null, "{\"code\":\"" + code + "\"}").body(), "key"), kiosk = key.substring(0, key.indexOf('.'));
+		List<String> elsewhere = alpha.run(() -> {
+			var rooms = Locations.roomCampus(store);
+			long east2 = Locations.campuses(store).stream().filter(c -> c.name().equals("East campus")).findFirst().orElseThrow().id();
+			return EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class).getClassesOn(Core.Utilities.Chronos.today()).stream()
+				   .filter(c -> rooms.get(String.valueOf(c.get(LOCATION)).toLowerCase(java.util.Locale.ROOT)) != east2).map(c -> c.get(NAME)).toList();
+		});
+		boolean allShown = elsewhere.stream().allMatch(api("alpha", "/kiosk/api/today", key).body()::contains);
+		String kiosks = get("alpha", "/settings/kiosks", admin).body();
+		check(post("alpha", "/settings/kiosks/campus", admin, "csrf=" + enc(token(kiosks)) + "&kiosk=" + enc("Campus kiosk · " + kiosk) + "&campus=" + enc("East campus")).status() == 302
+			   && allShown && elsewhere.stream().noneMatch(api("alpha", "/kiosk/api/today", key).body()::contains), "a kiosk at one campus shows only that campus's classes");
+
+		long eastID = DatabaseCheck.count(database, "select id from campuses where studio_id = " + alphaID + " and name = 'East campus'");
+		check(post("alpha", Locations.PAGE + "/campuses/" + eastID + "/remove", admin, csrf).status() == 400, "a campus with studios, meeting areas or kiosks in it isn't removed");
+		alpha.run(() -> {
+			var changes = EntityMapper.get(Entities.TopLevelEntities.ClassChangesRegistry.class);
+			for ( String id : changes.on(Core.Utilities.Chronos.getStandardizedDate(found[1])) ) if ( "Campus hop".equals(changes.text(id, NAME)) ) changes.remove(id);
+			for ( String sql : List.of("delete from room_campuses where studio_id = {studio}", "delete from kiosk_campuses where studio_id = {studio}", "delete from locations where studio_id = {studio} and kind = 'meeting'") )
+				Sql.update(store, sql);
+			return null;
+		});
+		check(post("alpha", Locations.PAGE + "/campuses/" + eastID + "/remove", admin, csrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from travel_times where studio_id = " + alphaID) == 0
+			   && post("alpha", Locations.PAGE + "/campuses/" + DatabaseCheck.count(database, "select min(id) from campuses where studio_id = " + alphaID) + "/remove", admin, csrf).status() == 400,
+			   "an empty campus is removed with its travel times; the last campus stays");
 
 	}
 

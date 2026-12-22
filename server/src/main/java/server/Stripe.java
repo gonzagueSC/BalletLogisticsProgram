@@ -23,7 +23,8 @@ import java.util.stream.Collectors;
 /**
  * Stripe over its plain HTTP API (no SDK): the few calls PointeHQ makes, and webhook signature checks. Card details never
  * reach this server; Stripe's own pages take them.
- * Settings: STRIPE_SECRET_KEY, STRIPE_PRICE (the monthly plan's price ID), STRIPE_WEBHOOK_SECRET (this account's events)
+ * Settings: STRIPE_SECRET_KEY, STRIPE_PRICE (the monthly plan's price ID), STRIPE_CAMPUS_PRICE (optional: the monthly
+ * price of each campus past the first; without it extra campuses are free), STRIPE_WEBHOOK_SECRET (this account's events)
  * and STRIPE_CONNECT_WEBHOOK_SECRET (events from studios' own accounts, for tuition payments).
  */
 final class Stripe {
@@ -35,15 +36,16 @@ final class Stripe {
 	private static final long TOLERANCE_SECONDS = 300; // Stripe's own default: older signed events are refused as replays
 
 	private final String secretKey;
-	final String price;
+	final String price, campusPrice;
 	private final List<String> webhookSecrets;
 	private final URI api;
 
 	/** api is Stripe's address; the checks pass a stand-in. */
-	Stripe ( String secretKey, String price, List<String> webhookSecrets, URI api ) {
+	Stripe ( String secretKey, String price, String campusPrice, List<String> webhookSecrets, URI api ) {
 
 		this.secretKey = secretKey;
 		this.price = price;
+		this.campusPrice = campusPrice == null || campusPrice.isBlank() ? null : campusPrice;
 		this.webhookSecrets = webhookSecrets.stream().filter(s -> s != null && !s.isBlank()).toList();
 		this.api = api;
 
@@ -54,7 +56,7 @@ final class Stripe {
 
 		String key = System.getenv("STRIPE_SECRET_KEY");
 		if ( key == null || key.isBlank() ) return null;
-		return new Stripe(key, System.getenv("STRIPE_PRICE"), java.util.Arrays.asList(System.getenv("STRIPE_WEBHOOK_SECRET"), System.getenv("STRIPE_CONNECT_WEBHOOK_SECRET")),
+		return new Stripe(key, System.getenv("STRIPE_PRICE"), System.getenv("STRIPE_CAMPUS_PRICE"), java.util.Arrays.asList(System.getenv("STRIPE_WEBHOOK_SECRET"), System.getenv("STRIPE_CONNECT_WEBHOOK_SECRET")),
 			   URI.create("https://api.stripe.com/"));
 
 	}

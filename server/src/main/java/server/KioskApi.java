@@ -76,7 +76,8 @@ final class KioskApi {
 
 		site.config().routes.get("/kiosk/api/today", inStudio(site, ( ctx, body, kiosk ) -> {
 			List<String> names = new ArrayList<>();
-			for ( var c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(Core.Utilities.Chronos.today()) ) if ( !names.contains(c.get(NAME)) ) names.add(c.get(NAME));
+			java.util.function.Predicate<String> here = here(kiosk);
+			for ( var c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(Core.Utilities.Chronos.today()) ) if ( !names.contains(c.get(NAME)) && here.test(c.get(NAME)) ) names.add(c.get(NAME));
 			names.add(AttendanceRegistry.OPEN_PRACTICE);
 			ok(ctx, Map.of("classes", names));
 		}, true));
@@ -99,8 +100,9 @@ final class KioskApi {
 			// their own classes first; the rest of today's at their level or below behind "Another class" (all of them if they're in none today)
 			SchedulesRegistry schedules = EntityMapper.get(SchedulesRegistry.class);
 			List<String> mine = Rosters.classesOf(Uploads.store(), student).stream().map(Rosters.SchoolClass::name).toList();
-			List<String> classes = new ArrayList<>(schedules.getUpcomingClassNamesToday(null).stream().filter(mine::contains).toList());
-			List<String> others = new ArrayList<>(schedules.getUpcomingClassNamesToday(info[2]).stream().filter(c -> !classes.contains(c)).toList());
+			java.util.function.Predicate<String> here = here(kiosk);
+			List<String> classes = new ArrayList<>(schedules.getUpcomingClassNamesToday(null).stream().filter(mine::contains).filter(here).toList());
+			List<String> others = new ArrayList<>(schedules.getUpcomingClassNamesToday(info[2]).stream().filter(c -> !classes.contains(c)).filter(here).toList());
 			if ( classes.isEmpty() ) {
 				classes.addAll(others);
 				others.clear();
@@ -150,6 +152,20 @@ final class KioskApi {
 					   "text", String.valueOf((Object) inbox.getFieldValue(id, MESSAGE))));
 			ok(ctx, Map.of("schedule", schedule, "messages", messages));
 		}, true));
+
+	}
+
+	/** Which of today's classes this kiosk shows: all of them, or those in its campus's rooms. */
+	private static java.util.function.Predicate<String> here ( String kiosk ) throws Exception {
+
+		PostgresStore store = Uploads.store();
+		Long campus = Locations.kioskCampus(store, kiosk);
+		if ( campus == null ) return name -> true;
+		Map<String, Long> rooms = Locations.roomCampus(store);
+		java.util.Set<String> names = new java.util.HashSet<>();
+		for ( var c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(Core.Utilities.Chronos.today()) )
+			if ( campus.equals(rooms.get(String.valueOf(c.get(LOCATION)).toLowerCase(java.util.Locale.ROOT))) ) names.add(c.get(NAME));
+		return names::contains;
 
 	}
 

@@ -29,7 +29,7 @@ public final class ScheduleCalendar {
 	private ScheduleCalendar () { }
 
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM/dd/yyyy"), SHORT = DateTimeFormatter.ofPattern("MM/dd");
-	static final List<String> FILTERS = List.of("view", "date", "room", "level", "teacher", "show");
+	static final List<String> FILTERS = List.of("view", "date", "campus", "room", "level", "teacher", "show");
 
 	/** The calendar's choices from the address: view, date, studio (room), level, teacher, and the kinds shown (show, any number). */
 	static Map<String, String> choices ( Context ctx ) {
@@ -38,7 +38,7 @@ public final class ScheduleCalendar {
 		String view = ctx.queryParam("view");
 		f.put("view", PdfSchedule.MONTH.equals(view) || PdfSchedule.DAY.equals(view) ? view : PdfSchedule.WEEK);
 		f.put("date", StudentPages.date(ctx.queryParam("date"), Core.Utilities.Chronos.today()).format(DAY));
-		for ( String key : List.of("room", "level", "teacher") ) {
+		for ( String key : List.of("campus", "room", "level", "teacher") ) {
 			String value = ctx.queryParam(key);
 			if ( value != null && !value.isBlank() && value.length() <= 100 ) f.put(key, value.strip());
 		}
@@ -119,7 +119,7 @@ public final class ScheduleCalendar {
 				List<PdfSchedule.Slot> today_ = slots.stream().filter(s -> s.date().equals(date)).toList();
 				List<PdfSchedule.Slot> elsewhere = today_.stream().filter(s -> s.allDay() || s.studio().isBlank()).toList();
 				List<PdfSchedule.Slot> placed = today_.stream().filter(s -> !elsewhere.contains(s) && !s.cancelled()).toList();
-				List<String> rooms = new ArrayList<>((Report.picked(f, "room").isEmpty() ? EntityMapper.get(StudiosRegistry.class).getAllStudioNames() : Report.picked(f, "room")).stream().distinct().toList());
+				List<String> rooms = PdfSchedule.rooms(f);
 				for ( PdfSchedule.Slot s : placed ) if ( !rooms.contains(s.studio()) ) rooms.add(s.studio());
 				int firstHour = placed.stream().mapToInt(s -> s.start().getHour()).min().orElse(15);
 				int lastHour = placed.stream().mapToInt(s -> s.drawnEnd().getHour() + (s.drawnEnd().getMinute() > 0 ? 1 : 0)).max().orElse(21);

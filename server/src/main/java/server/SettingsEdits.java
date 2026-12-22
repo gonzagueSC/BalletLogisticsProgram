@@ -51,6 +51,7 @@ final class SettingsEdits {
 			long classes = Rosters.classes().values().stream().filter(c -> name.equals(c.room())).count();
 			if ( classes > 0 ) throw new AppWarning(classes + (classes == 1 ? " running class meets" : " running classes meet") + " in " + name + ". Move them to another studio first.");
 			studios.deleteStudio(id);
+			if ( Uploads.store() != null && !studios.getAllStudioNames().contains(name) ) Sql.update(Uploads.store(), "delete from room_campuses where studio_id = {studio} and room = ?", name);
 		}));
 
 		site.get("/settings/teachers/{id}", ctx -> {

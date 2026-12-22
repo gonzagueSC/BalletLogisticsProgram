@@ -76,9 +76,9 @@ final class BillingPages {
 				return;
 			}
 			String back = site.origin(ctx) + "/settings/billing";
-			int students = billableStudents();
+			int students = billableStudents(), campuses = Locations.extraCampuses(Uploads.store());
 			Long freeUntil = freeUntil(account, Instant.now());
-			redirectTo(ctx, () -> checkoutSession(site.stripe(), account.id(), account.customer(), account.email(), students, back, back, freeUntil).path("url").asText());
+			redirectTo(ctx, () -> checkoutSession(site.stripe(), account.id(), account.customer(), account.email(), students, back, back, freeUntil, campuses).path("url").asText());
 		});
 		site.post("/settings/billing/manage", ctx -> {
 			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
@@ -124,7 +124,7 @@ final class BillingPages {
 	 */
 	static JsonNode checkoutSession ( Stripe stripe, long studioId, String customer, String email, int students, String success, String cancel ) throws Exception {
 
-		return checkoutSession(stripe, studioId, customer, email, students, success, cancel, null);
+		return checkoutSession(stripe, studioId, customer, email, students, success, cancel, null, 0);
 
 	}
 
@@ -140,13 +140,17 @@ final class BillingPages {
 
 	}
 
-	/** As above; trialEnd (epoch seconds, or null) is when the first charge happens. */
-	static JsonNode checkoutSession ( Stripe stripe, long studioId, String customer, String email, int students, String success, String cancel, Long trialEnd ) throws Exception {
+	/** As above; trialEnd (epoch seconds, or null) is when the first charge happens; campuses are those past the first. */
+	static JsonNode checkoutSession ( Stripe stripe, long studioId, String customer, String email, int students, String success, String cancel, Long trialEnd, int campuses ) throws Exception {
 
 		Map<String, String> params = new LinkedHashMap<>();
 		params.put("mode", "subscription");
 		params.put("line_items[0][price]", stripe.price);
 		params.put("line_items[0][quantity]", String.valueOf(Math.max(1, students)));
+		if ( stripe.campusPrice != null && campuses > 0 ) {
+			params.put("line_items[1][price]", stripe.campusPrice);
+			params.put("line_items[1][quantity]", String.valueOf(campuses));
+		}
 		params.put("client_reference_id", String.valueOf(studioId));
 		params.put("subscription_data[metadata][studio]", String.valueOf(studioId));
 		if ( trialEnd != null ) params.put("subscription_data[trial_end]", String.valueOf(trialEnd));
@@ -179,8 +183,8 @@ final class BillingPages {
 	}
 
 	/**
-	 * Before a renewal: counts the studio's students and sets the subscription's quantity to match, from the next period
-	 * on (no proration), with the loyalty discount it has earned. Stripe is called after the studio's turn, so a slow
+	 * Before a renewal: counts the studio's students (and campuses past the first) and sets the subscription's quantities
+	 * to match, from the next period on (no proration), with the loyalty discount it has earned. Stripe is called after the studio's turn, so a slow
 	 * Stripe doesn't hold the studio up.
 	 */
 	private static void recount ( Web.Site site, String subscription ) throws Exception {
@@ -192,13 +196,30 @@ final class BillingPages {
 			ServerMain.LOG.warning("A renewal for a subscription no served studio has: " + subscription);
 			return;
 		}
-		int students;
-		synchronized ( studio ) { students = studio.run(BillingPages::billableStudents); }
-		JsonNode current = site.stripe().get("v1/subscriptions/" + subscription, null), item = current.path("items").path("data").path(0);
-		String quantity = String.valueOf(Math.max(1, students));
+		int[] counts;
+		synchronized ( studio ) { counts = studio.run(() -> new int[]{ billableStudents(), Locations.extraCampuses(Uploads.store()) }); }
+		JsonNode current = site.stripe().get("v1/subscriptions/" + subscription, null), item = null, campusItem = null;
+		for ( JsonNode i : current.path("items").path("data") ) {
+			String price = i.path("price").path("id").asText();
+			if ( site.stripe().campusPrice != null && price.equals(site.stripe().campusPrice) ) campusItem = i;
+			else if ( item == null ) item = i; // the student price (the first other item)
+		}
+		if ( item == null ) return;
+		String quantity = String.valueOf(Math.max(1, counts[0]));
+		int campuses = site.stripe().campusPrice == null ? 0 : counts[1], billed = campusItem == null ? 0 : campusItem.path("quantity").asInt();
 		int loyalty = loyaltyPercent(current.hasNonNull("start_date") ? Instant.ofEpochSecond(current.path("start_date").asLong()) : Instant.now(), Instant.now());
-		if ( item.path("quantity").asText().equals(quantity) && loyalty == 0 ) return;
+		if ( item.path("quantity").asText().equals(quantity) && campuses == billed && loyalty == 0 ) return;
 		Map<String, String> params = new LinkedHashMap<>(Map.of("items[0][id]", item.path("id").asText(), "items[0][quantity]", quantity, "proration_behavior", "none"));
+		if ( campusItem != null && campuses == 0 ) {
+			params.put("items[1][id]", campusItem.path("id").asText());
+			params.put("items[1][deleted]", "true");
+		} else if ( campusItem != null ) {
+			params.put("items[1][id]", campusItem.path("id").asText());
+			params.put("items[1][quantity]", String.valueOf(campuses));
+		} else if ( campuses > 0 ) {
+			params.put("items[1][price]", site.stripe().campusPrice);
+			params.put("items[1][quantity]", String.valueOf(campuses));
+		}
 		if ( loyalty > 0 ) {
 			try { // one coupon per percentage, made the first time any studio reaches it
 				site.stripe().post("v1/coupons", Map.of("id", "loyalty-" + loyalty, "percent_off", String.valueOf(loyalty), "duration", "forever", "name", "Loyalty " + loyalty + "%"), null);
@@ -208,7 +229,7 @@ final class BillingPages {
 			params.put("discounts[0][coupon]", "loyalty-" + loyalty);
 		}
 		site.stripe().post("v1/subscriptions/" + subscription, params, null);
-		ServerMain.LOG.info("Subscription recounted: studio=" + key + " students=" + students + " loyalty=" + loyalty + "%");
+		ServerMain.LOG.info("Subscription recounted: studio=" + key + " students=" + counts[0] + " campuses=" + campuses + " loyalty=" + loyalty + "%");
 
 	}
 

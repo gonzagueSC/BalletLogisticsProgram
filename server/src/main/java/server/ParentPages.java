@@ -506,7 +506,7 @@ final class ParentPages {
 	private static View.Calendar childCalendar ( Context ctx, String student, String level ) {
 
 		Map<String, String> f = ScheduleCalendar.choices(ctx);
-		for ( String key : List.of("room", "level", "teacher", "show") ) f.remove(key); // a parent sees their child's schedule only
+		for ( String key : List.of("campus", "room", "level", "teacher", "show") ) f.remove(key); // a parent sees their child's schedule only
 		java.util.Set<String> cast = new java.util.HashSet<>();
 		var productions = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class);
 		for ( String production : productions.getAllProductions() )

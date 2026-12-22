@@ -85,17 +85,28 @@ final class KioskPages {
 
 	}
 
-	private static void kiosks ( Context ctx ) {
+	private static void kiosks ( Context ctx ) throws Exception {
 
 		if ( !Web.allowed(ctx, PERM_ADMINS) ) return;
 		KioskRegistry kiosks = EntityMapper.get(KioskRegistry.class);
+		PostgresStore store = Uploads.store();
+		List<Locations.Campus> campuses = store == null ? List.of() : Locations.campuses(store);
 		List<View.Row> rows = new ArrayList<>();
 		for ( String id : kiosks.devices() ) {
 			boolean active = KioskRegistry.ACTIVE.equals(kiosks.status(id));
-			rows.add(new View.Row(List.of(View.Cell.of(kiosks.getFieldValue(id, NAME)), View.Cell.of(kiosks.status(id)), View.Cell.of(String.valueOf((Object) kiosks.getFieldValue(id, LAST_SEEN)).replace('T', ' '))),
+			Long campus = Locations.kioskCampus(store, id);
+			rows.add(new View.Row(List.of(View.Cell.of(kiosks.getFieldValue(id, NAME)), View.Cell.of(kiosks.status(id)), View.Cell.of(String.valueOf((Object) kiosks.getFieldValue(id, LAST_SEEN)).replace('T', ' ')),
+				   View.Cell.of(campus == null ? Locations.ALL : Locations.name(campuses, campus))),
 				   active ? List.of(View.Action.danger("Revoke", "/settings/kiosks/" + id + "/revoke", "Revoke this kiosk? It stops working at once and has to be paired again.")) : List.of()));
 		}
-		Web.render(ctx, new View("Kiosks", "/settings").add(View.Block.table(null, new View.Table(List.of("Kiosk", "Status", "Last seen"), rows, "No kiosks paired yet."), List.of()))
+		View view = new View("Kiosks", "/settings");
+		if ( campuses.size() > 1 && !kiosks.devices().isEmpty() ) {
+			List<String> where = new ArrayList<>(List.of(Locations.ALL));
+			campuses.forEach(c -> where.add(c.name()));
+			view.aside(View.Block.form("A kiosk's campus", "A kiosk at one campus shows only that campus's classes.", new View.Inline("/settings/kiosks/campus",
+				   List.of(new View.Filter("kiosk", "Kiosk", "", kiosks.devices().stream().map(id -> kiosks.getFieldValue(id, NAME) + " · " + id).toList()), new View.Filter("campus", "Campus", "", where)), "Save")));
+		}
+		Web.render(ctx, view.add(View.Block.table(null, new View.Table(List.of("Kiosk", "Status", "Last seen", "Campus"), rows, "No kiosks paired yet."), List.of()))
 			   .add(View.Block.form("Pair a kiosk", "Gives a one-time code to type on the kiosk at this studio's address followed by /kiosk.",
 				   new View.Inline("/settings/kiosks/pair", List.of(new View.Filter("name", "Kiosk name", "", null)), "Get a code"))));
 

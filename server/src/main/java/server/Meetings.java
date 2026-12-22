@@ -366,7 +366,14 @@ final class Meetings {
 
 	}
 
-	private static List<String> rooms () { return EntityMapper.get(StudiosRegistry.class).getAllStudioNames().stream().distinct().toList(); }
+	/** Where an in-person meeting can be: the studio's rooms and meeting areas. */
+	private static List<String> rooms () throws Exception {
+
+		List<String> rooms = new ArrayList<>(Locations.rooms());
+		if ( Uploads.store() != null ) for ( Locations.Place p : Locations.places(Uploads.store(), "meeting") ) if ( !rooms.contains(p.name()) ) rooms.add(p.name());
+		return rooms;
+
+	}
 
 	private static LocalTime time ( String text ) {
 
