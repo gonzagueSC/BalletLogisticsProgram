@@ -87,7 +87,7 @@ public final class PdfSchedule {
 			shows.stream().filter(s -> s.date().equals(day)).forEach(all::add);
 		}
 		return all.stream()
-			   .filter(s -> Report.allows(f, "room", s.studio()) && Report.allows(f, "teacher", s.teacher()) && shows(f, s.kind()))
+			   .filter(s -> Report.allows(f, "room", s.studio()) && (Report.picked(f, "teacher").isEmpty() || Entities.TopLevelEntities.SchedulesRegistry.teachers(s.teacher()).stream().anyMatch(t -> Report.allows(f, "teacher", t))) && shows(f, s.kind()))
 			   .filter(s -> Report.picked(f, "level").isEmpty() || s.levels().stream().anyMatch(l -> Report.allows(f, "level", l)))
 			   .sorted(Comparator.comparing(Slot::date).thenComparing(Slot::start, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
 
@@ -332,7 +332,7 @@ public final class PdfSchedule {
 			words.add(new Chunk(s.name() + "\n", canvas.font(canvas.bold, 8.5f, INK)));
 			words.add(new Chunk(span(s) + "\n", canvas.font(canvas.face, 7.5f, INK)));
 			if ( !s.levels().isEmpty() ) words.add(new Chunk(String.join(", ", s.levels()) + "\n", canvas.font(canvas.face, 7.5f, SOFT)));
-			if ( !s.teacher().isBlank() ) words.add(new Chunk(s.teacher() + "\n", canvas.font(canvas.face, 7.5f, SOFT)));
+			if ( !s.teacher().isBlank() ) words.add(new Chunk(Entities.TopLevelEntities.SchedulesRegistry.showTeachers(s.teacher()) + "\n", canvas.font(canvas.face, 7.5f, SOFT)));
 			if ( !s.note().isBlank() ) words.add(new Chunk(note(s, canvas.spanish), canvas.font(canvas.italic, 7.5f, INK)));
 			text.addText(words);
 			text.go(); // whatever doesn't fit a short block is left off rather than spilling over the next one
@@ -384,7 +384,7 @@ public final class PdfSchedule {
 		words.add(new Chunk(span(s) + "\n", canvas.font(canvas.bold, 7, SOFT)));
 		words.add(new Chunk(s.name() + "\n", canvas.font(canvas.bold, 8, INK)));
 		List<String> details = new ArrayList<>(List.of(s.studio()));
-		if ( !s.teacher().isBlank() ) details.add(s.teacher());
+		if ( !s.teacher().isBlank() ) details.add(Entities.TopLevelEntities.SchedulesRegistry.showTeachers(s.teacher()));
 		if ( !s.levels().isEmpty() ) details.add(String.join(", ", s.levels()));
 		words.add(new Chunk(String.join(" · ", details.stream().filter(d -> !d.isBlank()).toList()), canvas.font(canvas.face, 6.5f, SOFT)));
 		if ( !s.note().isBlank() ) words.add(new Chunk("\n" + note(s, canvas.spanish), canvas.font(canvas.italic, 7, s.cancelled() ? RED : INK)));

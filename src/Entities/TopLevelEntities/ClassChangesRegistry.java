@@ -135,7 +135,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 		List<String> parts = new ArrayList<>();
 		if ( !same(usual.get(START_TIME), today.get(START_TIME)) ) parts.add("moved from " + SchedulesRegistry.displayTime(usual.get(START_TIME)));
 		else if ( !same(usual.get(END_TIME), today.get(END_TIME)) ) parts.add("ends at " + SchedulesRegistry.displayTime(today.get(END_TIME)));
-		if ( !Objects.equals(usual.get(TEACHER), today.get(TEACHER)) ) parts.add("sub: " + today.get(TEACHER));
+		if ( !Objects.equals(usual.get(TEACHER), today.get(TEACHER)) ) parts.add("sub: " + SchedulesRegistry.showTeachers(today.get(TEACHER)));
 		if ( !Objects.equals(usual.get(LOCATION), today.get(LOCATION)) ) parts.add("in " + today.get(LOCATION));
 		return String.join(", ", parts);
 
@@ -182,7 +182,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 		String id = save(record, existing, reason, admin);
 		String day = weekday(date) + " " + date.format(DAY);
 		notify(usual.get(LEVEL), (cancel ? className + " is cancelled on " + day + "."
-			   : "Change for " + day + ": " + className + " is at " + span(record.get(START_TIME), record.get(END_TIME)) + " in " + studio + " with " + teacher + ".")
+			   : "Change for " + day + ": " + className + " is at " + span(record.get(START_TIME), record.get(END_TIME)) + " in " + studio + " with " + SchedulesRegistry.showTeachers(teacher) + ".")
 			   + reasonText(reason));
 		return id;
 
@@ -210,7 +210,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 		record.put(LEVEL, levels);
 		String id = save(record, editing, reason, admin);
 		notify(levels, "Extra class on " + weekday(date) + " " + date.format(DAY) + ": " + name.strip() + ", " + span(record.get(START_TIME), record.get(END_TIME))
-			   + " in " + studio + " with " + teacher + "." + reasonText(reason));
+			   + " in " + studio + " with " + SchedulesRegistry.showTeachers(teacher) + "." + reasonText(reason));
 		return id;
 
 	}
@@ -231,7 +231,7 @@ public class ClassChangesRegistry extends SimpleRegistry {
 		}
 		Map<EntityField, String> usual = weekly(name, date);
 		if ( usual != null ) notify(usual.get(LEVEL), name + " on " + day + " is back to normal: " + span(usual.get(START_TIME), usual.get(END_TIME))
-			   + " in " + usual.get(LOCATION) + " with " + usual.get(TEACHER) + ".");
+			   + " in " + usual.get(LOCATION) + " with " + SchedulesRegistry.showTeachers(usual.get(TEACHER)) + ".");
 
 	}
 

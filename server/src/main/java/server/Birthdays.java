@@ -47,14 +47,16 @@ final class Birthdays {
 		var changes = Rosters.changes(store);
 		Map<String, Map<String, String>> byTeacher = new LinkedHashMap<>(); // email -> student -> line, in date order below
 		for ( Rosters.SchoolClass c : Rosters.classes().values() ) {
-			String email = Rosters.teacherEmail(c.teacher());
-			if ( email == null ) continue;
-			for ( String s : Rosters.roster(c, levels, changes) ) {
-				LocalDate born = Chronos.birthDate(students.getFieldValue(s, DATE_OF_BIRTH));
-				for ( int d = 0; d < 7; d++ ) {
-					LocalDate day = monday.plusDays(d);
-					if ( !Chronos.isBirthday(born, day) ) continue;
-					byTeacher.computeIfAbsent(email, k -> new TreeMap<>()).put(day + " " + s, students.getDisplay(s) + ": " + day.format(DAY) + ", turning " + Period.between(born, day).getYears());
+			for ( String teacher : Entities.TopLevelEntities.SchedulesRegistry.teachers(c.teacher()) ) { // each of the class's teachers
+				String email = Rosters.teacherEmail(teacher);
+				if ( email == null ) continue;
+				for ( String s : Rosters.roster(c, levels, changes) ) {
+					LocalDate born = Chronos.birthDate(students.getFieldValue(s, DATE_OF_BIRTH));
+					for ( int d = 0; d < 7; d++ ) {
+						LocalDate day = monday.plusDays(d);
+						if ( !Chronos.isBirthday(born, day) ) continue;
+						byTeacher.computeIfAbsent(email, k -> new TreeMap<>()).put(day + " " + s, students.getDisplay(s) + ": " + day.format(DAY) + ", turning " + Period.between(born, day).getYears());
+					}
 				}
 			}
 		}

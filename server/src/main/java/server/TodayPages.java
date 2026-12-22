@@ -48,6 +48,8 @@ final class TodayPages {
 					   "seat request to answer", "seat requests to answer", "/tickets");
 				waiting(ctx, waiting, count(store, "select count(*) from volunteers where studio_id = {studio} and status = 'pending'"), "volunteer to approve", "volunteers to approve", "/volunteers");
 			}
+			waiting(ctx, waiting, SubstitutePages.askedOfMe(store), "class you're asked to substitute", "classes you're asked to substitute", SubstitutePages.BASE);
+			if ( Session.allows(PERM_SCHEDULES) ) waiting(ctx, waiting, SubstitutePages.declined(store), "declined substitute to replace", "declined substitutes to replace", SubstitutePages.BASE);
 			if ( Session.allows(PERM_SCHEDULES) )
 				waiting(ctx, waiting, count(store, "select count(*) from masterclass_signups s join masterclasses m on m.id = s.masterclass_id where s.studio_id = {studio} and s.status = 'waitlist' and m.day >= current_date"),
 					   "dancer on a masterclass waitlist", "dancers on masterclass waitlists", "/masterclasses");
@@ -70,7 +72,7 @@ final class TodayPages {
 			Rosters.SchoolClass sc = classes.get(c.get(NAME));
 			String name = c.get(NAME) + (c.get(CHANGE_NOTE) == null || c.get(CHANGE_NOTE).isBlank() ? "" : " (" + c.get(CHANGE_NOTE) + ")");
 			rows.add(new View.Row(List.of(View.Cell.of(SchedulesRegistry.displayTime(c.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(c.get(END_TIME))),
-				   sc == null ? View.Cell.of(name) : View.Cell.link(name, "/schedules/classes/" + sc.id() + "/roster"), View.Cell.of(StudentPages.blank(c.get(LOCATION))), View.Cell.of(StudentPages.blank(c.get(TEACHER)))), List.of()));
+				   sc == null ? View.Cell.of(name) : View.Cell.link(name, "/schedules/classes/" + sc.id() + "/roster"), View.Cell.of(StudentPages.blank(c.get(LOCATION))), View.Cell.of(SchedulesRegistry.showTeachers(c.get(TEACHER)))), List.of()));
 		}
 		if ( store != null ) {
 			List<GoalPages.Goal> goals = new ArrayList<>();
@@ -84,7 +86,7 @@ final class TodayPages {
 		List<View.Row> rehearsals = new ArrayList<>();
 		for ( String line : EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(today.toString()) ) {
 			String[] r = line.split(", "); // name, date, start, end, studio, teacher, roles
-			rehearsals.add(new View.Row(List.of(View.Cell.of(r[2] + " – " + r[3]), View.Cell.of(r[0]), View.Cell.of(r.length > 4 ? r[4] : ""), View.Cell.of(r.length > 5 ? r[5] : "")), List.of()));
+			rehearsals.add(new View.Row(List.of(View.Cell.of(r[2] + " – " + r[3]), View.Cell.of(r[0]), View.Cell.of(r.length > 4 ? r[4] : ""), View.Cell.of(r.length > 5 ? SchedulesRegistry.showTeachers(r[5]) : "")), List.of()));
 		}
 		if ( !rehearsals.isEmpty() && Workspaces.shows(ctx, "/productions") ) view.add(View.Block.table("Today's rehearsals", new View.Table(List.of("Time", "Rehearsal", "Studio", "Teacher"), rehearsals, ""), List.of()));
 		Web.render(ctx, view);

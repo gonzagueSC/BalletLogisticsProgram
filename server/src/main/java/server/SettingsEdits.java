@@ -76,7 +76,7 @@ final class SettingsEdits {
 		site.post("/settings/teachers/{id}/remove", ctx -> change(ctx, PERM_SCHEDULES, () -> {
 			TeachersRegistry teachers = EntityMapper.get(TeachersRegistry.class);
 			String id = id(ctx, teachers.getOrderedIDs()), name = teachers.getFullName(id);
-			long classes = Rosters.classes().values().stream().filter(c -> id.equals(c.teacher()) || name.equalsIgnoreCase(c.teacher().strip())).count();
+			long classes = Rosters.classes().values().stream().filter(c -> Entities.TopLevelEntities.SchedulesRegistry.teachers(c.teacher()).stream().anyMatch(t -> id.equals(t) || name.equalsIgnoreCase(t))).count();
 			if ( classes > 0 ) throw new AppWarning(name + " teaches " + classes + (classes == 1 ? " running class" : " running classes") + ". Give them another teacher first.");
 			teachers.deleteTeacher(id);
 		}));

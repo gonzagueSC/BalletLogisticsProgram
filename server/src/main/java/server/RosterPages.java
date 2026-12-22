@@ -256,9 +256,9 @@ final class RosterPages {
 
 		String path = "/schedules/classes/" + c.id() + "/roster";
 		View view = new View(c.name(), "/schedules").add(View.Block.facts(null, List.of(new View.Fact("When", c.when()), new View.Fact("Studio", c.room()),
-			   new View.Fact("Teacher", c.teacher()), new View.Fact("Levels", String.join(", ", c.levels())),
+			   new View.Fact("Teacher", Entities.TopLevelEntities.SchedulesRegistry.showTeachers(c.teacher())), new View.Fact("Levels", String.join(", ", c.levels())),
 			   new View.Fact("Students", count.text()), new View.Fact("Limit", count.most() == null ? "None" : count.most() + " (from " + count.from() + ")")),
-			   Session.allows(PERM_SCHEDULES) ? List.of(View.Action.link("Edit…", "/schedules/classes/" + c.id() + "/edit"), View.Action.link("Change one day…", "/schedules/classes/" + c.id() + "/change"), View.Action.link("Pause…", "/schedules/classes/" + c.id() + "/pause"),
+			   Session.allows(PERM_SCHEDULES) ? List.of(View.Action.link("Edit…", "/schedules/classes/" + c.id() + "/edit"), View.Action.link("Change one day…", "/schedules/classes/" + c.id() + "/change"), View.Action.link("Find a substitute…", "/schedules/classes/" + c.id() + "/substitute"), View.Action.link("Pause…", "/schedules/classes/" + c.id() + "/pause"),
 				   View.Action.danger("End the class", "/schedules/classes/" + c.id() + "/end", "End " + c.name() + " from today? Past attendance is kept.")) : List.of()));
 		if ( count.over() ) view.add(View.Block.note("Over the limit", c.name() + " has " + count.enrolled() + " students, " + (count.enrolled() - count.most()) + " over its limit of " + count.most()
 			   + ". Students can be moved to another class from their page.", List.of()));

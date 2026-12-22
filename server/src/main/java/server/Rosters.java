@@ -234,15 +234,15 @@ final class Rosters {
 
 	}
 
-	/** The teacher's email, from the class's teacher (an ID or a full name), or null. */
-	static String teacherEmail ( String teacher ) {
+	/** The email of the first teacher (an ID or a full name, from a stored teacher field) who has one, or null. */
+	static String teacherEmail ( String stored ) {
 
-		if ( teacher == null || teacher.isBlank() ) return null;
 		Entities.TopLevelEntities.TeachersRegistry teachers = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class);
-		for ( String id : teachers.getOrderedIDs() ) {
-			String name = teachers.getFieldValue(id, FIRST_NAME) + " " + teachers.getFieldValue(id, LAST_NAME), email = teachers.getFieldValue(id, EMAIL);
-			if ( (id.equals(teacher) || name.equalsIgnoreCase(teacher.strip())) && Mail.isAddress(email) ) return email;
-		}
+		for ( String teacher : SchedulesRegistry.teachers(stored) )
+			for ( String id : teachers.getOrderedIDs() ) {
+				String name = teachers.getFieldValue(id, FIRST_NAME) + " " + teachers.getFieldValue(id, LAST_NAME), email = teachers.getFieldValue(id, EMAIL);
+				if ( (id.equals(teacher) || name.equalsIgnoreCase(teacher)) && Mail.isAddress(email) ) return email;
+			}
 		return null;
 
 	}

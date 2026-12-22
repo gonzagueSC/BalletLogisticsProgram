@@ -624,6 +624,7 @@ final class PlatformCheck {
 		trials(studios, database);
 		masterclasses(studios, database);
 		messages(studios, database);
+		substitutes(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -793,7 +794,8 @@ final class PlatformCheck {
 
 		int before = CHATS.size();
 		for ( int i = 0; i < 2; i++ ) ServerMain.LOG.severe("Check: deliberate failure for STUDENT-0001 after " + (40 + i) + " tries");
-		check(waitFor(() -> { try { return count(database, "select coalesce(max(count), 0) from server_errors where what = 'Check: deliberate failure for ID after N tries'") == 2; } catch ( Exception e ) { return false; } })
+		check(waitFor(() -> { try { return count(database, "select coalesce(max(count), 0) from server_errors where what = 'Check: deliberate failure for ID after N tries'") == 2
+				   && CHATS.stream().skip(before).anyMatch(c -> c.contains("deliberate failure")); } catch ( Exception e ) { return false; } }) // the Chat post is sent in the background
 			   && CHATS.stream().skip(before).filter(c -> c.contains("deliberate failure")).count() == 1 && CHATS.stream().noneMatch(c -> c.contains("STUDENT-0001")),
 			   "a server error is counted once per kind (IDs and numbers blanked) and sent to Chat once, not for every repeat");
 
@@ -2456,6 +2458,89 @@ final class PlatformCheck {
 			   && (classes[1] == null || post("alpha", "/messages/class", teacher, teacherCsrf + "&class=" + enc(classes[1]) + "&body=x").status() == 400)
 			   && post("alpha", "/messages/everyone", teacher, teacherCsrf + "&body=x").status() == 403 && post("alpha", "/messages/levels", teacher, teacherCsrf + "&levels=" + enc(level) + "&body=x").status() == 403
 			   && post("alpha", "/messages/staff", teacher, teacherCsrf + "&body=x").status() == 403, "a teacher writes only to their own classes");
+
+	}
+
+	private static void substitutes ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		// a class with a teacher, and the next day it meets
+		String[] found = alpha.run(() -> {
+			var schedules = EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class);
+			for ( int d = 1; d < 15; d++ ) {
+				LocalDate day = Core.Utilities.Chronos.today().plusDays(d);
+				for ( var c : schedules.getClassesOn(day) ) {
+					Rosters.SchoolClass sc = Rosters.classes().get(c.get(NAME));
+					if ( sc != null && !Entities.TopLevelEntities.SchedulesRegistry.teachers(c.get(TEACHER)).isEmpty() )
+						return new String[]{ sc.name(), sc.id(), day.toString(), c.get(TEACHER), c.get(START_TIME), c.get(END_TIME) };
+				}
+			}
+			return null;
+		});
+		check(found != null, "the seeded studio has a class with a teacher in the next two weeks");
+		if ( found == null ) return;
+		String name = found[0], page = "/schedules/classes/" + found[1] + "/substitute", day = found[2];
+		LocalDate date = LocalDate.parse(day);
+
+		// several teachers: stored joined, every one checked for clashes, unknown ones refused
+		alpha.run(() -> {
+			var teachers = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class);
+			if ( !teachers.getAllTeacherNames().contains("Sub Stitute") ) {
+				String id = teachers.createTeacher("Sub", "Stitute");
+				teachers.editTeacherData(id, EMAIL, "sub@alpha.test");
+			}
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			if ( !admins.checkForAdmin("subteach") ) {
+				String role = roles.createRole("Plain teacher");
+				roles.editRole(role, "Plain teacher", Map.of(), true);
+				String id = admins.createAdmin("subteach", "pw-subteach");
+				admins.update(id, role, true, "Sub", "Stitute");
+				admins.syncTeacher(id);
+			}
+			return null;
+		});
+		String first = Entities.TopLevelEntities.SchedulesRegistry.teachers(found[3]).getFirst();
+		check(alpha.run(() -> SchedulePages.teachersOf(Map.of("Teacher", "Sub Stitute", "Also teaching", " " + first.toLowerCase() + ", sub stitute"))).equals("Sub Stitute|" + first),
+			   "a second teacher is matched to the studio's list and stored once, after the first");
+		boolean unknown = false;
+		try {
+			alpha.run(() -> SchedulePages.teachersOf(Map.of("Teacher", "Sub Stitute", "Also teaching", "Nobody Here")));
+		} catch ( Exception e ) {
+			unknown = true;
+		}
+		check(unknown, "an unknown second teacher is refused");
+		check(alpha.run(() -> Core.Utilities.ConflictChecker.teacherBusy(date, Core.Utilities.Chronos.getStandardizedTime(found[4]), Core.Utilities.Chronos.getStandardizedTime(found[5]), "Sub Stitute|" + first, null)) != null
+			   && alpha.run(() -> Core.Utilities.ConflictChecker.teacherBusy(date, Core.Utilities.Chronos.getStandardizedTime(found[4]), Core.Utilities.Chronos.getStandardizedTime(found[5]), "Sub Stitute", null)) == null,
+			   "a clash is found when any one of several teachers is already teaching");
+
+		// asking a substitute
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie(), sub = signIn("alpha", "subteach", "pw-subteach").cookie();
+		Reply pool = get("alpha", page + "?date=" + day, admin);
+		String csrf = "csrf=" + enc(token(pool.body()));
+		check(pool.status() == 200 && pool.body().contains("Sub Stitute") && get("alpha", page + "?date=" + day, desk).status() == 403
+			   && post("alpha", page + "?date=" + day + "&teacher=" + enc("Sub Stitute"), desk, csrf).status() == 403, "only staff with Schedules find and ask a substitute");
+		check(post("alpha", page + "?date=" + day + "&teacher=" + enc(first), admin, csrf).status() == 422, "the class's own teacher, or a busy one, can't be asked to sub");
+		check(post("alpha", page + "?date=" + day + "&teacher=" + enc("Sub Stitute"), admin, csrf).status() == 302
+			   && alpha.run(() -> {
+				   var changes = EntityMapper.get(Entities.TopLevelEntities.ClassChangesRegistry.class);
+				   String change = changes.changeFor(name, date);
+				   return change != null && "Sub Stitute".equals(changes.text(change, TEACHER));
+			   }), "asking a substitute changes the class's teacher for that day (families see it like any change)");
+		long id = DatabaseCheck.count(database, "select max(id) from substitutes where teacher = 'Sub Stitute'");
+		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'sub:" + id + "'") == 1, "the substitute is emailed");
+		String mine = get("alpha", SubstitutePages.BASE, sub).body();
+		check(mine.contains("re asked to sub") && mine.contains(name) && get("alpha", "/", sub).body().contains("asked to substitute"), "the substitute sees it under Substitutes and on Today");
+		String teacher = signIn("alpha", "teachmsg", "pw-teachmsg").cookie(), subCsrf = "csrf=" + enc(token(mine));
+		check(post("alpha", SubstitutePages.BASE + "/" + id + "/decline", teacher, "csrf=" + enc(token(get("alpha", "/messages/new", teacher).body())) + "&reason=" + enc("Not me")).status() == 404
+			   && !get("beta", SubstitutePages.BASE, signIn("beta", "director", "pw").cookie()).body().contains("Sub Stitute"), "only the substitute can decline, and another studio doesn't see it");
+		check(post("alpha", SubstitutePages.BASE + "/" + id + "/decline", sub, subCsrf + "&reason=+").status() == 422, "declining needs a reason");
+		check(post("alpha", SubstitutePages.BASE + "/" + id + "/decline", sub, subCsrf + "&reason=" + enc("I'm out of town")).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from substitutes where id = " + id + " and status = 'declined'") == 1
+			   && alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.ClassChangesRegistry.class).changeFor(name, date)) == null,
+			   "a decline puts the class back to its usual teacher");
+		check(get("alpha", SubstitutePages.BASE, admin).body().contains("out of town") && get("alpha", "/", admin).body().contains("declined substitute"),
+			   "staff with Schedules see the decline and its reason, on Substitutes and Today");
 
 	}
 

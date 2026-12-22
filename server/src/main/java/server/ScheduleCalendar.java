@@ -159,7 +159,7 @@ public final class ScheduleCalendar {
 	private static View.Item item ( PdfSchedule.Slot s, Function<PdfSchedule.Slot, String> href, boolean month, int room, int from, int to ) {
 
 		List<String> detail = new ArrayList<>();
-		for ( String d : List.of(s.studio(), s.teacher(), String.join(", ", s.levels())) ) if ( !d.isBlank() ) detail.add(d);
+		for ( String d : List.of(s.studio(), Entities.TopLevelEntities.SchedulesRegistry.showTeachers(s.teacher()), String.join(", ", s.levels())) ) if ( !d.isBlank() ) detail.add(d);
 		return new View.Item(month ? PdfSchedule.shortTime(s.start(), false) : PdfSchedule.span(s), s.name(), css(s.kind()), String.join(" · ", detail), s.note(), s.cancelled(),
 			   href == null ? null : href.apply(s), room, from, to);
 

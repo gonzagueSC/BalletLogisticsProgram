@@ -183,11 +183,14 @@ public class SchedulesRegistry extends SchedulesGeneralRegistry {
 		return java.util.Arrays.stream(stored.split("\\|")).map(String::strip).filter(t -> !t.isEmpty()).toList();
 	}
 	
-	/** True when two stored teacher fields name a teacher in common (a clash). */
-	public static boolean shareTeacher ( String a, String b ) {
+	/** The first teacher two stored teacher fields have in common (a clash), or null. */
+	public static String sharedTeacher ( String a, String b ) {
 		java.util.List<String> theirs = teachers(b).stream().map(t -> t.toLowerCase(java.util.Locale.ROOT)).toList();
-		return teachers(a).stream().anyMatch(t -> theirs.contains(t.toLowerCase(java.util.Locale.ROOT)));
+		return teachers(a).stream().filter(t -> theirs.contains(t.toLowerCase(java.util.Locale.ROOT))).findFirst().orElse(null);
 	}
+	
+	/** A stored teacher field for reading: "Jane Doe, John Smith". */
+	public static String showTeachers ( String stored ) { return String.join(", ", teachers(stored)); }
 	
 	public static String displayTime ( String storedTime ) {
 		

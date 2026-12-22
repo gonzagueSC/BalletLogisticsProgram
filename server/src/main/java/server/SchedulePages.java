@@ -125,7 +125,7 @@ final class SchedulePages {
 			// one link per class: its page has the roster and the changes (one day, pause, end)
 			classRows.add(new View.Row(List.of(View.Cell.link(c.get(NAME) + (coming == 0 ? "" : " · " + coming + (coming == 1 ? " change coming" : " changes coming")), "/schedules/classes/" + sc.id() + "/roster"),
 				   View.Cell.of(c.get(DAYS_OF_THE_WEEK)), View.Cell.of(SchedulesRegistry.displayTime(c.get(START_TIME)) + " – " + SchedulesRegistry.displayTime(c.get(END_TIME))),
-				   View.Cell.of(c.get(LOCATION)), View.Cell.of(c.get(TEACHER)), View.Cell.of(c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", ")), new View.Cell(count.text(), null, count.over())), List.of()));
+				   View.Cell.of(c.get(LOCATION)), View.Cell.of(SchedulesRegistry.showTeachers(c.get(TEACHER))), View.Cell.of(c.get(LEVEL) == null ? "" : c.get(LEVEL).replace("|", ", ")), new View.Cell(count.text(), null, count.over())), List.of()));
 		}
 		view.add(View.Block.table("Classes", new View.Table(List.of("Class", "Days", "Time", "Studio", "Teacher", "Levels", "Students"), classRows, "No classes yet."),
 			   edit ? List.of(View.Action.link("Add a class", "/schedules/new-class").asMain(), View.Action.link("Add a one-off class", "/schedules/one-off"), View.Action.link("Copy into a new season", "/schedules/new-season")) : List.of()));
@@ -204,6 +204,32 @@ final class SchedulePages {
 
 	}
 
+	private static final String ALSO = "Other teachers, e.g. Jane Doe, John Smith";
+
+	private static String first ( String stored ) { return SchedulesRegistry.teachers(stored).stream().findFirst().orElse(null); }
+
+	private static String others ( String stored ) {
+
+		List<String> all = SchedulesRegistry.teachers(stored);
+		return all.size() < 2 ? null : String.join(", ", all.subList(1, all.size()));
+
+	}
+
+	/** The Teacher picked, then the others typed under "Also teaching" (each one of the studio's teachers), joined the way classes store them. */
+	static String teachersOf ( Map<String, String> v ) throws Core.Utilities.FieldWarning {
+
+		List<String> known = List.of(teachers()), picked = new ArrayList<>(List.of(v.get("Teacher")));
+		for ( String typed : (v.get("Also teaching") == null ? "" : v.get("Also teaching")).split(",") ) {
+			String t = typed.strip();
+			if ( t.isEmpty() ) continue;
+			String match = known.stream().filter(k -> k.equalsIgnoreCase(t)).findFirst().orElse(null);
+			if ( match == null ) throw new Core.Utilities.FieldWarning("Also teaching", "\"" + t + "\" isn't one of the studio's teachers: " + String.join(", ", known) + ".");
+			if ( picked.stream().noneMatch(match::equalsIgnoreCase) ) picked.add(match);
+		}
+		return String.join("|", picked);
+
+	}
+
 	/** "Level 1, Level 2" checked against the studio's levels and joined the way classes store them. */
 	private static String levels ( String typed ) throws Core.Utilities.FieldWarning {
 
@@ -233,12 +259,12 @@ final class SchedulePages {
 
 		return FormDialogs.form("New Class")
 			   .field("Class Name").field("Days", "e.g. Mon Wed").field("Times", "e.g. 4:30 - 6 PM")
-			   .choice("Studio", studios()).choice("Teacher", teachers()).field("Levels", "e.g. Level 1, Level 2")
+			   .choice("Studio", studios()).choice("Teacher", teachers()).optional("Also teaching", ALSO).field("Levels", "e.g. Level 1, Level 2")
 			   .save(v -> {
 				   String[] days = v.get("Days").strip().split("[ ,]+");
 				   for ( String d : days ) if ( !WEEKDAYS.contains(d) ) throw new Core.Utilities.FieldWarning("Days", "Use Mon, Tue, Wed, Thu, Fri, Sat, Sun.");
 				   String[] t = times(v.get("Times"));
-				   classes().addClass(v.get("Class Name").strip(), days, v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), t[0], t[1], Core.Utilities.Chronos.today());
+				   classes().addClass(v.get("Class Name").strip(), days, v.get("Studio"), teachersOf(v), levels(v.get("Levels")), t[0], t[1], Core.Utilities.Chronos.today());
 			   });
 
 	}
@@ -251,13 +277,13 @@ final class SchedulePages {
 			   .field("Days", "e.g. Mon Wed").value("Days", c.get(DAYS_OF_THE_WEEK))
 			   .field("Times", "e.g. 4:30 - 6 PM").value("Times", SchedulesRegistry.displayTime(c.get(START_TIME)) + " - " + SchedulesRegistry.displayTime(c.get(END_TIME)))
 			   .choice("Studio", studios()).value("Studio", c.get(LOCATION))
-			   .choice("Teacher", teachers()).value("Teacher", c.get(TEACHER))
+			   .choice("Teacher", teachers()).value("Teacher", first(c.get(TEACHER))).optional("Also teaching", ALSO).value("Also teaching", others(c.get(TEACHER)))
 			   .field("Levels", "e.g. Level 1, Level 2").value("Levels", c.get(LEVEL) == null ? "" : String.join(", ", c.get(LEVEL).split("\\|")))
 			   .save(v -> {
 				   String[] days = v.get("Days").strip().split("[ ,]+");
 				   for ( String d : days ) if ( !WEEKDAYS.contains(d) ) throw new Core.Utilities.FieldWarning("Days", "Use Mon, Tue, Wed, Thu, Fri, Sat, Sun.");
 				   String[] t = times(v.get("Times"));
-				   classes().editClass(id, days, v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), t[0], t[1]);
+				   classes().editClass(id, days, v.get("Studio"), teachersOf(v), levels(v.get("Levels")), t[0], t[1]);
 			   });
 
 	}
@@ -270,12 +296,12 @@ final class SchedulePages {
 			   .field("Date", "MM/DD/YYYY").value("Date", c.date(id).format(StudentPages.DAY))
 			   .field("Times", "e.g. 4:30 - 6 PM").value("Times", SchedulesRegistry.displayTime(c.text(id, START_TIME)) + " - " + SchedulesRegistry.displayTime(c.text(id, END_TIME)))
 			   .choice("Studio", studios()).value("Studio", c.text(id, LOCATION))
-			   .choice("Teacher", teachers()).value("Teacher", c.text(id, TEACHER))
+			   .choice("Teacher", teachers()).value("Teacher", first(c.text(id, TEACHER))).optional("Also teaching", ALSO).value("Also teaching", others(c.text(id, TEACHER)))
 			   .field("Levels", "e.g. Level 1, Level 2").value("Levels", c.text(id, LEVEL) == null ? "" : String.join(", ", c.text(id, LEVEL).split("\\|")))
 			   .optional("Reason", "Sent to students with the notice").value("Reason", c.text(id, REASON))
 			   .save(v -> {
 				   String[] t = times(v.get("Times"));
-				   c.oneOff(v.get("Class Name"), day(v.get("Date")), t[0], t[1], v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), v.get("Reason"), Session.adminName(), id);
+				   c.oneOff(v.get("Class Name"), day(v.get("Date")), t[0], t[1], v.get("Studio"), teachersOf(v), levels(v.get("Levels")), v.get("Reason"), Session.adminName(), id);
 			   });
 
 	}
@@ -289,7 +315,7 @@ final class SchedulePages {
 			   .field("Date", "MM/DD/YYYY").value("Date", StudentPages.day(r[2]))
 			   .field("Times", "e.g. 4:30 - 6 PM").value("Times", r[3] + " - " + r[4])
 			   .choice("Studio", studios()).value("Studio", r.length > 5 ? r[5] : null)
-			   .choice("Teacher", teachers()).value("Teacher", r.length > 6 ? r[6] : null)
+			   .choice("Teacher", teachers()).value("Teacher", first(r.length > 6 ? r[6] : null)).optional("Also teaching", ALSO).value("Also teaching", others(r.length > 6 ? r[6] : null))
 			   .field("Roles", "e.g. Clara, Snow Queen").value("Roles", r.length > 7 ? String.join(", ", java.util.Arrays.copyOfRange(r, 7, r.length)).replace("|", ", ") : "")
 			   .save(v -> {
 				   String[] t = times(v.get("Times"));
@@ -298,7 +324,7 @@ final class SchedulePages {
 				   String[] oldRoles = r.length > 7 ? java.util.Arrays.stream(String.join(", ", java.util.Arrays.copyOfRange(r, 7, r.length)).split("[,|]")).map(String::strip).filter(x -> !x.isEmpty()).toArray(String[]::new) : new String[0];
 				   productions.removeRehearsal(row);
 				   try {
-					   productions.addRehearsal(r[0], v.get("Rehearsal Name").strip(), day(v.get("Date")).toString(), v.get("Studio"), v.get("Teacher"), roles, t[0], t[1]);
+					   productions.addRehearsal(r[0], v.get("Rehearsal Name").strip(), day(v.get("Date")).toString(), v.get("Studio"), teachersOf(v), roles, t[0], t[1]);
 				   } catch ( Exception clash ) { // put it back as it was, then say why
 					   productions.addRehearsal(r[0], r[1], r[2], r.length > 5 ? r[5] : "", r.length > 6 ? r[6] : "", oldRoles, r[3], r[4]);
 					   throw clash;
@@ -327,12 +353,12 @@ final class SchedulePages {
 			   .choice("This Day", HELD, CANCEL)
 			   .optional("Times", "e.g. 4:30 - 6 PM").value("Times", usual.isEmpty() ? null : SchedulesRegistry.displayTime(usual.get(START_TIME)) + " - " + SchedulesRegistry.displayTime(usual.get(END_TIME)))
 			   .choice("Studio", studios()).value("Studio", usual.get(LOCATION))
-			   .choice("Teacher", teachers()).value("Teacher", usual.get(TEACHER))
+			   .choice("Teacher", teachers()).value("Teacher", first(usual.get(TEACHER))).optional("Also teaching", ALSO).value("Also teaching", others(usual.get(TEACHER)))
 			   .optional("Reason", "Sent to students with the change")
 			   .save(v -> {
 				   boolean cancel = CANCEL.equals(v.get("This Day"));
 				   String[] t = cancel ? new String[2] : times(v.get("Times"));
-				   changes().change(className, day(v.get("Date")), cancel, t[0], t[1], v.get("Studio"), v.get("Teacher"), v.get("Reason"), Session.adminName());
+				   changes().change(className, day(v.get("Date")), cancel, t[0], t[1], v.get("Studio"), teachersOf(v), v.get("Reason"), Session.adminName());
 			   });
 
 	}
@@ -341,11 +367,11 @@ final class SchedulePages {
 
 		return FormDialogs.form("New One-Off Class")
 			   .field("Class Name").field("Date", "MM/DD/YYYY").field("Times", "e.g. 4:30 - 6 PM")
-			   .choice("Studio", studios()).choice("Teacher", teachers()).field("Levels", "e.g. Level 1, Level 2")
+			   .choice("Studio", studios()).choice("Teacher", teachers()).optional("Also teaching", ALSO).field("Levels", "e.g. Level 1, Level 2")
 			   .optional("Reason", "Sent to students with the notice")
 			   .save(v -> {
 				   String[] t = times(v.get("Times"));
-				   changes().oneOff(v.get("Class Name"), day(v.get("Date")), t[0], t[1], v.get("Studio"), v.get("Teacher"), levels(v.get("Levels")), v.get("Reason"), Session.adminName(), null);
+				   changes().oneOff(v.get("Class Name"), day(v.get("Date")), t[0], t[1], v.get("Studio"), teachersOf(v), levels(v.get("Levels")), v.get("Reason"), Session.adminName(), null);
 			   });
 
 	}
@@ -356,14 +382,14 @@ final class SchedulePages {
 		String[] names = Arrays.stream(productions.getProductionList(true, false)).map(row -> row.substring(0, row.length() - 11)).toArray(String[]::new);
 		return FormDialogs.form("New Rehearsal")
 			   .choice("Production", names).field("Rehearsal Name").field("Date", "MM/DD/YYYY").field("Times", "e.g. 4:30 - 6 PM")
-			   .choice("Studio", studios()).choice("Teacher", teachers()).field("Roles", "e.g. Clara, Snow Queen")
+			   .choice("Studio", studios()).choice("Teacher", teachers()).optional("Also teaching", ALSO).field("Roles", "e.g. Clara, Snow Queen")
 			   .save(v -> {
 				   String[] t = times(v.get("Times"));
 				   String[] roles = Arrays.stream(v.get("Roles").split(",")).map(String::strip).filter(r -> !r.isEmpty()).toArray(String[]::new);
 				   var production = productions.getProduction(v.get("Production"));
 				   for ( String role : roles ) if ( !production.roleExists(role) ) throw new Core.Utilities.FieldWarning("Roles", "\"" + role + "\" isn't a role in " + v.get("Production") + ".");
 				   if ( roles.length == 0 ) throw new Core.Utilities.FieldWarning("Roles", "Enter at least one role.");
-				   productions.addRehearsal(v.get("Production"), v.get("Rehearsal Name").strip(), day(v.get("Date")).toString(), v.get("Studio"), v.get("Teacher"), roles, t[0], t[1]);
+				   productions.addRehearsal(v.get("Production"), v.get("Rehearsal Name").strip(), day(v.get("Date")).toString(), v.get("Studio"), teachersOf(v), roles, t[0], t[1]);
 			   });
 
 	}

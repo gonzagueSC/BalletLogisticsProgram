@@ -18,7 +18,7 @@
                         @else
                         <label>${f.label()}
                             @if(f.options() == null)
-                                <input name="${f.name()}" value="${f.value()}">
+                                <input name="${f.name()}" value="${f.value()}" type="${"date".equals(f.type()) ? "date" : "text"}">
                             @else
                                 <select name="${f.name()}">
                                     @for(var o : f.options())<option value="${o}" selected="${o.equals(f.value())}">${o.isEmpty() ? "All" : server.View.label(o)}</option>@endfor

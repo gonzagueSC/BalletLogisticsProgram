@@ -36,7 +36,7 @@ public class ConflictChecker {
 			for ( String day : c.get(DAYS_OF_THE_WEEK).split(" ") ) {
 				if ( !dayList.contains(day) ) continue;
 				if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning("Studio is already Booked with " + c.get(NAME) + " on " + day);
-				if ( teacher.equals(c.get(TEACHER)) ) throw new AppWarning("Teacher is already Booked with " + c.get(NAME) + " on " + day);
+				if ( SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) + " is already Booked with " + c.get(NAME) + " on " + day);
 			}
 		}
 		
@@ -49,7 +49,7 @@ public class ConflictChecker {
 			if ( !dayList.contains(day) || !overlaps(start, end, changes.text(id, START_TIME), changes.text(id, END_TIME)) ) continue;
 			String what = changes.text(id, NAME) + " on " + changes.date(id).format(DateTimeFormatter.ofPattern("MM/dd/yyyy"));
 			if ( studio.equals(changes.text(id, LOCATION)) ) throw new AppWarning("Studio is already Booked with " + what);
-			if ( teacher.equals(changes.text(id, TEACHER)) ) throw new AppWarning("Teacher is already Booked with " + what);
+			if ( SchedulesRegistry.sharedTeacher(teacher, changes.text(id, TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, changes.text(id, TEACHER)) + " is already Booked with " + what);
 		}
 		
 		// upcoming rehearsal: production, name, date, start, end, studio, teacher, roles
@@ -58,7 +58,7 @@ public class ConflictChecker {
 			String day = LocalDate.parse(r[2]).getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
 			if ( !dayList.contains(day) || !overlaps(start, end, r[3], r[4]) ) continue;
 			if ( studio.equals(r[5]) ) throw new AppWarning("Studio is already Booked with " + r[1] + " on " + r[2]);
-			if ( teacher.equals(r[6]) ) throw new AppWarning("Teacher is already Booked with " + r[1] + " on " + r[2]);
+			if ( r.length > 6 && SchedulesRegistry.sharedTeacher(teacher, r[6]) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, r[6]) + " is already Booked with " + r[1] + " on " + r[2]);
 		}
 		
 	}
@@ -74,7 +74,7 @@ public class ConflictChecker {
 			String[] r = rehearsal.split(", ");
 			if ( !overlaps(start, end, r[2], r[3]) ) continue;
 			if ( studio.equals(r[4]) ) throw new AppWarning("Studio is already Booked with " + r[0]);
-			if ( teacher.equals(r[5]) ) throw new AppWarning("Teacher is already Booked with " + r[0]);
+			if ( r.length > 5 && SchedulesRegistry.sharedTeacher(teacher, r[5]) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, r[5]) + " is already Booked with " + r[0]);
 			List<String> booked = r.length > 6 ? Arrays.asList(r[6].split("\\|")) : List.of();
 			for ( String role : roles ) {
 				if ( booked.contains(role) ) throw new AppWarning(role + " is already Booked with " + r[0]);
@@ -84,7 +84,7 @@ public class ConflictChecker {
 		for ( Map<EntityField, String> c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(Chronos.getStandardizedDate(date)) ) {
 			if ( !overlaps(start, end, c.get(START_TIME), c.get(END_TIME)) ) continue;
 			if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning("Studio is already Booked with " + c.get(NAME));
-			if ( teacher.equals(c.get(TEACHER)) ) throw new AppWarning("Teacher is already Booked with " + c.get(NAME));
+			if ( SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) + " is already Booked with " + c.get(NAME));
 		}
 		String booked = studioClash(Chronos.getStandardizedDate(date), start, end, studio, null);
 		if ( booked != null ) throw new AppWarning("Studio is already Booked with " + booked);
@@ -103,20 +103,41 @@ public class ConflictChecker {
 			if ( c.get(NAME).equals(ignoreClass) || !overlaps(start, end, c.get(START_TIME), c.get(END_TIME)) ) continue;
 			String what = c.get(NAME) + " (" + span(c.get(START_TIME), c.get(END_TIME)) + ")";
 			if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning(studio + " is already taken then by " + what + ".");
-			if ( teacher.equals(c.get(TEACHER)) ) throw new AppWarning(teacher + " is already teaching " + what + ".");
 		}
 		for ( String rehearsal : EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(date.toString()) ) {
 			String[] r = rehearsal.split(", "); // name, date, start, end, studio, teacher, roles
 			if ( !overlaps(start, end, r[2], r[3]) ) continue;
 			String what = "the " + r[0] + " rehearsal (" + span(r[2], r[3]) + ")";
 			if ( studio.equals(r[4]) ) throw new AppWarning(studio + " is already taken then by " + what + ".");
-			if ( teacher.equals(r[5]) ) throw new AppWarning(teacher + " is already teaching " + what + ".");
 		}
+		String busy = teacherBusy(date, start, end, teacher, ignoreClass);
+		if ( busy != null ) throw new AppWarning(busy);
 		Entities.TopLevelEntities.BookingsRegistry bookings = EntityMapper.get(Entities.TopLevelEntities.BookingsRegistry.class);
 		for ( String id : bookings.onDate(date, studio, APPROVED) )
 			if ( start.isBefore(bookings.end(id)) && bookings.start(id).isBefore(end) )
 				throw new AppWarning(studio + " is booked then (" + bookings.start(id).format(SchedulesRegistry.DISPLAY_TIME) + " - "
 					   + bookings.end(id).format(SchedulesRegistry.DISPLAY_TIME) + ").");
+		
+	}
+	
+	/**
+	 * Why one of these teachers (a stored teacher field) can't take that time on that date: "Jane Doe is already
+	 * teaching Ballet 1 (5:00 PM - 6:00 PM)." from that day's classes and rehearsals; null when they're free.
+	 * ignoreClass skips the class being changed.
+	 */
+	public static String teacherBusy ( LocalDate date, LocalTime start, LocalTime end, String teacher, String ignoreClass ) throws Exception {
+		
+		for ( Map<EntityField, String> c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(date) ) {
+			if ( c.get(NAME).equals(ignoreClass) || !overlaps(start, end, c.get(START_TIME), c.get(END_TIME)) ) continue;
+			String who = SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER));
+			if ( who != null ) return who + " is already teaching " + c.get(NAME) + " (" + span(c.get(START_TIME), c.get(END_TIME)) + ").";
+		}
+		for ( String rehearsal : EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(date.toString()) ) {
+			String[] r = rehearsal.split(", "); // name, date, start, end, studio, teacher, roles
+			String who = r.length > 5 ? SchedulesRegistry.sharedTeacher(teacher, r[5]) : null;
+			if ( who != null && overlaps(start, end, r[2], r[3]) ) return who + " is already teaching the " + r[0] + " rehearsal (" + span(r[2], r[3]) + ").";
+		}
+		return null;
 		
 	}
 	
