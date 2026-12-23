@@ -88,7 +88,7 @@ public final class Web {
 			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families", PERM_FINANCES),
 				   new NavItem("Trial classes", "/trials", PERM_STUDENTS), new NavItem("Forms", "/students/forms", PERM_STUDENTS), new NavItem("Season registration", "/students/seasons", PERM_STUDENTS), new NavItem("Kiosk PINs", "/students/pins", PERM_ADMINS))),
 			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings", PERM_BOOKINGS),
-				   new NavItem("Masterclasses", "/masterclasses", PERM_SCHEDULES), new NavItem("Meetings", "/meetings"), new NavItem("Private lessons", Lessons.BASE), new NavItem("Substitutes", SubstitutePages.BASE, SubstitutePages::visible), new NavItem("Calendar feed", CalendarFeed.STAFF, () -> Uploads.store() != null),
+				   new NavItem("Masterclasses", "/masterclasses", PERM_SCHEDULES), new NavItem("Roll call", RollCall.BASE, RollCall::visible), new NavItem("Meetings", "/meetings"), new NavItem("Private lessons", Lessons.BASE), new NavItem("Substitutes", SubstitutePages.BASE, SubstitutePages::visible), new NavItem("Calendar feed", CalendarFeed.STAFF, () -> Uploads.store() != null),
 				   new NavItem("Stats", "/stats", () -> Session.allows(PERM_ATTENDANCE) || Session.allows(PERM_STUDENTS) || Session.allows(PERM_FINANCES) || Session.allows(PERM_PRODUCTIONS)))),
 			   new NavGroup("Care", "heart", List.of(new NavItem("Absences", "/students/absences", PERM_ATTENDANCE), new NavItem("Injuries", "/students/injuries", Injuries::canSee),
 				   new NavItem("Strikes", "/students/strikes", PERM_ADMINS), new NavItem("Report cards", "/report-cards", PERM_STUDENTS))),
@@ -298,6 +298,7 @@ public final class Web {
 		Lessons.register(site);
 		Sales.register(site);
 		Payroll.register(site);
+		RollCall.register(site);
 		Words.register(site);
 		Reports.PdfSchedule.extra = ( dates, f ) -> { // what the server adds to the schedule
 			List<Reports.PdfSchedule.Slot> more = new ArrayList<>(Fittings.slots(dates[0], dates[1], f));
@@ -343,11 +344,10 @@ public final class Web {
 	static void render ( Context ctx, View view ) {
 
 		String asked = ctx.queryParam("csv");
-		if ( asked != null && ctx.status() == HttpStatus.OK ) { // ?csv=N: the page's Nth table or chart (from 1, main column then side) as a spreadsheet
-			List<View.Block> tables = java.util.stream.Stream.concat(view.blocks().stream(), view.side().stream()).filter(View.Block::downloadable).toList();
-			int n = asked.matches("\\d{1,3}") ? Integer.parseInt(asked) : 0;
-			if ( n < 1 || n > tables.size() ) notFound(ctx);
-			else Csv.send(ctx, tables.get(n - 1).heading() == null ? view.title() : view.title() + " " + tables.get(n - 1).heading(), Csv.of(tables.get(n - 1)));
+		if ( asked != null && ctx.status() == HttpStatus.OK ) { // ?csv=key: one of the page's tables or charts as a spreadsheet (Csv.key)
+			View.Block table = asked.length() > 100 ? null : Csv.find(view, asked);
+			if ( table == null ) notFound(ctx);
+			else Csv.send(ctx, table.heading() == null ? view.title() : view.title() + " " + table.heading(), Csv.of(table));
 			return;
 		}
 		var session = ctx.req().getSession(false);
@@ -422,6 +422,12 @@ public final class Web {
 	/** A path or query value that must be one of ours ("STUDENT-0001"): letters, digits and hyphens only. */
 	static String id ( String value ) { return value != null && value.matches("[A-Za-z0-9-]{1,40}") ? value : null; }
 
-	static String money ( double amount ) { return Entities.TopLevelEntities.TuitionEntriesRegistry.money(amount); }
+	/** "$45.00", and "−$45.00" for less than nothing: the same minus sign as "−$45.00" written out elsewhere. */
+	static String money ( double amount ) {
+
+		String m = Entities.TopLevelEntities.TuitionEntriesRegistry.money(amount);
+		return m.startsWith("-") ? "−" + m.substring(1) : m;
+
+	}
 
 }

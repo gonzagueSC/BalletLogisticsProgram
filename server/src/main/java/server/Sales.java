@@ -39,6 +39,7 @@ public final class Sales {
 	private Sales () { }
 
 	static final String BASE = "/sales";
+	private static final String SCAN = "register-scan", SCAN_CHOICES = "register-choices";
 	private static final String ITEMS = BASE + "/items", STOCK = BASE + "/stock", HISTORY = BASE + "/history", REPORT = BASE + "/report", SETTINGS = BASE + "/settings";
 	static final String WALK_IN = "walk-in";
 	private static final int TILES = 8;
@@ -57,7 +58,12 @@ public final class Sales {
 
 	public record Item( long id, String name, String barcode, long price, boolean taxable, Integer lowStock, boolean active ) { }
 
-	public record Line( long id, long item, String name, long price, boolean taxable, int qty ) {
+	public record Line( long id, long item, String name, long price, boolean taxable, int qty, Long left ) {
+
+		/** "Only 2 left here" when the cart holds more than the location's count says it has; the sale still goes through (counts drift). */
+		public String shortNote () {
+			return left == null || qty <= left ? null : left <= 0 ? "None left here by the count" : "Only " + left + " left here by the count";
+		}
 
 		long total () { return price * qty; }
 
@@ -98,7 +104,14 @@ public final class Sales {
 				Web.notFound(ctx);
 				return;
 			}
-			register(ctx, store, null, List.of());
+			jakarta.servlet.http.HttpSession session = ctx.req().getSession(false);
+			String scan = ServerMain.sessionValue(ctx, SCAN, null), choices = ServerMain.sessionValue(ctx, SCAN_CHOICES, "");
+			if ( session != null ) {
+				session.removeAttribute(SCAN);
+				session.removeAttribute(SCAN_CHOICES);
+			}
+			List<String> ids = List.of(choices.split(","));
+			register(ctx, store, scan, scan == null ? List.of() : items(store, true).stream().filter(i -> ids.contains(String.valueOf(i.id()))).toList());
 		});
 		site.post(BASE + "/cart", ctx -> {
 			if ( !Web.allowed(ctx, PERM_SALES) ) return;
@@ -110,10 +123,11 @@ public final class Sales {
 			}
 			String code = form(ctx, "code"), itemId = form(ctx, "item");
 			List<Item> found = itemId.matches("\\d{1,18}") ? items(store, true).stream().filter(i -> i.id() == Long.parseLong(itemId)).toList() : find(store, code);
-			if ( found.size() != 1 ) {
-				ctx.status(400);
-				register(ctx, store, found.isEmpty() ? (code.isEmpty() ? "Scan a barcode or type part of an item's name." : "Nothing on sale is called or scanned as \"" + code + "\".")
-					   : "Several items match \"" + code + "\". Pick one.", found);
+			if ( found.size() != 1 ) { // shown once on the register page, so a refresh doesn't send the scan again
+				ctx.req().getSession().setAttribute(SCAN, found.isEmpty() ? (code.isEmpty() ? "Scan a barcode or type part of an item's name." : "Nothing on sale is called or scanned as \"" + code + "\".")
+					   : "Several items match \"" + code + "\". Pick one.");
+				ctx.req().getSession().setAttribute(SCAN_CHOICES, found.stream().map(i -> String.valueOf(i.id())).collect(java.util.stream.Collectors.joining(",")));
+				ctx.redirect(BASE + "?at=" + place.id());
 				return;
 			}
 			long cart = cart(store, place.id());
@@ -434,6 +448,10 @@ public final class Sales {
 			if ( !Web.allowed(ctx, PERM_SALES) ) return;
 			PostgresStore store = Uploads.store();
 			Sale s = store == null ? null : sale(store, ctx.pathParam("id"));
+			if ( s != null && s.status().equals("refunded") ) {
+				refuse(ctx, BASE + "/" + s.id(), "Sale #" + s.id() + " is already refunded. Nothing more was taken back.");
+				return;
+			}
 			if ( s == null || !s.status().equals("paid") ) {
 				Web.notFound(ctx);
 				return;
@@ -465,7 +483,7 @@ public final class Sales {
 		Place asked = place(store, ctx.queryParam("at"));
 		long at = asked != null ? asked.id() : cart != null ? cart.location() : places.getFirst().id();
 		if ( cart != null && cart.location() != at ) Sql.update(store, "update sales set location_id = ? where studio_id = {studio} and id = ?", at, cart.id());
-		List<Line> lines = cart == null ? List.of() : lines(store, cart.id());
+		List<Line> lines = cart == null ? List.of() : lines(store, cart.id(), at);
 		long[] sums = sums(lines, taxBp(store));
 		Sale done = sale(store, ctx.queryParam("done"));
 		if ( done != null && !done.soldBy().equals(SignedIn.adminID()) ) done = null;
@@ -858,7 +876,7 @@ public final class Sales {
 			refuse(ctx, back, "An item needs a name (up to 80 characters) and a price in dollars. A barcode is letters, digits, dots and dashes; \"Low at\" is a whole number.");
 			return;
 		}
-		Long clash = Sql.one(store, "select count(*) from sale_items where studio_id = {studio} and id <> ? and (lower(name) = lower(?) or barcode = ?)", i == null ? -1 : i.id(), name, barcode.isEmpty() ? null : barcode);
+		Long clash = Sql.one(store, "select count(*) from sale_items where studio_id = {studio} and id <> ? and (lower(name) = lower(?) or lower(barcode) = lower(?))", i == null ? -1 : i.id(), name, barcode.isEmpty() ? null : barcode);
 		if ( clash > 0 ) {
 			refuse(ctx, back, "Another item already has that name or barcode.");
 			return;
@@ -880,12 +898,12 @@ public final class Sales {
 
 	}
 
-	/** A scanned barcode (exactly), else items on sale whose name has the text in it. */
+	/** A scanned barcode (upper or lower case alike), else items on sale whose name has the text in it. */
 	private static List<Item> find ( PostgresStore store, String code ) throws Exception {
 
 		if ( code.isEmpty() ) return List.of();
 		List<Item> on = items(store, true);
-		List<Item> scanned = on.stream().filter(i -> code.equals(i.barcode())).toList();
+		List<Item> scanned = on.stream().filter(i -> code.equalsIgnoreCase(i.barcode())).toList();
 		if ( !scanned.isEmpty() ) return scanned;
 		List<Item> exact = on.stream().filter(i -> i.name().equalsIgnoreCase(code)).toList();
 		return !exact.isEmpty() ? exact : on.stream().filter(i -> i.name().toLowerCase(Locale.ROOT).contains(code.toLowerCase(Locale.ROOT))).toList();
@@ -941,11 +959,16 @@ public final class Sales {
 
 	}
 
-	private static List<Line> lines ( PostgresStore store, long sale ) throws Exception {
+	private static List<Line> lines ( PostgresStore store, long sale ) throws Exception { return lines(store, sale, null); }
+
+	/** A sale's lines; with a location, each carries how many that location has by the stock count. */
+	private static List<Line> lines ( PostgresStore store, long sale, Long at ) throws Exception {
 
 		List<Line> list = new ArrayList<>();
-		for ( Object[] r : Sql.rows(store, "select id, item_id, name, price, taxable, qty from sale_lines where studio_id = {studio} and sale_id = ? order by id", sale) )
-			list.add(new Line(((Number) r[0]).longValue(), ((Number) r[1]).longValue(), (String) r[2], ((Number) r[3]).longValue(), (Boolean) r[4], ((Number) r[5]).intValue()));
+		for ( Object[] r : Sql.rows(store, "select l.id, l.item_id, l.name, l.price, l.taxable, l.qty, (select coalesce(sum(k.count), 0) from sale_stock k where k.studio_id = l.studio_id and k.item_id = l.item_id and k.location_id = ?) "
+			   + "from sale_lines l where l.studio_id = {studio} and l.sale_id = ? order by l.id", at == null ? -1L : at, sale) )
+			list.add(new Line(((Number) r[0]).longValue(), ((Number) r[1]).longValue(), (String) r[2], ((Number) r[3]).longValue(), (Boolean) r[4], ((Number) r[5]).intValue(),
+				   at == null ? null : ((Number) r[6]).longValue()));
 		return list;
 
 	}

@@ -44,6 +44,9 @@ final class FormPages {
 
 	private static ProductionsRegistryEntity productions () { return EntityMapper.get(ProductionsRegistryEntity.class); }
 
+	/** A signature is a full name: two or more words of letters (any language), with hyphens, apostrophes and periods inside. */
+	static final java.util.regex.Pattern FULL_NAME = java.util.regex.Pattern.compile("\\p{L}[\\p{L}\\p{M}'’.-]*( \\p{L}[\\p{L}\\p{M}'’.-]*)+");
+
 	static void register ( Web.Site site ) {
 
 		// ---- the studio's side (Students permission) ----
@@ -58,14 +61,14 @@ final class FormPages {
 				rows.add(new View.Row(List.of(View.Cell.link(forms().title(form), BASE + "/" + form), View.Cell.of(neededLabel(form)),
 					   View.Cell.of(forms().isActive(form) ? needed.isEmpty() ? "—" : signed + " of " + needed.size() : "Retired")), List.of()));
 			}
-			Web.render(ctx, new View("Forms", null).add(View.Block.table(null, new View.Table(List.of("Form", "Who signs", "Signed"), rows, "No forms yet."),
+			Web.render(ctx, new View("Forms", null).add(View.Block.table(null, new View.Table(List.of("Form", "Who it's for", "Signed"), rows, "No forms yet."),
 				   List.of(View.Action.link("Add a form", BASE + "/new")))));
 		});
 		site.get(BASE + "/new", ctx -> {
 			if ( studioStore(ctx) == null ) return;
 			Web.render(ctx, new View("Add a Form", BASE).add(View.Block.form(null, "Upload the form as a PDF (up to 10 MB). Families read the PDF, then sign with "
 				   + "their typed full name. To change the wording later, upload a new PDF: everyone who must sign it signs the new version.",
-				   new View.Inline(BASE + "/new", List.of(new View.Filter("title", "Title", "", null), new View.Filter("needed", "Who signs", EVERY, choices()),
+				   new View.Inline(BASE + "/new", List.of(new View.Filter("title", "Title", "", null), new View.Filter("needed", "Who it's for", EVERY, choices()),
 					   new View.Filter("signers", "Signed by", "A parent or guardian", List.copyOf(SIGNED_BY.keySet())), View.Filter.file("pdf", "PDF", Uploads.PDF)), "Add the form"))));
 		});
 		site.post(BASE + "/new", ctx -> {
@@ -93,7 +96,7 @@ final class FormPages {
 				   View.Action.link("Check the signature records", BASE + "/" + form + "/check")));
 			actions.add(forms().isActive(form) ? View.Action.danger("Retire", BASE + "/" + form + "/retire", "Retire this form? Families stop seeing it; signatures are kept.")
 				   : View.Action.post("Use again", BASE + "/" + form + "/restore"));
-			view.add(View.Block.facts(null, List.of(new View.Fact("Who signs", neededLabel(form)), new View.Fact("Version", String.valueOf(forms().version(form))),
+			view.add(View.Block.facts(null, List.of(new View.Fact("Who it's for", neededLabel(form)), new View.Fact("Version", String.valueOf(forms().version(form))),
 				   new View.Fact("PDF fingerprint", pdf.sha256()), new View.Fact("Status", forms().isActive(form) ? "In use" : "Retired")), actions));
 
 			Map<String, List<Signatures.Signature>> now = signedNow(store, form);
@@ -113,7 +116,7 @@ final class FormPages {
 				all.add(new View.Row(List.of(View.Cell.link(day(s), BASE + "/" + form + "/signatures/" + s.id()), View.Cell.of(students.getDisplay(s.student())),
 					   View.Cell.of(s.typedName() + " (" + s.signerKind() + ")"), View.Cell.of(String.valueOf(s.version()))), List.of()));
 			view.add(View.Block.table("Every signature", new View.Table(List.of("Signed", "Student", "By", "Version"), all, "No signatures yet."), List.of()));
-			view.add(View.Block.form("Who signs", null, new View.Inline(BASE + "/" + form + "/needed", List.of(new View.Filter("needed", "Who signs", neededLabel(form), choices())), "Save")));
+			view.add(View.Block.form("Who it's for", null, new View.Inline(BASE + "/" + form + "/needed", List.of(new View.Filter("needed", "Who it's for", neededLabel(form), choices())), "Save")));
 			view.add(View.Block.form("Signed by", "A student signs only while under the studio's adult age; adults sign for themselves.", new View.Inline(BASE + "/" + form + "/signers",
 				   List.of(new View.Filter("signers", "Signed by", signedByLabel(form), List.copyOf(SIGNED_BY.keySet()))), "Save")));
 			view.add(View.Block.form("New version", "A new PDF replaces this one for new signatures; everyone who must sign signs again. Earlier signatures keep the PDF they signed.",
@@ -211,10 +214,12 @@ final class FormPages {
 				else ctx.redirect(back + "/signatures/" + have.getLast().id());
 				return;
 			}
-			if ( name == null || name.isBlank() || name.strip().length() > 100 || !"on".equals(ctx.formParam("agree")) ) {
-				refused(ctx, back + "/forms/" + form, "Type your full name and tick the box to sign.");
+			String typed = name == null ? "" : name.strip().replaceAll("\\s+", " ");
+			if ( !FULL_NAME.matcher(typed).matches() || typed.length() > 100 || !"on".equals(ctx.formParam("agree")) ) {
+				refused(ctx, back + "/forms/" + form, "Type your first and last name (letters only) and tick the box to sign.");
 				return;
 			}
+			name = typed;
 			Signatures.Signature done = Signatures.sign(store, form, forms().version(form), Uploads.find(store, Long.parseLong(forms().file(form))), student, as,
 				   ParentPages.signedIn(ctx), name.strip(), ctx.ip(), ctx.userAgent());
 			ServerMain.LOG.info("Form signed: studio=" + ServerMain.studioKey(ctx) + " form=" + form + " student=" + student + " signer=" + ParentPages.signedIn(ctx) + " as=" + as);
@@ -402,7 +407,7 @@ final class FormPages {
 
 	}
 
-	/** The stored value for a "Who signs" choice, or null when it isn't one. */
+	/** The stored value for a "Who it's for" choice, or null when it isn't one. */
 	private static String neededValue ( String choice ) {
 
 		if ( EVERY.equals(choice) ) return FormsRegistry.EVERYONE;

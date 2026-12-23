@@ -68,6 +68,34 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	}
 
+	/** A teacher's roll call: the student was in the class that day, start to end (no kiosk), and the class is charged as a check-in is. */
+	public static void markPresent ( String studentID, String className, LocalDate day, LocalTime start, LocalTime end ) throws Exception {
+
+		Map<EntityField, String> visit = new HashMap<>();
+		visit.put(ID, studentID);
+		visit.put(NAME, className);
+		visit.put(START_TIME, Chronos.standardizeTime(start));
+		visit.put(END_TIME, Chronos.standardizeTime(end));
+		new AttendanceRegistry(day).createNewEntry(visit);
+		EntityMapper.get(TuitionEntriesRegistry.class).chargeClass(studentID, className, day);
+
+	}
+
+	/** Takes back the student's visits to that class that day (marked by mistake); true when there was one. */
+	public static boolean unmark ( String studentID, String className, LocalDate day ) throws Exception {
+
+		if ( !Core.Databases.Studio.data().exists(FilePaths.attendanceFile(day)) ) return false;
+		AttendanceRegistry d = new AttendanceRegistry(day);
+		boolean any = false;
+		for ( String key : new ArrayList<>(d.getOrderedIDs()) )
+			if ( studentID.equals(d.getFieldValue(key, ID)) && className.equals(d.getFieldValue(key, NAME)) ) {
+				d.deleteRegister(key);
+				any = true;
+			}
+		return any;
+
+	}
+
 	public static void checkOut ( String studentID ) throws Exception { checkOut(studentID, Core.Utilities.Chronos.now()); }
 
 	public static void checkOut ( String studentID, java.time.LocalDateTime at ) throws Exception {

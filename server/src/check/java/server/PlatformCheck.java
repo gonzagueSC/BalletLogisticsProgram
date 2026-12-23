@@ -330,13 +330,13 @@ final class PlatformCheck {
 	private static void numbers ( StudioDirectory studios ) throws Exception {
 
 		String director = signIn("alpha", "director", "pw").cookie(), seamstress = signIn("alpha", "seamstress", "pw-seamstress").cookie();
-		check(Csv.cell("=HYPERLINK(\"x\")").equals("\"'=HYPERLINK(\"\"x\"\")\"") && Csv.cell("-3").equals("\"-3\"") && Csv.cell("@x").startsWith("\"'@") && Csv.cell("-$20.00").equals("\"-$20.00\"") && Csv.cell("-1+cmd|x").startsWith("\"'"),
+		check(Csv.cell("=HYPERLINK(\"x\")").equals("\"'=HYPERLINK(\"\"x\"\")\"") && Csv.cell("-3").equals("\"-3\"") && Csv.cell("@x").startsWith("\"'@") && Csv.cell("-$20.00").equals("\"-20.00\"") && Csv.cell("−$1,234.50").equals("\"-1234.50\"") && Csv.cell("+$12.00").equals("\"12.00\"") && Csv.cell("$7").equals("\"7\"") && Csv.cell("-1+cmd|x").startsWith("\"'"),
 			   "a spreadsheet cell can't start a formula; plain numbers stay numbers");
 		Reply stats = get("alpha", "/stats", director);
 		Reply sheet = get("alpha", "/stats?csv=1", director);
-		check(stats.body().contains("csv=1") && sheet.status() == 200 && sheet.headers().firstValue("Content-Type").orElse("").startsWith("text/csv")
+		check(stats.body().contains("csv=check-ins\"") && get("alpha", "/stats?csv=check-ins", director).body().equals(sheet.body()) && sheet.status() == 200 && sheet.headers().firstValue("Content-Type").orElse("").startsWith("text/csv")
 			   && sheet.headers().firstValue("Content-Disposition").orElse("").contains(".csv") && get("alpha", "/stats?csv=99", director).status() == 404
-			   && get("alpha", "/stats?csv=1", seamstress).status() == 403, "every table and chart downloads as a spreadsheet, only for those who may see the page");
+			   && get("alpha", "/stats?csv=1", seamstress).status() == 403, "every table and chart downloads as a spreadsheet (linked by its name, so the link stays put), only for those who may see the page");
 		Reply printed = get("alpha", "/print/students/csv", director);
 		check(printed.status() == 200 && printed.body().contains("Lopez") && get("alpha", "/print/students/csv", seamstress).status() == 403
 			   && get("alpha", "/print/students", director).body().contains("/print/students/csv"), "printable reports download as a spreadsheet too");
@@ -669,6 +669,7 @@ final class PlatformCheck {
 		payroll(studios, database); // after lessons: the coach's lessons are paid
 		spanish(studios, database);
 		qaFixes();
+		rollCall(studios);
 		messageReports(studios, database);
 		setupEdits(studios, database);
 		studentEdits(studios, database);
@@ -716,7 +717,9 @@ final class PlatformCheck {
 		check(page.body().contains("Waiver") && page.body().contains("To sign") && !page.body().contains("Nutcracker consent")
 			   && get("alpha", child + "/forms/" + consent, lee).status() == 404, "a parent sees the forms their child must sign, not another cast's");
 		String parentCsrf = "csrf=" + enc(token(page.body()));
-		check(post("alpha", child + "/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez").status() == 422, "signing needs the typed name and the box ticked");
+		check(post("alpha", child + "/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez").status() == 422 && post("alpha", child + "/forms/" + waiver, lee, parentCsrf + "&name=X&agree=on").status() == 422
+			   && post("alpha", child + "/forms/" + waiver, lee, parentCsrf + "&name=" + enc("Lee 2") + "&agree=on").status() == 422,
+			   "signing needs a typed first and last name and the box ticked");
 		Reply signed = post("alpha", child + "/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez&agree=on");
 		String receiptPath = signed.headers().firstValue("Location").orElse("");
 		Reply receipt = get("alpha", receiptPath, lee);
@@ -996,7 +999,9 @@ final class PlatformCheck {
 		Reply books = get("alpha", "/books", director);
 		check(out.status() == 302 && books.body().contains("December rent") && books.body().contains("$1,500.00"), "money out is recorded against an expense account and shows in the books");
 		check(post("alpha", "/books/out", director, csrf + "&date=12%2F01%2F2026&amount=-5&from=Bank&to=Rent&note=x").status() == 422
-			   && post("alpha", "/books/out", director, csrf + "&date=12%2F01%2F2026&amount=5&from=Rent&to=Rent&note=x").status() == 422, "a negative amount or a wrong account is refused");
+			   && post("alpha", "/books/out", director, csrf + "&date=12%2F01%2F2026&amount=5&from=Rent&to=Rent&note=x").status() == 422
+			   && post("alpha", "/books/out", director, csrf + "&date=" + enc(LocalDate.now().plusYears(2).format(StudentPages.DAY)) + "&amount=5&from=Bank&to=Rent&note=x").status() == 422,
+			   "a negative amount, a wrong account or a date years ahead (a typo) is refused");
 		Matcher undo = Pattern.compile("action=\"(/books/entries/[0-9a-f-]{36}/reverse)\"").matcher(books.body());
 		check(undo.find() && post("alpha", undo.group(1), director, csrf).status() == 302 && get("alpha", "/books", director).body().contains("(undone)")
 			   && post("alpha", undo.group(1), director, csrf).status() == 422, "an entry is undone once, by an opposite entry, and stays in the books");
@@ -3042,7 +3047,7 @@ final class PlatformCheck {
 
 		boolean cardsWere = DatabaseCheck.count(database, "select card_payments::int from studios where subdomain = 'alpha'") == 1;
 		Accounts.update(database, "update studios set stripe_account = 'acct_alpha', card_payments = true where subdomain = ?", "alpha");
-		check(post("alpha", "/lessons/settings", coach, csrf + "&pay=card").status() == 403 && post("alpha", "/lessons/settings", admin, "csrf=" + enc(token(get("alpha", "/lessons", admin).body())) + "&pay=card").status() == 302,
+		check(post("alpha", "/lessons/settings", coach, csrf + "&pay=card").status() == 403 && post("alpha", "/lessons/settings", admin, "csrf=" + enc(token(get("alpha", "/lessons", admin).body())) + "&pay=" + enc("Paid by card when it's booked")).status() == 302,
 			   "only staff with Finances choose card holds");
 		Reply hold = post("alpha", "/parent/lessons", abby, ask.replace(enc("6:00 AM"), enc("10:00 AM")) + "&confirm=1");
 		Call session = last("/v1/checkout/sessions");
@@ -3107,9 +3112,11 @@ final class PlatformCheck {
 			   && DatabaseCheck.count(database, "select count(*) from stock_moves where item_id = " + leotard) == 3, "stock is received and moved per location, and every change is logged");
 
 		String at = "&at=" + shelf;
-		check(post("alpha", "/sales/cart", admin, csrf + at + "&code=LEO-1").status() == 302 && post("alpha", "/sales/cart", admin, csrf + at + "&code=LEO-1").status() == 302
-			   && post("alpha", "/sales/cart", admin, csrf + at + "&code=tigh").status() == 302 && post("alpha", "/sales/cart", admin, csrf + at + "&code=nothing").status() == 400
-			   && get("alpha", "/sales?at=" + shelf, admin).body().contains("$76.95"), "a scanned barcode or part of a name adds to the cart; tax is added on taxed items only");
+		check(post("alpha", "/sales/cart", admin, csrf + at + "&code=LEO-1").status() == 302 && post("alpha", "/sales/cart", admin, csrf + at + "&code=leo-1").status() == 302
+			   && post("alpha", "/sales/cart", admin, csrf + at + "&code=tigh").status() == 302
+			   && get("alpha", "/sales?at=" + shelf, admin).body().contains("$76.95"), "a scanned barcode (either case) or part of a name adds to the cart; tax is added on taxed items only");
+		check(post("alpha", "/sales/cart", admin, csrf + at + "&code=nothing").status() == 302 && get("alpha", "/sales?at=" + shelf, admin).body().contains("or scanned as")
+			   && !get("alpha", "/sales?at=" + shelf, admin).body().contains("or scanned as"), "a scan that finds nothing says so once on the register page (a refresh doesn't send it again)");
 		check(post("alpha", "/sales/checkout", admin, csrf + "&buyer=walk-in&method=account").status() == 400, "a walk-in can't be charged to an account");
 		double before = alphaBalance(studios);
 		check(post("alpha", "/sales/checkout", admin, csrf + "&buyer=STUDENT-0002&method=account").status() == 302 && alphaBalance(studios) == before - 76.95
@@ -3124,7 +3131,7 @@ final class PlatformCheck {
 		check(post("alpha", "/sales/checkout", admin, csrf + "&buyer=walk-in&name=" + enc("Visitor") + "&method=cash").status() == 302 && ledger.apply("cash") == cash + 1200, "a walk-in pays cash, recorded");
 		check(post("alpha", "/sales/" + first + "/refund", desk, csrf).status() == 403 && post("alpha", "/sales/" + first + "/refund", admin, csrf).status() == 302 && alphaBalance(studios) == before
 			   && DatabaseCheck.count(database, "select count from sale_stock where item_id = " + leotard + " and location_id = " + shelf) == 3 && ledger.apply("sales") == -1200 && ledger.apply("sales_tax") == 0
-			   && post("alpha", "/sales/" + first + "/refund", admin, csrf).status() == 404, "a refund credits the account back, returns the stock and reverses Books, once");
+			   && post("alpha", "/sales/" + first + "/refund", admin, csrf).status() == 400 && post("alpha", "/sales/" + first + "/refund", admin, csrf).body().contains("already refunded"), "a refund credits the account back, returns the stock and reverses Books, once");
 
 		boolean cardsWere = DatabaseCheck.count(database, "select card_payments::int from studios where subdomain = 'alpha'") == 1;
 		Accounts.update(database, "update studios set stripe_account = 'acct_alpha', card_payments = true where subdomain = ?", "alpha");
@@ -3179,11 +3186,62 @@ final class PlatformCheck {
 	/** Fixes from the integration test of 2026-12-23. */
 	private static void qaFixes () throws Exception {
 
+		String staff = signIn("alpha", "director", "pw").cookie();
+		Reply lost = get("alpha", "/no-such-page", staff), anon = get("alpha", "/no-such-page", null), nowhere = sendTo("nosuchstudio.localhost", "/", null, HttpRequest.newBuilder().GET());
+		check(lost.status() == 404 && lost.body().contains("Page not found") && lost.body().contains("/logout") && anon.status() == 404 && nowhere.status() == 404
+			   && anon.body().equals(nowhere.body()) && anon.body().contains("Page not found") && !nowhere.body().contains("alpha"),
+			   "a missing page is a real page (with the menu when signed in); a missing page and an unknown studio look the same to anyone else");
+		try ( java.net.Socket raw = new java.net.Socket("127.0.0.1", port) ) {
+			raw.getOutputStream().write("GET / HTTP/1.1\r\nHost: alpha.localhost\r\nthis is not a header\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+			raw.setSoTimeout(5000);
+			StringBuilder answer = new StringBuilder();
+			byte[] chunk = new byte[1024];
+			try {
+				for ( int n; !answer.toString().contains("\r\n\r\n") && (n = raw.getInputStream().read(chunk)) > 0; ) answer.append(new String(chunk, 0, n, StandardCharsets.US_ASCII));
+			} catch ( java.net.SocketTimeoutException e ) { /* checked below */ }
+			check(answer.toString().startsWith("HTTP/1.1 400") && answer.toString().contains("X-Content-Type-Options: nosniff") && answer.toString().contains("Content-Security-Policy:"), "even a request too broken to read gets the safety headers");
+		}
+
 		check(Core.Utilities.FieldRules.timeRange("6 - 4:30 PM") == null && Core.Utilities.FieldRules.timeRange("5 - 5 PM") == null
 			   && Core.Utilities.FieldRules.timeRange("4:30 - 6 PM") != null, "a class has to end after it starts");
 		String admin = signIn("alpha", "director", "pw").cookie(), csrf = "csrf=" + enc(token(get("alpha", "/books", admin).body()));
 		check(post("alpha", "/books/accounts", admin, csrf + "&kind=expense&name=" + enc("Check Rent")).status() == 302
 			   && post("alpha", "/books/accounts", admin, csrf + "&kind=expense&name=" + enc("check rent")).status() == 422, "two Books accounts can't share a name (the money forms pick by name)");
+		String profile = get("alpha", "/students/STUDENT-0001/profile", admin).body(), pcsrf = "csrf=" + enc(token(profile)), sent = pcsrf;
+		java.util.regex.Matcher shown = java.util.regex.Pattern.compile("name=\"(f\\d)\" value=\"([^\"]*)\"").matcher(profile);
+		while ( shown.find() ) sent += "&" + shown.group(1) + "=" + enc(shown.group(1).equals("f3") ? "801-555-0199" : shown.group(2).replace("&#39;", "'").replace("&#34;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"));
+		check(profile.contains("<option value=\"Female\"") && profile.contains("placeholder=\"MM/DD/YYYY\"") && profile.matches("(?s).*value=\"\\d\\d/\\d\\d/\\d{4}\".*")
+			   && post("alpha", "/students/STUDENT-0001/profile", admin, sent + "&f5=Female").status() == 302 && get("alpha", "/students/STUDENT-0001", admin).body().contains("801-555-0199")
+			   && post("alpha", "/students/STUDENT-0001/profile", admin, sent.replace("801-555-0199", "12") + "&f5=Female").status() != 302,
+			   "a student's profile edits the phone (checked), offers gender as a choice and shows the birth date as MM/DD/YYYY");
+
+	}
+
+	private static void rollCall ( StudioDirectory studios ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		check(get("alpha", "/roll-call?day=" + LocalDate.now().plusDays(1), admin).status() == 404 && get("alpha", "/roll-call?day=" + LocalDate.now().minusDays(8), admin).status() == 404,
+			   "roll call is for the last week, never ahead");
+		String page = null;
+		for ( int back = 0; back <= 7 && page == null; back++ ) {
+			java.util.regex.Matcher m = java.util.regex.Pattern.compile("href=\"(/roll-call/\\d{4}-\\d\\d-\\d\\d/[A-Za-z0-9-]+)\"").matcher(get("alpha", "/roll-call?day=" + LocalDate.now().minusDays(back), admin).body());
+			if ( m.find() ) page = m.group(1);
+		}
+		check(page != null, "roll call lists the classes that met in the last week");
+		if ( page == null ) return;
+		String body = get("alpha", page, admin).body(), csrf = "csrf=" + enc(token(body));
+		java.util.regex.Matcher here = java.util.regex.Pattern.compile("action=\"(" + java.util.regex.Pattern.quote(page) + "/(STUDENT-\\d+)/here)\"").matcher(body);
+		check(here.find(), "a class's roll call lists its students");
+		String student = here.group(2), url = here.group(1);
+		double before = studios.find("alpha").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student));
+		LocalDate onDay = LocalDate.parse(page.split("/")[2]);
+		int visits = studios.find("alpha").run(() -> AttendanceRegistry.visits(onDay, onDay, student).size());
+		check(get("alpha", page, desk).status() == 404 && post("alpha", url, desk, "csrf=" + enc(token(get("alpha", "/", desk).body()))).status() == 404, "only Attendance or the class's own teacher takes roll call");
+		check(post("alpha", url, admin, csrf).status() == 302 && get("alpha", page, admin).body().contains(page + "/" + student + "/away")
+			   && post("alpha", url, admin, csrf).status() == 302 && studios.find("alpha").run(() -> AttendanceRegistry.visits(onDay, onDay, student).size()) == visits + 1,
+			   "marking a student here saves one visit (marking twice doesn't double it)");
+		check(post("alpha", page + "/" + student + "/away", admin, csrf).status() == 302 && !get("alpha", page, admin).body().contains(page + "/" + student + "/away")
+			   && studios.find("alpha").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student)) == before, "taking it back removes the visit and gives any class charge back");
 
 	}
 
@@ -3247,6 +3305,16 @@ final class PlatformCheck {
 			   && post("alpha", "/payroll/people", admin, csrf + "&admin=" + enc(ids[3]) + "&type=" + enc("Office, set hours") + "&rate=20&salary=&hours=10").status() == 302
 			   && DatabaseCheck.count(database, "select count(*) from pay_setups where position(convert_to('hourly', 'UTF8') in terms) > 0 or position(convert_to('office', 'UTF8') in terms) > 0") == 0
 			   && DatabaseCheck.count(database, "select count(*) from pay_setups") == 2, "pay is set per person (office staff need their hours) and stored sealed");
+		String[] nora = studios.find("alpha").run(() -> new String[]{ EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class).createTeacher("Nora", "Contract"),
+			   EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class).getAdminID("bookingsdesk") });
+		check(get("alpha", "/payroll", admin).body().contains("Nora Contract (no sign-in)") && get("alpha", "/masterclasses/" + DatabaseCheck.count(database, "select max(id) from masterclasses where studio_id = " + alpha), admin).body().contains("Nora Contract (no sign-in)")
+			   && post("alpha", "/payroll/people", admin, csrf + "&admin=" + enc("Nora Contract (no sign-in)") + "&type=" + enc("By the hour") + "&rate=30&salary=&hours=").status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from pay_setups where admin = 'teacher-" + nora[0] + "'") == 1, "a teacher with no sign-in can be paid (and teach a masterclass)");
+		studios.find("alpha").run(() -> { EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class).editTeacherData(nora[0], LINKED_ADMIN, nora[1]); return null; });
+		check(get("alpha", "/payroll", admin).status() == 200 && DatabaseCheck.count(database, "select count(*) from pay_setups where admin like 'teacher-%'") == 0
+			   && DatabaseCheck.count(database, "select count(*) from pay_setups where admin = '" + nora[1] + "'") == 1 && !get("alpha", "/payroll", admin).body().contains("Nora Contract (no sign-in)"),
+			   "once that teacher gets a sign-in, their pay moves to the account (nothing is paid twice)");
+		post("alpha", "/payroll/people/" + nora[1] + "/remove", admin, csrf);
 		long masterclass = DatabaseCheck.count(database, "select max(id) from masterclasses where studio_id = " + alpha);
 		execute(database, "update masterclasses set day = current_date + 5 where id = " + masterclass);
 		String mcsrf = "csrf=" + enc(token(get("alpha", "/masterclasses/" + masterclass, admin).body()));
@@ -3283,6 +3351,22 @@ final class PlatformCheck {
 		check(post("alpha", "/payroll/settings", admin, csrf + "&period=Weekly&anchor=2027-01-04&share=20").status() == 302
 			   && post("alpha", "/payroll/periods", admin, csrf + "&which=current").status() == 400
 			   && post("alpha", "/payroll/settings", admin, csrf + "&period=Monthly&anchor=2027-01-04&share=20").status() == 302, "a period that overlaps one already worked out is refused (no paying the same days twice)");
+		// approved before it ended: what changes on its last days is settled once, in the next period
+		execute(database, "insert into pay_periods (studio_id, starts, ends, status, approved_by, approved) values (" + alpha + ", current_date + 61, current_date + 70, 'approved', 'x', now())");
+		long early = DatabaseCheck.count(database, "select max(id) from pay_periods");
+		execute(database, "update masterclasses set day = current_date + 65, studio_teacher = '" + ids[0] + "', studio_fee = 7500 where id = " + masterclass);
+		execute(database, "insert into pay_lines (studio_id, period_id, admin, kind, source, about, day, cents) values (" + alpha + ", " + early + ", '" + ids[0] + "', 'masterclass', 'masterclass|999999', 'Gone', current_date + 66, 4000)");
+		execute(database, "insert into pay_periods (studio_id, starts, ends) values (" + alpha + ", current_date + 71, current_date + 80)");
+		long next = DatabaseCheck.count(database, "select max(id) from pay_periods");
+		execute(database, "insert into pay_periods (studio_id, starts, ends) values (" + alpha + ", current_date + 81, current_date + 90)");
+		long after = DatabaseCheck.count(database, "select max(id) from pay_periods");
+		String settled = "select count(*) from pay_lines where period_id = " + next + " and admin = '" + ids[0] + "'";
+		check(post("alpha", "/payroll/" + next + "/work-out", admin, csrf).status() == 302 && post("alpha", "/payroll/" + next + "/work-out", admin, csrf).status() == 302
+			   && DatabaseCheck.count(database, settled + " and source = 'late|" + early + "|masterclass|" + masterclass + "' and cents = 7500") == 1
+			   && DatabaseCheck.count(database, settled + " and source = 'undo|" + early + "|masterclass|999999' and cents = -4000") == 1
+			   && post("alpha", "/payroll/" + after + "/work-out", admin, csrf).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from pay_lines where period_id = " + after + " and (source like 'late|%' or source like 'undo|%')") == 0,
+			   "a period approved early: work added after the approval is paid next period and cancelled work taken back, each only once");
 		long total = DatabaseCheck.count(database, "select sum(cents) from pay_lines where period_id = " + period), payroll = DatabaseCheck.count(database,
 			   "select coalesce(sum(l.cents), 0) from ledger_lines l join ledger_accounts a on a.id = l.account_id where a.code = 'payroll' and a.studio_id = " + alpha);
 		check(post("alpha", "/payroll/" + period + "/approve", admin, csrf).status() == 302 && post("alpha", "/payroll/" + period + "/people/" + ids[0], admin, csrf + "&kind=Bonus&amount=1&reason=x").status() == 404
@@ -3595,6 +3679,14 @@ final class PlatformCheck {
 
 		String day = LocalDate.now().plusDays(3).format(StudentPages.DAY), make = "&starts=" + enc("10:00 AM") + "&ends=" + enc("12:00 PM") + "&room=" + enc("No room") + "&price=30&capacity=2&guest=" + enc("Mara Lind") + "&fee=200";
 		check(post("alpha", "/masterclasses", admin, csrf + "&title=" + enc("Pointe with Mara") + "&day=soon" + make).status() == 400, "a masterclass needs a real day");
+		String room = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudiosRegistry.class).getAllStudioNames().getFirst()), early = LocalDate.now().plusDays(40).format(StudentPages.DAY);
+		String clash = "&day=" + enc(early) + "&room=" + enc(room) + "&price=30&capacity=&guest=" + enc("No guest teacher") + "&fee=0";
+		Reply firstEarly = post("alpha", "/masterclasses", admin, csrf + "&title=" + enc("Early barre") + "&starts=" + enc("6:00 AM") + "&ends=" + enc("7:00 AM") + clash);
+		Reply overlap = post("alpha", "/masterclasses", admin, csrf + "&title=" + enc("Early stretch") + "&starts=" + enc("6:30 AM") + "&ends=" + enc("7:30 AM") + clash);
+		Reply after = post("alpha", "/masterclasses", admin, csrf + "&title=" + enc("Early jumps") + "&starts=" + enc("7:00 AM") + "&ends=" + enc("8:00 AM") + clash);
+		check(firstEarly.status() == 302 && overlap.status() == 400 && overlap.body().contains("already taken then by the masterclass Early barre") && after.status() == 302,
+			   "two masterclasses can't share a room at the same time (back to back is fine)");
+		for ( Reply r : List.of(firstEarly, after) ) post("alpha", r.headers().firstValue("Location").orElse("") + "/delete", admin, csrf);
 		Reply made = post("alpha", "/masterclasses", admin, csrf + "&title=" + enc("Pointe with Mara") + "&day=" + enc(day) + make);
 		String page = made.headers().firstValue("Location").orElse("");
 		check(made.status() == 302 && page.matches("/masterclasses/\\d+") && get("alpha", page + "/join", null).status() == 404 && get("alpha", "/masterclasses/guests/" + guest + "/photo", null).status() == 404,

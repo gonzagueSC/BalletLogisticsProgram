@@ -184,7 +184,7 @@ public final class ServerSecurityCheck {
 		List<String> paths = List.of("/", "/students", "/students?q=ana&level=Level%201", "/students/STUDENT-0001", "/students/STUDENT-0001/attendance",
 			   "/students/STUDENT-0001/tuition", "/students/new", "/students/STUDENT-0001/profile", "/students/STUDENT-0001/enrollment",
 			   "/students/STUDENT-0001/medical", "/students/STUDENT-0001/measurements", "/students/STUDENT-0001/payment", "/students/STUDENT-0001/adjust",
-			   "/students/STUDENT-0001/plan", "/schedules", "/schedules?week=12/07/2026", "/schedules/new-class", "/schedules/one-off", "/schedules/new-rehearsal",
+			   "/students/STUDENT-0001/plan", "/schedules", "/roll-call", "/schedules?week=12/07/2026", "/schedules/new-class", "/schedules/one-off", "/schedules/new-rehearsal",
 			   "/schedules/classes/" + classID + "/change", "/schedules/classes/" + classID + "/pause", "/bookings", "/bookings/" + booking + "/cancel",
 			   "/productions", "/productions/Nutcracker", "/productions/Nutcracker/cast", "/productions/Nutcracker/role", "/productions/Nutcracker/performance",
 			   "/productions/Nutcracker/casting", "/costumes", "/costumes/new-type", "/auditions", "/auditions/" + audition, "/auditions/new", "/productions/new",

@@ -31,9 +31,9 @@ final class Workspaces {
 	private static final Map<String, Set<String>> PAGES = new LinkedHashMap<>();
 
 	static {
-		PAGES.put("Front desk", Set.of("/messages", "/students", "/students/families", "/trials", "/students/forms", "/students/pins", "/schedules", "/substitutes", "/bookings",
+		PAGES.put("Front desk", Set.of("/messages", "/students", "/students/families", "/trials", "/students/forms", "/students/pins", "/schedules", "/roll-call", "/substitutes", "/bookings",
 			   "/masterclasses", "/meetings", "/students/absences", "/tuition", "/sales", "/sales/items", "/payroll/mine", "/print"));
-		PAGES.put("Teaching", Set.of("/messages", "/students", "/schedules", "/substitutes", "/meetings", "/stats", "/students/absences", "/students/injuries", "/students/strikes",
+		PAGES.put("Teaching", Set.of("/messages", "/students", "/schedules", "/roll-call", "/substitutes", "/meetings", "/stats", "/students/absences", "/students/injuries", "/students/strikes",
 			   "/report-cards", "/productions", "/payroll/mine", "/print"));
 		PAGES.put("Shows", Set.of("/messages", "/productions", "/auditions", "/costumes", "/tickets", "/volunteers", "/print"));
 		PAGES.put("Costumes", Set.of("/productions", "/costumes", "/print"));

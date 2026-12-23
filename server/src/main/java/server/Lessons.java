@@ -77,6 +77,8 @@ final class Lessons {
 
 	interface Work { String run ( PostgresStore store ) throws Exception; }
 
+	private static final String ON_ACCOUNT = "Goes on the family's account", BY_CARD = "Paid by card when it's booked";
+
 	static void register ( Web.Site site ) {
 
 		// ---- the teacher's (and the office's) page ----
@@ -118,7 +120,7 @@ final class Lessons {
 		}));
 		site.post(BASE + "/settings", ctx -> staff(ctx, store -> {
 			if ( !Web.allowed(ctx, PERM_FINANCES) ) return "";
-			boolean card = "card".equals(form(ctx, "pay"));
+			boolean card = BY_CARD.equals(form(ctx, "pay"));
 			Sql.update(store, "insert into lesson_settings (studio_id, by_card) values ({studio}, ?) on conflict (studio_id) do update set by_card = excluded.by_card", card);
 			return BASE;
 		}));
@@ -327,7 +329,7 @@ final class Lessons {
 		}
 		if ( Session.allows(PERM_FINANCES) )
 			view.add(View.Block.form("Paying for lessons", "A series always goes on the family account.", new View.Inline(BASE + "/settings",
-				   List.of(new View.Filter("pay", "A single lesson", byCard(store) ? "card" : "account", List.of("account", "card"))), "Save")));
+				   List.of(new View.Filter("pay", "A single lesson", byCard(store) ? BY_CARD : ON_ACCOUNT, List.of(ON_ACCOUNT, BY_CARD))), "Save")));
 		Web.render(ctx, view);
 
 	}

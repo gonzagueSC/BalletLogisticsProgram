@@ -77,7 +77,7 @@
                     <tbody>
                     @for(var l : r.lines())
                         <tr>
-                            <td>${l.name()}</td>
+                            <td>${l.name()}@if(l.shortNote() != null)<br><span class="register-short">${l.shortNote()}</span>@endif</td>
                             <td class="register-qty">
                                 <form method="post" action="/sales/cart/${l.id()}/less"><input type="hidden" name="csrf" value="${frame.csrf()}"><button type="submit" aria-label="One less ${l.name()}" disabled="${l.qty() == 1}">−</button></form>
                                 <span>${l.qty()}</span>

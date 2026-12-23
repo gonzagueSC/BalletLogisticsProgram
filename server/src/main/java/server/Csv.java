@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Tables and charts as spreadsheet text (CSV), and the download that sends it. */
-final class Csv {
+public final class Csv {
 
 	private Csv () { }
 
@@ -52,12 +52,52 @@ final class Csv {
 
 	}
 
-	/** Quoted, and a leading = + - @ (a formula to a spreadsheet) made plain text, unless it's a plain number or amount. */
+	/** An amount as the page shows it: "$1,234.50", "−$45.00", "+$12.00", "€3.00", "(paid)" not included. */
+	private static final java.util.regex.Pattern AMOUNT = java.util.regex.Pattern.compile("([+\\-−]?)\\s?[$€£]\\s?(\\d{1,3}(?:,\\d{3})*|\\d+)(\\.\\d{1,2})?");
+
+	/**
+	 * Quoted, and a leading = + - @ (a formula to a spreadsheet) made plain text, unless it's a plain number. An amount
+	 * becomes a plain number (−$1,234.50 is -1234.50) so a spreadsheet can add it up; the column's name says what it is.
+	 */
 	static String cell ( String text ) {
 
-		String t = text == null ? "" : text;
+		String t = text == null ? "" : text.strip();
+		java.util.regex.Matcher m = AMOUNT.matcher(t);
+		if ( m.matches() ) t = (m.group(1).isEmpty() || m.group(1).equals("+") ? "" : "-") + m.group(2).replace(",", "") + (m.group(3) == null ? "" : m.group(3));
+		else if ( t.matches("[−+]\\d[\\d,]*(\\.\\d+)?") ) t = (t.charAt(0) == '+' ? "" : "-") + t.substring(1).replace(",", ""); // a change, like −3 or +12
 		if ( !t.isEmpty() && "=+-@\t\r".indexOf(t.charAt(0)) >= 0 && !t.matches("-?[$€£]?\\d[\\d,.]*%?") ) t = "'" + t;
 		return "\"" + t.replace("\"", "\"\"") + "\"";
+
+	}
+
+	/**
+	 * The download key of a page's table: its heading as a slug ("busiest-days-and-hours"), so a link keeps pointing at
+	 * the same table when another one comes or goes (a month with no sales); its number on the page when it has no
+	 * heading or shares it. n counts the page's downloadable blocks from 1.
+	 */
+	public static String key ( View view, View.Block block, int n ) {
+
+		String slug = slug(block.heading());
+		if ( slug.isEmpty() ) return String.valueOf(n);
+		long same = java.util.stream.Stream.concat(view.blocks().stream(), view.side().stream()).filter(View.Block::downloadable).filter(b -> slug.equals(slug(b.heading()))).count();
+		return same == 1 ? slug : String.valueOf(n);
+
+	}
+
+	/** The block a ?csv= value names (a key from key, or a number), or null. */
+	static View.Block find ( View view, String asked ) {
+
+		List<View.Block> tables = java.util.stream.Stream.concat(view.blocks().stream(), view.side().stream()).filter(View.Block::downloadable).toList();
+		for ( int i = 0; i < tables.size(); i++ ) if ( key(view, tables.get(i), i + 1).equals(asked) ) return tables.get(i);
+		int n = asked.matches("\\d{1,3}") ? Integer.parseInt(asked) : 0;
+		return n >= 1 && n <= tables.size() ? tables.get(n - 1) : null;
+
+	}
+
+	private static String slug ( String heading ) {
+
+		return heading == null ? "" : java.text.Normalizer.normalize(heading, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT)
+			   .replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
 
 	}
 

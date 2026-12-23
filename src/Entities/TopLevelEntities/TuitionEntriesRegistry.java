@@ -156,6 +156,20 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 
 	}
 
+	/** Gives back the class charge of a check-in taken back (a roll call marked by mistake), once. */
+	public void unchargeClass ( String studentID, String className, LocalDate day, String admin ) throws Exception {
+
+		String note = "Taken back: " + className + " on " + day.format(DateFormat);
+		List<Map<EntityField, String>> mine = getOrderedIDs().stream().map(this::getMapForID).filter(e -> studentID.equals(e.get(STUDENT))).toList();
+		if ( mine.stream().anyMatch(e -> note.equals(e.get(NOTES))) ) return;
+		for ( Map<EntityField, String> e : mine )
+			if ( day.toString().equals(e.get(DATE)) && CLASS_CHARGE.equals(e.get(ENTRY_KIND)) && "check-in".equals(e.get(DECIDED_BY)) && className.equals(e.get(NOTES)) ) {
+				add(studentID, Core.Utilities.Chronos.today(), ADJUSTMENT, -Double.parseDouble(e.get(AMOUNT)), admin, null, note, null);
+				return;
+			}
+
+	}
+
 	/** A cycle's tuition (a month or a quarter of classes), charged by staff; link names the cycle so it reads back. */
 	public String chargeTuition ( String studentID, LocalDate day, double amount, String note, String admin, String link ) throws Exception {
 

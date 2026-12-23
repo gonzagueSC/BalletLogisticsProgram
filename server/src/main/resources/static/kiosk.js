@@ -66,7 +66,13 @@ function pairScreen(message) {
             } catch (error) { pairScreen(error.message); }
         } },
             el("div", { class: "field" }, el("label", { for: "code" }, t("Pairing code")), code),
-            el("button", { type: "submit", class: "primary" }, t("Pair"))));
+            el("button", { type: "submit", class: "primary" }, t("Pair"))),
+        languageSwitch());
+}
+
+/** English or Español for this kiosk (it remembers the choice). */
+function languageSwitch() {
+    return el("p", { class: "note" }, el("a", { href: `/kiosk/language?to=${SPANISH ? "en" : "es"}`, lang: SPANISH ? "en" : "es" }, SPANISH ? "English" : "Español"));
 }
 
 function home(message) {
@@ -81,7 +87,7 @@ function home(message) {
     show(el("h2", {}, t("Hello! Let's check you in.")),
         message ? el("p", { class: message.error ? "error" : "note", role: "alert" }, message.text) : "",
         form,
-        demo ? "" : el("p", { class: "note" }, el("a", { href: `/kiosk/language?to=${SPANISH ? "en" : "es"}`, lang: SPANISH ? "en" : "es" }, SPANISH ? "English" : "Español")),
+        demo ? "" : languageSwitch(),
         waiting ? el("p", { class: "note" }, waiting === 1 ? t("1 check-in waiting to be sent.") : t("{1} check-ins waiting to be sent.", waiting)) : "");
     if (!demo) name.focus();
 }

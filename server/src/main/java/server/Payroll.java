@@ -17,6 +17,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +96,7 @@ final class Payroll {
 			List<View.Row> periods = new ArrayList<>();
 			for ( Period p : periods(store, "order by starts desc limit 26") )
 				periods.add(new View.Row(List.of(View.Cell.link(p.label(), BASE + "/" + p.id()), View.Cell.of(state(p)), View.Cell.of(Ledger.money(total(store, p.id(), null)))), List.of()));
-			List<String> admins = activeAdmins();
+			List<String> admins = new ArrayList<>(people().values());
 			Web.render(ctx, new View("Payroll", null)
 				   .add(View.Block.table("Pay periods", new View.Table(List.of("Period", "Status", "Total"), periods, "None worked out yet."),
 					   List.of(View.Action.post("Work out the current period", BASE + "/periods?which=current"), View.Action.post("Work out the last period", BASE + "/periods?which=last"),
@@ -127,7 +128,7 @@ final class Payroll {
 		site.post(BASE + "/people", ctx -> {
 			if ( !Web.allowed(ctx, PERM_FINANCES) ) return;
 			PostgresStore store = Uploads.store();
-			String admin = adminNamed(form(ctx, "admin")), type = TYPES.entrySet().stream().filter(e -> e.getValue().equals(form(ctx, "type"))).map(Map.Entry::getKey).findFirst().orElse(null);
+			String admin = personNamed(form(ctx, "admin")), type = TYPES.entrySet().stream().filter(e -> e.getValue().equals(form(ctx, "type"))).map(Map.Entry::getKey).findFirst().orElse(null);
 			Long rate = cents(form(ctx, "rate")), salary = cents(form(ctx, "salary"));
 			String hoursText = form(ctx, "hours");
 			Double hours = hoursText.matches("\\d{1,2}(\\.\\d{1,2})?") && Double.parseDouble(hoursText) <= 80 ? Double.parseDouble(hoursText) : null;
@@ -264,7 +265,13 @@ final class Payroll {
 			List<View.Action> actions = new ArrayList<>();
 			if ( p.status().equals("open") ) {
 				actions.add(View.Action.post("Work it out again", BASE + "/" + p.id() + "/work-out"));
-				if ( Session.allows(TOP_ROLE) ) actions.add(View.Action.post("Approve", BASE + "/" + p.id() + "/approve"));
+				if ( Session.allows(TOP_ROLE) ) {
+					LocalDate today = Core.Utilities.Chronos.today();
+					actions.add(today.isBefore(p.ends()) // early is fine: what changes on the days left is settled in the next period
+						   ? new View.Action("Approve", BASE + "/" + p.id() + "/approve", true, false, "The period runs until " + p.ends().format(StudentPages.DAY)
+						   + ". Approve now? Anything added or cancelled from " + today.plusDays(1).format(StudentPages.DAY) + " on is settled in the next period, so nobody is missed or paid twice.")
+						   : View.Action.post("Approve", BASE + "/" + p.id() + "/approve"));
+				}
 			} else if ( p.status().equals("approved") && Session.allows(TOP_ROLE) ) actions.add(View.Action.post("Reopen", BASE + "/" + p.id() + "/reopen"));
 			View view = new View("Pay " + p.label(), BASE).add(View.Block.facts(null, List.of(new View.Fact("Status", state(p), null), new View.Fact("Total", Ledger.money(all), null)), actions))
 				   .add(View.Block.table("By person", new View.Table(List.of("Person", "Pay", "Class hours", "Rehearsal hours", "Meeting hours", "Office hours", "Rate", "Hours or salary",
@@ -377,8 +384,11 @@ final class Payroll {
 
 		PostgresStore store = Uploads.store();
 		try {
-			return store != null && SignedIn.adminID() != null && Sql.one(store, "select count(*) from pay_setups where studio_id = {studio} and admin = ?", SignedIn.adminID()) > 0;
-		} catch ( java.sql.SQLException e ) {
+			if ( store == null || SignedIn.adminID() == null ) return false;
+			adopt(store);
+			return Sql.one(store, "select count(*) from pay_setups where studio_id = {studio} and admin = ?", SignedIn.adminID()) > 0;
+		} catch ( Exception e ) { // only decides whether the menu shows My pay
+			ServerMain.LOG.warning("Payroll menu check failed: " + e);
 			return false;
 		}
 
@@ -413,9 +423,11 @@ final class Payroll {
 	static void workOut ( PostgresStore store, Period p ) throws Exception {
 
 		Settings settings = settings(store);
-		List<PdfSchedule.Slot> slots = CalendarFeed.slots(p.starts(), p.ends());
-		List<Object[]> subs = Sql.rows(store, "select class_name, day, teacher from substitutes where studio_id = {studio} and status = 'asked' and day between ? and ?", Date.valueOf(p.starts()), Date.valueOf(p.ends()));
 		long days = ChronoUnit.DAYS.between(p.starts(), p.ends()) + 1;
+		Map<String, Schedule> schedules = new HashMap<>();
+		// periods approved before their last day: work on the days after the approval is checked again here (added or cancelled since)
+		List<Object[]> early = Sql.rows(store, "select id, starts, ends, approved from pay_periods where studio_id = {studio} and status <> 'open' and approved is not null and ends < ? and ends >= ?",
+			   Date.valueOf(p.starts()), Date.valueOf(p.starts().minusDays(400)));
 		for ( var e : setups(store).entrySet() ) {
 			String admin = e.getKey();
 			Terms t = e.getValue();
@@ -425,37 +437,97 @@ final class Payroll {
 			if ( t.type().equals("office") ) {
 				int minutes = (int) Math.round(t.hours() * 60 * days / 7.0);
 				lines.add(new Object[]{ "office", "office", hours(t.hours()) + " hours a week", null, minutes, Math.round(minutes * t.rate() / 60.0) });
-			} else {
-				boolean hourly = t.type().equals("hourly");
-				String me = teacherOf(admin);
-				if ( me != null )
-					for ( PdfSchedule.Slot s : slots ) {
-						if ( s.cancelled() || s.start() == null || s.end() == null || !List.of(PdfSchedule.CLASSES, PdfSchedule.ONE_OFF, PdfSchedule.REHEARSALS).contains(s.kind())
-							   || SchedulesRegistry.teachers(s.teacher()).stream().noneMatch(me::equalsIgnoreCase) ) continue;
-						boolean sub = subs.stream().anyMatch(r -> s.name().equals(r[0]) && s.date().equals(((Date) r[1]).toLocalDate()) && me.equalsIgnoreCase((String) r[2]));
-						int minutes = (int) ChronoUnit.MINUTES.between(s.start(), s.end());
-						lines.add(new Object[]{ sub ? "substitute" : s.kind().equals(PdfSchedule.REHEARSALS) ? "rehearsal" : "class", s.kind() + "|" + s.name() + "|" + s.date() + "|" + s.start(), s.name(), s.date(),
-							   minutes, hourly ? Math.round(minutes * t.rate() / 60.0) : 0L });
-					}
-				for ( Meetings.Slot m : Meetings.slots(store, " and teacher = ? and account is not null and starts >= ? and starts < ?", admin,
-					   java.sql.Timestamp.from(p.starts().atStartOfDay(Core.Utilities.Chronos.zone()).toInstant()), java.sql.Timestamp.from(p.ends().plusDays(1).atStartOfDay(Core.Utilities.Chronos.zone()).toInstant())) )
-					lines.add(new Object[]{ "meeting", "meeting|" + m.id(), "Meeting with a family", m.starts().atZone(Core.Utilities.Chronos.zone()).toLocalDate(), m.minutes(),
-						   hourly ? Math.round(m.minutes() * t.rate() / 60.0) : 0L });
-				if ( !hourly ) lines.add(new Object[]{ "salary", "salary", "Yearly salary, one period's share", null, null, Math.round(t.salary() / (double) perYear(settings.period())) });
-			}
-			for ( Object[] r : Sql.rows(store, "select id, title, day, studio_fee from masterclasses where studio_id = {studio} and studio_teacher = ? and studio_fee > 0 and day between ? and ?",
-				   admin, Date.valueOf(p.starts()), Date.valueOf(p.ends())) )
-				lines.add(new Object[]{ "masterclass", "masterclass|" + r[0], (String) r[1], ((Date) r[2]).toLocalDate(), null, ((Number) r[3]).longValue() });
-			for ( Object[] r : Sql.rows(store, "select id, day, starts, ends, cents from lessons where studio_id = {studio} and teacher = ? and status = 'on' and day between ? and ?",
-				   admin, Date.valueOf(p.starts()), Date.valueOf(p.ends())) ) {
-				long cents = ((Number) r[4]).longValue();
-				lines.add(new Object[]{ "lesson", "lesson|" + r[0], "Private lesson" + (settings.lessonShare() == 0 ? "" : " (less the studio's " + settings.lessonShare() + "%)"), ((Date) r[1]).toLocalDate(),
-					   (int) ChronoUnit.MINUTES.between(((java.sql.Time) r[2]).toLocalTime(), ((java.sql.Time) r[3]).toLocalTime()), cents - Math.round(cents * settings.lessonShare() / 100.0) });
-			}
+			} else if ( !t.type().equals("hourly") )
+				lines.add(new Object[]{ "salary", "salary", "Yearly salary, one period's share", null, null, Math.round(t.salary() / (double) perYear(settings.period())) });
+			lines.addAll(dated(store, admin, t, settings, p.starts(), p.ends(), schedules));
+			for ( Object[] q : early ) lines.addAll(late(store, admin, t, settings, p, q, schedules));
 			for ( Object[] l : lines )
 				Sql.update(store, "insert into pay_lines (studio_id, period_id, admin, kind, source, about, day, minutes, cents) values ({studio}, ?, ?, ?, ?, ?, ?, ?, ?) "
 					   + "on conflict (period_id, admin, source) do nothing", p.id(), admin, l[0], l[1], l[2], l[3] == null ? null : Date.valueOf((LocalDate) l[3]), l[4], l[5]);
 		}
+
+	}
+
+	/** The schedule and the live substitutes for some days, read once per work-out. */
+	private record Schedule( List<PdfSchedule.Slot> slots, List<Object[]> subs ) { }
+
+	/** What someone earns from the dated work between from and to: classes, rehearsals, subs, meetings, masterclasses, lessons. */
+	private static List<Object[]> dated ( PostgresStore store, String admin, Terms t, Settings settings, LocalDate from, LocalDate to, Map<String, Schedule> schedules ) throws Exception {
+
+		List<Object[]> lines = new ArrayList<>();
+		if ( !t.type().equals("office") ) {
+			boolean hourly = t.type().equals("hourly");
+			String me = teacherOf(admin);
+			if ( me != null ) {
+				Schedule sc = schedules.computeIfAbsent(from + "|" + to, k -> {
+					try {
+						return new Schedule(CalendarFeed.slots(from, to),
+							   Sql.rows(store, "select class_name, day, teacher from substitutes where studio_id = {studio} and status = 'asked' and day between ? and ?", Date.valueOf(from), Date.valueOf(to)));
+					} catch ( Exception ex ) {
+						throw new IllegalStateException(ex);
+					}
+				});
+				for ( PdfSchedule.Slot s : sc.slots() ) {
+					if ( s.cancelled() || s.start() == null || s.end() == null || !List.of(PdfSchedule.CLASSES, PdfSchedule.ONE_OFF, PdfSchedule.REHEARSALS).contains(s.kind())
+						   || SchedulesRegistry.teachers(s.teacher()).stream().noneMatch(me::equalsIgnoreCase) ) continue;
+					boolean sub = sc.subs().stream().anyMatch(r -> s.name().equals(r[0]) && s.date().equals(((Date) r[1]).toLocalDate()) && me.equalsIgnoreCase((String) r[2]));
+					int minutes = (int) ChronoUnit.MINUTES.between(s.start(), s.end());
+					lines.add(new Object[]{ sub ? "substitute" : s.kind().equals(PdfSchedule.REHEARSALS) ? "rehearsal" : "class", s.kind() + "|" + s.name() + "|" + s.date() + "|" + s.start(), s.name(), s.date(),
+						   minutes, hourly ? Math.round(minutes * t.rate() / 60.0) : 0L });
+				}
+			}
+			for ( Meetings.Slot m : Meetings.slots(store, " and teacher = ? and account is not null and starts >= ? and starts < ?", admin,
+				   java.sql.Timestamp.from(from.atStartOfDay(Core.Utilities.Chronos.zone()).toInstant()), java.sql.Timestamp.from(to.plusDays(1).atStartOfDay(Core.Utilities.Chronos.zone()).toInstant())) )
+				lines.add(new Object[]{ "meeting", "meeting|" + m.id(), "Meeting with a family", m.starts().atZone(Core.Utilities.Chronos.zone()).toLocalDate(), m.minutes(),
+					   hourly ? Math.round(m.minutes() * t.rate() / 60.0) : 0L });
+		}
+		for ( Object[] r : Sql.rows(store, "select id, title, day, studio_fee from masterclasses where studio_id = {studio} and studio_teacher = ? and studio_fee > 0 and day between ? and ?",
+			   admin, Date.valueOf(from), Date.valueOf(to)) )
+			lines.add(new Object[]{ "masterclass", "masterclass|" + r[0], (String) r[1], ((Date) r[2]).toLocalDate(), null, ((Number) r[3]).longValue() });
+		for ( Object[] r : Sql.rows(store, "select id, day, starts, ends, cents from lessons where studio_id = {studio} and teacher = ? and status = 'on' and day between ? and ?",
+			   admin, Date.valueOf(from), Date.valueOf(to)) ) {
+			long cents = ((Number) r[4]).longValue();
+			lines.add(new Object[]{ "lesson", "lesson|" + r[0], "Private lesson" + (settings.lessonShare() == 0 ? "" : " (less the studio's " + settings.lessonShare() + "%)"), ((Date) r[1]).toLocalDate(),
+				   (int) ChronoUnit.MINUTES.between(((java.sql.Time) r[2]).toLocalTime(), ((java.sql.Time) r[3]).toLocalTime()), cents - Math.round(cents * settings.lessonShare() / 100.0) });
+		}
+		return lines;
+
+	}
+
+	/**
+	 * A period approved before it ended paid its last days from the schedule as it stood then. What changed on those days
+	 * since lands in this period: work added since is paid, work cancelled since is taken back. Each difference is settled
+	 * once: a later period skips what another period already settled.
+	 */
+	private static List<Object[]> late ( PostgresStore store, String admin, Terms t, Settings settings, Period p, Object[] q, Map<String, Schedule> schedules ) throws Exception {
+
+		long qid = ((Number) q[0]).longValue();
+		LocalDate ends = ((Date) q[2]).toLocalDate(), from = ((java.sql.Timestamp) q[3]).toInstant().atZone(Core.Utilities.Chronos.zone()).toLocalDate().plusDays(1);
+		if ( from.isAfter(ends) ) return List.of();
+		String label = ((Date) q[1]).toLocalDate().format(StudentPages.DAY) + " – " + ends.format(StudentPages.DAY);
+		Map<String, Object[]> had = new LinkedHashMap<>();
+		for ( Object[] r : Sql.rows(store, "select source, kind, about, day, minutes, cents from pay_lines where studio_id = {studio} and period_id = ? and admin = ? and source is not null and day between ? and ? and kind in ('class', 'rehearsal', 'substitute', 'meeting', 'masterclass', 'lesson')",
+			   qid, admin, Date.valueOf(from), Date.valueOf(ends)) )
+			had.put((String) r[0], r);
+		java.util.Set<String> settled = new java.util.HashSet<>();
+		for ( Object[] r : Sql.rows(store, "select source from pay_lines where studio_id = {studio} and admin = ? and period_id <> ? and (source like ? or source like ?)",
+			   admin, p.id(), "late|" + qid + "|%", "undo|" + qid + "|%") )
+			settled.add((String) r[0]);
+		List<Object[]> out = new ArrayList<>();
+		java.util.Set<String> now = new java.util.HashSet<>();
+		for ( Object[] l : dated(store, admin, t, settings, from, ends, schedules) ) {
+			now.add((String) l[1]);
+			String source = "late|" + qid + "|" + l[1];
+			if ( !had.containsKey((String) l[1]) && !settled.contains(source) )
+				out.add(new Object[]{ l[0], source, l[2] + " (after " + label + " was approved)", l[3], l[4], l[5] });
+		}
+		for ( Object[] r : had.values() ) {
+			String source = "undo|" + qid + "|" + r[0];
+			if ( !now.contains((String) r[0]) && !settled.contains(source) )
+				out.add(new Object[]{ r[1], source, "Taken back: " + r[2] + " was cancelled after " + label + " was approved", ((Date) r[3]).toLocalDate(),
+					   r[4] == null ? null : -((Number) r[4]).intValue(), -((Number) r[5]).longValue() });
+		}
+		return out;
 
 	}
 
@@ -489,10 +561,12 @@ final class Payroll {
 	/** Each person whose pay is set, by admin ID, unsealed. */
 	static Map<String, Terms> setups ( PostgresStore store ) throws Exception {
 
+		adopt(store);
 		Map<String, Terms> all = new LinkedHashMap<>();
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
 		for ( Object[] r : Sql.rows(store, "select admin, terms from pay_setups where studio_id = {studio} order by admin") ) {
-			if ( !admins.getOrderedIDs().contains((String) r[0]) ) continue;
+			String key = (String) r[0];
+			if ( key.startsWith(TEACHER) ? !teachers().getOrderedIDs().contains(key.substring(TEACHER.length())) : !admins.getOrderedIDs().contains(key) ) continue;
 			JsonNode t = JSON.readTree(new String(store.open((byte[]) r[1], "pay:" + r[0]), StandardCharsets.UTF_8));
 			all.put((String) r[0], new Terms(t.path("type").asText(), t.path("rate").asLong(), t.path("salary").asLong(), t.path("hours").asDouble()));
 		}
@@ -575,30 +649,90 @@ final class Payroll {
 
 	// ---- people ----
 
+	/**
+	 * Someone paid is either a staff account (its admin ID) or a teacher from the Teachers list with no sign-in
+	 * (TEACHER + their teacher ID): many studios pay contract teachers who never sign in. Once that teacher is linked to
+	 * an account, their pay setup and lines move to the account (see adopt), so they see them under My pay.
+	 */
+	static final String TEACHER = "teacher-";
+
+	private static Entities.TopLevelEntities.TeachersRegistry teachers () { return EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class); }
+
 	/** The person's name: their teacher entry's name if linked, else their username. */
-	static String name ( String admin ) { return Meetings.teacherName(admin); }
+	static String name ( String key ) {
 
-	private static String teacherOf ( String admin ) {
-
-		var teachers = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class);
-		String mine = teachers.linkedTo(admin);
-		return mine == null ? null : teachers.getFullName(mine);
+		if ( !key.startsWith(TEACHER) ) return Meetings.teacherName(key);
+		String full = teachers().getFullName(key.substring(TEACHER.length()));
+		return full == null || full.isBlank() ? "A teacher" : full;
 
 	}
 
-	private static List<String> activeAdmins () {
+	private static String teacherOf ( String key ) {
+
+		if ( key.startsWith(TEACHER) ) return teachers().getOrderedIDs().contains(key.substring(TEACHER.length())) ? teachers().getFullName(key.substring(TEACHER.length())) : null;
+		String mine = teachers().linkedTo(key);
+		return mine == null ? null : teachers().getFullName(mine);
+
+	}
+
+	/** Who can be paid, key to label: active staff accounts, then active teachers with no account ("Name (no sign-in)"). */
+	static Map<String, String> people () {
 
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
-		return admins.getOrderedIDs().stream().filter(admins::isActive).map(Payroll::name).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+		Map<String, String> all = new LinkedHashMap<>();
+		admins.getOrderedIDs().stream().filter(admins::isActive).sorted(java.util.Comparator.comparing(Payroll::name, String.CASE_INSENSITIVE_ORDER)).forEach(id -> all.put(id, name(id)));
+		var t = teachers();
+		java.util.Set<String> linked = new java.util.HashSet<>();
+		for ( String id : admins.getOrderedIDs() ) if ( t.linkedTo(id) != null ) linked.add(t.linkedTo(id));
+		t.getOrderedIDs().stream().filter(id -> t.isActive(id) && !linked.contains(id)).sorted(java.util.Comparator.comparing(t::getFullName, String.CASE_INSENSITIVE_ORDER))
+			   .forEach(id -> all.put(TEACHER + id, t.getFullName(id) + " (no sign-in)"));
+		return all;
 
 	}
 
-	private static String adminNamed ( String name ) {
+	/** Those who teach: teacher and top-role accounts, then teachers with no account (for a masterclass's studio teacher). */
+	static Map<String, String> teaching () {
 
+		Map<String, String> all = new LinkedHashMap<>(), accounts = Meetings.teachers();
+		people().forEach(( k, v ) -> { if ( k.startsWith(TEACHER) || accounts.containsKey(k) ) all.put(k, v); });
+		return all;
+
+	}
+
+	/** The key of the person picked by label, or null. */
+	static String personNamed ( String label ) {
+
+		return people().entrySet().stream().filter(e -> e.getValue().equals(label)).map(Map.Entry::getKey).findFirst().orElse(null);
+
+	}
+
+	/**
+	 * A teacher paid without a sign-in who has since been linked to an account: their setup and lines move to the
+	 * account (a setup the account already has wins), so nothing is worked out twice and My pay shows their history.
+	 */
+	private static void adopt ( PostgresStore store ) throws Exception {
+
+		java.util.Set<String> keys = new java.util.TreeSet<>();
+		for ( Object[] r : Sql.rows(store, "select admin from pay_setups where studio_id = {studio} and admin like ? union select admin from pay_lines where studio_id = {studio} and admin like ? "
+			   + "union select studio_teacher from masterclasses where studio_id = {studio} and studio_teacher like ?", TEACHER + "%", TEACHER + "%", TEACHER + "%") )
+			keys.add((String) r[0]);
+		if ( keys.isEmpty() ) return;
 		AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
-		return admins.getOrderedIDs().stream().filter(id -> admins.isActive(id) && name(id).equals(name)).findFirst().orElse(null);
+		for ( String key : keys ) {
+			String teacher = key.substring(TEACHER.length());
+			String admin = admins.getOrderedIDs().stream().filter(id -> teacher.equals(teachers().linkedTo(id))).findFirst().orElse(null);
+			if ( admin == null ) continue;
+			for ( Object[] r : Sql.rows(store, "select terms from pay_setups where studio_id = {studio} and admin = ?", key) )
+				Sql.update(store, "insert into pay_setups (studio_id, admin, terms) values ({studio}, ?, ?) on conflict (studio_id, admin) do nothing", admin, store.seal(store.open((byte[]) r[0], "pay:" + key), "pay:" + admin));
+			Sql.update(store, "delete from pay_setups where studio_id = {studio} and admin = ?", key);
+			Sql.update(store, "update pay_lines l set admin = ? where studio_id = {studio} and admin = ? "
+				   + "and not exists (select 1 from pay_lines o where o.period_id = l.period_id and o.admin = ? and o.source is not distinct from l.source)", admin, key, admin);
+			Sql.update(store, "update masterclasses set studio_teacher = ? where studio_id = {studio} and studio_teacher = ?", admin, key);
+			ServerMain.LOG.info("Payroll: teacher " + teacher + " now signs in as " + admin + "; their pay moved to the account");
+		}
 
 	}
+
 
 	// ---- small helpers ----
 

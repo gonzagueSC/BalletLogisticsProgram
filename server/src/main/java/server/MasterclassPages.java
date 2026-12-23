@@ -117,6 +117,8 @@ final class MasterclassPages {
 			if ( title.isEmpty() || title.length() > 100 || day == null || starts.isEmpty() || ends.isEmpty() || starts.length() > 20 || ends.length() > 20 || Core.Utilities.FieldRules.timeRange(starts + " - " + ends) == null || price == null || fee == null
 				   || !capacity.matches("|[1-9]\\d{0,3}") || !room.equals(NO_ROOM) && !rooms().contains(room) || !guestName.equals(NO_GUEST) && guest == null )
 				return refuse(ctx, BASE, "A masterclass needs a title, a day (MM/DD/YYYY), start and end times (ending after it starts), prices in dollars, and its places as a whole number (or empty for the room's limit).");
+			String taken = roomTaken(store, day, starts, ends, room, -1);
+			if ( taken != null ) return refuse(ctx, BASE, room + " is already taken then by " + taken + ". Pick another room or time.");
 			Long id = Sql.one(store, "insert into masterclasses (studio_id, title, day, starts, ends, room, price, capacity, guest_id, guest_fee) values ({studio}, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id",
 				   title, java.sql.Date.valueOf(day), starts, ends, room.equals(NO_ROOM) ? "" : room, price, capacity.isEmpty() ? null : Integer.parseInt(capacity), guest == null ? null : guest.id(), fee);
 			return BASE + "/" + id;
@@ -139,6 +141,8 @@ final class MasterclassPages {
 			if ( title.isEmpty() || title.length() > 100 || day == null || starts.isEmpty() || ends.isEmpty() || starts.length() > 20 || ends.length() > 20 || Core.Utilities.FieldRules.timeRange(starts + " - " + ends) == null || price == null || fee == null
 				   || !capacity.matches("|[1-9]\\d{0,3}") || !room.equals(NO_ROOM) && !rooms().contains(room) || !guestName.equals(NO_GUEST) && guest == null )
 				return refuse(ctx, page(m), "A masterclass needs a title, a day (MM/DD/YYYY), start and end times (ending after it starts), prices in dollars, and its places as a whole number (or empty for the room's limit).");
+			String taken = roomTaken(store, day, starts, ends, room, m.id());
+			if ( taken != null ) return refuse(ctx, page(m), room + " is already taken then by " + taken + ". Pick another room or time.");
 			if ( m.feePaid() != null && (fee != m.guestFee() || guest == null || guest.id() != m.guest()) ) return refuse(ctx, page(m), "The guest's fee is already paid, so the guest and fee stay as they are.");
 			Sql.update(store, "update masterclasses set title = ?, day = ?, starts = ?, ends = ?, room = ?, price = ?, capacity = ?, guest_id = ?, guest_fee = ? where studio_id = {studio} and id = ?",
 				   title, java.sql.Date.valueOf(day), starts, ends, room.equals(NO_ROOM) ? "" : room, price, capacity.isEmpty() ? null : Integer.parseInt(capacity), guest == null ? null : guest.id(), fee, m.id());
@@ -146,7 +150,7 @@ final class MasterclassPages {
 		}));
 		site.post(BASE + "/{m}/studio-teacher", ctx -> onClass(ctx, ( store, m ) -> { // paid on top through Payroll
 			String chosen = form(ctx, "teacher");
-			String admin = Meetings.teachers().entrySet().stream().filter(e -> e.getValue().equals(chosen)).map(Map.Entry::getKey).findFirst().orElse(null);
+			String admin = Payroll.teaching().entrySet().stream().filter(e -> e.getValue().equals(chosen)).map(Map.Entry::getKey).findFirst().orElse(null);
 			Long fee = cents(form(ctx, "fee"));
 			if ( fee == null || admin == null && !chosen.equals(NO_STUDIO_TEACHER) ) return refuse(ctx, page(m), "Pick one of the studio's teachers (or none) and their fee in dollars.");
 			Sql.update(store, "update masterclasses set studio_teacher = ?, studio_fee = ? where studio_id = {studio} and id = ?", admin, admin == null ? 0 : fee, m.id());
@@ -597,6 +601,23 @@ final class MasterclassPages {
 
 	}
 
+	/** What already holds the room then (a class, a rehearsal, an approved booking or another masterclass), or null when it's free. */
+	private static String roomTaken ( PostgresStore store, LocalDate day, String starts, String ends, String room, long self ) throws Exception {
+
+		if ( room.equals(NO_ROOM) ) return null;
+		String[] t = Core.Utilities.FieldRules.timeRange(starts + " - " + ends);
+		java.time.LocalTime start = Core.Utilities.Chronos.getStandardizedTime(t[0]), end = Core.Utilities.Chronos.getStandardizedTime(t[1]);
+		String held = Core.Utilities.ConflictChecker.studioClash(day, start, end, room, null);
+		if ( held != null ) return held;
+		for ( Object[] r : Sql.rows(store, "select title, starts, ends from masterclasses where studio_id = {studio} and day = ? and room = ? and id <> ? and not archived", java.sql.Date.valueOf(day), room, self) ) {
+			String[] o = Core.Utilities.FieldRules.timeRange(r[1] + " - " + r[2]);
+			if ( o != null && start.isBefore(Core.Utilities.Chronos.getStandardizedTime(o[1])) && Core.Utilities.Chronos.getStandardizedTime(o[0]).isBefore(end) )
+				return "the masterclass " + r[0] + " (" + r[1] + " - " + r[2] + ")";
+		}
+		return null;
+
+	}
+
 	private static String page ( Masterclass m ) { return BASE + "/" + m.id(); }
 
 	private static long signupCount ( PostgresStore store, Masterclass m ) throws Exception {
@@ -671,6 +692,8 @@ final class MasterclassPages {
 				   new View.Fact("Places", places(store, m)), new View.Fact("Open to", (m.levels().isEmpty() ? "Every level" : String.join(", ", m.levels())) + (m.outside() ? ", and outside dancers" : "")),
 				   new View.Fact("Sign-ups", m.open() ? "Open" + (m.waitlist() ? ", with a waitlist when full" : "") : "Not open")));
 			if ( !guest.isEmpty() ) facts.add(new View.Fact("Guest teacher", guest + (m.guestFee() == 0 ? "" : ", fee " + Ledger.money(m.guestFee()) + (m.feePaid() == null ? " (not paid yet)" : " (paid)"))));
+			for ( Object[] own : Sql.rows(store, "select studio_teacher, studio_fee from masterclasses where studio_id = {studio} and id = ? and studio_teacher is not null", m.id()) )
+				facts.add(new View.Fact("Studio teacher", Payroll.name((String) own[0]) + (((Number) own[1]).longValue() == 0 ? "" : ", fee " + Ledger.money(((Number) own[1]).longValue()) + " (through Payroll)")));
 			List<View.Action> actions = new ArrayList<>();
 			if ( m.open() && m.outside() ) actions.add(View.Action.link("Public sign-up page", page(m) + "/join"));
 			long signups = signupCount(store, m);
@@ -702,8 +725,8 @@ final class MasterclassPages {
 					   new View.Filter("guest", "Guest teacher", c.guest() == null ? NO_GUEST : guestName(store, c), guestChoices), new View.Filter("fee", "Guest's fee (" + Zones.symbol() + ")", Payments.dollars(c.guestFee()), null)), "Save details")));
 			List<Object[]> own = Sql.rows(store, "select studio_teacher, studio_fee from masterclasses where studio_id = {studio} and id = ?", m.id());
 			List<String> teacherChoices = new ArrayList<>(List.of(NO_STUDIO_TEACHER));
-			teacherChoices.addAll(Meetings.teachers().values());
-			String ownTeacher = own.getFirst()[0] == null ? NO_STUDIO_TEACHER : Meetings.teacherName((String) own.getFirst()[0]);
+			teacherChoices.addAll(Payroll.teaching().values());
+			String ownTeacher = own.getFirst()[0] == null ? NO_STUDIO_TEACHER : Payroll.teaching().getOrDefault((String) own.getFirst()[0], Payroll.name((String) own.getFirst()[0]));
 			view.add(View.Block.form("Studio teacher", "One of the studio's own teachers teaching it, paid a flat fee on top of their pay (Payroll).", new View.Inline(page(m) + "/studio-teacher",
 				   List.of(new View.Filter("teacher", "Teacher", ownTeacher, teacherChoices), new View.Filter("fee", "Their fee (" + Zones.symbol() + ")", Payments.dollars(((Number) own.getFirst()[1]).longValue()), null)), "Save")));
 			List<String> choices = new ArrayList<>();

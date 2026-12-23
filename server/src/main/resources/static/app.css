@@ -547,6 +547,7 @@ dialog.search::backdrop { background: rgb(0 0 0 / .3); }
 .register-sums { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 16px 0; font-variant-numeric: tabular-nums; }
 .register-sums dd { margin: 0; text-align: right; }
 .register-total { font-size: 24px; font-weight: 600; }
+.register-short { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 4px; background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; }
 .register-pay { flex-direction: column; align-items: stretch; }
 .register-pay button.primary { width: 100%; min-height: 56px; }
 .register-low { margin: 0; padding-left: 18px; color: var(--soft); }
@@ -565,3 +566,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media print { @page { size: 80mm auto; margin: 0; } .receipt-buttons { display: none; } }
 .register-cart td, .register-cart th { padding: 10px 4px; }
 .register-cart button.quiet { min-height: 40px; min-width: 40px; padding: 0; font-size: 20px; }
+
+/* The plain not-found page (no studio, no menu). */
+body.plain-error { display: grid; min-height: 100vh; place-items: center; padding: 24px; box-sizing: border-box; }
+body.plain-error main { max-width: 440px; }
+body.plain-error h1 { margin: 0 0 8px; font-size: 28px; }

@@ -21,6 +21,9 @@ public final class SignedIn {
 
 	}
 
+	/** True inside a server request (or in the desktop app), where adminID can be asked. */
+	public static boolean known () { return CURRENT.isBound() || !Studio.SERVER; }
+
 	/** The signed-in admin's ID, or null. */
 	public static String adminID () { return holder().adminID; }
 

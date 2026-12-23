@@ -40,7 +40,7 @@ final class BooksPages {
 				List<View.Row> rows = new ArrayList<>();
 				for ( Ledger.Account a : accounts ) if ( a.kind().equals(kind) )
 					rows.add(new View.Row(List.of(View.Cell.link(a.name(), BASE + "/accounts/" + a.id()), View.Cell.of(Ledger.money((debit ? 1 : -1) * balances.getOrDefault(a.id(), 0L)))), List.of()));
-				if ( kind.equals("asset") ) rows.add(new View.Row(List.of(View.Cell.link("Owed by families", "/students/families"), View.Cell.of(Ledger.money(familiesOwe(store, balances)))), List.of()));
+				if ( kind.equals("asset") ) rows.add(new View.Row(List.of(View.Cell.link("Owed by families, less credits", "/students/families"), View.Cell.of(Ledger.money(familiesOwe(store, balances)))), List.of()));
 				if ( !rows.isEmpty() ) view.add(View.Block.table(HEADINGS.get(k), new View.Table(List.of("Account", "Balance"), rows, ""), List.of()));
 			}
 			view.add(View.Block.form("Record money out", "An expense: rent, payroll, costumes, card fees…", new View.Inline(BASE + "/out", List.of(
@@ -76,6 +76,10 @@ final class BooksPages {
 				refused(ctx, "Choose both accounts, a date and an amount above zero (the note up to 200 characters).");
 				return;
 			}
+			if ( on.isAfter(Core.Utilities.Chronos.today().plusYears(1)) || on.getYear() < 1990 ) { // most likely a typo (2062 for 2026)
+				refused(ctx, "The date " + on.format(StudentPages.DAY) + " is more than a year ahead (or before 1990). Check the year.");
+				return;
+			}
 			Ledger.post(store, new Ledger.Entry(UUID.randomUUID(), on, note.isEmpty() ? other.name() : note, SignedIn.adminID(), null,
 				   out ? List.of(new Ledger.Line(other.id(), cents, null), new Ledger.Line(asset.id(), -cents, null))
 					   : List.of(new Ledger.Line(asset.id(), cents, null), new Ledger.Line(other.id(), -cents, null))));
@@ -98,7 +102,7 @@ final class BooksPages {
 			Ledger.Account a = store == null ? null : account(ctx, store);
 			if ( a == null ) return;
 			Long family = Sql.one(store, "select count(*) from ledger_accounts where studio_id = {studio} and id = ? and family_id is not null", a.id());
-			View view = new View(a.name(), BASE).add(movements(store, a.id(), 0, null));
+			View view = new View(a.name(), BASE).add(movements(store, a, 0, null));
 			if ( family == null || family == 0 ) view.add(View.Block.form("Rename", "Entries keep their account; only its name changes.",
 				   new View.Inline(BASE + "/accounts/" + a.id(), List.of(new View.Filter("name", "Name", a.name(), null)), "Rename")));
 			Web.render(ctx, view);
@@ -141,17 +145,30 @@ final class BooksPages {
 
 	}
 
-	private static View.Block movements ( PostgresStore store, Long account, int limit, String heading ) throws Exception {
+	/**
+	 * An account's entries (or every entry, with no account). On an account's page a plus sign is what makes its balance
+	 * grow the way an owner reads it: money in for a bank, money earned for income, more owed for a debt; the books
+	 * themselves keep debits and credits.
+	 */
+	private static View.Block movements ( PostgresStore store, Ledger.Account account, int limit, String heading ) throws Exception {
 
+		boolean credit = account != null && List.of("income", "liability", "equity").contains(account.kind());
 		List<View.Row> rows = new ArrayList<>();
-		for ( Ledger.Movement m : Ledger.movements(store, account, limit) ) {
+		for ( Ledger.Movement m : Ledger.movements(store, account == null ? null : account.id(), limit) ) {
 			boolean tuition = m.memo().startsWith("{");
 			List<View.Action> actions = tuition || m.reverses() != null || m.reversed() ? List.of()
 				   : List.of(View.Action.danger("Undo", BASE + "/entries/" + m.entry() + "/reverse", "Undo this entry? An opposite entry is added; this one stays in the books."));
 			rows.add(new View.Row(List.of(View.Cell.of(m.on().format(StudentPages.DAY)), View.Cell.of(FamilyPages.describe(m.memo()) + (m.reversed() ? " (undone)" : "")),
-				   View.Cell.of((account == null ? "" : m.cents() >= 0 ? "+" : "−") + Ledger.money(Math.abs(m.cents())))), actions));
+				   View.Cell.of((account == null ? "" : (credit ? -m.cents() : m.cents()) >= 0 ? "+" : "−") + Ledger.money(Math.abs(m.cents())))), actions));
 		}
-		return View.Block.table(heading, new View.Table(List.of("Date", "What", account == null ? "Amount" : "In / out"), rows, "No entries yet."), List.of());
+		String column = account == null ? "Amount" : switch ( account.kind() ) {
+			case "income" -> "Earned (+) or taken back (−)";
+			case "expense" -> "Spent (+) or refunded (−)";
+			case "liability" -> "Owed (+) or paid off (−)";
+			case "equity" -> "Put in (+) or taken out (−)";
+			default -> "In (+) or out (−)";
+		};
+		return View.Block.table(heading, new View.Table(List.of("Date", "What", column), rows, "No entries yet."), List.of());
 
 	}
 

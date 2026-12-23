@@ -181,8 +181,8 @@ public final class FormScreens {
 			   .choice("Level", levelNames())
 			   .field("Email").field("Phone No.")
 			   .optional("Medical Conditions", null)
-			   .field("Date Of Birth")
-			   .choice("Gender", "Female", "Male", "Other")
+			   .field("Date Of Birth", "MM/DD/YYYY")
+			   .choice("Gender", GENDERS)
 			   .save(v -> {
 				   if ( v.get("Level").isBlank() ) throw new AppWarning("Add a level in System Settings before adding students.");
 				   if ( v.get("First Name").strip().contains(" ") || v.get("Last Name").strip().contains(" ") )
@@ -218,6 +218,23 @@ public final class FormScreens {
 	}
 
 	/** The student profile form for a student key ("First Last BirthDate ID"); the web shows the same form. */
+	private static final String[] GENDERS = { "Female", "Male", "Other" };
+
+	/** The usual choices, plus whatever an older record says (so saving the form never changes it unasked). */
+	private static String[] genders ( String saved ) {
+		if ( saved == null || saved.isBlank() || saved.equals("-1") || java.util.Arrays.asList(GENDERS).contains(saved) ) return GENDERS;
+		return new String[]{ GENDERS[0], GENDERS[1], GENDERS[2], saved };
+	}
+
+	/** A saved date shown the way it's typed here, 03/14/2012; anything unreadable is shown as saved. */
+	private static String usDate ( String saved ) {
+		try {
+			return Chronos.getStandardizedDate(saved).format(java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy"));
+		} catch ( Exception e ) {
+			return saved;
+		}
+	}
+
 	public static FormDialogs.Spec studentProfileForm ( String... p ) {
 
 			FormDialogs.Spec spec = form("Student Profile").back(show(INDIVIDUAL_STUDENT_VIEW)).button("Save", Icons.CHECK);
@@ -228,17 +245,21 @@ public final class FormScreens {
 				   .field("First Name").value("First Name", s.get(0))
 				   .field("Last Name").value("Last Name", s.get(1))
 				   .field("Email").value("Email", s.get(3))
-				   .field("Date Of Birth").value("Date Of Birth", s.get(6))
-				   .field("Gender").value("Gender", s.get(7))
+				   .field("Phone No.").value("Phone No.", s.get(4))
+				   .field("Date Of Birth", "MM/DD/YYYY").value("Date Of Birth", usDate(s.get(6)))
+				   .choice("Gender", genders(s.get(7))).value("Gender", s.get(7))
 				   .optional("Address", null).value("Address", s.get(9))
 				   .save(v -> {
 					   if ( v.get("First Name").strip().contains(" ") || v.get("Last Name").strip().contains(" ") )
 						   throw new AppWarning("First and last names can’t contain spaces.");
-					   Chronos.getStandardizedDate(v.get("Date Of Birth"));
+					   check(() -> InputValidator.isValidEmail(v.get("Email")), "Enter an email address like name@example.com.");
+					   check(() -> InputValidator.isValidPhoneNumber(v.get("Phone No.")), "Enter a US or Mexican phone number, like 801-555-1234, or N/A.");
+					   String birthDate = Chronos.getStandardizedDate(v.get("Date Of Birth")).toString();
 					   s.info[0] = v.get("First Name").strip();
 					   s.info[1] = v.get("Last Name").strip();
 					   s.info[3] = v.get("Email");
-					   s.info[6] = v.get("Date Of Birth");
+					   s.info[4] = v.get("Phone No.").strip();
+					   s.info[6] = birthDate; // saved the way a new student's is (2012-03-14), whatever way it was typed
 					   s.info[7] = v.get("Gender").strip();
 					   s.info[9] = v.get("Address").isBlank() ? "-1" : v.get("Address").strip();
 					   s.save();

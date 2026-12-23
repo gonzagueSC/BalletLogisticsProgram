@@ -131,6 +131,7 @@ public final class ServerMain {
 				handler.setSessionHandler(sessions);
 			});
 
+			config.jetty.modifyServer(server -> server.setErrorHandler(new BareErrors(secure))); // a request too broken to reach the routes
 			config.routes.before(ctx -> securityHeaders(ctx, secure));
 			config.routes.get("/health", ctx -> ctx.result("ok"));
 
@@ -189,7 +190,8 @@ public final class ServerMain {
 				ctx.redirect("/login");
 			}));
 
-			config.routes.error(404, ServerMain::notFound); // the same plain answer as an unknown studio, with no routing details
+			Handler lost = inStudio(directory, baseDomain, ServerMain::notFound); // an address nothing answers: drawn in its studio, so staff keep the menu
+			config.routes.error(404, ctx -> { if ( ctx.attribute(DRAWN) == null ) lost.handle(ctx); }); // a page notFound already drew stays
 			config.routes.exception(Exception.class, ( e, ctx ) -> {
 				LOG.log(Level.SEVERE, "Request failed: studio=" + ctx.attribute(KEY) + " " + ctx.method() + " " + (ctx.path().startsWith(CalendarFeed.FEED) ? CalendarFeed.FEED + "…" : ctx.path()), e); // details stay in the server log
 				ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Something went wrong. Please try again.");
@@ -368,6 +370,56 @@ public final class ServerMain {
 
 	}
 
-	static void notFound ( Context ctx ) { ctx.status(HttpStatus.NOT_FOUND).result("Not found."); }
+	/**
+	 * A 404. Someone signed in to a studio (staff or a parent) gets the studio's page with its menu, so they can carry on;
+	 * anyone else gets the same plain page for a missing page and an unknown studio, so it doesn't tell which studios exist.
+	 */
+	private static final String DRAWN = "pointehq.notFoundDrawn";
+
+	static void notFound ( Context ctx ) {
+
+		ctx.status(HttpStatus.NOT_FOUND);
+		ctx.attribute(DRAWN, true);
+		if ( SignedIn.known() && SignedIn.adminID() != null || ctx.attribute(Web.FRAME) != null ) { // outside a studio nobody is signed in
+			try {
+				Web.render(ctx, new View("Page not found", null).add(View.Block.note(null, "There's nothing at this address. It may have been moved or removed, or the link has a typo.",
+					   java.util.List.of(View.Action.link("Go to the start", ctx.attribute(Web.FRAME) != null ? "/parent" : "/")))));
+				return;
+			} catch ( RuntimeException e ) {
+				LOG.log(Level.WARNING, "Couldn't draw the not-found page", e); // fall through to the plain one
+			}
+		}
+		ctx.contentType("text/html; charset=utf-8").result(NOT_FOUND_PAGE);
+
+	}
+
+	private static final String NOT_FOUND_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+		   + "<title>Page not found</title><link rel=\"stylesheet\" href=\"/static/app.css\"></head><body class=\"plain-error\"><main><h1>Page not found</h1>"
+		   + "<p>There's nothing at this address. Check it for a typo, or start again from the home page.</p><p><a href=\"/\">Go to the home page</a></p></main></body></html>";
+
+	/** Jetty's own answer to a request it can't read (a broken header or address): plain text, with the same safety headers as every page. */
+	private static final class BareErrors extends org.eclipse.jetty.server.handler.ErrorHandler {
+
+		private final boolean secure;
+
+		BareErrors ( boolean secure ) { this.secure = secure; }
+
+		@Override
+		public boolean handle ( org.eclipse.jetty.server.Request request, org.eclipse.jetty.server.Response response, org.eclipse.jetty.util.Callback callback ) {
+
+			org.eclipse.jetty.http.HttpFields.Mutable h = response.getHeaders();
+			h.put("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+			h.put("X-Content-Type-Options", "nosniff");
+			h.put("X-Frame-Options", "DENY");
+			h.put("Referrer-Policy", "same-origin");
+			h.put("Cache-Control", "no-store");
+			if ( secure ) h.put("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+			h.put("Content-Type", "text/plain; charset=utf-8");
+			response.write(true, java.nio.ByteBuffer.wrap((response.getStatus() < 500 ? "Bad request." : "Something went wrong.").getBytes(java.nio.charset.StandardCharsets.UTF_8)), callback);
+			return true;
+
+		}
+
+	}
 
 }
