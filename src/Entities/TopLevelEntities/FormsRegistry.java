@@ -20,8 +20,10 @@ import static Core.Utilities.DataConstants.*;
  */
 public class FormsRegistry extends SimpleRegistry {
 
-	public static final EntityField[] ENTITY_FIELDS = { NAME, FORM_FILE, FORM_VERSION, NEEDED_BY, IS_ACTIVE };
+	public static final EntityField[] ENTITY_FIELDS = { NAME, FORM_FILE, FORM_VERSION, NEEDED_BY, IS_ACTIVE, SIGNERS };
 	public static final String EVERYONE = "everyone", OPTIONAL = "optional";
+	/** Who signs: a parent (or an adult student for themself), a parent and the student, or the student. */
+	public static final String BY_PARENT = "parent", BY_BOTH = "both", BY_STUDENT = "student";
 
 	public FormsRegistry () throws AppWarning, IllegalClassFormatException, IOException {
 
@@ -48,6 +50,21 @@ public class FormsRegistry extends SimpleRegistry {
 		changeRegisterValue(id, FORM_FILE, file, true);
 		changeRegisterValue(id, FORM_VERSION, String.valueOf(version(id) + 1), true);
 		save();
+
+	}
+
+	/** BY_PARENT (also when never set), BY_BOTH or BY_STUDENT. */
+	public String signers ( String id ) {
+
+		String by = getFieldValue(id, SIGNERS);
+		return BY_BOTH.equals(by) || BY_STUDENT.equals(by) ? by : BY_PARENT;
+
+	}
+
+	public void setSigners ( String id, String by ) throws AppWarning, IOException {
+
+		if ( !java.util.List.of(BY_PARENT, BY_BOTH, BY_STUDENT).contains(by) ) throw new AppWarning("Choose who signs.");
+		changeRegisterValue(id, SIGNERS, by, false);
 
 	}
 

@@ -2782,6 +2782,28 @@ final class PlatformCheck {
 			   && get("alpha", "/parent/families/1/autopay", me).status() == 404 && post("alpha", mine + "/pay", me, meCsrf).status() == 404
 			   && post("alpha", mine + "/login", me, meCsrf + "&login=again&password=" + enc("teen-long-password")).status() == 404, "a teen's login can't reach money, medical documents, messages or anything else");
 
+		// forms a parent and the teen both sign, or the teen alone
+		String fcsrf = token(get("alpha", "/students/forms/new", admin).body());
+		byte[] pdf = "%PDF-1.4 PointeHQ trip contract".getBytes(StandardCharsets.US_ASCII);
+		String both = upload("alpha", "/students/forms/new", admin, Map.of("csrf", fcsrf, "title", "Trip contract", "needed", "Every student", "signers", "A parent and the student"), "pdf", "trip.pdf", pdf)
+			   .headers().firstValue("Location").orElse("").replace("/students/forms/", "");
+		String alone = upload("alpha", "/students/forms/new", admin, Map.of("csrf", fcsrf, "title", "Code of conduct", "needed", "Every student", "signers", "The student"), "pdf", "conduct.pdf", pdf)
+			   .headers().firstValue("Location").orElse("").replace("/students/forms/", "");
+		Reply first = post("alpha", mine + "/forms/" + both, parent, csrf + "&name=Mona+Lake&agree=on");
+		check(first.headers().firstValue("Location").orElse("").endsWith("/forms/" + both) && get("alpha", mine + "/forms/" + both, parent).body().contains("Now ")
+			   && get("alpha", "/students/forms/" + both, admin).body().contains("Waiting for"), "after the parent signs, the form waits for the student, who can sign on the parent's device");
+		check(get("alpha", mine, me).body().contains("Trip contract") && !get("alpha", mine, me).body().contains("Waiver")
+			   && post("alpha", mine + "/forms/FORM-0001", me, meCsrf + "&name=Teen&agree=on").status() == 404, "a teen sees only forms that need their own signature");
+		Reply second = post("alpha", mine + "/forms/" + both, me, meCsrf + "&name=Teen+Dancer&agree=on");
+		check(second.status() == 302 && get("alpha", second.headers().firstValue("Location").orElse(""), me).body().contains("Teen Dancer, as the student")
+			   && get("alpha", "/students/forms/" + both, admin).body().contains("Signed by Mona Lake and Teen Dancer")
+			   && post("alpha", mine + "/forms/" + both, me, meCsrf + "&name=Teen+Dancer&agree=on").status() == 302 && alpha.run(() -> Signatures.forForm(Uploads.store(), both).size()) == 2,
+			   "the teen signs from their own login; each signature keeps its own name and receipt, and signing twice adds nothing");
+		Reply handed = post("alpha", mine + "/forms/" + alone, parent, csrf + "&name=Teen+Dancer&agree=on");
+		check(get("alpha", handed.headers().firstValue("Location").orElse(""), parent).body().contains("Teen Dancer, as the student")
+			   && alpha.run(() -> Signatures.forForm(Uploads.store(), alone).getFirst().signerKind()).equals("student"), "a form only the student signs is signed by them, on the parent's device too");
+		alpha.run(() -> { var f = EntityMapper.get(Entities.TopLevelEntities.FormsRegistry.class); f.setActive(both, false); f.setActive(alone, false); return null; });
+
 		check(post("alpha", mine + "/login/password", parent, csrf + "&password=" + enc("new-teen-password")).status() == 302 && signInParent("alpha", "teen.dancer", "new-teen-password") != null
 			   && get("alpha", "/parent", signInParent("alpha", "teen.dancer", "teen-long-password")).status() == 302 && get("alpha", "/parent", signInParent("alpha", "teen.dancer", "teen-long-password")).headers().firstValue("Location").orElse("").contains("login"),
 			   "the parent sets a new password; the old one stops working");

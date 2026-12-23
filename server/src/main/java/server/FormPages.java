@@ -32,6 +32,12 @@ final class FormPages {
 	private FormPages () { }
 
 	private static final String BASE = "/students/forms", EVERY = "Every student", OPTIONAL = "Optional", CAST = "Cast of ";
+	private static final Map<String, String> SIGNED_BY = new java.util.LinkedHashMap<>(Map.of()); // label -> FormsRegistry value
+	static {
+		SIGNED_BY.put("A parent or guardian", FormsRegistry.BY_PARENT);
+		SIGNED_BY.put("A parent and the student", FormsRegistry.BY_BOTH);
+		SIGNED_BY.put("The student", FormsRegistry.BY_STUDENT);
+	}
 	private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MM/dd/yyyy h:mm a");
 
 	private static FormsRegistry forms () { return EntityMapper.get(FormsRegistry.class); }
@@ -47,7 +53,8 @@ final class FormPages {
 			List<View.Row> rows = new ArrayList<>();
 			for ( String form : forms().getOrderedIDs() ) {
 				Set<String> needed = needing(form);
-				long signed = signedNow(store, form).keySet().stream().filter(needed::contains).count();
+				var now = signedNow(store, form);
+				long signed = needed.stream().filter(s -> now.containsKey(s) && missing(form, s, now.get(s)).isEmpty()).count();
 				rows.add(new View.Row(List.of(View.Cell.link(forms().title(form), BASE + "/" + form), View.Cell.of(neededLabel(form)),
 					   View.Cell.of(forms().isActive(form) ? needed.isEmpty() ? "—" : signed + " of " + needed.size() : "Retired")), List.of()));
 			}
@@ -59,7 +66,7 @@ final class FormPages {
 			Web.render(ctx, new View("Add a Form", BASE).add(View.Block.form(null, "Upload the form as a PDF (up to 10 MB). Families read the PDF, then sign with "
 				   + "their typed full name. To change the wording later, upload a new PDF: everyone who must sign it signs the new version.",
 				   new View.Inline(BASE + "/new", List.of(new View.Filter("title", "Title", "", null), new View.Filter("needed", "Who signs", EVERY, choices()),
-					   View.Filter.file("pdf", "PDF", Uploads.PDF)), "Add the form"))));
+					   new View.Filter("signers", "Signed by", "A parent or guardian", List.copyOf(SIGNED_BY.keySet())), View.Filter.file("pdf", "PDF", Uploads.PDF)), "Add the form"))));
 		});
 		site.post(BASE + "/new", ctx -> {
 			PostgresStore store = studioStore(ctx);
@@ -72,6 +79,7 @@ final class FormPages {
 			}
 			long file = Uploads.save(store, Uploads.FORM, null, ctx.uploadedFile("pdf").filename(), pdf, "application/pdf", SignedIn.adminID());
 			String form = forms().add(title, String.valueOf(file), needed);
+			forms().setSigners(form, SIGNED_BY.getOrDefault(ctx.formParam("signers"), FormsRegistry.BY_PARENT));
 			ServerMain.LOG.info("Form added: studio=" + ServerMain.studioKey(ctx) + " form=" + form + " admin=" + Session.adminName());
 			ctx.redirect(BASE + "/" + form);
 		});
@@ -88,13 +96,16 @@ final class FormPages {
 			view.add(View.Block.facts(null, List.of(new View.Fact("Who signs", neededLabel(form)), new View.Fact("Version", String.valueOf(forms().version(form))),
 				   new View.Fact("PDF fingerprint", pdf.sha256()), new View.Fact("Status", forms().isActive(form) ? "In use" : "Retired")), actions));
 
-			Map<String, Signatures.Signature> now = signedNow(store, form);
+			Map<String, List<Signatures.Signature>> now = signedNow(store, form);
 			StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
 			List<View.Row> status = new ArrayList<>();
 			for ( String student : needing(form) ) {
-				Signatures.Signature s = now.get(student);
+				List<Signatures.Signature> have = now.getOrDefault(student, List.of());
+				List<String> left = missing(form, student, have);
+				Signatures.Signature s = have.isEmpty() ? null : have.getLast();
 				status.add(new View.Row(List.of(View.Cell.link(students.getDisplay(student), "/students/" + student),
-					   s == null ? new View.Cell("Not signed", null, true) : View.Cell.link("Signed by " + s.typedName() + " on " + day(s), BASE + "/" + form + "/signatures/" + s.id())), List.of()));
+					   s == null ? new View.Cell("Not signed", null, true) : !left.isEmpty() ? new View.Cell("Waiting for " + who(left, student), BASE + "/" + form + "/signatures/" + s.id(), true)
+					   : View.Cell.link("Signed by " + have.stream().map(Signatures.Signature::typedName).distinct().collect(java.util.stream.Collectors.joining(" and ")) + " on " + day(s), BASE + "/" + form + "/signatures/" + s.id())), List.of()));
 			}
 			if ( !needing(form).isEmpty() ) view.add(View.Block.table("Who has signed version " + forms().version(form), new View.Table(List.of("Student", "Status"), status, ""), List.of()));
 			List<View.Row> all = new ArrayList<>();
@@ -103,6 +114,8 @@ final class FormPages {
 					   View.Cell.of(s.typedName() + " (" + s.signerKind() + ")"), View.Cell.of(String.valueOf(s.version()))), List.of()));
 			view.add(View.Block.table("Every signature", new View.Table(List.of("Signed", "Student", "By", "Version"), all, "No signatures yet."), List.of()));
 			view.add(View.Block.form("Who signs", null, new View.Inline(BASE + "/" + form + "/needed", List.of(new View.Filter("needed", "Who signs", neededLabel(form), choices())), "Save")));
+			view.add(View.Block.form("Signed by", "A student signs only while under the studio's adult age; adults sign for themselves.", new View.Inline(BASE + "/" + form + "/signers",
+				   List.of(new View.Filter("signers", "Signed by", signedByLabel(form), List.copyOf(SIGNED_BY.keySet()))), "Save")));
 			view.add(View.Block.form("New version", "A new PDF replaces this one for new signatures; everyone who must sign signs again. Earlier signatures keep the PDF they signed.",
 				   new View.Inline(BASE + "/" + form + "/replace", List.of(View.Filter.file("pdf", "PDF", Uploads.PDF)), "Upload the new version")));
 			Web.render(ctx, view);
@@ -114,6 +127,12 @@ final class FormPages {
 			int[] chain = Signatures.verify(store);
 			Web.render(ctx, new View("Signature Records", BASE + "/" + form).add(View.Block.note(null, chain[0] == 0 ? "All " + chain[1] + " signature records are intact."
 				   : chain[0] + " of " + chain[1] + " signature records don't match their fingerprints. Contact PointeHQ.", List.of(View.Action.link("Back", BASE + "/" + form)))));
+		});
+		site.post(BASE + "/{form}/signers", ctx -> {
+			String form = studioStore(ctx) == null ? null : form(ctx), by = SIGNED_BY.get(ctx.formParam("signers"));
+			if ( form == null ) return;
+			if ( by != null ) forms().setSigners(form, by);
+			ctx.redirect(BASE + "/" + form);
 		});
 		site.post(BASE + "/{form}/needed", ctx -> {
 			String form = studioStore(ctx) == null ? null : form(ctx), needed = neededValue(ctx.formParam("needed"));
@@ -159,36 +178,49 @@ final class FormPages {
 		// ---- a parent, or an adult student, signing ----
 		site.config().routes.get("/parent/children/{id}/forms/{form}", ParentPages.parentPage(site, false, ctx -> {
 			PostgresStore store = Uploads.store();
-			String form = store != null && ParentPages.actsFor(ctx) ? signable(ctx) : null;
+			String form = store != null && ParentPages.ownChild(ctx) ? signable(ctx) : null;
 			if ( form == null ) return;
 			String student = ctx.pathParam("id"), back = ParentPages.back(ctx);
 			Uploads.File pdf = Uploads.find(store, Long.parseLong(forms().file(form)));
-			Signatures.Signature done = signedNow(store, form).get(student);
+			List<Signatures.Signature> have = signedNow(store, form).getOrDefault(student, List.of());
+			List<String> left = missing(form, student, have);
+			String as = signsAs(ctx, form, student, left), child = EntityMapper.get(StudentsRegistryEntity.class).getDisplay(student);
 			View view = new View(forms().title(form), back).add(View.Block.facts(null, List.of(new View.Fact("For", EntityMapper.get(StudentsRegistryEntity.class).getDisplay(student)),
 				   new View.Fact("Version", String.valueOf(forms().version(form))), new View.Fact("PDF fingerprint", pdf.sha256())),
 				   List.of(View.Action.link("Download the form (PDF)", back + "/form-files/" + pdf.id()))));
-			if ( done != null ) view.add(View.Block.note("Signed", "Signed by " + done.typedName() + " on " + day(done) + ".", List.of(View.Action.link("See the receipt", back + "/signatures/" + done.id()))));
-			else view.add(View.Block.form("Sign", "Read the PDF first. Typing your full name and ticking the box is your signature.", new View.Inline(back + "/forms/" + form,
-				   List.of(new View.Filter("name", "Your full name", "", null), View.Filter.checkbox("agree", "I have read this form and agree to it"
-					   + (Signatures.STUDENT.equals(ParentPages.signerKind(ctx)) ? "" : ", signing as this student's parent or guardian"))), "Sign")));
+			for ( Signatures.Signature done : have )
+				view.add(View.Block.note("Signed", "Signed by " + done.typedName() + " (" + done.signerKind() + ") on " + day(done) + ".", List.of(View.Action.link("See the receipt", back + "/signatures/" + done.id()))));
+			boolean handOver = Signatures.STUDENT.equals(as) && !ParentPages.parents().isStudentLogin(ParentPages.signedIn(ctx)) && ParentPages.parents().selfOf(ParentPages.signedIn(ctx)).isEmpty();
+			if ( as == null ) {
+				if ( !left.isEmpty() ) view.add(View.Block.note(null, "Waiting for " + who(left, student) + " to sign.", List.of()));
+			} else view.add(View.Block.form(handOver ? "Now " + child + " signs" : "Sign", handOver ? "Hand " + child + " the device: they read the PDF, then type their own full name."
+				   : "Read the PDF first. Typing your full name and ticking the box is your signature.", new View.Inline(back + "/forms/" + form,
+				   List.of(new View.Filter("name", handOver ? child + "'s full name" : "Your full name", "", null), View.Filter.checkbox("agree", handOver ? "I am " + child + "; I have read this form and agree to it"
+					   : "I have read this form and agree to it" + (Signatures.STUDENT.equals(as) ? "" : ", signing as this student's parent or guardian"))), "Sign")));
 			Web.render(ctx, view);
 		}));
 		site.config().routes.post("/parent/children/{id}/forms/{form}", ParentPages.parentPage(site, true, ctx -> {
 			PostgresStore store = Uploads.store();
-			String form = store != null && ParentPages.actsFor(ctx) ? signable(ctx) : null;
+			String form = store != null && ParentPages.ownChild(ctx) ? signable(ctx) : null;
 			if ( form == null ) return;
 			String student = ctx.pathParam("id"), back = ParentPages.back(ctx), name = ctx.formParam("name");
+			List<Signatures.Signature> have = signedNow(store, form).getOrDefault(student, List.of());
+			String as = signsAs(ctx, form, student, missing(form, student, have));
+			if ( as == null ) {
+				if ( have.isEmpty() ) Web.notFound(ctx);
+				else ctx.redirect(back + "/signatures/" + have.getLast().id());
+				return;
+			}
 			if ( name == null || name.isBlank() || name.strip().length() > 100 || !"on".equals(ctx.formParam("agree")) ) {
 				refused(ctx, back + "/forms/" + form, "Type your full name and tick the box to sign.");
 				return;
 			}
-			Signatures.Signature done = signedNow(store, form).get(student);
-			if ( done == null ) {
-				done = Signatures.sign(store, form, forms().version(form), Uploads.find(store, Long.parseLong(forms().file(form))), student, ParentPages.signerKind(ctx),
-					   ParentPages.signedIn(ctx), name.strip(), ctx.ip(), ctx.userAgent());
-				ServerMain.LOG.info("Form signed: studio=" + ServerMain.studioKey(ctx) + " form=" + form + " student=" + student + " signer=" + ParentPages.signedIn(ctx));
-			}
-			ctx.redirect(back + "/signatures/" + done.id());
+			Signatures.Signature done = Signatures.sign(store, form, forms().version(form), Uploads.find(store, Long.parseLong(forms().file(form))), student, as,
+				   ParentPages.signedIn(ctx), name.strip(), ctx.ip(), ctx.userAgent());
+			ServerMain.LOG.info("Form signed: studio=" + ServerMain.studioKey(ctx) + " form=" + form + " student=" + student + " signer=" + ParentPages.signedIn(ctx) + " as=" + as);
+			List<Signatures.Signature> now = new ArrayList<>(have);
+			now.add(done);
+			ctx.redirect(missing(form, student, now).isEmpty() || signsAs(ctx, form, student, missing(form, student, now)) == null ? back + "/signatures/" + done.id() : back + "/forms/" + form);
 		}));
 		site.config().routes.get("/parent/children/{id}/signatures/{signature}", ParentPages.parentPage(site, false, ctx -> {
 			PostgresStore store = Uploads.store();
@@ -212,15 +244,20 @@ final class FormPages {
 
 		PostgresStore store = Uploads.store();
 		if ( store == null ) return null;
-		boolean acts = !ParentPages.signerKind(ctx).equals(Signatures.STUDENT) || ParentPages.adult(student);
+		boolean teen = ParentPages.parents().isStudentLogin(ParentPages.signedIn(ctx));
 		List<View.Row> rows = new ArrayList<>();
 		for ( String form : forms().active() ) {
 			boolean needed = needing(form).contains(student);
-			if ( !needed && !FormsRegistry.OPTIONAL.equals(forms().neededBy(form)) ) continue;
-			Signatures.Signature s = signedNow(store, form).get(student);
-			String back = ParentPages.back(ctx);
-			rows.add(new View.Row(List.of(View.Cell.of(forms().title(form)), s != null ? View.Cell.of("Signed " + day(s)) : needed ? new View.Cell("To sign", null, true) : View.Cell.of("Optional")),
-				   s != null ? List.of(View.Action.link("Receipt", back + "/signatures/" + s.id())) : acts ? List.of(View.Action.link("Read and sign", back + "/forms/" + form)) : List.of()));
+			if ( !needed && !FormsRegistry.OPTIONAL.equals(forms().neededBy(form)) || teen && FormsRegistry.BY_PARENT.equals(forms().signers(form)) ) continue;
+			List<Signatures.Signature> have = signedNow(store, form).getOrDefault(student, List.of());
+			List<String> left = missing(form, student, have);
+			String back = ParentPages.back(ctx), as = signsAs(ctx, form, student, left);
+			View.Cell status = left.isEmpty() ? View.Cell.of("Signed " + day(have.getLast())) : !have.isEmpty() ? new View.Cell("Waiting for " + who(left, student), null, true)
+				   : needed ? new View.Cell("To sign", null, true) : View.Cell.of("Optional");
+			List<View.Action> actions = new ArrayList<>();
+			if ( as != null ) actions.add(View.Action.link("Read and sign", back + "/forms/" + form));
+			if ( !have.isEmpty() ) actions.add(View.Action.link("Receipt", back + "/signatures/" + have.getLast().id()));
+			rows.add(new View.Row(List.of(View.Cell.of(forms().title(form)), status), actions));
 		}
 		return View.Block.table("Forms", new View.Table(List.of("Form", "Status"), rows, "No forms to sign."), List.of());
 
@@ -292,13 +329,59 @@ final class FormPages {
 
 	}
 
-	/** Each student's signature of the form's current version (the first one counts). */
-	private static Map<String, Signatures.Signature> signedNow ( PostgresStore store, String form ) throws Exception {
+	/** Each student's signatures of the form's current version, oldest first. */
+	static Map<String, List<Signatures.Signature>> signedNow ( PostgresStore store, String form ) throws Exception {
 
-		Map<String, Signatures.Signature> signed = new HashMap<>();
+		Map<String, List<Signatures.Signature>> signed = new HashMap<>();
 		int version = forms().version(form);
-		for ( Signatures.Signature s : Signatures.forForm(store, form) ) if ( s.version() == version ) signed.putIfAbsent(s.student(), s);
+		for ( Signatures.Signature s : Signatures.forForm(store, form) ) if ( s.version() == version ) signed.computeIfAbsent(s.student(), k -> new ArrayList<>()).add(s);
 		return signed;
+
+	}
+
+	/**
+	 * The signatures the student's form still needs: "parent" and/or "student", none when complete. An adult student's
+	 * form needs one signature, theirs or a parent's; a younger student's what the form asks for.
+	 */
+	static List<String> missing ( String form, String student, List<Signatures.Signature> have ) {
+
+		if ( ParentPages.adult(student) ) return have.isEmpty() ? List.of(Signatures.PARENT) : List.of();
+		List<String> kinds = have.stream().map(Signatures.Signature::signerKind).toList();
+		List<String> need = switch ( forms().signers(form) ) {
+			case FormsRegistry.BY_BOTH -> List.of(Signatures.PARENT, Signatures.STUDENT);
+			case FormsRegistry.BY_STUDENT -> List.of(Signatures.STUDENT);
+			default -> List.of(Signatures.PARENT);
+		};
+		return need.stream().filter(k -> !kinds.contains(k)).toList();
+
+	}
+
+	/**
+	 * Who the signed-in account signs as now, or null when it has nothing to sign: a teen's login and an adult student
+	 * sign as the student; a parent signs as the parent, then hands the device to a younger student for their part.
+	 */
+	private static String signsAs ( Context ctx, String form, String student, List<String> left ) {
+
+		String account = ParentPages.signedIn(ctx);
+		if ( left.isEmpty() ) return null;
+		if ( ParentPages.parents().isStudentLogin(account) ) return left.contains(Signatures.STUDENT) ? Signatures.STUDENT : null;
+		if ( !ParentPages.parents().selfOf(account).isEmpty() ) return ParentPages.adult(student) ? Signatures.STUDENT : null;
+		return left.contains(Signatures.PARENT) ? Signatures.PARENT : Signatures.STUDENT;
+
+	}
+
+	/** "a parent", "the student" or both, for what's still missing. */
+	private static String who ( List<String> left, String student ) {
+
+		String child = EntityMapper.get(StudentsRegistryEntity.class).getDisplay(student);
+		return left.size() > 1 ? "a parent and " + child : left.contains(Signatures.STUDENT) ? child : "a parent";
+
+	}
+
+	private static String signedByLabel ( String form ) {
+
+		String by = forms().signers(form);
+		return SIGNED_BY.entrySet().stream().filter(e -> e.getValue().equals(by)).map(Map.Entry::getKey).findFirst().orElse("A parent or guardian");
 
 	}
 

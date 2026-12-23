@@ -174,6 +174,7 @@ public class DataConstants {
 	public static final EntityField FORM_FILE = new EntityField("form_file", true, String.class);
 	public static final EntityField FORM_VERSION = new EntityField("form_version", true, String.class);
 	public static final EntityField NEEDED_BY = new EntityField("needed_by", true, String.class);
+	public static final EntityField SIGNERS = new EntityField("signers", true, String.class); // a form's signatures: parent (missing), both, student
 	public static final String INBOX_AUDITION = "Audition Results";
 	public static final String INBOX_RANK = "Company Rank";
 
