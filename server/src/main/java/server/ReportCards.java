@@ -209,6 +209,64 @@ final class ReportCards {
 
 	}
 
+	/**
+	 * The family's charts for one dancer: classes taken each month (the last six), and their published report cards'
+	 * average grade per term, as a share of the top grade.
+	 */
+	static List<View.Block> charts ( String student ) throws Exception {
+
+		List<View.Block> blocks = new ArrayList<>();
+		LocalDate today = Core.Utilities.Chronos.today(), first = today.withDayOfMonth(1).minusMonths(5);
+		List<String> months = new ArrayList<>();
+		List<Double> taken = Charts.zeros(6);
+		for ( int i = 0; i < 6; i++ ) months.add(first.plusMonths(i).format(java.time.format.DateTimeFormatter.ofPattern("MMM", java.util.Locale.US)));
+		for ( AttendanceRegistry.Visit v : AttendanceRegistry.visits(first, today, student) ) {
+			int i = (int) java.time.temporal.ChronoUnit.MONTHS.between(first, v.date().withDayOfMonth(1));
+			if ( i >= 0 && i < 6 && !AttendanceRegistry.OPEN_PRACTICE.equals(v.className()) ) taken.set(i, taken.get(i) + 1);
+		}
+		blocks.add(View.Block.chart("Classes taken", "Check-ins each month, the last six months.", List.of(), new View.Chart("bars", months, List.of(new View.Chart.Series("Classes", taken)), "count"), List.of()));
+		PostgresStore store = Uploads.store();
+		if ( store == null ) return blocks;
+		List<String> terms = new ArrayList<>();
+		List<Double> average = new ArrayList<>();
+		for ( Terms.Term t : Terms.all(store) ) {
+			Card c = card(store, t, student);
+			if ( c == null || !c.published() || c.grades().isEmpty() ) continue;
+			terms.add(t.name());
+			average.add(c.grades().values().stream().mapToInt(Integer::intValue).average().orElse(0) * 20); // 5 is 100%
+		}
+		if ( !terms.isEmpty() )
+			blocks.add(View.Block.chart("Report card progress", "The average of the skill grades on each published report card (5 out of 5 is 100%).", List.of(),
+				   new View.Chart(terms.size() > 1 ? "line" : "bars", terms, List.of(new View.Chart.Series("Average grade", average)), "percent"), List.of()));
+		return blocks;
+
+	}
+
+	/** How the level is doing on each skill this term: the average grade as a share of the top grade, weakest first; null with no grades yet. */
+	private static View.Block skillChart ( PostgresStore store, Terms.Term term, String level ) throws Exception {
+
+		java.util.Set<String> inLevel = new java.util.HashSet<>();
+		Rosters.activeLevels().forEach(( s, l ) -> { if ( l.equals(level) ) inLevel.add(s); });
+		Map<String, double[]> sums = new LinkedHashMap<>(); // skill -> total, count
+		for ( String skill : skills(store, level) ) sums.put(skill, new double[2]);
+		for ( Card c : cards(store, term) )
+			if ( inLevel.contains(c.student()) )
+				c.grades().forEach(( skill, grade ) -> {
+					double[] sum = sums.get(skill);
+					if ( sum != null ) {
+						sum[0] += grade;
+						sum[1]++;
+					}
+				});
+		List<Map.Entry<String, Double>> averages = sums.entrySet().stream().filter(e -> e.getValue()[1] > 0)
+			   .map(e -> Map.entry(e.getKey(), e.getValue()[0] / e.getValue()[1] * 20)).sorted(Map.Entry.comparingByValue()).toList();
+		if ( averages.isEmpty() ) return null;
+		return View.Block.chart("Skills in " + level + ", " + term.name(), "The average grade on each skill across this term's cards (5 out of 5 is 100%), weakest first: where to push.",
+			   List.of(), new View.Chart("bars", averages.stream().map(Map.Entry::getKey).toList(), List.of(new View.Chart.Series("Average grade", averages.stream().map(Map.Entry::getValue).toList())), "percent"),
+			   List.of());
+
+	}
+
 	/** True for a role that counts as teacher (they write report cards even without Students). */
 	static boolean teacher () {
 
@@ -251,6 +309,8 @@ final class ReportCards {
 			view.add(new View.Block(term.name() + " · " + level, "Teachers write a card for each student; publishing a level shows its written cards to the families and emails them once.",
 				   List.of(), actions, List.of(new View.Filter("term", "Term", term.name(), termNames, null),
 				   new View.Filter("level", "Level", level, levels)), new View.Table(List.of("Student", "Status", "Last written by"), rows, "No students in " + level + "."), null));
+			View.Block skills = skillChart(store, term, level);
+			if ( skills != null ) view.add(skills);
 			Web.render(ctx, view);
 			return "";
 		});

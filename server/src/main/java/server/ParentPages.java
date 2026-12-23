@@ -552,6 +552,7 @@ final class ParentPages {
 		if ( waitlists != null ) view.add(waitlists);
 		View.Block reports = ReportCards.forPortal(id);
 		if ( reports != null ) view.add(reports);
+		ReportCards.charts(id).forEach(view::add);
 		View.Block cards = PunchCards.forPortal(site, ctx, id);
 		if ( cards != null ) view.add(cards);
 		View.Block strikes = Strikes.forPortal(id);
@@ -609,6 +610,7 @@ final class ParentPages {
 		view.add(View.Block.table("Attendance, last 90 days", new View.Table(List.of("Date", "Class"), rows, "No check-ins yet."), List.of()));
 		View.Block reports = ReportCards.forPortal(id);
 		if ( reports != null ) view.add(reports);
+		ReportCards.charts(id).forEach(view::add);
 		Web.render(ctx, view);
 
 	}

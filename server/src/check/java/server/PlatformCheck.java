@@ -2205,6 +2205,10 @@ final class PlatformCheck {
 		check(DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'report:%'") >= 1 && DatabaseCheck.count(database, "select count(*) from promotion_reviews where student_id = 'STUDENT-0002'") == 1
 			   && DatabaseCheck.count(database, "select count(*) from report_cards where position(convert_to('pirouettes', 'UTF8') in comment) > 0") == 0,
 			   "publishing emails the family and puts a recommended student up for promotion review; the comment is sealed");
+		String child = get("alpha", "/parent/children/STUDENT-0002", abby).body(), level = get("alpha", "/report-cards?level=" + enc("Level 1") + "&term=" + term, coach).body();
+		check(child.contains("Classes taken") && child.contains("Report card progress") && child.contains("90%"), "the family sees charts of the dancer's classes and report card progress");
+		String chart = level.contains("Skills in Level 1") ? level.substring(level.indexOf("Skills in Level 1")) : "";
+		check(chart.indexOf("Turnout") >= 0 && chart.indexOf("Turnout") < chart.indexOf("Musicality"), "teachers see each skill's average for the level, weakest first");
 
 	}
 
