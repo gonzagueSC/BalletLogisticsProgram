@@ -640,7 +640,7 @@ final class PlatformCheck {
 		lateFees(studios, database);
 		calendarFeed(studios);
 		yearStatements(studios, database);
-		teenLogins(studios);
+		teenLogins(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2747,7 +2747,7 @@ final class PlatformCheck {
 
 	}
 
-	private static void teenLogins ( StudioDirectory studios ) throws Exception {
+	private static void teenLogins ( StudioDirectory studios, DataSource database ) throws Exception {
 
 		var alpha = studios.find("alpha");
 		String admin = signIn("alpha", "director", "pw").cookie();
@@ -2809,12 +2809,62 @@ final class PlatformCheck {
 			   "the parent sets a new password; the old one stops working");
 		check(post("alpha", mine + "/login/remove", parent, csrf).status() == 302 && get("alpha", mine, me).status() == 302, "the parent removes the login and the teen is signed out");
 
+		seasons(studios, database, admin, teen, parent, csrf, young, other);
+
 		alpha.run(() -> {
 			var students = EntityMapper.get(StudentsRegistryEntity.class);
 			students.changeRegisterValue(teen, DATE_OF_BIRTH, "null".equals(kids[2]) ? "" : kids[2], false);
 			students.changeRegisterValue(young, DATE_OF_BIRTH, "null".equals(kids[3]) ? "" : kids[3], false);
 			return null;
 		});
+
+	}
+
+	/** Season registration, with the teen (parent Mona) and the younger child (parent Ray) put in one family for the cap. */
+	private static void seasons ( StudioDirectory studios, DataSource database, String admin, String teen, String mona, String monaCsrf, String young, String ray ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		PostgresStore store = (PostgresStore) alpha.store();
+		LocalDate today = Core.Utilities.Chronos.today();
+		String acsrf = "csrf=" + enc(token(get("alpha", "/students/seasons", admin).body())), rayCsrf = "csrf=" + enc(token(get("alpha", "/parent", ray).body()));
+		String dates = "&starts=" + today.plusDays(20) + "&ends=" + today.plusDays(200) + "&opens=" + today.minusDays(1);
+		check(post("alpha", "/students/seasons", admin, acsrf + "&name=Fall&starts=" + today + "&ends=" + today.minusDays(1) + "&opens=" + today + "&closes=" + today).status() == 400
+			   && get("alpha", "/students/seasons", null).status() != 200, "a season's dates must make sense, and only staff set seasons up");
+		Reply made = post("alpha", "/students/seasons", admin, acsrf + "&name=" + enc("Season 2027") + dates + "&closes=" + today.plusDays(10) + "&fee=40&cap=60&forms=Waiver");
+		String season = made.headers().firstValue("Location").orElse("").replace("/students/seasons/", "");
+		String closed = post("alpha", "/students/seasons", admin, acsrf + "&name=Old" + dates.replace("opens=" + today.minusDays(1), "opens=" + today.minusDays(9)) + "&closes=" + today.minusDays(2))
+			   .headers().firstValue("Location").orElse("").replace("/students/seasons/", "");
+		long family = alpha.run(() -> Families.of(store, teen));
+		post("alpha", "/students/families/" + family + "/add?student=" + young, admin, acsrf);
+
+		String mine = "/parent/children/" + teen;
+		check(made.status() == 302 && get("alpha", mine, mona).body().contains("Sign first: Waiver") && post("alpha", mine + "/seasons/" + season, mona, monaCsrf).status() == 400,
+			   "a family sees the open season and must sign its forms before registering");
+		post("alpha", mine + "/forms/FORM-0001", mona, monaCsrf + "&name=Mona+Lake&agree=on");
+		check(post("alpha", mine + "/seasons/" + season, mona, monaCsrf).status() == 302 && get("alpha", mine, mona).body().contains("Registered ($40.00 on the account)")
+			   && post("alpha", mine + "/seasons/" + season, mona, monaCsrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from season_registrations where student_id = '" + teen + "'") == 1,
+			   "registering charges the fee to the account, once");
+		post("alpha", "/parent/children/" + young + "/forms/FORM-0001", ray, rayCsrf + "&name=Ray+Pine&agree=on");
+		check(post("alpha", "/parent/children/" + young + "/seasons/" + season, mona, monaCsrf).status() == 404 && post("alpha", "/parent/children/" + young + "/seasons/" + season, ray, rayCsrf).status() == 302
+			   && DatabaseCheck.count(database, "select cents from season_registrations where student_id = '" + young + "'") == 2000,
+			   "a family's fees stop at the cap ($40 + $20 = $60), and a parent registers only their own child");
+		check(post("alpha", mine + "/seasons/" + closed, mona, monaCsrf).status() == 404, "a season that closed takes no more registrations");
+
+		Reply page = get("alpha", "/students/seasons/" + season, admin);
+		long mail = DatabaseCheck.count(database, "select count(*) from mail_outbox");
+		post("alpha", "/students/seasons/" + season + "/remind", admin, acsrf);
+		long once = DatabaseCheck.count(database, "select count(*) from mail_outbox");
+		post("alpha", "/students/seasons/" + season + "/remind", admin, acsrf);
+		check(page.body().contains("Not registered") && page.body().contains("$20.00") && once > mail && DatabaseCheck.count(database, "select count(*) from mail_outbox") == once,
+			   "staff see who has and hasn't registered and email the rest a reminder (once a day)");
+
+		alpha.run(() -> { // put things back: fees credited, the younger child in a family of their own
+			var entries = EntityMapper.get(TuitionEntriesRegistry.class);
+			entries.adjust(teen, true, "40.00", "check", "check");
+			entries.adjust(young, true, "20.00", "check", "check");
+			return null;
+		});
+		post("alpha", "/students/families/" + family + "/remove?student=" + young, admin, acsrf);
 
 	}
 

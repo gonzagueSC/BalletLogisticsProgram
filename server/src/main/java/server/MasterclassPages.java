@@ -568,7 +568,7 @@ final class MasterclassPages {
 
 	}
 
-	private static Long cents ( String text ) {
+	static Long cents ( String text ) {
 
 		if ( text.isEmpty() ) return 0L;
 		try {

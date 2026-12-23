@@ -86,7 +86,7 @@ public final class Web {
 			   new NavGroup("Today", "today", List.of(new NavItem("Today", "/"))),
 			   new NavGroup("Messages", "message", List.of(new NavItem("Messages", "/messages", PERM_MESSAGES))),
 			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families", PERM_FINANCES),
-				   new NavItem("Trial classes", "/trials", PERM_STUDENTS), new NavItem("Forms", "/students/forms", PERM_STUDENTS), new NavItem("Kiosk PINs", "/students/pins", PERM_ADMINS))),
+				   new NavItem("Trial classes", "/trials", PERM_STUDENTS), new NavItem("Forms", "/students/forms", PERM_STUDENTS), new NavItem("Season registration", "/students/seasons", PERM_STUDENTS), new NavItem("Kiosk PINs", "/students/pins", PERM_ADMINS))),
 			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings", PERM_BOOKINGS),
 				   new NavItem("Masterclasses", "/masterclasses", PERM_SCHEDULES), new NavItem("Meetings", "/meetings"), new NavItem("Substitutes", SubstitutePages.BASE, SubstitutePages::visible), new NavItem("Calendar feed", CalendarFeed.STAFF, () -> Uploads.store() != null),
 				   new NavItem("Stats", "/stats", () -> Session.allows(PERM_ATTENDANCE) || Session.allows(PERM_STUDENTS) || Session.allows(PERM_FINANCES) || Session.allows(PERM_PRODUCTIONS)))),
@@ -232,7 +232,8 @@ public final class Web {
 		CardPayments.register(site);
 		EmbedPages.register(site); // before StudentPages: /students/trials must not be taken for a student ID
 		ParentPages.register(site);
-		FormPages.register(site); // before StudentPages: /students/forms must not be taken for a student ID
+		FormPages.register(site); // these two before StudentPages: /students/forms and /students/seasons must not be taken for a student ID
+		Seasons.register(site);
 		FamilyPages.register(site); // before StudentPages, likewise /students/families
 		BooksPages.register(site);
 		MedicalPages.register(site);
