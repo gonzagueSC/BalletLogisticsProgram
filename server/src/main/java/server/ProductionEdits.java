@@ -137,6 +137,7 @@ final class ProductionEdits {
 				return;
 			}
 			costumes.deleteCostume(id);
+			if ( Uploads.store() != null ) CostumePages.forget(Uploads.store(), id);
 			ctx.redirect("/costumes");
 		});
 		site.post("/costumes/types/{id}/remove", ctx -> {

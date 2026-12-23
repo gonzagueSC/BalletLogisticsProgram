@@ -642,6 +642,7 @@ final class PlatformCheck {
 		yearStatements(studios, database);
 		teenLogins(studios, database);
 		covers(studios, database);
+		costumeDetails(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2867,6 +2868,52 @@ final class PlatformCheck {
 			p.removeRehearsal(row);
 			return null;
 		});
+
+	}
+
+	private static void costumeDetails ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		String admin = signIn("alpha", "director", "pw").cookie(), seam = signIn("alpha", "seamstress", "pw-seamstress").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.CostumesRegistry.class).createCostume("T-12", Map.of(NAME, "Snow tutu", TYPE, "Tutu", WAIST, "24")));
+		String piece = "/costumes/T-12", csrf = "csrf=" + enc(token(get("alpha", piece, admin).body())), scsrf = "csrf=" + enc(token(get("alpha", piece, seam).body()));
+		LocalDate today = Core.Utilities.Chronos.today();
+
+		check(post("alpha", piece + "/colors", seam, scsrf + "&newColor=Navy&newMaterial=Tulle").status() == 302 && post("alpha", piece + "/colors", admin, csrf + "&color=Navy&material=Tulle").status() == 400
+			   && post("alpha", piece + "/colors", desk, "csrf=" + enc(token(get("alpha", "/", desk).body())) + "&color=Navy&material=Tulle").status() == 403,
+			   "a piece gets color + material pairs (each once), added to the studio's lists from the picker, by staff with Costumes");
+		check(post("alpha", piece + "/details", admin, csrf + "&description=" + enc("Skirt and bodice") + "&condition=Worn&newBallet=Giselle&damage=30&tags=" + enc("snow, act 2")).status() == 302
+			   && get("alpha", "/costumes?color=Navy&tag=snow&ballet=Giselle&condition=Worn", admin).body().contains("Snow tutu")
+			   && !get("alpha", "/costumes?material=Velvet", admin).body().contains("Snow tutu"), "pieces have a description, condition, original ballet and tags, and the inventory filters by them");
+		post("alpha", "/costumes/sets", admin, csrf + "&name=Snowflake");
+		check(post("alpha", piece + "/sets", admin, csrf + "&set=Snowflake").status() == 302 && get("alpha", "/costumes?set=Snowflake", admin).body().contains("Snow tutu"),
+			   "pieces go into sets, and the inventory finds a set's pieces");
+
+		check(get("alpha", piece + "/duplicate?count=3", admin).body().contains("T-13\nT-14\nT-15") || get("alpha", piece + "/duplicate?count=3", admin).body().contains("T-13\r\nT-14"), "copies get IDs suggested in sequence");
+		Reply copies = post("alpha", piece + "/duplicate", admin, csrf + "&ids=" + enc("T-13\nT-14"));
+		check(copies.status() == 302 && get("alpha", "/costumes/T-13", admin).body().contains("Navy") && get("alpha", "/costumes?set=Snowflake", admin).body().contains("T-14")
+			   && post("alpha", piece + "/duplicate", admin, csrf + "&ids=T-12").status() == 400, "duplicating copies the piece and its details under new, unused IDs");
+
+		check(post("alpha", piece + "/alterations", seam, scsrf + "&what=" + enc("Let out the waist") + "&measurement=Waist&value=25&by=Rosa").status() == 302
+			   && Double.valueOf(25).equals(alpha.run(() -> (Object) EntityMapper.get(Entities.TopLevelEntities.CostumesRegistry.class).getFieldValue("T-12", WAIST)))
+			   && get("alpha", piece, admin).body().contains("Waist: 24 → 25"), "an alteration that changes a measurement updates the piece and keeps the old number");
+
+		check(post("alpha", piece + "/checkouts", admin, csrf + "&dancer=STUDENT-0001&due=" + today.plusDays(7)).status() == 302
+			   && post("alpha", piece + "/checkouts", admin, csrf + "&name=Somebody&due=" + today.plusDays(7)).status() == 400
+			   && post("alpha", piece + "/rentals", admin, csrf + "&direction=" + enc("Rented out to") + "&party=" + enc("City Ballet") + "&cost=50&starts=" + today.plusDays(1) + "&due=" + today.plusDays(3)).status() == 400,
+			   "a piece checked out can't go out again or be rented out until it's back");
+		long open = DatabaseCheck.count(database, "select id from costume_checkouts where piece = 'T-12' and returned_on is null");
+		check(post("alpha", piece + "/checkouts/" + open + "/return", admin, csrf + "&condition=" + enc("Needs repair") + "&damage=30").status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from costume_checkouts where piece = 'T-12' and damage_cents = 3000 and damage_entry is not null") == 1
+			   && DatabaseCheck.count(database, "select count(*) from costume_pieces where piece = 'T-12' and condition = 'Needs repair'") == 1,
+			   "checking a piece back in records its condition, and damage raises a fee on the dancer's family account");
+		check(post("alpha", piece + "/rentals", admin, csrf + "&direction=" + enc("Rented out to") + "&party=" + enc("City Ballet") + "&cost=50&starts=" + today.plusDays(20) + "&due=" + today.plusDays(25)).status() == 302
+			   && post("alpha", piece + "/checkouts", admin, csrf + "&name=Somebody&due=" + today.plusDays(30)).status() == 400
+			   && post("alpha", piece + "/checkouts", admin, csrf + "&name=Somebody&due=" + today.plusDays(10)).status() == 302, "rented-out dates block check-outs that reach them");
+
+		check(post("alpha", "/costumes/T-14/remove", admin, csrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from costume_colors where piece = 'T-14'") == 0,
+			   "removing a piece forgets its details");
+		alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).adjust("STUDENT-0001", true, "30.00", "check", "check"));
 
 	}
 

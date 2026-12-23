@@ -278,6 +278,7 @@ public final class Web {
 		ShowPages.register(site); // before ProductionPages: /productions/{name}/show/... are its own pages
 		ProductionEdits.register(site); // before ProductionPages: its /productions/{name}/... paths are more specific
 		ProductionPages.register(site);
+		CostumePages.register(site); // after ProductionPages: /costumes/add and /costumes/new must not be taken for a piece ID
 		PrintPages.register(site);
 		Terms.register(site);
 		Zones.register(site);

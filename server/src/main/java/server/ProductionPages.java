@@ -45,7 +45,6 @@ final class ProductionPages {
 		site.form("/productions/{name}/performance", PERM_PRODUCTIONS, ctx -> withProduction(ctx, n -> FormDialogs.capture(() -> FormDialogs.newPerformance(n, () -> { }))), ProductionPages::back, ProductionPages::back);
 		site.form("/productions/{name}/casting", PERM_PRODUCTIONS, ctx -> withProduction(ctx, ProductionPages::casting), ProductionPages::back, ProductionPages::back);
 
-		site.get("/costumes", ProductionPages::costumes);
 		site.get("/costumes/add", ctx -> { // the first step of adding a costume: what kind it is
 			if ( !Web.allowed(ctx, PERM_COSTUMES) ) return;
 			List<View.Action> kinds = EntityMapper.get(PieceTypesRegistry.class).getTypeNames().stream().map(t -> View.Action.link(t, "/costumes/new?type=" + StudentPages.enc(t))).toList();
@@ -170,23 +169,6 @@ final class ProductionPages {
 		} catch ( Exception e ) {
 			throw new IllegalStateException(e);
 		}
-
-	}
-
-	// ---- costumes ----
-
-	private static void costumes ( Context ctx ) {
-
-		var report = ReportCatalog.REPORTS.get("costumes");
-		View.Table table = PrintPages.table(report.table(report.defaultSettings()), "No costumes yet.");
-		List<View.Action> actions = new ArrayList<>();
-		if ( Session.allows(PERM_COSTUMES) ) {
-			actions.add(View.Action.link("Add a costume", "/costumes/add").asMain());
-			actions.add(View.Action.link("Add a piece type", "/costumes/new-type"));
-		}
-		View view = new View("Costumes", null).add(View.Block.table("Inventory", table, actions));
-		if ( Session.allows(PERM_COSTUMES) ) ProductionEdits.manage().forEach(view::add);
-		Web.render(ctx, view);
 
 	}
 
