@@ -160,7 +160,7 @@ final class ProductionCostumes {
 		List<String> setChoices = new ArrayList<>(List.of(""));
 		setChoices.addAll(CostumePages.sets(store).values());
 		View view = new View(name + ": Costumes", base(name)).add(View.Block.table("Who wears what", new View.Table(List.of("Role", "Dancer", "Piece"), rows, "Nobody is cast yet."),
-			   List.of(View.Action.link("Measurements", base(name) + "/measurements"))));
+			   List.of(View.Action.link("Measurements", base(name) + "/measurements"), View.Action.link("Fittings", Fittings.base(name)))));
 
 		String fit = ReportCatalog.idOf(blank(ctx.queryParam("fit")));
 		List<View.Row> best = new ArrayList<>();

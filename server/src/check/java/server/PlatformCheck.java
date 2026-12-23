@@ -282,7 +282,7 @@ final class PlatformCheck {
 			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
 			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
 			if ( !admins.checkForAdmin("seamstress") ) {
-				String role = roles.createRole("Seamstress");
+				String role = roles.createRole("Seamstress"); // this sample studio predates the ready-made one
 				roles.editRole(role, "Seamstress", Map.of(PERM_COSTUMES, true), false);
 				admins.update(admins.createAdmin("seamstress", "pw-seamstress"), role, true, "", "");
 			}
@@ -490,6 +490,11 @@ final class PlatformCheck {
 		Reply owner = signIn("gamma", "owner", "a-long-password");
 		check(owner.status() == 302 && get("gamma", "/", owner.cookie()).body().contains("Signed in as owner") && welcome("gamma").contains("Your studio is ready"),
 			   "once paid, the new studio is served and its first admin signs in");
+		check(studios.find("gamma").run(() -> {
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			String role = roles.getRoleID("Seamstress");
+			return roles.allows(role, PERM_COSTUMES) && !roles.allows(role, PERM_FINANCES) && !roles.allows(role, PERM_MEDICAL) && !roles.allows(role, PERM_STUDENTS);
+		}), "a new studio has a ready-made Seamstress role with Costumes only");
 		check(webhook(completed(987654, "paid", "cus_x", "sub_x"), PLATFORM, Instant.now()).status() == 500, "a paid Checkout for a studio that isn't there is refused, so Stripe retries");
 
 		long lambda = Importer.newStudio(database, studios.keys(), "lambda", "");
@@ -644,6 +649,7 @@ final class PlatformCheck {
 		covers(studios, database);
 		costumeDetails(studios, database);
 		productionCostumes(studios, database);
+		fittings(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2964,6 +2970,36 @@ final class PlatformCheck {
 			Sql.update(Uploads.store(), "delete from production_fees where studio_id = {studio}");
 			return null;
 		});
+
+	}
+
+	private static void fittings ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		String admin = signIn("alpha", "director", "pw").cookie(), seam = signIn("alpha", "seamstress", "pw-seamstress").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String base = "/productions/Spring%20Recital/fittings", csrf = "csrf=" + enc(token(get("alpha", base, seam).body()));
+		LocalDate day = Core.Utilities.Chronos.today().plusDays(5);
+		String clara = alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getStudentsByRole("Clara")[0]);
+		long mail = DatabaseCheck.count(database, "select count(*) from mail_outbox");
+		check(get("alpha", base, desk).status() == 403 && get("alpha", base, seam).body().contains("Roles never fitted")
+			   && post("alpha", base, seam, csrf + "&role=Clara&day=" + day + "&starts=" + enc("5:00 PM") + "&ends=" + enc("4:00 PM")).status() == 400,
+			   "a seamstress schedules fittings (times that make sense); staff without Costumes can't");
+		check(post("alpha", base, seam, csrf + "&role=Clara&day=" + day + "&starts=" + enc("4:00 PM") + "&ends=" + enc("5:00 PM") + "&seamstress=Rosa").status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from fitting_dancers") == alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getStudentsByRole("Clara").length)
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox") > mail, "a fitting for a whole role takes its dancers, and their families get an email");
+		long id = DatabaseCheck.count(database, "select max(id) from fittings");
+		check(post("alpha", base + "/" + id + "/dancers/" + clara + "?outcome=" + enc("Needs alterations"), seam, csrf).status() == 302
+			   && post("alpha", base + "/" + id + "/notes", seam, csrf + "&dancer=" + clara + "&notes=" + enc("Hem 2 inches")).status() == 302
+			   && get("alpha", base + "/" + id, seam).body().contains("Hem 2 inches") && !get("alpha", base, seam).body().contains("Roles never fitted: Clara"),
+			   "each dancer gets an outcome and notes, and the role is no longer listed as never fitted");
+
+		String date = day.format(java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy"));
+		check(get("alpha", "/schedules?view=Day&date=" + enc(date), admin).body().contains("Fitting: Spring Recital, Clara")
+			   && !get("alpha", "/schedules?view=Day&date=" + enc(date) + "&fittings=Nutcracker", admin).body().contains("Fitting: Spring Recital"),
+			   "fittings show on the schedule, filtered by production");
+		check(alpha.run(() -> Reports.PdfSchedule.slots(Map.of("view", "Day", "date", date)).stream().anyMatch(s -> Reports.PdfSchedule.FITTING_COLUMN.equals(s.studio()) && s.kind().equals(Reports.PdfSchedule.FITTINGS)))
+			   && get("alpha", "/print/schedule?view=Day&date=" + enc(date) + "&chosen=1", admin).status() == 200, "the printed schedule puts fittings in a column of their own");
+		check(post("alpha", base + "/" + id + "/remove", seam, csrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from fitting_dancers") == 0, "a fitting is removed with its outcomes");
 
 	}
 

@@ -45,14 +45,16 @@ public final class PdfSchedule {
 
 	public static final String WEEK = "Week", MONTH = "Month", DAY = "Day";
 	public static final String CLASSES = "Classes", ONE_OFF = "One-off classes", REHEARSALS = "Rehearsals", BOOKINGS = "Studio bookings",
-		   PERFORMANCES = "Performances", AUDITIONS = "Auditions";
-	public static final String[] KINDS = { CLASSES, ONE_OFF, REHEARSALS, BOOKINGS, PERFORMANCES, AUDITIONS };
-	private static final String[] KINDS_ES = { "Clases", "Clases únicas", "Ensayos", "Reservas de estudio", "Funciones", "Audiciones" };
+		   PERFORMANCES = "Performances", AUDITIONS = "Auditions", FITTINGS = "Costume fittings";
+	public static final String[] KINDS = { CLASSES, ONE_OFF, REHEARSALS, BOOKINGS, PERFORMANCES, AUDITIONS, FITTINGS };
+	private static final String[] KINDS_ES = { "Clases", "Clases únicas", "Ensayos", "Reservas de estudio", "Funciones", "Audiciones", "Pruebas de vestuario" };
+	/** The studio column fittings are drawn in on a day's printout (they happen wherever the seamstress is). */
+	public static final String FITTING_COLUMN = "Fittings";
 
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MM/dd/yyyy"), SHORT = DateTimeFormatter.ofPattern("MM/dd");
 	private static final Color INK = new Color(0x1F, 0x22, 0x30), SOFT = new Color(0x6B, 0x70, 0x80), RULE = new Color(0xDD, 0xDF, 0xE4),
 		   AMBER = new Color(0xB7, 0x79, 0x1F), SLATE = new Color(0x6B, 0x70, 0x80), RED = new Color(0xB4, 0x23, 0x18), TEAL = new Color(0x1F, 0x7A, 0x70),
-		   PLUM = new Color(0x7A, 0x2E, 0x6B), GREEN = new Color(0x3B, 0x7A, 0x2E);
+		   PLUM = new Color(0x7A, 0x2E, 0x6B), GREEN = new Color(0x3B, 0x7A, 0x2E), ROSE = new Color(0xA8, 0x3A, 0x4B);
 
 	/**
 	 * One thing on the schedule; kind is one of KINDS; note marks a one-time change ("sub: John Doe", "Cancelled");
@@ -80,6 +82,8 @@ public final class PdfSchedule {
 	public static java.util.function.Function<List<String>, List<String>> campusRooms = picked -> null;
 	/** The studio's campuses, for the filter (none on the desktop). */
 	public static java.util.function.Supplier<List<String>> campusNames = List::of;
+	/** More slots from the server for these dates and filters (costume fittings); none on the desktop. */
+	public static java.util.function.BiFunction<LocalDate[], Map<String, String>, List<Slot>> extra = ( dates, f ) -> List.of();
 
 	private static List<String> inCampus ( Map<String, String> f ) { return Report.picked(f, "campus").isEmpty() ? null : campusRooms.apply(Report.picked(f, "campus")); }
 
@@ -102,9 +106,10 @@ public final class PdfSchedule {
 			all.addAll(on(d));
 			shows.stream().filter(s -> s.date().equals(day)).forEach(all::add);
 		}
+		all.addAll(extra.apply(dates, f));
 		List<String> in = inCampus(f); // a slot with no studio (a performance) shows whatever the campus
 		return all.stream()
-			   .filter(s -> in == null || s.studio().isBlank() || in.stream().anyMatch(s.studio()::equalsIgnoreCase))
+			   .filter(s -> in == null || s.studio().isBlank() || FITTINGS.equals(s.kind()) || in.stream().anyMatch(s.studio()::equalsIgnoreCase))
 			   .filter(s -> Report.allows(f, "room", s.studio()) && (Report.picked(f, "teacher").isEmpty() || Entities.TopLevelEntities.SchedulesRegistry.teachers(s.teacher()).stream().anyMatch(t -> Report.allows(f, "teacher", t))) && shows(f, s.kind()))
 			   .filter(s -> Report.picked(f, "level").isEmpty() || s.levels().stream().anyMatch(l -> Report.allows(f, "level", l)))
 			   .sorted(Comparator.comparing(Slot::date).thenComparing(Slot::start, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
@@ -451,6 +456,7 @@ public final class PdfSchedule {
 			case ONE_OFF -> TEAL;
 			case PERFORMANCES -> PLUM;
 			case AUDITIONS -> GREEN;
+			case FITTINGS -> ROSE;
 			default -> canvas.accent();
 		};
 
@@ -505,6 +511,7 @@ public final class PdfSchedule {
 			case ONE_OFF -> TEAL;
 			case PERFORMANCES -> PLUM;
 			case AUDITIONS -> GREEN;
+			case FITTINGS -> ROSE;
 			default -> null;
 		};
 		return c == null ? null : String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());

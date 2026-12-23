@@ -408,6 +408,7 @@ public final class ReportCatalog {
 			   .choice("level", "Level", "Nivel", ReportCatalog::levels)
 			   .choice("teacher", "Teacher", "Maestro(a)", () -> EntityMapper.get(TeachersRegistry.class).getAllTeacherNames())
 			   .choice("show", "Show", "Mostrar", () -> List.of(PdfSchedule.KINDS))
+			   .choice("fittings", "Fittings of", "Pruebas de", () -> EntityMapper.get(ProductionsRegistryEntity.class).getAllProductions())
 			   .note(PdfSchedule::span)
 			   .drawn(PdfSchedule::draw);
 		REPORTS.put(schedule.key, schedule);

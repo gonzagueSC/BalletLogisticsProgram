@@ -37,6 +37,10 @@ public class AdminRolesRegistry extends SimpleRegistry {
 			top.put(NAME, TOP_ROLE_NAME);
 			top.put(TOP_ROLE, "true");
 			createNewEntry(top);
+			Map<EntityField, String> seamstress = new HashMap<>(); // ready-made with a new studio: costumes, fittings and dancers' measurements only
+			seamstress.put(NAME, "Seamstress");
+			seamstress.put(PERM_COSTUMES, "true");
+			createNewEntry(seamstress);
 		}
 
 	}

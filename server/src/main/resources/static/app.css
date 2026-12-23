@@ -281,7 +281,7 @@ body.embed main { padding: .5rem; }
 /* Schedule calendars (month, week, day). Each kind's color matches the printed schedule (classes use the studio's
    color) and is never the only sign of it: screen readers hear the kind, and the legend names each color. */
 .k-classes { --k: var(--accent); } .k-one-off { --k: #1F7A70; } .k-rehearsals { --k: #B7791F; } .k-bookings { --k: #6B7080; }
-.k-performances { --k: #7A2E6B; } .k-auditions { --k: #3B7A2E; }
+.k-performances { --k: #7A2E6B; } .k-auditions { --k: #3B7A2E; } .k-fittings { --k: #A83A4B; }
 .cal-bar { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "title zoom" "nav nav"; gap: .6rem 1rem; align-items: center; margin-bottom: .75rem; }
 .cal-title { grid-area: title; margin: 0; font-size: 1.35rem; }
 .cal-nav { grid-area: nav; display: flex; gap: .5rem; }

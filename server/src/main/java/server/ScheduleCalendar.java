@@ -29,7 +29,7 @@ public final class ScheduleCalendar {
 	private ScheduleCalendar () { }
 
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM/dd/yyyy"), SHORT = DateTimeFormatter.ofPattern("MM/dd");
-	static final List<String> FILTERS = List.of("view", "date", "campus", "room", "level", "teacher", "show");
+	static final List<String> FILTERS = List.of("view", "date", "campus", "room", "level", "teacher", "show", "fittings");
 
 	/** The calendar's choices from the address: view, date, studio (room), level, teacher, and the kinds shown (show, any number). */
 	static Map<String, String> choices ( Context ctx ) {
@@ -44,6 +44,8 @@ public final class ScheduleCalendar {
 		}
 		List<String> kinds = ctx.queryParams("show").stream().filter(List.of(PdfSchedule.KINDS)::contains).toList();
 		if ( !kinds.isEmpty() ) f.put("show", String.join("\n", kinds));
+		List<String> fittings = ctx.queryParams("fittings").stream().filter(p -> p.length() <= 200).limit(50).toList();
+		if ( !fittings.isEmpty() ) f.put("fittings", String.join("\n", fittings));
 		return f;
 
 	}
@@ -56,7 +58,7 @@ public final class ScheduleCalendar {
 		StringBuilder url = new StringBuilder(base);
 		char join = base.contains("?") ? '&' : '?';
 		for ( var e : q.entrySet() )
-			for ( String value : e.getKey().equals("show") ? Report.picked(q, "show") : List.of(e.getValue()) ) {
+			for ( String value : List.of("show", "fittings").contains(e.getKey()) ? Report.picked(q, e.getKey()) : List.of(e.getValue()) ) {
 				url.append(join).append(e.getKey()).append('=').append(URLEncoder.encode(value, StandardCharsets.UTF_8));
 				join = '&';
 			}
@@ -73,6 +75,7 @@ public final class ScheduleCalendar {
 			case PdfSchedule.BOOKINGS -> "bookings";
 			case PdfSchedule.PERFORMANCES -> "performances";
 			case PdfSchedule.AUDITIONS -> "auditions";
+			case PdfSchedule.FITTINGS -> "fittings";
 			default -> "classes";
 		};
 
@@ -87,6 +90,7 @@ public final class ScheduleCalendar {
 			case "bookings" -> "Studio booking";
 			case "performances" -> "Performance";
 			case "auditions" -> "Audition";
+			case "fittings" -> "Costume fitting";
 			default -> "Class";
 		};
 

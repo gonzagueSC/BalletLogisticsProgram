@@ -179,6 +179,8 @@ final class SchedulePages {
 			   new View.Filter("level", "Level", f.getOrDefault("level", ""), levels), new View.Filter("teacher", "Teacher", f.getOrDefault("teacher", ""), staff),
 			   new View.Filter("show", "Show", f.getOrDefault("show", String.join("\n", PdfSchedule.KINDS)), List.of(PdfSchedule.KINDS), "checks")));
 		if ( campuses.size() > 2 ) filters.add(2, new View.Filter("campus", "Campus", f.getOrDefault("campus", ""), campuses)); // only with two campuses or more
+		List<String> shows = Arrays.stream(EntityMapper.get(ProductionsRegistryEntity.class).getProductionList(true, false)).map(row -> row.substring(0, row.length() - 11)).toList();
+		if ( !shows.isEmpty() ) filters.add(new View.Filter("fittings", "Fittings of (none ticked: every production)", f.getOrDefault("fittings", ""), shows, "checks"));
 		View.Calendar calendar = ScheduleCalendar.build("/schedules", f, PdfSchedule.slots(f), SchedulePages::opens);
 		return View.Block.calendar(filters, calendar, Session.allows(PERM_SCHEDULES)
 			   ? List.of(View.Action.link("Print this view", ScheduleCalendar.link("/print/schedule", f, "chosen", "1"))) : List.of());
