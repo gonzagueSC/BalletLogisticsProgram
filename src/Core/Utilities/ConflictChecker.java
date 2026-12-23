@@ -35,8 +35,8 @@ public class ConflictChecker {
 			if ( !overlaps(start, end, c.get(START_TIME), c.get(END_TIME)) ) continue;
 			for ( String day : c.get(DAYS_OF_THE_WEEK).split(" ") ) {
 				if ( !dayList.contains(day) ) continue;
-				if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning("Studio is already Booked with " + c.get(NAME) + " on " + day);
-				if ( SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) + " is already Booked with " + c.get(NAME) + " on " + day);
+				if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning(studio + " is already booked for " + c.get(NAME) + " on " + day);
+				if ( SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) + " is already teaching " + c.get(NAME) + " on " + day);
 			}
 		}
 		
@@ -48,8 +48,8 @@ public class ConflictChecker {
 			String day = changes.date(id).getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
 			if ( !dayList.contains(day) || !overlaps(start, end, changes.text(id, START_TIME), changes.text(id, END_TIME)) ) continue;
 			String what = changes.text(id, NAME) + " on " + changes.date(id).format(DateTimeFormatter.ofPattern("MM/dd/yyyy"));
-			if ( studio.equals(changes.text(id, LOCATION)) ) throw new AppWarning("Studio is already Booked with " + what);
-			if ( SchedulesRegistry.sharedTeacher(teacher, changes.text(id, TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, changes.text(id, TEACHER)) + " is already Booked with " + what);
+			if ( studio.equals(changes.text(id, LOCATION)) ) throw new AppWarning(studio + " is already booked for " + what);
+			if ( SchedulesRegistry.sharedTeacher(teacher, changes.text(id, TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, changes.text(id, TEACHER)) + " is already teaching " + what);
 		}
 		
 		// upcoming rehearsal: production, name, date, start, end, studio, teacher, roles
@@ -57,8 +57,8 @@ public class ConflictChecker {
 			String[] r = rehearsal.split(", ");
 			String day = LocalDate.parse(r[2]).getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
 			if ( !dayList.contains(day) || !overlaps(start, end, r[3], r[4]) ) continue;
-			if ( studio.equals(r[5]) ) throw new AppWarning("Studio is already Booked with " + r[1] + " on " + r[2]);
-			if ( r.length > 6 && SchedulesRegistry.sharedTeacher(teacher, r[6]) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, r[6]) + " is already Booked with " + r[1] + " on " + r[2]);
+			if ( studio.equals(r[5]) ) throw new AppWarning(studio + " is already booked for " + r[1] + " on " + r[2]);
+			if ( r.length > 6 && SchedulesRegistry.sharedTeacher(teacher, r[6]) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, r[6]) + " is already teaching " + r[1] + " on " + r[2]);
 		}
 		
 	}
@@ -73,21 +73,21 @@ public class ConflictChecker {
 		for ( String rehearsal : EntityMapper.get(ProductionsRegistryEntity.class).getRehearsalsOn(date) ) {
 			String[] r = rehearsal.split(", ");
 			if ( !overlaps(start, end, r[2], r[3]) ) continue;
-			if ( studio.equals(r[4]) ) throw new AppWarning("Studio is already Booked with " + r[0]);
-			if ( r.length > 5 && SchedulesRegistry.sharedTeacher(teacher, r[5]) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, r[5]) + " is already Booked with " + r[0]);
+			if ( studio.equals(r[4]) ) throw new AppWarning(studio + " is already booked for " + r[0]);
+			if ( r.length > 5 && SchedulesRegistry.sharedTeacher(teacher, r[5]) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, r[5]) + " is already teaching " + r[0]);
 			List<String> booked = r.length > 6 ? Arrays.asList(r[6].split("\\|")) : List.of();
 			for ( String role : roles ) {
-				if ( booked.contains(role) ) throw new AppWarning(role + " is already Booked with " + r[0]);
+				if ( booked.contains(role) ) throw new AppWarning(role + " is already teaching " + r[0]);
 			}
 		}
 		
 		for ( Map<EntityField, String> c : EntityMapper.get(SchedulesRegistry.class).getClassesOn(Chronos.getStandardizedDate(date)) ) {
 			if ( !overlaps(start, end, c.get(START_TIME), c.get(END_TIME)) ) continue;
-			if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning("Studio is already Booked with " + c.get(NAME));
-			if ( SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) + " is already Booked with " + c.get(NAME));
+			if ( studio.equals(c.get(LOCATION)) ) throw new AppWarning(studio + " is already booked for " + c.get(NAME));
+			if ( SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) != null ) throw new AppWarning(SchedulesRegistry.sharedTeacher(teacher, c.get(TEACHER)) + " is already teaching " + c.get(NAME));
 		}
 		String booked = studioClash(Chronos.getStandardizedDate(date), start, end, studio, null);
-		if ( booked != null ) throw new AppWarning("Studio is already Booked with " + booked);
+		if ( booked != null ) throw new AppWarning(studio + " is already booked for " + booked);
 
 		return false;
 		

@@ -34,7 +34,7 @@ final class Csv {
 				}
 			}
 		} else {
-			rows.add(block.table().columns());
+			rows.add(block.table().columns().stream().map(c -> c.isBlank() ? "Details" : c).toList()); // a spreadsheet column needs a name
 			for ( View.Row r : block.table().rows() ) rows.add(r.cells().stream().map(View.Cell::text).toList());
 		}
 		return lines(rows);

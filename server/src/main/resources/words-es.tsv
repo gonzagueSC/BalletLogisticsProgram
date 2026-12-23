@@ -73,7 +73,6 @@ owes {1}	debe {1}
 {1} family	Familia {1}
 {1} & {2} family	Familia {1} y {2}
 Level	Nivel
-Level {1}	Nivel {1}
 Class	Clase
 Classes missed	Clases perdidas
 Classes taken	Clases tomadas
@@ -539,3 +538,77 @@ That time isn't readable.	No se puede leer esa hora.
 Too many wrong codes. Wait a few minutes and try again.	Demasiados códigos incorrectos. Espera unos minutos e inténtalo de nuevo.
 Type your name and PIN.	Escribe tu nombre y tu PIN.
 Open Practice	Práctica libre
+Class:	Clase:
+Class Change	Cambio de clase
+{1}, cancelled	{1}, cancelada
+One-off class	Clase única
+One-off classes	Clases únicas
+Classes	Clases
+Rehearsal	Ensayo
+Rehearsals	Ensayos
+Studio booking	Reserva de salón
+Performances	Funciones
+Audition	Audición
+Costume fitting	Prueba de vestuario
+Private lesson	Clase privada
+Today	Hoy
+today	hoy
+Week	Semana
+Month	Mes
+Day view	Vista del día
+Calendar view	Vista del calendario
+Filters	Filtros
+{1} on	{1} activos
+Apply	Aplicar
+Show as a table	Mostrar como tabla
+Nothing scheduled	Nada programado
+Nothing scheduled this day.	No hay nada programado este día.
+No studios yet.	Aún no hay salones.
+Week of {1}	Semana del {1}
+‹ Week of {1}	‹ Semana del {1}
+{1}, {2} in all. The numbers are in the table below.	{1}, {2} en total. Los números están en la tabla de abajo.
+No open times right now. Teachers open them before conferences.	No hay horarios disponibles por ahora. Los maestros los abren antes de las reuniones.
+No shows have tickets on sale right now.	Por ahora no hay funciones con boletos a la venta.
+No auditions are open right now.	Por ahora no hay audiciones abiertas.
+Volunteer with the studio	Sea voluntario en la academia
+No intensives for your dancers yet.	Aún no hay intensivos para sus bailarines.
+Report a Problem	Reportar un problema
+This is	Esto es
+A problem	Un problema
+An idea	Una idea
+What happened	Qué pasó
+Read the PDF first. Typing your full name and ticking the box is your signature.	Lea primero el PDF. Escribir su nombre completo y marcar la casilla es su firma.
+I have read this form and agree to it, signing as this student's parent or guardian	He leído este formulario y estoy de acuerdo, y firmo como padre, madre o tutor de este alumno
+Allergies, injuries, anything the teachers should know	Alergias, lesiones, cualquier cosa que los maestros deban saber
+Mon	lun
+Tue	mar
+Wed	mié
+Thu	jue
+Fri	vie
+Sat	sáb
+Sun	dom
+‹ Jan	‹ ene
+Jan ›	ene ›
+‹ Feb	‹ feb
+Feb ›	feb ›
+‹ Mar	‹ mar
+Mar ›	mar ›
+‹ Apr	‹ abr
+Apr ›	abr ›
+‹ May	‹ may
+May ›	may ›
+‹ Jun	‹ jun
+Jun ›	jun ›
+‹ Jul	‹ jul
+Jul ›	jul ›
+‹ Aug	‹ ago
+Aug ›	ago ›
+‹ Sep	‹ sep
+Sep ›	sep ›
+‹ Oct	‹ oct
+Oct ›	oct ›
+‹ Nov	‹ nov
+Nov ›	nov ›
+‹ Dec	‹ dic
+Dec ›	dic ›
+Sign up and the studio will confirm you; then you can pick shifts for its shows. Your hours count for the family you choose.	Inscríbase y la academia lo confirmará; luego podrá elegir turnos para sus funciones. Sus horas cuentan para la familia que elija.

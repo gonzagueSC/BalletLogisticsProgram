@@ -668,6 +668,7 @@ final class PlatformCheck {
 		sales(studios, database);
 		payroll(studios, database); // after lessons: the coach's lessons are paid
 		spanish(studios, database);
+		qaFixes();
 		messageReports(studios, database);
 		setupEdits(studios, database);
 		studentEdits(studios, database);
@@ -3172,6 +3173,17 @@ final class PlatformCheck {
 
 		return sendTo("localhost", path, operator, form == null ? HttpRequest.newBuilder().GET()
 			   : HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(form)).header("Content-Type", "application/x-www-form-urlencoded"));
+
+	}
+
+	/** Fixes from the integration test of 2026-12-23. */
+	private static void qaFixes () throws Exception {
+
+		check(Core.Utilities.FieldRules.timeRange("6 - 4:30 PM") == null && Core.Utilities.FieldRules.timeRange("5 - 5 PM") == null
+			   && Core.Utilities.FieldRules.timeRange("4:30 - 6 PM") != null, "a class has to end after it starts");
+		String admin = signIn("alpha", "director", "pw").cookie(), csrf = "csrf=" + enc(token(get("alpha", "/books", admin).body()));
+		check(post("alpha", "/books/accounts", admin, csrf + "&kind=expense&name=" + enc("Check Rent")).status() == 302
+			   && post("alpha", "/books/accounts", admin, csrf + "&kind=expense&name=" + enc("check rent")).status() == 422, "two Books accounts can't share a name (the money forms pick by name)");
 
 	}
 

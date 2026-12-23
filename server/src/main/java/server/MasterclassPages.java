@@ -114,9 +114,9 @@ final class MasterclassPages {
 			LocalDate day = date(form(ctx, "day"));
 			Long price = cents(form(ctx, "price")), fee = cents(form(ctx, "fee"));
 			Guest guest = guests(store).stream().filter(g -> g.name().equals(guestName)).findFirst().orElse(null);
-			if ( title.isEmpty() || title.length() > 100 || day == null || starts.isEmpty() || ends.isEmpty() || starts.length() > 20 || ends.length() > 20 || price == null || fee == null
+			if ( title.isEmpty() || title.length() > 100 || day == null || starts.isEmpty() || ends.isEmpty() || starts.length() > 20 || ends.length() > 20 || Core.Utilities.FieldRules.timeRange(starts + " - " + ends) == null || price == null || fee == null
 				   || !capacity.matches("|[1-9]\\d{0,3}") || !room.equals(NO_ROOM) && !rooms().contains(room) || !guestName.equals(NO_GUEST) && guest == null )
-				return refuse(ctx, BASE, "A masterclass needs a title, a day (MM/DD/YYYY), start and end times, prices in dollars, and its places as a whole number (or empty for the room's limit).");
+				return refuse(ctx, BASE, "A masterclass needs a title, a day (MM/DD/YYYY), start and end times (ending after it starts), prices in dollars, and its places as a whole number (or empty for the room's limit).");
 			Long id = Sql.one(store, "insert into masterclasses (studio_id, title, day, starts, ends, room, price, capacity, guest_id, guest_fee) values ({studio}, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id",
 				   title, java.sql.Date.valueOf(day), starts, ends, room.equals(NO_ROOM) ? "" : room, price, capacity.isEmpty() ? null : Integer.parseInt(capacity), guest == null ? null : guest.id(), fee);
 			return BASE + "/" + id;
@@ -136,9 +136,9 @@ final class MasterclassPages {
 			LocalDate day = date(form(ctx, "day"));
 			Long price = cents(form(ctx, "price")), fee = cents(form(ctx, "fee"));
 			Guest guest = guests(store).stream().filter(g -> g.name().equals(guestName)).findFirst().orElse(null);
-			if ( title.isEmpty() || title.length() > 100 || day == null || starts.isEmpty() || ends.isEmpty() || starts.length() > 20 || ends.length() > 20 || price == null || fee == null
+			if ( title.isEmpty() || title.length() > 100 || day == null || starts.isEmpty() || ends.isEmpty() || starts.length() > 20 || ends.length() > 20 || Core.Utilities.FieldRules.timeRange(starts + " - " + ends) == null || price == null || fee == null
 				   || !capacity.matches("|[1-9]\\d{0,3}") || !room.equals(NO_ROOM) && !rooms().contains(room) || !guestName.equals(NO_GUEST) && guest == null )
-				return refuse(ctx, page(m), "A masterclass needs a title, a day (MM/DD/YYYY), start and end times, prices in dollars, and its places as a whole number (or empty for the room's limit).");
+				return refuse(ctx, page(m), "A masterclass needs a title, a day (MM/DD/YYYY), start and end times (ending after it starts), prices in dollars, and its places as a whole number (or empty for the room's limit).");
 			if ( m.feePaid() != null && (fee != m.guestFee() || guest == null || guest.id() != m.guest()) ) return refuse(ctx, page(m), "The guest's fee is already paid, so the guest and fee stay as they are.");
 			Sql.update(store, "update masterclasses set title = ?, day = ?, starts = ?, ends = ?, room = ?, price = ?, capacity = ?, guest_id = ?, guest_fee = ? where studio_id = {studio} and id = ?",
 				   title, java.sql.Date.valueOf(day), starts, ends, room.equals(NO_ROOM) ? "" : room, price, capacity.isEmpty() ? null : Integer.parseInt(capacity), guest == null ? null : guest.id(), fee, m.id());

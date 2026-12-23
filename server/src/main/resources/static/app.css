@@ -321,7 +321,7 @@ body.embed main { padding: .5rem; }
 .cal-wday h3 a { color: var(--ink); }
 .cal-wday.today { background: var(--wash); }
 .cal-today { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #fff; background: var(--accent); border-radius: 999px; padding: .1rem .45rem; }
-.cal-card { border-left: 4px solid var(--k); background: color-mix(in srgb, var(--k) 10%, var(--paper)); padding: .35rem .5rem; margin-bottom: .4rem; border-radius: 4px; font-size: .85rem; }
+.cal-card { border-left: 4px solid var(--k); background: color-mix(in srgb, var(--k) 10%, var(--paper)); padding: .35rem .5rem; margin-bottom: .4rem; border-radius: 4px; font-size: .85rem; min-width: 0; overflow-wrap: anywhere; } /* a long class name wraps instead of spilling out of a narrow day */
 .cal-time { color: var(--soft); font-weight: 600; font-size: .8rem; }
 .cal-name { font-weight: 700; color: var(--ink); display: block; }
 .cal-detail, .cal-note { color: var(--soft); font-size: .8rem; }

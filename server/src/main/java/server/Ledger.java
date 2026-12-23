@@ -219,6 +219,8 @@ final class Ledger {
 
 		if ( name == null || name.isBlank() || name.strip().length() > 100 || !List.of("asset", "liability", "income", "expense", "equity").contains(kind) )
 			throw new IllegalArgumentException("Name the account (up to 100 characters) and choose its kind.");
+		if ( Sql.one(store, "select count(*) from ledger_accounts where studio_id = {studio} and lower(name) = lower(?)", name.strip()) > 0 ) // the money forms pick accounts by name
+			throw new IllegalArgumentException("There's already an account named " + name.strip() + ". Choose another name.");
 		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement("insert into ledger_accounts (studio_id, kind, name) values (?, ?, ?) returning id") ) {
 			q.setLong(1, store.studio());
 			q.setString(2, kind);

@@ -45,6 +45,7 @@ public final class FieldRules {
 				if ( shared.isBefore(end) ) start = shared;
 			}
 			if ( !endSays && end.isBefore(start) && end.getHour() < 12 ) end = end.plusHours(12);
+			if ( !end.isAfter(start) ) return null; // "6 - 4:30 PM" or "5 - 5 PM": a class has to end after it starts
 			return new String[]{ Chronos.standardizeTime(start), Chronos.standardizeTime(end) };
 		} catch ( AppWarning e ) {
 			return null;

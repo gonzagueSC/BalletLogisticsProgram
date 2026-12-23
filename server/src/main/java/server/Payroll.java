@@ -246,6 +246,7 @@ final class Payroll {
 			Map<String, Terms> setups = setups(store);
 			Map<String, List<Line>> byPerson = new LinkedHashMap<>();
 			for ( Line l : lines(store, p.id(), null) ) byPerson.computeIfAbsent(l.admin(), k -> new ArrayList<>()).add(l);
+			for ( String admin : setups.keySet() ) byPerson.putIfAbsent(admin, new ArrayList<>()); // set up but nothing automatic yet: still reachable, to add a bonus
 			List<View.Row> rows = new ArrayList<>();
 			long all = 0;
 			for ( var e : byPerson.entrySet() ) {
@@ -399,7 +400,7 @@ final class Payroll {
 
 	private static List<View.Cell> cells ( Line l ) {
 
-		String note = String.join(" · ", java.util.stream.Stream.of(l.reason() == null ? null : "Changed: " + l.reason(), l.flag() == null ? null : "Flagged: " + l.flag())
+		String note = String.join(" · ", java.util.stream.Stream.of(l.reason() == null ? null : l.source() == null ? l.reason() : "Changed: " + l.reason(), l.flag() == null ? null : "Flagged: " + l.flag())
 			   .filter(java.util.Objects::nonNull).toList());
 		return List.of(View.Cell.of(l.day() == null ? "" : l.day().format(StudentPages.DAY)), View.Cell.of(KINDS.get(l.kind()) + ": " + l.about()),
 			   View.Cell.of(l.minutes() == null ? "" : hours(l.minutes() / 60.0)), View.Cell.of(Ledger.money(l.cents())), new View.Cell(note, null, l.flag() != null));

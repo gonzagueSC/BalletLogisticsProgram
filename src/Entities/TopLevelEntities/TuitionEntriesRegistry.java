@@ -261,8 +261,11 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 
 	private static double positive ( String text ) throws FieldWarning {
 
+		String plain = text.strip().replace("$", "").replace(",", "");
+		if ( !plain.matches("\\d{1,6}(\\.\\d{1,2})?") ) // never "1e9" or "12.345"; up to $999,999.99
+			throw new FieldWarning("Amount", "Enter the amount in dollars and cents, like 120.50.");
 		try {
-			double amount = Double.parseDouble(text.strip().replace("$", "").replace(",", ""));
+			double amount = Double.parseDouble(plain);
 			if ( amount <= 0 ) throw new FieldWarning("Amount", "Enter an amount above zero.");
 			return round(amount);
 		} catch ( NumberFormatException e ) {

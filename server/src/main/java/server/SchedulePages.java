@@ -214,7 +214,7 @@ final class SchedulePages {
 	private static String[] times ( String typed ) throws Core.Utilities.FieldWarning {
 
 		String[] times = FieldRules.timeRange(typed);
-		if ( times == null ) throw new Core.Utilities.FieldWarning("Times", "Enter the times like 4:30 - 6 PM or 16:30 - 18:00.");
+		if ( times == null ) throw new Core.Utilities.FieldWarning("Times", "Enter the times like 4:30 - 6 PM or 16:30 - 18:00, ending after they start.");
 		return times;
 
 	}
