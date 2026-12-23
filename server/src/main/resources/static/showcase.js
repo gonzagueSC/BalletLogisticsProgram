@@ -8,6 +8,7 @@
     const screens = new Map([...story.querySelectorAll(".screen")].map((s) => [s.dataset.scene, s]));
     const chapters = [...story.querySelectorAll(".chapter")];
     const view = story.querySelector(".device-view");
+    const path = story.querySelector(".device-path");
     const wide = matchMedia("(min-width: 60rem)");
     const WIDTH = 1200; // the app is drawn at desktop width and scaled into the window
     let current = null, ticking = false;
@@ -240,6 +241,9 @@
         cards(mid);
         story.style.setProperty("--hero", seg(-chapters[0].getBoundingClientRect().top, 0, innerHeight * 0.8).toFixed(4));
         const key = chapters[i].dataset.scene;
+        story.style.setProperty("--tour", ((i + p) / chapters.length).toFixed(4)); // the line under the address bar
+        const at = screens.get(key)?.dataset.path;
+        if (at && path && path.textContent !== at) path.textContent = at; // the address follows the screen, like the real app
         const ahead = p > 1 - W && chapters[i + 1] && chapters[i + 1].dataset.scene !== key;
         const behind = p < W && i > 0 && chapters[i - 1].dataset.scene !== key;
         if (ahead || behind) {

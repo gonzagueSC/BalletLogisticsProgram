@@ -444,7 +444,7 @@ final class PlatformCheck {
 	private static void publicSite ( boolean open ) throws Exception {
 
 		String home = sendTo("localhost", "/", null, HttpRequest.newBuilder().GET()).body();
-		check(home.contains("Built with a ballet studio, for dance studios"), "the bare domain shows the public site");
+		check(home.contains("Built with a ballet studio, <span>for dance studios</span>") && home.contains("0 to 100</td><td>$40 a month") && home.contains("data-path=\"/schedules\""), "the bare domain shows the public site");
 		check(java.util.stream.Stream.of("kiosk", "schedules", "books", "parents", "shows", "printing").allMatch(s -> home.contains("class=\"screen") && home.contains("data-scene=\"" + s + "\""))
 			   && home.contains("class=\"cal-month\"") && home.contains("class=\"cal-week\"") && home.contains("class=\"cal-day\"")
 			   && home.contains("Roles and casting") && home.contains("name=\"agree\"") && home.contains("data-demo"), "the home page tours the app's real screens");

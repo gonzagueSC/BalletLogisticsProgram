@@ -36,13 +36,14 @@
 @if(page.equals("home"))
     <section class="story" aria-label="A tour of PointeHQ">
         <div class="stage" aria-hidden="true" inert>
+            <div class="lights"><span class="beam beam-left"></span><span class="beam beam-right"></span></div>
             <div class="glow"></div>
-            <p class="wordmark">POINTEHQ</p>
+            <div class="floor"></div>
             <div class="device">
-                <div class="device-bar">riverside.pointehq.com</div>
+                <div class="device-bar"><span class="device-dots"><i></i><i></i><i></i></span><span class="device-url">riverside.pointehq.com<span class="device-path">/kiosk</span></span><span class="device-progress"></span></div>
                 <div class="device-view">
                     @for(var scene : scenes)
-                        <div class="screen${scene.key().equals("kiosk") ? " on" : ""}" data-scene="${scene.key()}">
+                        <div class="screen${scene.key().equals("kiosk") ? " on" : ""}" data-scene="${scene.key()}" data-path="${scene.frame() == null ? "/kiosk" : scene.frame().current()}">
                             @if(scene.key().equals("register"))
                                 @template.top(frame = scene.frame())
                                 <div class="screen-main part on">
@@ -76,9 +77,11 @@
         <div class="chapters">
             <div class="chapter intro" data-scene="kiosk" data-still="">
                 <div class="chapter-copy">
-                    <h1>Built with a ballet studio, for dance studios</h1>
+                    <p class="eyebrow">Studio software for dance schools, in English and Español</p>
+                    <h1>Built with a ballet studio, <span>for dance studios</span></h1>
                     <p class="lead">Check-in, schedules, tuition, parents, shows, the front desk and payroll, run from one place. Above is the real app, with sample data.</p>
                     <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a><a class="button" href="/pricing">See pricing</a></p>
+                    <ul class="hero-facts"><li>Every feature in every plan</li><li>From $40 a month</li><li>Cancel any time</li></ul>
                 </div>
             </div>
             <div class="chapter" data-scene="kiosk">
@@ -115,27 +118,52 @@
             </div>
         </div>
     </section>
+    <section class="start" aria-labelledby="start">
+        <p class="section-kicker">Getting started</p>
+        <h2 id="start">From sign-up to the first check-in</h2>
+        <ol class="steps">
+            <li><h3>Pick your web address</h3><p>Sign up and pay by card. Your studio opens at its own address, like riverside.pointehq.com, and you sign in as its first admin.</p></li>
+            <li><h3>Bring your data, or start fresh</h3><p>Already on the PointeHQ desktop app? Upload your data folder and pick up where you left off. New here? Add your classes and students.</p></li>
+            <li><h3>Pair a kiosk and let families in</h3><p>Turn any tablet into the check-in kiosk with a code from Settings, and give parents their own sign-in to the parent portal.</p></li>
+        </ol>
+    </section>
+    <section class="also" aria-labelledby="also">
+        <p class="section-kicker">Also in every plan</p>
+        <h2 id="also">The rest of the studio, covered</h2>
+        <div class="feature-list">
+            <div>$unsafe{server.Icons.svg("shows")}<h3>Tickets at the door</h3><p>Sell seats for each performance; the door scans the QR code with any phone.</p></div>
+            <div>$unsafe{server.Icons.svg("classes")}<h3>Trials and private lessons</h3><p>Families book a trial class or a private lesson from your website, at a time that fits.</p></div>
+            <div>$unsafe{server.Icons.svg("money")}<h3>Auto-pay</h3><p>Tuition charged each month by card or bank account, straight into your Stripe account.</p></div>
+            <div>$unsafe{server.Icons.svg("star")}<h3>Masterclasses and intensives</h3><p>Guest teachers, summer intensives and auditions, with fees paid online.</p></div>
+            <div>$unsafe{server.Icons.svg("hanger")}<h3>Costumes and fittings</h3><p>Every costume by role and size, with fittings on the schedule.</p></div>
+            <div>$unsafe{server.Icons.svg("clipboard")}<h3>Roll call</h3><p>Teachers mark who came to their class, and it counts just like a check-in at the kiosk.</p></div>
+            <div>$unsafe{server.Icons.svg("globe")}<h3>English and Spanish</h3><p>Families and the kiosk switch to Spanish in one tap, emails included.</p></div>
+            <div>$unsafe{server.Icons.svg("code")}<h3>Your website</h3><p>Paste your class schedule and a trial-class form into Wix, Squarespace or WordPress.</p></div>
+            <div>$unsafe{server.Icons.svg("lock")}<h3>Locked to your studio</h3><p>Each studio's data is encrypted with its own key. When a studio is deleted, its key is destroyed, so even old backups can't be read.</p></div>
+        </div>
+    </section>
     @if(!quotes.isEmpty())
         <section class="quotes" aria-labelledby="quotes">
-            <h2 id="quotes">From the studios using it</h2>
+            <p class="section-kicker">Studios using it</p>
+            <h2 id="quotes">In their words</h2>
             @for(var q : quotes)<figure><blockquote>${q[0]}</blockquote><figcaption>${q[1]}</figcaption></figure>@endfor
         </section>
     @endif
-    <section class="also" aria-labelledby="also">
-        <h2 id="also">Also in every plan</h2>
-        <div class="feature-list">
-            <div><h3>Tickets at the door</h3><p>Sell seats for each performance; the door scans the QR code with any phone.</p></div>
-            <div><h3>Trials and private lessons</h3><p>Families book a trial class or a private lesson from your website, at a time that fits.</p></div>
-            <div><h3>Auto-pay</h3><p>Tuition charged each month by card or bank account, straight into your Stripe account.</p></div>
-            <div><h3>Masterclasses and intensives</h3><p>Guest teachers, summer intensives and auditions, with fees paid online.</p></div>
-            <div><h3>Costumes and fittings</h3><p>Every costume by role and size, with fittings on the schedule.</p></div>
-            <div><h3>English and Spanish</h3><p>Families and the kiosk switch to Spanish in one tap, emails included.</p></div>
-            <div><h3>Your website</h3><p>Paste your class schedule and a trial-class form into Wix, Squarespace or WordPress.</p></div>
-            <div><h3>Locked to your studio</h3><p>Each studio's data is encrypted with its own key. When a studio is deleted, its key is destroyed, so even old backups can't be read.</p></div>
-            <div><h3>Bring your data</h3><p>Already on the PointeHQ desktop app? Upload your data folder and pick up where you left off.</p></div>
+    <section class="price-teaser" aria-labelledby="price">
+        <div>
+            <p class="section-kicker">Pricing</p>
+            <h2 id="price">One price, every feature</h2>
+            <p class="lead">You pay by your number of active students. Unlimited admins, the kiosk, parent accounts and website embeds are in every plan, and you get 2% off for every 3 months subscribed, up to 20%.</p>
+            <p class="home-actions"><a class="button" href="/pricing">Pricing details</a></p>
         </div>
+        <figure class="tiers"><figcaption id="tiers-caption">Monthly price by number of active students</figcaption>
+        <table class="tier-list" aria-labelledby="tiers-caption">
+            <thead><tr><th scope="col">Students</th><th scope="col">Price</th></tr></thead>
+            <tbody>@for(var tier : tiers)<tr><td>${tier[0]}</td><td>${tier[1]}</td></tr>@endfor</tbody>
+        </table></figure>
     </section>
     <section class="closing">
+        <svg class="closing-mark" viewBox="56 30 160 208" aria-hidden="true"><path fill="url(#satin)" d="M68 34H114L90 234Z"/><path fill="url(#satin)" fill-rule="evenodd" d="M90 34H146A61 61 0 0 1 146 156H90ZM112 66V124H144A29 29 0 0 0 144 66Z"/></svg>
         <h2>Bring your studio to PointeHQ</h2>
         <p class="lead">Every feature in every plan, from $40 a month.</p>
         <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a><a class="button" href="/pricing">See pricing</a></p>
@@ -191,11 +219,15 @@
     <section class="block prose legal">$unsafe{legal[1]}</section>
 @endif
 </main>
-<footer class="sitefoot">
-    <a href="/privacy">Privacy Policy</a>
-    <a href="/terms">Terms of Use</a>
-    <a href="/customer-agreement">Customer Agreement</a>
-    <a href="/data-processing">Data Processing Addendum</a>
+<footer class="sitefoot pubfoot">
+    <div class="pubfoot-about">
+        <a class="studio brand" href="/"><svg class="mark" viewBox="56 30 160 208" aria-hidden="true"><path fill="url(#satin)" d="M68 34H114L90 234Z"/><path fill="url(#satin)" fill-rule="evenodd" d="M90 34H146A61 61 0 0 1 146 156H90ZM112 66V124H144A29 29 0 0 0 144 66Z"/></svg>PointeHQ</a>
+        <p>Studio software for dance schools, from Salt Lake City, Utah.</p>
+        <p><a href="mailto:support@pointehq.com">support@pointehq.com</a></p>
+    </div>
+    <nav aria-label="Product"><h2>Product</h2><a href="/">Tour</a><a href="/pricing">Pricing</a><a href="/signup">Start your studio</a></nav>
+    <nav aria-label="Legal"><h2>Legal</h2><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a><a href="/customer-agreement">Customer Agreement</a><a href="/data-processing">Data Processing Addendum</a></nav>
+    <p class="pubfoot-copy">© ${java.time.Year.now().getValue()} PointeHQ</p>
 </footer>
 </body>
 </html>
