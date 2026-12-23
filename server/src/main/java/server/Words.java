@@ -42,7 +42,7 @@ public final class Words {
 	private static volatile Book book = new Book(Map.of(), List.of(), 0);
 
 	/** A phrase with values; literal: its length without them. */
-	private record Rule( String english, String prefix, Pattern pattern, String spanish, int literal ) { }
+	private record Rule( String english, String prefix, Pattern pattern, String spanish, int literal, boolean safe ) { }
 
 	private record Book( Map<String, String> exact, List<Rule> rules, long loaded ) { }
 
@@ -89,7 +89,7 @@ public final class Words {
 		for ( Rule r : b.rules() ) {
 			if ( !english.startsWith(r.prefix()) ) continue;
 			Matcher m = r.pattern().matcher(english);
-			if ( !m.matches() || r.prefix().isEmpty() && r.literal() < 7 && !values(m).allMatch(v -> v.matches(".*\\d.*")) ) continue; // "{1} of {2}" only for numbers, never "Queen of Hearts"
+			if ( !m.matches() || !r.safe() && !values(m).allMatch(v -> v.matches(".*\\d.*")) ) continue; // "Level {1}" for "Level 2", never the class "Level Up Jazz"
 			StringBuilder out = new StringBuilder();
 			Matcher at = VALUE.matcher(r.spanish());
 			while ( at.find() ) {
@@ -167,7 +167,10 @@ public final class Words {
 		}
 		if ( last < english.length() ) regex.append(Pattern.quote(english.substring(last)));
 		int first = english.indexOf('{');
-		return new Rule(english, english.substring(0, first), Pattern.compile(regex.toString(), Pattern.DOTALL), spanish, VALUE.matcher(english).replaceAll("").length());
+		int literal = VALUE.matcher(english).replaceAll("").length();
+		// specific enough to match studio text only by intent: long, or with text after the last value, or a "Label: " start
+		boolean safe = literal >= 12 || last < english.length() && literal >= 6 || english.substring(0, first).endsWith(": ");
+		return new Rule(english, english.substring(0, first), Pattern.compile(regex.toString(), Pattern.DOTALL), spanish, literal, safe);
 
 	}
 
@@ -239,6 +242,8 @@ public final class Words {
 		if ( store == null || email == null ) return;
 		List<Object[]> r = Sql.rows(store, "select lang from languages where studio_id = {studio} and who = ?", email.strip().toLowerCase(java.util.Locale.ROOT));
 		if ( !r.isEmpty() ) remember(ctx, (String) r.getFirst()[0]);
+		else if ( "es".equals(ctx.cookie(COOKIE)) ) // chose Spanish on the sign-in page: their emails follow
+			Sql.update(store, "insert into languages (studio_id, who, lang) values ({studio}, ?, 'es') on conflict (studio_id, who) do nothing", email.strip().toLowerCase(java.util.Locale.ROOT));
 
 	}
 

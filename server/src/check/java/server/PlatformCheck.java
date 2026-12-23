@@ -3207,9 +3207,13 @@ final class PlatformCheck {
 		check(in.headers().allValues("Set-Cookie").stream().anyMatch(c -> c.startsWith("lang=es")), "signing in on another device brings their language back");
 		var alpha = studios.find("alpha");
 		alpha.run(() -> Mail.queue((PostgresStore) alpha.store(), "Alpha Ballet", new Mail.Message("abby@alpha.test", null, "New message from Alpha Ballet",
-			   "Hello Abby Ruiz,\n\nPlease reply there rather than to this email.\nBring your pointe shoes on Saturday."), "check-spanish"));
+			   "Hello Abby Ruiz,\n\nPlease reply there rather than to this email.\nBring your pointe shoes on Saturday.\nHi, everyone!\nSeason Finale\nLevel Up Jazz"), "check-spanish"));
 		String mail = lastMail(studios, database, "alpha");
-		check(mail.startsWith("Hola, Abby Ruiz:") && mail.contains("Por favor, responda ahí") && mail.contains("Bring your pointe shoes on Saturday."), "a family's emails follow their language; what the studio wrote stays");
+		check(mail.startsWith("Hola, Abby Ruiz:") && mail.contains("Por favor, responda ahí") && mail.contains("Bring your pointe shoes on Saturday.") && mail.contains("\nHi, everyone!\nSeason Finale\nLevel Up Jazz"), "a family's emails follow their language; what the studio wrote stays");
+		execute(database, "delete from languages");
+		Reply spanishLogin = get("alpha", "/parent/login", "none" + es);
+		post("alpha", "/parent/login", spanishLogin.cookie() + es, "csrf=" + enc(token(spanishLogin.body())) + "&email=" + enc("abby@alpha.test") + "&password=" + enc("abby-long-password"));
+		check(count(database, "select count(*) from languages where who = 'abby@alpha.test' and lang = 'es'") == 1, "choosing Español on the sign-in page carries to the family's emails");
 		execute(database, "delete from languages");
 
 	}
@@ -3259,6 +3263,14 @@ final class PlatformCheck {
 			   && get("alpha", "/payroll/" + period, coach).status() == 403 && post("alpha", "/payroll/mine/" + other, coach, ccsrf + "&note=" + enc("mine?")).status() == 404
 			   && post("alpha", "/payroll/mine/" + lesson, coach, ccsrf + "&note=" + enc("It was the full hour")).status() == 302
 			   && get("alpha", "/payroll/" + period, admin).body().contains("1 flag"), "each person sees only their own lines and can flag one; Finances sees the flag");
+		long officeLines = DatabaseCheck.count(database, "select count(*) from pay_lines where period_id = " + period + " and admin = '" + ids[1] + "'");
+		check(post("alpha", "/payroll/people/" + ids[1] + "/remove", admin, csrf).status() == 302 && post("alpha", "/payroll/" + period + "/work-out", admin, csrf).status() == 302
+			   && get("alpha", "/payroll/" + period, admin).body().contains("1 flag")
+			   && DatabaseCheck.count(database, "select count(*) from pay_lines where period_id = " + period + " and admin = '" + ids[1] + "'") == officeLines,
+			   "working a period out again keeps a flagged line, and the lines of someone whose pay was removed");
+		check(post("alpha", "/payroll/settings", admin, csrf + "&period=Weekly&anchor=2027-01-04&share=20").status() == 302
+			   && post("alpha", "/payroll/periods", admin, csrf + "&which=current").status() == 400
+			   && post("alpha", "/payroll/settings", admin, csrf + "&period=Monthly&anchor=2027-01-04&share=20").status() == 302, "a period that overlaps one already worked out is refused (no paying the same days twice)");
 		long total = DatabaseCheck.count(database, "select sum(cents) from pay_lines where period_id = " + period), payroll = DatabaseCheck.count(database,
 			   "select coalesce(sum(l.cents), 0) from ledger_lines l join ledger_accounts a on a.id = l.account_id where a.code = 'payroll' and a.studio_id = " + alpha);
 		check(post("alpha", "/payroll/" + period + "/approve", admin, csrf).status() == 302 && post("alpha", "/payroll/" + period + "/people/" + ids[0], admin, csrf + "&kind=Bonus&amount=1&reason=x").status() == 404

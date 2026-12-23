@@ -155,7 +155,7 @@ public final class Sales {
 				return;
 			}
 			try {
-				site.stripe().post("v1/checkout/sessions/" + s.session() + "/expire", Map.of(), connected(site, ctx));
+				if ( s.session() != null ) site.stripe().post("v1/checkout/sessions/" + s.session() + "/expire", Map.of(), connected(site, ctx));
 			} catch ( IOException e ) { // Stripe refuses to expire a finished payment: then it's paid, and its event records it
 				ServerMain.LOG.info("Sale checkout couldn't be expired (probably paid): studio=" + ServerMain.studioKey(ctx) + " sale=" + s.id());
 				register(ctx, store, "Stripe says this sale was already paid; it shows as paid in a moment.", List.of());
@@ -565,7 +565,7 @@ public final class Sales {
 				params.put("metadata[sale]", String.valueOf(s.id()));
 				JsonNode intent;
 				try {
-					intent = site.stripe().post("v1/payment_intents", params, connected(site, ctx), "sale-" + key + "-" + s.id());
+					intent = site.stripe().post("v1/payment_intents", params, connected(site, ctx), "sale-" + key + "-" + s.id() + "-" + s.total() + "-" + saved.paymentMethod()); // a changed cart or card after a decline is a new charge
 				} catch ( IOException e ) {
 					ServerMain.LOG.info("Sale card charge failed: studio=" + key + " sale=" + s.id() + " " + e.getMessage());
 					ctx.status(400);
@@ -582,7 +582,6 @@ public final class Sales {
 				finish(store, key, s, by);
 			}
 			case "stripe" -> {
-				Sql.update(store, "update sales set status = 'pending' where studio_id = {studio} and id = ?", s.id());
 				String back = site.origin(ctx) + BASE + "?done=" + s.id();
 				BillingPages.redirectTo(ctx, () -> {
 					Map<String, String> params = new LinkedHashMap<>();
@@ -610,7 +609,7 @@ public final class Sales {
 					params.put("success_url", back);
 					params.put("cancel_url", back);
 					JsonNode session = site.stripe().post("v1/checkout/sessions", params, connected(site, ctx));
-					Sql.update(store, "update sales set stripe_session = ? where studio_id = {studio} and id = ?", session.path("id").asText(), s.id());
+					Sql.update(store, "update sales set status = 'pending', stripe_session = ? where studio_id = {studio} and id = ?", session.path("id").asText(), s.id()); // only now: if Stripe fails, the cart stays open
 					return session.path("url").asText();
 				});
 				return;
@@ -855,7 +854,7 @@ public final class Sales {
 		String name = form(ctx, "name"), barcode = form(ctx, "barcode"), price = form(ctx, "price").replace("$", ""), low = form(ctx, "low");
 		Integer lowStock = low.isEmpty() ? null : count(low);
 		String back = i == null ? ITEMS : ITEMS + "/" + i.id();
-		if ( name.isEmpty() || name.length() > 80 || !barcode.isEmpty() && !barcode.matches("[A-Za-z0-9.-]{1,40}") || !price.matches("\\d{1,6}(\\.\\d{1,2})?") || !low.isEmpty() && lowStock == null ) {
+		if ( name.isEmpty() || name.length() > 80 || !barcode.isEmpty() && !barcode.matches("[A-Za-z0-9.-]{1,40}") || !price.matches("\\d{1,5}(\\.\\d{1,2})?") || !low.isEmpty() && lowStock == null ) {
 			refuse(ctx, back, "An item needs a name (up to 80 characters) and a price in dollars. A barcode is letters, digits, dots and dashes; \"Low at\" is a whole number.");
 			return;
 		}

@@ -161,6 +161,12 @@ final class Payroll {
 			}
 			LocalDate[] range = range(settings(store), Core.Utilities.Chronos.today());
 			if ( "last".equals(form(ctx, "which")) ) range = range(settings(store), range[0].minusDays(1));
+			List<Period> overlap = periods(store, "and starts <> ? and starts <= ? and ends >= ? order by starts", Date.valueOf(range[0]), Date.valueOf(range[1]), Date.valueOf(range[0]));
+			if ( !overlap.isEmpty() ) { // after the pay period changed: never pay the same days twice
+				refuse(ctx, BASE, "That period (" + range[0].format(StudentPages.DAY) + " – " + range[1].format(StudentPages.DAY) + ") overlaps " + overlap.getFirst().label()
+					   + ", which is already worked out. Finish that one; the next period after it starts with the new setting.");
+				return;
+			}
 			Sql.update(store, "insert into pay_periods (studio_id, starts, ends) values ({studio}, ?, ?) on conflict (studio_id, starts) do nothing", Date.valueOf(range[0]), Date.valueOf(range[1]));
 			Period p = periods(store, "and starts = ?", Date.valueOf(range[0])).getFirst();
 			if ( p.status().equals("open") ) workOut(store, p);
@@ -405,7 +411,6 @@ final class Payroll {
 	/** The period's automatic lines again from the schedule; lines staff changed or added stay. */
 	static void workOut ( PostgresStore store, Period p ) throws Exception {
 
-		Sql.update(store, "delete from pay_lines where studio_id = {studio} and period_id = ? and source is not null and changed_by is null", p.id());
 		Settings settings = settings(store);
 		List<PdfSchedule.Slot> slots = CalendarFeed.slots(p.starts(), p.ends());
 		List<Object[]> subs = Sql.rows(store, "select class_name, day, teacher from substitutes where studio_id = {studio} and status = 'asked' and day between ? and ?", Date.valueOf(p.starts()), Date.valueOf(p.ends()));
@@ -413,6 +418,8 @@ final class Payroll {
 		for ( var e : setups(store).entrySet() ) {
 			String admin = e.getKey();
 			Terms t = e.getValue();
+			// only people still set up: someone removed keeps the lines they earned; changed and flagged lines stay too
+			Sql.update(store, "delete from pay_lines where studio_id = {studio} and period_id = ? and admin = ? and source is not null and changed_by is null and flag is null", p.id(), admin);
 			List<Object[]> lines = new ArrayList<>(); // kind, source, about, day, minutes, cents
 			if ( t.type().equals("office") ) {
 				int minutes = (int) Math.round(t.hours() * 60 * days / 7.0);
