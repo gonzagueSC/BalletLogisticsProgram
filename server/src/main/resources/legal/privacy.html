@@ -1,12 +1,12 @@
 <p><strong>Draft for legal review — not yet in effect.</strong> This Privacy Policy is a working draft adapted for PointeHQ and must be reviewed by a lawyer before it is published or relied on.</p>
 
-<p>Effective as of <mark>[Date of launch]</mark>.</p>
+<p>Effective as of December 2026.</p>
 
 <p><strong>Notice at collection for California residents and state privacy rights:</strong> see the section titled "Your state privacy rights" below for important information about your rights under state privacy laws.</p>
 
 <h2>About this Privacy Policy</h2>
 
-<p>PointeHQ LLC <mark>[to be formed; confirm exact name and state of formation]</mark> ("<strong>PointeHQ</strong>", "<strong>we</strong>", "<strong>us</strong>" or "<strong>our</strong>") provides studio-management software for dance schools, sold to studios as a monthly subscription. It covers students and families, class schedules, attendance, tuition and the studio's books, studio bookings, productions, casting and costumes, auditions, reports, a check-in kiosk, parent accounts, forms with electronic signatures, medical documents, website embeds and an optional desktop app.</p>
+<p>PointeHQ ("<strong>PointeHQ</strong>", "<strong>we</strong>", "<strong>us</strong>" or "<strong>our</strong>") is a business name used by <mark>[Owner's full legal name]</mark>, an individual residing in Utah. PointeHQ provides studio-management software for dance schools, sold to studios as a monthly subscription. It covers students and families, class schedules, attendance (by kiosk check-in or a teacher's roll call), tuition, auto-pay and the studio's books, payroll, front-desk sales, private lessons, masterclasses, studio bookings, productions, casting and costumes, auditions, show tickets, volunteers, messages between the studio and families, report cards, reports, a check-in kiosk, parent and student accounts, forms with electronic signatures, medical documents and injury records, website embeds, English and Spanish for families, and an optional desktop app.</p>
 
 <p>This Privacy Policy explains how PointeHQ handles personal information through our website at <a href="https://pointehq.com">https://pointehq.com</a>, each studio's PointeHQ site (at https://&lt;studio&gt;.pointehq.com or the studio's own web address), the PointeHQ desktop app, our website embeds, and our support and other communications (together, the "<strong>Service</strong>").</p>
 
@@ -22,9 +22,9 @@
 
 <h3>Information you provide to us</h3>
 <ul>
-<li><strong>Studio sign-up data</strong>, such as the studio's name, the web address it chooses, a contact email address, and the first administrator's username and password. We store passwords only as a salted, slow hash, never in readable form. If a studio chooses to upload its existing data from the desktop app when it signs up, that data is studio data that we process on the studio's behalf, as described below.</li>
-<li><strong>Billing data.</strong> Subscription billing is handled by Stripe. Card details are entered on Stripe's pages and never reach PointeHQ's servers. We keep the Stripe customer and subscription identifiers, the subscription's status, and the student count used to set the price. A studio may instead be billed by arrangement, in which case we keep the billing details needed for that arrangement.</li>
-<li><strong>Communications data</strong>, such as the content of emails and support messages you send us, your email address, and any other information you choose to include.</li>
+<li><strong>Studio sign-up data</strong>, such as the studio's name, the web address it chooses, a contact email address, and the first administrator's username and password. We store passwords only as a salted, slow hash, never in readable form. If a studio asks us to bring its existing data over from the desktop app, that data is studio data that we process on the studio's behalf, as described below.</li>
+<li><strong>Billing data.</strong> Subscription billing is handled by Stripe. Card and bank details are entered on Stripe's pages and never reach PointeHQ's servers. We keep the Stripe customer and subscription identifiers, the subscription's status, and the counts of students and campuses used to set the price. A studio may instead be billed by arrangement and pay by check or cash, in which case we record each payment's date, amount, method and check number, and the date the studio is paid through.</li>
+<li><strong>Communications data</strong>, such as the content of emails and support messages you send us, problem reports and ideas sent through "Report a problem" in the Service, your email address, and any other information you choose to include. A problem report is stored with the page it was sent from and the sender's role (staff or parent), not their name.</li>
 <li><strong>Other data</strong> not specifically listed here, which we will use as described in this Privacy Policy or as otherwise disclosed at the time of collection.</li>
 </ul>
 
@@ -37,11 +37,12 @@
 
 <h3>Information collected automatically</h3>
 <ul>
-<li><strong>Server log data.</strong> Our servers record the IP address, the time, and what was done, such as sign-ins, failed sign-ins, changes, uploads and downloads. We use these logs to keep the Service secure and working. Failed sign-in attempts are rate-limited for each account and each address.</li>
-<li><strong>Session cookie.</strong> We use one cookie, which is strictly necessary to keep you signed in. See "Cookies and tracking" below.</li>
+<li><strong>Server log data.</strong> Our servers record the time and what was done, such as sign-ins, changes, uploads and downloads, with the internal ID of the account that did it, and the IP address of refused sign-in attempts. We use these logs to keep the Service secure and working. Failed sign-in attempts are rate-limited for each account and each address.</li>
+<li><strong>Usage counts.</strong> We note which accounts (by internal ID, not by name) used each studio's account in each week, so that we can count active staff and families. See "Usage counts" below.</li>
+<li><strong>Cookies and similar storage.</strong> We use a few cookies that the Service needs to work or that remember a choice you made. See "Cookies and tracking" below.</li>
 </ul>
 
-<p><strong>Desktop app.</strong> Data a studio keeps in the optional desktop app stays on the studio's own computer. We receive it only if the studio uploads it to the Service. <mark>[Confirm that the desktop app sends no data or usage information to PointeHQ, such as update checks or crash reports.]</mark></p>
+<p><strong>Desktop app.</strong> Data a studio keeps in the optional desktop app stays on the studio's own computer, and the desktop app sends nothing to PointeHQ. When it starts, it asks GitHub (GitHub, Inc.) whether a newer version exists and, if the studio chooses to update, downloads the new version from GitHub. These requests carry no studio data, although GitHub can see the computer's IP address, as with any web request. We receive a studio's desktop data only if the studio asks us to bring it over to the Service.</p>
 
 <p><strong>Data about others.</strong> If you give us personal information about another person, such as when a studio adds staff or invites a parent, please make sure you are allowed to share it with us.</p>
 
@@ -49,12 +50,15 @@
 
 <p>We keep tracking to the minimum the Service needs to work:</p>
 <ul>
-<li>We set one <strong>session cookie</strong>. It is strictly necessary for signing in and keeping you signed in, so it cannot be switched off while you use the parts of the Service that need an account. <mark>[Confirm the session cookie's lifetime and when it expires.]</mark></li>
+<li><strong>Session cookie</strong> ("pointehq_session"). It is strictly necessary for signing in and keeping you signed in, and it protects forms, including the public sign-up, booking and ticket pages, against forgery from other websites. It cannot be read by page scripts, is sent only over HTTPS, and is not sent with other websites' form posts. It lasts until you close your browser, and a sign-in ends after 12 hours without activity.</li>
+<li><strong>Remembered-device cookie</strong> ("pointehq_device"). Studio staff sign in with a password and a code from an authenticator app. If a staff member ticks "Remember this computer", this cookie lets that browser skip the code for 30 days. Like the session cookie, it cannot be read by page scripts and is sent only over HTTPS.</li>
+<li><strong>Language cookie</strong> ("lang"). If you choose English or Spanish on the parent sign-in page, in the parent portal or at the kiosk, this cookie remembers your choice for up to 400 days. When a parent signs in, we also save the choice with their account so the studio's emails follow it.</li>
+<li><strong>The check-in kiosk</strong> keeps its pairing key, the day's class list, and any check-ins made while it was offline (with the student's name and PIN) in the browser storage of the studio's kiosk device, and keeps a copy of its own page so it works without a connection. Saved check-ins are removed once they have been sent.</li>
 <li>We do <strong>not</strong> use analytics cookies, advertising cookies, tracking pixels, social login, or other third-party trackers, and we do not track you across other websites.</li>
-<li>Our website embeds (the class schedule and the trial-class request form that studios place on their own websites) set <strong>no cookies</strong>.</li>
+<li>Our website embeds (the class schedule and the trial-class button that studios place on their own websites) set <strong>no cookies</strong>. The studio's booking page that the button opens uses the session cookie above.</li>
 </ul>
 
-<p>Because we only use a strictly necessary cookie, we do not show a cookie consent banner. You can set your browser to block or delete cookies, but you will not be able to sign in if you block the session cookie.</p>
+<p>Because these cookies are needed for the Service to work or only remember a choice you made, we do not show a cookie consent banner. You can set your browser to block or delete cookies, but you will not be able to sign in if you block the session cookie.</p>
 
 <h2>How we use personal information we collect for ourselves</h2>
 
@@ -85,8 +89,8 @@
 <h3>Corporate events</h3>
 <p>We may share certain personal information in the context of actual or prospective corporate events, as described in "How we share personal information".</p>
 
-<h3>Aggregated and de-identified data</h3>
-<p>We may create aggregated or de-identified data from the personal information we collect for ourselves, by removing information that makes the data identifiable to you, and we will not attempt to re-identify it. We may use this data for our lawful business purposes, such as analyzing and improving the Service. <mark>[Confirm whether PointeHQ creates any aggregated or de-identified data; if not, delete this paragraph. This paragraph deliberately does not cover data processed for studios.]</mark></p>
+<h3>Usage counts</h3>
+<p>To run the Service, our operator pages and a daily internal summary show counts only, never anyone's details: for example, how many studios are open, how many staff and family accounts signed in each week (overall and per studio), how many students each studio is billed for, and how many errors, failed emails, open problem reports and check or cash payments there were. We use these counts to run, bill and support the Service. We do not sell or publish them, and we do not attempt to identify individuals from them.</p>
 
 <h3>No AI training</h3>
 <p>We do not use studio, student, parent or staff data to train artificial intelligence models, and the Service has no AI features that process this data.</p>
@@ -104,24 +108,30 @@
 <h3>What studios may keep in PointeHQ</h3>
 <p>Depending on how a studio uses the Service, this may include:</p>
 <ul>
-<li><strong>Students:</strong> names, dates of birth, levels, gender, contact details (email, phone, address), whether they are active, medical notes, uploaded medical documents (such as doctors' notes and restrictions), costume measurements, attendance and check-ins, schedules, casting, audition scores and notes, teacher notes, messages, tuition charges, payments and balances, signed forms, and a 4-digit kiosk PIN the student chooses (stored only as a hash).</li>
-<li><strong>Parents, guardians and adult students</strong> who have their own accounts: name, email address, password (stored only as a hash), which students they are linked to, and the changes they make. Parents can view their children's schedules, messages and balances, sign forms, upload medical documents, edit contact details and medical notes, and pay tuition by card. A student at or over the age the studio sets (18 by default; a studio may choose between 16 and 21) can have their own account.</li>
+<li><strong>Students:</strong> names, dates of birth, gender, levels and level changes, contact details (email, phone, address), the date they joined, whether they are active (including on medical leave), tuition plan, medical notes, uploaded medical documents (such as doctors' notes and restrictions), injury records (the body area, what happened, what to do in class instead, and the dates), costume measurements and shoe size, costume check-outs and fittings, attendance (from kiosk check-ins or a teacher's roll call), absences, schedules, private lessons, sign-ups for masterclasses, seasons and waitlists, casting and covers, audition sign-ups, scores and judges' notes, intensive applications, report cards and teacher comments, strikes (such as lateness or dress-code reminders) and teacher notes, messages, tuition charges, payments, punch cards and balances, signed forms, and a 4-digit kiosk PIN (stored only as a hash). The studio gives a starting PIN, and the student chooses their own the first time they use it.</li>
+<li><strong>Parents, guardians and adult students</strong> who have their own accounts: name, email address, password (stored only as a hash), language choice (English or Spanish), which students they are linked to, their messages with the studio, and the changes they make. Parents can view their children's schedules, messages, report cards and balances, sign forms, upload medical documents, edit contact details and medical notes, report absences, book meetings with teachers, request private lessons, register for seasons, volunteer, buy show tickets, and pay by card or bank account, including by auto-pay. A student at or over the age the studio sets (18 by default; a studio may choose between 16 and 21) can have their own account.</li>
+<li><strong>Students' own logins:</strong> a parent may make a login (a username or the student's email address, and a password stored only as a hash) for their child who is 13 or older and under the studio's adult age. It opens only that student's own page, report cards, forms waiting for the student's signature, and calendar.</li>
+<li><strong>Auto-pay:</strong> the family's agreement to auto-pay (the wording agreed to, the typed name, the time and the IP address), the Stripe identifiers of the saved card or bank account, and a label such as "Visa ending 4242". Full card and bank account numbers are kept by Stripe, never by PointeHQ.</li>
 <li><strong>Electronic signatures:</strong> the form's PDF and its SHA-256 fingerprint and version, the signer's typed full name, the time, the IP address, and device (browser) information. Each signature record is linked to the one before it so that any later change can be detected.</li>
-<li><strong>Trial-class requests</strong> sent through a studio's website embed: name, email, phone and message.</li>
-<li><strong>Staff:</strong> usernames, roles, password hashes, and logs of what they did.</li>
-<li><strong>The studio's own finances</strong> in its books (accounts, entries and notes).</li>
+<li><strong>People who use a studio's public pages</strong> (trial-class booking, show tickets, audition and masterclass sign-ups for outside dancers, and intensive applications): name, email address and phone number and, depending on the page, a dancer's date of birth and dance experience, a parent's name, how they heard about the studio, a seat request, an audition video link, a typed-name signature on a trial waiver, and what they paid.</li>
+<li><strong>Staff:</strong> names, usernames, email addresses, roles and permissions, password hashes, two-step sign-in secrets (stored encrypted) and one-time backup codes (stored only as hashes), the classes they teach, pay rates (stored encrypted), pay lines and pay periods, private-lesson rates and availability, substitutions, their menu layout, and logs of what they did.</li>
+<li><strong>Guest teachers</strong> for masterclasses: name, email address, bio and photo. The bio and photo are shown on the public sign-up page of their open masterclasses.</li>
+<li><strong>Volunteers:</strong> phone number, availability notes, the jobs and shifts they sign up for and their check-ins, training they complete (with a typed-name signature or an uploaded proof), and background-check dates the studio records.</li>
+<li><strong>Front-desk sales:</strong> what was bought and how it was paid, the student or walk-in buyer's name, and the email address the receipt is sent to.</li>
+<li><strong>The studio's own finances</strong> in its books (accounts, entries and notes), including tuition, sales, sales tax and payroll paid, and the studio's tax ID on year-end payment statements.</li>
+<li><strong>Emails</strong> the Service sends for the studio (such as invitations, password resets, receipts, reminders and messages), and private calendar-feed links that show a person's schedule in their own calendar app.</li>
 </ul>
 
 <h3>Health information</h3>
-<p>Medical notes and medical documents contain health information, which is sensitive. Only studio staff whose role includes the Medical documents permission can see medical documents. We process health information only to provide the Service the studio uses, never to infer anything about anyone.</p>
+<p>Medical notes, medical documents and injury records contain health information, which is sensitive. Only studio staff whose role includes the Medical documents permission can see medical documents. We process health information only to provide the Service the studio uses, never to infer anything about anyone.</p>
 
 <h3>Who sees this information</h3>
-<p>Within a studio's account, information is visible to the studio's staff according to the roles and permissions the studio sets, and parents and adult students see the information linked to their own accounts. At the studio's kiosk, students check in with their name and PIN and can see their week's schedule and messages. Each studio's data is kept separate from every other studio's.</p>
+<p>Within a studio's account, information is visible to the studio's staff according to the roles and permissions the studio sets, and parents and adult students see the information linked to their own accounts. At the studio's kiosk, students check in with their name and PIN and can see their week's schedule and messages. Some information is public because the studio chooses to publish it: class schedules in website embeds, and the studio's public sign-up pages for trials, tickets, auditions and masterclasses, including a guest teacher's name, bio and photo. Each studio's data is kept separate from every other studio's.</p>
 
-<h3>Forms and tuition payments</h3>
+<h3>Forms and payments to studios</h3>
 <ul>
-<li>Studios write and upload their own forms (such as waivers and consents). PointeHQ provides only the signing mechanism, not the wording of any form. For a minor, one parent or guardian signature is enough; an adult student may sign for themself.</li>
-<li>Tuition card payments go directly to the studio's own Stripe account (through Stripe Connect). PointeHQ never holds that money and is not a party to the studio's agreement with its families; the studio sets its own prices, refunds and policies. <mark>[Confirm that tuition card details are entered only on Stripe's pages and never reach PointeHQ's servers.]</mark></li>
+<li>Studios write and upload their own forms (such as waivers and consents). PointeHQ provides only the signing mechanism, not the wording of any form. The studio decides whether each form needs a parent's or guardian's signature, the student's own signature, or both. Where a parent or guardian must sign for a minor, one parent's or guardian's signature is enough. A student at or over the studio's adult age signs for themself (or a parent may sign for them).</li>
+<li>Card and bank payments to a studio (tuition, auto-pay, show tickets, masterclasses, trial classes and front-desk sales) go directly to the studio's own Stripe account (through Stripe Connect). Card and bank details are entered only on Stripe's pages and never reach PointeHQ's servers; cards and bank accounts saved for auto-pay are saved at Stripe, in the studio's own Stripe account. PointeHQ never holds that money and is not a party to the studio's agreement with its families; the studio sets its own prices, refunds and policies.</li>
 </ul>
 
 <h3>Requests about studio data</h3>
@@ -133,8 +143,8 @@
 <ul>
 <li><strong>Affiliates.</strong> Any company that controls, is controlled by, or is under common control with PointeHQ, now or in the future.</li>
 <li><strong>Service providers.</strong> Companies that host and run the Service for us, listed in "Our service providers" below. They may use personal information only to provide their services to us.</li>
-<li><strong>Payment processor.</strong> Card information for subscriptions and tuition is collected and processed directly by Stripe, Inc. Stripe may use payment data in accordance with its privacy policy at <a href="https://stripe.com/privacy">https://stripe.com/privacy</a>.</li>
-<li><strong>The studio.</strong> Information you provide in a studio's account, or through a studio's website embed, is available to that studio.</li>
+<li><strong>Payment processor.</strong> Card and bank account information for subscriptions and for payments to studios is collected and processed directly by Stripe, Inc. When a family sets up auto-pay, we give Stripe the parent's email address so that Stripe can send the notices it is required to send. Stripe may use payment data in accordance with its privacy policy at <a href="https://stripe.com/privacy">https://stripe.com/privacy</a>.</li>
+<li><strong>The studio.</strong> Information you provide in a studio's account, or through a studio's public pages or website embeds, is available to that studio.</li>
 <li><strong>Third parties designated by you.</strong> Parties you or your studio instruct us to share information with, or where you have given consent.</li>
 <li><strong>Professional advisors</strong>, such as lawyers, auditors, bankers and insurers, in the course of the professional services they provide to us.</li>
 <li><strong>Authorities and others.</strong> Law enforcement, government authorities and private parties, where we believe in good faith this is necessary or appropriate for the compliance and protection purposes described above.</li>
@@ -150,21 +160,24 @@
 <tr><th>Name</th><th>Location</th><th>What they do</th></tr>
 </thead>
 <tbody>
-<tr><td>Stripe, Inc.</td><td>United States</td><td>Subscription billing; tuition card payments (to the studio's own Stripe account)</td></tr>
+<tr><td>Render Services, Inc.</td><td>United States</td><td>Hosting the web service and its PostgreSQL databases (studio data and, in a separate database, the studios' encryption keys), and their encrypted backups</td></tr>
+<tr><td>Stripe, Inc.</td><td>United States</td><td>Subscription billing (Stripe Checkout and Stripe Billing); card and bank payments to studios, which go to the studio's own Stripe account (Stripe Connect), including cards and bank accounts saved for auto-pay</td></tr>
+<tr><td>Resend</td><td>United States <mark>[Confirm the Resend account sends from a US region.]</mark></td><td>Sending the Service's emails (such as invitations, password resets, receipts, reminders and studio messages), sent as "<em>Studio name</em> via PointeHQ" with replies going to the studio</td></tr>
+<tr><td>Google LLC</td><td>United States</td><td>Email for privacy@, support@ and legal@pointehq.com (Google Workspace); internal alerts to PointeHQ about errors and new problem reports (Google Chat), which contain no personal information</td></tr>
 <tr><td>Cloudflare, Inc.</td><td>United States</td><td>Domain name system (DNS) for pointehq.com</td></tr>
-<tr><td><mark>[Hosting provider: Render, Railway or Fly.io — to confirm]</mark></td><td>United States</td><td>Servers, databases and encrypted backups</td></tr>
 </tbody>
 </table>
 
-<p>We do not currently use an email delivery service; studios send parent invitation links themselves. <mark>[Confirm which provider hosts the privacy@, support@ and legal@ pointehq.com mailboxes and whether it should be listed here.]</mark> We will update this list when it changes.</p>
+<p>We will update this list when it changes.</p>
 
 <h2>Security</h2>
 
 <p>We use technical and organizational safeguards designed to protect personal information, including:</p>
 <ul>
 <li>HTTPS only;</li>
-<li>each studio's data encrypted at rest with its own AES-256 key, with those keys kept in a separate database and themselves encrypted with a master key;</li>
+<li>a separate AES-256 encryption key for each studio, kept in a separate database and itself encrypted with a master key. Before storing them, the Service encrypts with that key the studio's main records (such as students, families, staff, classes, attendance and medical notes), every uploaded file and its name, and personal details kept elsewhere, such as messages, signature details, injury details, pay rates, auto-pay agreements, and the names and contact details of people who use the studio's public pages. Some working details, such as dates, amounts, statuses, class names and internal IDs, and a few names and email addresses (for example, a front-desk buyer's name and receipt address, guest teachers' details, and the email address a language choice is saved under), are stored without this extra layer;</li>
 <li>passwords and kiosk PINs stored only as slow, salted hashes;</li>
+<li>two-step sign-in (a code from an authenticator app) for every staff account;</li>
 <li>studios kept apart from each other, which we test;</li>
 <li>role-based permissions (for example, only staff with the Medical documents permission see medical documents);</li>
 <li>uploaded files checked by their contents and sent back only as downloads;</li>
@@ -181,10 +194,11 @@
 
 <h3>Studio data</h3>
 <ul>
-<li><strong>Export.</strong> A studio's top-level administrator can download all of the studio's data at any time: a folder the desktop app can open, plus uploaded files and a list of signatures.</li>
+<li><strong>Export.</strong> A studio's top-level administrator can download all of the studio's data at any time, including while the account is read-only: a .zip file holding a folder the desktop app can open, the uploaded files, and spreadsheet (CSV) files of the signatures and of the records kept only in the web service (such as payments, messages, payroll, sales, tickets and report cards).</li>
 <li><strong>Signed forms and the books.</strong> Signed forms and the studio's books are kept unchanged for the life of the studio's account (mistakes in the books are corrected with new entries), until the studio is deleted.</li>
-<li><strong>Unpaid subscriptions.</strong> If a subscription goes unpaid, the studio has a 14-day grace period, after which its account becomes read-only until paid. We never delete a studio's data for non-payment.</li>
-<li><strong>Deleting a studio.</strong> When a studio deletes its account, its subscription is cancelled at once and the account becomes read-only for 30 days, during which the studio can cancel the deletion. After 30 days, the studio's encryption key is destroyed first and its data is then deleted. Backup copies stay encrypted and cannot be read without that key, and the key's own backups expire within 7 more days, so the studio's data becomes unreadable everywhere within about 37 days of the deletion request.</li>
+<li><strong>Emails.</strong> The content and recipient of each email the Service sends are erased from our outbox once it is sent, or once sending finally fails (after up to five tries over about 15 hours). A record that the email was sent, without its content, is kept with the studio's data.</li>
+<li><strong>Unpaid or cancelled subscriptions.</strong> If a subscription goes unpaid, the studio has a 14-day grace period, after which its account becomes read-only until paid. When a studio cancels, it keeps full access until the end of the period it already paid for; the subscription then ends and the account is treated as unpaid in the same way. A studio billed by check or cash becomes read-only 7 days after the date it is paid through, until the next payment is recorded. We never delete a studio's data for non-payment, and we do not delete a cancelled studio's data automatically: it stays read-only until the studio subscribes again or deletes its account.</li>
+<li><strong>Deleting a studio.</strong> When a studio deletes its account, its subscription is cancelled at once and the account becomes read-only for 30 days, during which the studio can cancel the deletion. After 30 days, we delete the studio's customer record in our Stripe account, the studio's encryption key is destroyed, and its data is then deleted. Backup copies stay encrypted and cannot be read without that key, and the key's own backups expire within 7 more days, so the studio's data becomes unreadable everywhere within about 37 days of the deletion request. <mark>[Confirm that Render keeps backups of the keys database for no more than 7 days, and makes encrypted daily backups of both databases.]</mark></li>
 <li><strong>Individual requests.</strong> Parents, guardians, students and staff should ask their studio to correct or delete their details. We help the studio do so, and we refer requests we receive directly to the studio. <mark>[Lawyer: confirm how deletion requests interact with signed forms and the books, which are kept unchanged for the life of the studio.]</mark></li>
 </ul>
 
@@ -194,6 +208,7 @@
 <ul>
 <li><strong>Access or update your information.</strong> If you have an account, you can review and update certain account information by signing in. For information a studio keeps about you, contact the studio.</li>
 <li><strong>Opt out of marketing.</strong> You can opt out of marketing emails from us by following the unsubscribe instructions in the email or by contacting us. You may still receive service-related and other non-marketing messages.</li>
+<li><strong>Language.</strong> Parents can switch between English and Spanish on the sign-in page or in the portal menu, and students can switch at the kiosk. The studio's own writing (such as names, notes and class names) stays as the studio wrote it.</li>
 <li><strong>Cookies.</strong> You can block or delete cookies in your browser settings, but you will not be able to sign in without the session cookie.</li>
 <li><strong>Do Not Track and Global Privacy Control.</strong> Some browsers send "Do Not Track" or Global Privacy Control ("GPC") signals. Because we do not track you across websites, sell personal information, or share it for targeted advertising, there is nothing for these signals to switch off. Where the law requires us to treat a GPC signal as an opt-out request, we do.</li>
 <li><strong>Declining to provide information.</strong> We need certain personal information to provide the Service. If you do not provide information we identify as required, we may not be able to provide the Service.</li>
@@ -210,7 +225,7 @@
 
 <h2>Children</h2>
 
-<p>Most students whose information is kept in PointeHQ are minors. Their information comes from their studio and their parents or guardians, and we process it only on the studio's behalf, as described in "Information we process on behalf of studios". Students check in at the studio's kiosk on the studio's behalf. We do not knowingly collect personal information directly from children under 13 for our own purposes, and we do not use children's information for advertising, profiling, or any purpose other than providing the Service to their studio.</p>
+<p>Most students whose information is kept in PointeHQ are minors. Their information comes from their studio and their parents or guardians, and we process it only on the studio's behalf, as described in "Information we process on behalf of studios". Students check in at the studio's kiosk on the studio's behalf. Only a parent can make a login for a student under the studio's adult age, and only for a student who is 13 or older; it opens only the student's own page, report cards, forms waiting for their signature, and calendar. We do not knowingly collect personal information directly from children under 13 for our own purposes, and we do not use children's information for advertising, profiling, or any purpose other than providing the Service to their studio.</p>
 
 <p>Studios are responsible for giving families any notices, and obtaining any consents, that the law requires of them. <mark>[Lawyer: confirm the COPPA approach for a service operated for studios on behalf of families, and whether studios must obtain parental consent through their own enrollment forms.]</mark></p>
 
@@ -226,7 +241,7 @@
 <ul>
 <li><strong>Privacy requests:</strong> <a href="mailto:privacy@pointehq.com">privacy@pointehq.com</a></li>
 <li><strong>Support:</strong> <a href="mailto:support@pointehq.com">support@pointehq.com</a></li>
-<li><strong>Mail:</strong> PointeHQ LLC, <mark>[Mailing address]</mark></li>
+<li><strong>Mail:</strong> PointeHQ, 577 S 500 E, Salt Lake City, UT 84101</li>
 </ul>
 
 <h2>Your state privacy rights</h2>
@@ -253,7 +268,7 @@
 <li><strong>Profiling and automated decisions.</strong> We do not use Personal Information to engage in profiling or to perform automated decision-making that results in significant financial impacts, significant impacts on housing, education, employment, health care or criminal justice, or similarly significant impacts.</li>
 <li><strong>Sales.</strong> We do not sell Personal Information within the meaning of the State Privacy Laws, and we do not "share" it for cross-context behavioral advertising.</li>
 <li><strong>Consumers under 16.</strong> We do not sell or share the Personal Information of any consumer, including consumers under 16 years of age. Information about minors that studios keep in PointeHQ is processed only on the studio's behalf, as described above. <mark>[Lawyer: the template's "no actual knowledge" option was adapted because PointeHQ knows studios store minors' data; confirm this wording.]</mark></li>
-<li><strong>Sensitive Personal Information.</strong> We process certain Sensitive Personal Information: account sign-in credentials (usernames with passwords, and kiosk PINs, all stored only as hashes) and, on studios' behalf, health information in students' medical notes and medical documents and information about children. We do not process Sensitive Personal Information for the purpose of inferring characteristics about anyone; we process it only to provide the Service. <mark>[Lawyer: confirm no further consent or notice is owed by PointeHQ itself for sensitive data under non-California State Privacy Laws, given that studios are the controllers of health and children's data.]</mark></li>
+<li><strong>Sensitive Personal Information.</strong> We process certain Sensitive Personal Information: account sign-in credentials (usernames with passwords, and kiosk PINs, all stored only as hashes, and two-step sign-in secrets, stored encrypted) and, on studios' behalf, health information in students' medical notes, medical documents and injury records, and information about children. We do not process Sensitive Personal Information for the purpose of inferring characteristics about anyone; we process it only to provide the Service. <mark>[Lawyer: confirm no further consent or notice is owed by PointeHQ itself for sensitive data under non-California State Privacy Laws, given that studios are the controllers of health and children's data.]</mark></li>
 </ul>
 
 <p><strong>Nondiscrimination.</strong> You are entitled to exercise the rights described above free from discrimination as prohibited by the State Privacy Laws.</p>
@@ -283,10 +298,10 @@
 </thead>
 <tbody>
 <tr><td>Studio sign-up data (studio name, web address, contact email)</td><td>Identifiers</td><td>Service delivery and operations; marketing; compliance and protection</td><td>Service providers; professional advisors; authorities and others; business transferees</td><td>None</td></tr>
-<tr><td>Administrator username and password (stored only as a hash)</td><td>Identifiers; Sensitive Personal Information (account log-in)</td><td>Service delivery and operations; compliance and protection</td><td>Service providers (hosting); authorities and others; business transferees</td><td>None</td></tr>
-<tr><td>Billing data (Stripe customer and subscription IDs, subscription status, student count)</td><td>Identifiers; commercial information</td><td>Service delivery and operations (billing); compliance and protection</td><td>Payment processor (Stripe); service providers (hosting); professional advisors; authorities and others; business transferees</td><td>None</td></tr>
-<tr><td>Server log data and session cookie (IP address, time, actions taken)</td><td>Identifiers; internet or other electronic network activity information</td><td>Service delivery and operations; security; compliance and protection</td><td>Service providers (hosting); professional advisors; authorities and others; business transferees</td><td>None</td></tr>
-<tr><td>Communications data (emails and support messages)</td><td>Identifiers; any other category you choose to include</td><td>Service delivery and operations (support); compliance and protection</td><td>Service providers <mark>[email mailbox provider, to confirm]</mark>; professional advisors; authorities and others; business transferees</td><td>None</td></tr>
+<tr><td>Administrator username and password (stored only as a hash) and two-step sign-in secret (stored encrypted)</td><td>Identifiers; Sensitive Personal Information (account log-in)</td><td>Service delivery and operations; compliance and protection</td><td>Service providers (hosting); authorities and others; business transferees</td><td>None</td></tr>
+<tr><td>Billing data (Stripe customer and subscription IDs, subscription status, student and campus counts; for billing by arrangement, check or cash payments recorded)</td><td>Identifiers; commercial information</td><td>Service delivery and operations (billing); compliance and protection</td><td>Payment processor (Stripe); service providers (hosting); professional advisors; authorities and others; business transferees</td><td>None</td></tr>
+<tr><td>Server log data, usage counts and cookies (time, actions taken, internal account IDs, IP address of refused sign-ins, weekly active accounts; session, remembered-device and language cookies)</td><td>Identifiers; internet or other electronic network activity information</td><td>Service delivery and operations; security; compliance and protection</td><td>Service providers (hosting); professional advisors; authorities and others; business transferees</td><td>None</td></tr>
+<tr><td>Communications data (emails, support messages and problem reports)</td><td>Identifiers; any other category you choose to include</td><td>Service delivery and operations (support); compliance and protection</td><td>Service providers (Google, for email; hosting); professional advisors; authorities and others; business transferees</td><td>None</td></tr>
 </tbody>
 </table>
 
