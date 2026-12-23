@@ -24,7 +24,7 @@
 </head>
 <body class="${page.equals("home") ? "public home" : "public"}">
 <header class="top">
-    <a class="studio" href="/">PointeHQ</a>
+    <a class="studio brand" href="/"><svg class="mark" viewBox="56 30 160 208" aria-hidden="true"><path d="M68 34H114L90 234Z"/><path fill-rule="evenodd" d="M90 34H146A61 61 0 0 1 146 156H90ZM112 66V124H144A29 29 0 0 0 144 66Z"/></svg>PointeHQ</a>
     <nav aria-label="Site">
         <a href="/" class="${page.equals("home") ? "current" : ""}">Home</a>
         <a href="/pricing" class="${page.equals("pricing") ? "current" : ""}">Pricing</a>
@@ -35,12 +35,31 @@
 @if(page.equals("home"))
     <section class="story" aria-label="A tour of PointeHQ">
         <div class="stage" aria-hidden="true" inert>
+            <div class="glow"></div>
+            <p class="wordmark">POINTEHQ</p>
             <div class="device">
                 <div class="device-bar">riverside.pointehq.com</div>
                 <div class="device-view">
                     @for(var scene : scenes)
                         <div class="screen${scene.key().equals("kiosk") ? " on" : ""}" data-scene="${scene.key()}">
-                            @if(scene.views().isEmpty())
+                            @if(scene.key().equals("register"))
+                                @template.top(frame = scene.frame())
+                                <div class="screen-main part on">
+                                    <div class="pagehead"><h1>Register</h1></div>
+                                    <div class="register">
+                                        <section class="block"><h2>Quick add</h2>
+                                            <div class="register-tiles">@for(var t : server.Showcase.TILES)<button type="button" class="register-tile"><span>${t[0]}</span><span class="register-price">${t[1]}</span></button>@endfor</div>
+                                        </section>
+                                        <section class="block register-cart"><h2>Cart</h2>
+                                            <table><thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col" class="num">Total</th></tr></thead>
+                                                <tbody>@for(var l : server.Showcase.CART)<tr><td>${l[0]}</td><td>${l[1]}</td><td class="num">${l[2]}</td></tr>@endfor</tbody></table>
+                                            <dl class="register-sums"><dt>Subtotal</dt><dd>${server.Showcase.SUMS[0]}</dd><dt>Sales tax</dt><dd>${server.Showcase.SUMS[1]}</dd><dt>Total</dt><dd class="register-total">${server.Showcase.SUMS[2]}</dd></dl>
+                                            <div class="register-pay"><button type="button" class="primary">Charge the Castillo account · ${server.Showcase.SUMS[2]}</button></div>
+                                            <p class="note register-done">Sale #1042 done. The receipt is on its way to Laura Castillo.</p>
+                                        </section>
+                                    </div>
+                                </div>
+                            @elseif(scene.views().isEmpty())
                                 <div class="kiosk"><div id="app" data-studio="${server.Showcase.STUDIO}" data-demo=""><h1>${server.Showcase.STUDIO}</h1></div></div>
                             @else
                                 @template.top(frame = scene.frame())
@@ -57,7 +76,7 @@
             <div class="chapter intro" data-scene="kiosk" data-still="">
                 <div class="chapter-copy">
                     <h1>Built with a ballet studio, for dance studios</h1>
-                    <p class="lead">Check-in, schedules, tuition, parents, shows and printing, run from one place. What you see here is the real app, with sample data.</p>
+                    <p class="lead">Check-in, schedules, tuition, parents, shows, the front desk and payroll, run from one place. Above is the real app, with sample data.</p>
                     <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a><a class="button" href="/pricing">See pricing</a></p>
                 </div>
             </div>
@@ -75,7 +94,7 @@
             </div>
             <div class="chapter" data-scene="parents">
                 <div class="chapter-copy"><p class="kicker">Parent portal</p><h2>Parents see what's theirs, and nothing else</h2>
-                    <p>Schedules, class changes, balances and messages for their own children. They update contact details, sign forms with their name, upload medical documents and pay by card.</p></div>
+                    <p>Schedules, class changes, balances and messages for their own children, in English or Spanish. They update contact details, sign forms with their name, upload medical documents and pay by card.</p></div>
             </div>
             <div class="chapter" data-scene="shows">
                 <div class="chapter-copy"><p class="kicker">Shows</p><h2>From auditions to curtain call</h2>
@@ -84,6 +103,14 @@
             <div class="chapter" data-scene="printing">
                 <div class="chapter-copy"><p class="kicker">Printing</p><h2>Anything on paper, the way you want it</h2>
                     <p>Choose what each printout includes, filter by studio, level or teacher, save your choices as a preset and download a PDF.</p></div>
+            </div>
+            <div class="chapter" data-scene="register">
+                <div class="chapter-copy"><p class="kicker">Front desk</p><h2>Sell shoes and tights at the desk</h2>
+                    <p>Scan a barcode or tap an item, then charge the family's account, their saved card, cash or a card. Stock counts itself down, the receipt goes by email and the sale lands in the books.</p></div>
+            </div>
+            <div class="chapter" data-scene="payroll">
+                <div class="chapter-copy"><p class="kicker">Payroll</p><h2>Pay worked out from the schedule</h2>
+                    <p>Every class, rehearsal, substitute and masterclass a teacher taught becomes a line on their pay. The director approves the period, teachers see their own lines, and the payment goes into the books.</p></div>
             </div>
         </div>
     </section>
@@ -96,6 +123,12 @@
     <section class="also" aria-labelledby="also">
         <h2 id="also">Also in every plan</h2>
         <div class="feature-list">
+            <div><h3>Tickets at the door</h3><p>Sell seats for each performance; the door scans the QR code with any phone.</p></div>
+            <div><h3>Trials and private lessons</h3><p>Families book a trial class or a private lesson from your website, at a time that fits.</p></div>
+            <div><h3>Auto-pay</h3><p>Tuition charged each month by card or bank account, straight into your Stripe account.</p></div>
+            <div><h3>Masterclasses and intensives</h3><p>Guest teachers, summer intensives and auditions, with fees paid online.</p></div>
+            <div><h3>Costumes and fittings</h3><p>Every costume by role and size, with fittings on the schedule.</p></div>
+            <div><h3>English and Spanish</h3><p>Families and the kiosk switch to Spanish in one tap, emails included.</p></div>
             <div><h3>Your website</h3><p>Paste your class schedule and a trial-class form into Wix, Squarespace or WordPress.</p></div>
             <div><h3>Locked to your studio</h3><p>Each studio's data is encrypted with its own key. When a studio is deleted, its key is destroyed, so even old backups can't be read.</p></div>
             <div><h3>Bring your data</h3><p>Already on the PointeHQ desktop app? Upload your data folder and pick up where you left off.</p></div>

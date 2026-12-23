@@ -101,6 +101,23 @@
             fill($$(shows, "tbody tr"), seg(p, 0.72, 0.86));
             focus(s, p < 0.62 ? cast : shows);
         },
+        register(s, p) { // three tiles tapped, each line lands in the cart, the sums appear, charge to the account, done
+            const at = { "Leotard, black": 0.1, "Pink tights": 0.2, "Hair kit": 0.3 }, done = p >= 0.62;
+            for (const [name, t] of Object.entries(at)) press($$(s, ".register-tile").find((b) => b.firstElementChild?.textContent === name), p, t);
+            fill($$(s, ".register-cart tbody tr"), seg(p, 0.08, 0.32));
+            hide($(s, ".register-sums"), p < 0.36);
+            hide($(s, ".register-pay"), done);
+            press($(s, ".register-pay button"), p, 0.62);
+            hide($(s, ".register-done"), !done);
+        },
+        payroll(s, p) { // the period is worked out line by line, Approve, then it reads Approved
+            const rows = $$(block(s, "Who's paid"), "tbody tr"), shown = seg(p, 0.06, 0.46), done = p >= 0.66;
+            fill(rows, shown);
+            press(control(s, "Approve"), p, 0.66);
+            const status = $(s, "dd");
+            if (status) status.textContent = done ? "Approved" : "Open";
+            focus(s, done ? $(s, ".pagehead") : rows[Math.max(0, Math.round(rows.length * shown) - 1)]);
+        },
         printing(s, p) { // kinds ticked, Studio A, Show: the Studio B rows drop out, then Download PDF
             const at = { Classes: 0.1, Rehearsals: 0.17, Performances: 0.24 }, done = p >= 0.44;
             $$(s, "fieldset.checks input").forEach((b) => { b.checked = b.value in at && p >= at[b.value]; });
@@ -117,7 +134,12 @@
         },
     };
 
+    // the hero: how far the device must slide from its place to the middle of the page (layout boxes ignore transforms)
+    const device = story.querySelector(".device"), stage = story.querySelector(".stage");
+    function centre() { story.style.setProperty("--dx", wide.matches ? stage.clientWidth / 2 - (device.offsetLeft + device.offsetWidth / 2) + "px" : "0px"); }
+
     function fit() {
+        centre();
         if (!wide.matches) { for (const prop of ["--zoom", "--w", "--h"]) story.style.removeProperty(prop); return; }
         const zoom = Math.min(1, view.clientWidth / WIDTH);
         story.style.setProperty("--zoom", zoom);
@@ -140,6 +162,8 @@
         books: { from: (a) => cell(a, "Castillo family"), to: (b) => cell($(b, ".part.on"), "December tuition") },
         parents: { from: (a) => cell($(a, ".part.on"), "Nutcracker participation"), to: (b) => $(b, ".pagehead h1") },
         shows: { from: (a) => $(block(a, "Performances"), "h2"), to: (b) => $$(b, ".block > h2").pop() || null },
+        printing: { from: (a) => $(a, "table") }, // a dive into the printout, out at the front desk
+        register: { from: (a) => $(a, ".register-total"), to: (b) => $(b, ".pagehead h1") },
     };
 
     // the spotlight is its own layer over the screen, so it works on any element (table cells ignore shadows): a plum
@@ -214,6 +238,7 @@
         else if (chapters[0].getBoundingClientRect().top > mid) i = 0;
         else { i = chapters.length - 1; p = 1; }
         cards(mid);
+        story.style.setProperty("--hero", seg(-chapters[0].getBoundingClientRect().top, 0, innerHeight * 0.8).toFixed(4));
         const key = chapters[i].dataset.scene;
         const ahead = p > 1 - W && chapters[i + 1] && chapters[i + 1].dataset.scene !== key;
         const behind = p < W && i > 0 && chapters[i - 1].dataset.scene !== key;
@@ -236,6 +261,7 @@
     addEventListener("scroll", later, { passive: true });
     addEventListener("resize", () => { fit(); later(); });
     wide.addEventListener("change", fit);
+    story.classList.add("live");
     fit();
     frame();
 })();

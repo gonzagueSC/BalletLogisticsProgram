@@ -35,7 +35,9 @@ public final class Showcase {
 			   new Scene("books", admin("/books"), List.of(books(today))),
 			   new Scene("parents", new Web.Frame(STUDIO, "Laura Castillo", "", "/parent", ParentPages.NAV, "/parent/logout", null), parents(today)),
 			   new Scene("shows", admin("/productions"), List.of(shows())),
-			   new Scene("printing", admin("/print"), List.of(printing(today))));
+			   new Scene("printing", admin("/print"), List.of(printing(today))),
+			   new Scene("register", admin("/sales"), List.of()), // drawn in public.jte from TILES and CART: the register has its own page
+			   new Scene("payroll", admin("/payroll"), List.of(payroll(today))));
 
 	}
 
@@ -178,6 +180,29 @@ public final class Showcase {
 				   new String[]{ "Tuesday", "4:30 – 5:30 PM", "Jazz", "Studio B", "Priya Shah" }, new String[]{ "Tuesday", "6:00 – 7:30 PM", "Pointe", "Studio A", "Elena Ruiz" },
 				   new String[]{ "Wednesday", "5:00 – 6:30 PM", "Ballet 3", "Studio A", "Elena Ruiz" }, new String[]{ "Friday", "4:30 – 5:30 PM", "Ballet 2", "Studio A", "Elena Ruiz" },
 				   new String[]{ "Saturday", "10:00 – 11:00 AM", "Creative Movement", "Studio B", "Priya Shah" }), ""), List.of()));
+
+	}
+
+	/** The register's quick-add tiles {name, price} and the cart the tour rings up {item, qty, total}; then the sums. */
+	public static final List<String[]> TILES = List.of(new String[]{ "Leotard, black", "$32.00" }, new String[]{ "Pink tights", "$14.00" },
+		   new String[]{ "Ballet slippers", "$28.00" }, new String[]{ "Hair kit", "$9.00" }, new String[]{ "Water bottle", "$12.00" }, new String[]{ "Recital DVD", "$25.00" });
+	public static final List<String[]> CART = List.of(new String[]{ "Leotard, black", "1", "$32.00" }, new String[]{ "Pink tights", "2", "$28.00" },
+		   new String[]{ "Hair kit", "1", "$9.00" });
+	public static final String[] SUMS = { "$69.00", "$4.83", "$73.83" };
+
+	/** A half-month pay period worked out from the schedule, before the director approves it. */
+	private static View payroll ( LocalDate today ) {
+
+		LocalDate first = today.withDayOfMonth(1);
+		return new View("Pay period " + first.format(StudentPages.DAY) + " – " + first.plusDays(14).format(StudentPages.DAY), "/payroll")
+			   .add(View.Block.facts(null, List.of(new View.Fact("Status", "Open"), new View.Fact("Total", "$6,742.50")),
+				   List.of(View.Action.post("Approve", "/payroll"))))
+			   .add(View.Block.table("Who's paid", new View.Table(List.of("Person", "Classes", "Rehearsals", "Other", "Total"), rows(
+				   new String[]{ "Elena Ruiz", "24 · $1,560.00", "3 · $195.00", "", "$1,755.00" },
+				   new String[]{ "Sam Okafor", "10 · $750.00", "2 · $150.00", "Substitute · $65.00", "$965.00" },
+				   new String[]{ "Priya Shah", "12 · $780.00", "", "Masterclass · $250.00", "$1,030.00" },
+				   new String[]{ "Front desk", "", "", "Salary · $1,875.00", "$1,875.00" },
+				   new String[]{ "Ana Torres", "", "", "Office hours · $1,117.50", "$1,117.50" }), ""), List.of()));
 
 	}
 

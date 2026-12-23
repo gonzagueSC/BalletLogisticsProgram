@@ -381,8 +381,14 @@ body.public {
     color-scheme: dark; background: var(--wash); color: var(--ink);
 }
 body.public > .top { background: transparent; border-bottom: 1px solid var(--line); padding: 12px 32px; min-height: 60px; }
+/* Glass: the page shows through the bar, blurred, as it scrolls under it */
+body.home > .top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--wash) 62%, transparent); border-bottom-color: rgba(255, 255, 255, .08);
+    -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); }
+@media (prefers-reduced-transparency: reduce) { body.home > .top { background: var(--wash); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand .mark { width: 15px; height: 20px; fill: currentColor; }
 body.public > .top nav { justify-content: flex-end; gap: 4px; }
-body.public > .top nav a { color: var(--soft); padding: 6px 12px; border-radius: 8px; }
+body.public > .top nav a { color: var(--soft); padding: 6px 12px; border-radius: 8px; min-height: 44px; display: inline-flex; align-items: center; }
 body.public > .top nav a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
 body.public > .top nav a.current { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
 body.public > main { max-width: 1200px; padding: 0 32px; }
@@ -405,13 +411,23 @@ body.home > main { max-width: none; padding: 0; }
 .lead { font-size: 19px; line-height: 1.55; color: var(--soft); max-width: 36rem; margin: 0 0 32px; }
 
 /* The tour: the stage sticks for the whole section; the chapters are pulled up over it and scroll past. */
-.story { position: relative; }
+.story { position: relative; --hero: 1; } /* --hero: 0 at the top of the page (demo centred), 1 once the tour starts (showcase.js) */
+.stage { overflow: hidden; }
+/* Behind the demo: a faint light and the name, both drifting away as the visitor scrolls */
+.glow { position: absolute; left: 50%; top: 41%; width: min(1500px, 100vw); height: 88vh; translate: calc(-50% - var(--dx, 0px) * var(--hero)) -50%; /* follows the demo to its place */
+    border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, #fff) 0%, color-mix(in srgb, var(--accent) 45%, #fff 10%) 55%, transparent 100%);
+    filter: blur(80px); opacity: calc(.3 - .18 * var(--hero)); }
+.wordmark { position: absolute; left: 0; right: 0; top: 44%; margin: 0; text-align: center; translate: 0 calc(-50% - 34vh * var(--hero)); scale: calc(1 + .12 * var(--hero));
+    font-size: clamp(88px, 21vw, 340px); font-weight: 700; letter-spacing: -0.045em; line-height: .8; white-space: nowrap; color: var(--ink);
+    opacity: calc(.11 * (1 - var(--hero))); user-select: none; }
 .stage { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; justify-content: flex-end; padding: 0 40px; pointer-events: none; }
 .device { width: min(1080px, max(560px, calc(100vw - 26rem - 16px))); /* overlaps the chapter card by about 64px: behind it, never hidden by it */ height: min(760px, 80vh); display: flex; flex-direction: column; border-radius: 14px; overflow: hidden;
     border: 1px solid rgba(255, 255, 255, .09); box-shadow: 0 40px 100px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
     /* the app's own dark ramp inside the window, whatever the visitor's theme */
     --ink: #EDEDED; --soft: #A6A6AC; --line: rgba(237, 237, 237, .11); --paper: #1B1B1D; --wash: #141415; --raised: #252527; --danger: #FF8A80;
     --link: color-mix(in srgb, var(--accent) 50%, #fff); background: var(--wash); color: var(--ink); }
+.device { position: relative; transform-origin: 50% 50%; /* centred and smaller at the top of the page, gliding to its place as the tour starts */
+    transform: translate(calc(var(--dx, 0px) * (1 - var(--hero))), calc(-9vh * (1 - var(--hero)))) scale(calc(1 - .34 * (1 - var(--hero)))); }
 .device-bar { flex: none; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--soft); background: #1D1D1F; border-bottom: 1px solid var(--line); }
 .device-view { position: relative; flex: 1; overflow: hidden; }
 .screen { position: absolute; top: 0; left: 0; width: var(--w, 100%); height: var(--h, 100%); overflow: hidden; transform: scale(var(--zoom, 1)); transform-origin: 0 0;
@@ -439,11 +455,13 @@ body.home > main { max-width: none; padding: 0; }
 .chapter-copy h2 { font-size: 36px; line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 16px; text-wrap: balance; }
 .chapter-copy p { color: var(--soft); line-height: 1.6; margin: 0; font-size: 17px; }
 .chapter-copy .kicker { color: var(--link); font-size: 14px; font-weight: 500; margin: 0 0 12px; }
-.intro { min-height: calc(100vh - 61px); display: flex; align-items: center; padding-top: 0; }
-.intro .chapter-copy { position: static; }
-.intro .chapter-copy { max-width: 36rem; padding: 40px; }
-.intro h1 { font-size: 56px; line-height: 1.04; font-weight: 500; letter-spacing: -0.03em; margin: 0 0 20px; text-wrap: balance; }
-.intro .lead { margin-bottom: 32px; }
+/* The hero: the demo holds the middle; the words sit under it, centred, and scroll away first */
+.intro { min-height: 150vh; display: flex; justify-content: center; align-items: flex-start; padding-top: calc(100vh - 61px - clamp(200px, 27vh, 250px)); }
+.intro .chapter-copy { position: static; max-width: 60rem; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
+.story.live .intro .chapter-copy { opacity: calc(1 - var(--hero) * 2.5); }
+.intro h1 { font-size: clamp(30px, 3.3vw, 46px); line-height: 1.06; font-weight: 600; letter-spacing: -0.03em; margin: 0 0 12px; text-wrap: balance; }
+.intro .lead { margin: 0 auto 20px; font-size: 17px; max-width: 44rem; }
+.intro .home-actions { justify-content: center; }
 body.home > main > section:not(.story) { max-width: 1200px; margin: 0 auto; padding: 96px 40px 0; }
 .closing { padding-bottom: 128px !important; }
 .closing h2, .also > h2, .quotes > h2 { font-size: 36px; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 16px; }
@@ -465,12 +483,14 @@ body.public .sitefoot { border-top: 1px solid var(--line); }
     .screen .kiosk #app { zoom: .8; }
     .chapter { min-height: 200vh; padding: 50vh 16px 0; }
     .chapter-copy { top: calc(64px + 46vh + 12px); }
+    .device { transform: none; }
+    .wordmark { display: none; } /* the window fills the width, so only slivers of the name would show */
+    .glow { top: calc(64px + 23vh); }
     .intro { min-height: calc(100vh - 61px); align-items: flex-end; padding: 0 16px 24px; }
     .chapter-copy { padding: 24px; }
     .chapter-copy h2 { font-size: 26px; }
     .chapter-copy p { font-size: 16px; }
-    .intro .chapter-copy { padding: 28px 24px; }
-    .intro h1 { font-size: 36px; }
+    .intro h1 { font-size: 32px; }
     .feature-list { grid-template-columns: 1fr; }
     body.home > main > section:not(.story) { padding: 64px 16px 0; }
 }
@@ -481,6 +501,7 @@ body.public .sitefoot { border-top: 1px solid var(--line); }
 }
 @media (prefers-reduced-motion: reduce) {
     .screen, .screen.on { transition: none; }
+    .device { transform: none; }
     .screen .fx:not(.hid), .screen .part.on { animation: none; }
     .screen { scroll-behavior: auto; }
 }
