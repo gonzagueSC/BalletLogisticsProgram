@@ -2867,6 +2867,13 @@ final class PlatformCheck {
 			return new String[]{ entries.chargeTuition(student, today.minusDays(12), 5000, "Check: overdue tuition", "check", null),
 				   entries.chargeTuition(student, today.minusDays(8), 5000, "Check: tuition due soon", "check", null) };
 		});
+		String dropIn = "STUDENT-0004";
+		java.time.YearMonth month = java.time.YearMonth.from(today.minusMonths(3));
+		double dropInBefore = alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(dropIn));
+		String[] checkIns = alpha.run(() -> { // two unpaid drop-ins in one month, recorded as check-ins are
+			var entries = EntityMapper.get(TuitionEntriesRegistry.class);
+			return new String[]{ entries.chargeTuition(dropIn, month.atDay(3), 2000, "Check: drop-in", "check-in", null), entries.chargeTuition(dropIn, month.atDay(10), 2000, "Check: drop-in", "check-in", null) };
+		});
 		alpha.run(() -> {
 			LateFees.run(store, today, "http://alpha.localhost");
 			LateFees.run(store, today.plusDays(3), "http://alpha.localhost"); // the last day the warning gives: still no fee
@@ -2886,6 +2893,9 @@ final class PlatformCheck {
 		check(DatabaseCheck.count(database, "select count(*) from late_fees where charge = '" + charges[0] + "' and status = 'charged' and cents = 1500 and fee is not null") == 1
 			   && alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).forStudent(student).stream().filter(e -> String.valueOf((Object) EntityMapper.get(TuitionEntriesRegistry.class).getFieldValue(e, NOTES)).equals("Late fee: Tuition of " + today.minusDays(12).format(StudentPages.DAY))).count()) == 1,
 			   "past the grace period an overdue charge gets one late fee, however often the job runs");
+		check(DatabaseCheck.count(database, "select count(*) from late_fees where charge = 'checkins:" + dropIn + ":" + month + "' and status = 'charged' and cents = 1500") == 1
+			   && DatabaseCheck.count(database, "select count(*) from late_fees where charge in ('" + checkIns[0] + "', '" + checkIns[1] + "')") == 0,
+			   "unpaid drop-in check-ins get one flat fee for the month, not one per class");
 		String fee = alpha.run(() -> (String) Sql.rows(store, "select fee from late_fees where studio_id = {studio} and charge = ?", charges[0]).getFirst()[0]);
 		check(alpha.run(() -> LateFees.overdue(store)).stream().noneMatch(o -> o.charge().equals(fee)), "a late fee never gets a fee of its own");
 
@@ -2903,6 +2913,8 @@ final class PlatformCheck {
 			var entries = EntityMapper.get(TuitionEntriesRegistry.class);
 			double gap = before - entries.balance(student);
 			if ( gap > 0.005 ) entries.adjust(student, true, String.format(java.util.Locale.ROOT, "%.2f", gap), "Check: put back", "check");
+			double dropInGap = dropInBefore - entries.balance(dropIn);
+			if ( dropInGap > 0.005 ) entries.adjust(dropIn, true, String.format(java.util.Locale.ROOT, "%.2f", dropInGap), "Check: put back", "check");
 			return null;
 		});
 

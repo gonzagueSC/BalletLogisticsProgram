@@ -32,6 +32,7 @@ final class LateFees {
 	private LateFees () { }
 
 	static final String PAGE = "/tuition/late-fees";
+	private static final String CHECK_IN = "check-in"; // who TuitionEntriesRegistry.chargeClass records a check-in's charge as
 	private static final String BY = "late fees", FLAT = "Flat amount", PERCENT = "Percent of the charge", ON = "Charge late fees"; // BY: who the fee entries are recorded by
 
 	record Rule( boolean active, String mode, BigDecimal amount, int graceDays, int warnDays ) {
@@ -48,7 +49,8 @@ final class LateFees {
 	}
 
 	/** A charge still owed (in part), from a student's tuition. */
-	record Overdue( String charge, String student, LocalDate due, long cents, String kind ) { }
+	/** charge: the tuition entry, or "checkins:<student>:<yyyy-mm>" for a month of drop-in check-ins; what: how emails and notes name it. */
+	record Overdue( String charge, String student, LocalDate due, long cents, String what ) { }
 
 	static void register ( Web.Site site ) {
 
@@ -129,7 +131,7 @@ final class LateFees {
 			// claimed first, so a crash after can't charge twice (it would leave the fee uncharged, never doubled)
 			int claimed = Sql.update(store, "update late_fees set status = 'charged', cents = ? where studio_id = {studio} and charge = ? and status = 'warned'", fee, o.charge());
 			if ( claimed == 0 ) continue;
-			String entry = EntityMapper.get(TuitionEntriesRegistry.class).adjust(o.student(), false, dollars(fee), "Late fee: " + o.kind() + " of " + o.due().format(StudentPages.DAY), BY);
+			String entry = EntityMapper.get(TuitionEntriesRegistry.class).adjust(o.student(), false, dollars(fee), "Late fee: " + o.what(), BY);
 			Sql.update(store, "update late_fees set fee = ? where studio_id = {studio} and charge = ?", entry, o.charge());
 		}
 
@@ -153,12 +155,18 @@ final class LateFees {
 			if ( list.stream().mapToDouble(entries::amount).sum() > -0.005 ) continue;
 			long credit = 0; // payments and credits, less voided payments
 			for ( String e : list ) if ( entries.amount(e) > 0 || VOID.equals(entries.kind(e)) ) credit += Math.round(entries.amount(e) * 100);
+			Map<java.time.YearMonth, Long> checkIns = new java.util.TreeMap<>(); // unpaid drop-ins, a month at a time: one fee per month, not per class
 			for ( String e : list ) {
 				if ( entries.amount(e) >= 0 || VOID.equals(entries.kind(e)) ) continue;
 				long cents = Math.round(-entries.amount(e) * 100), paid = Math.max(0, Math.min(credit, cents));
 				credit -= paid;
-				if ( cents > paid && !BY.equals(entries.getFieldValue(e, DECIDED_BY)) ) owed.add(new Overdue(e, b.getKey(), entries.date(e), cents - paid, kind(entries, e)));
+				if ( cents <= paid || BY.equals(entries.getFieldValue(e, DECIDED_BY)) ) continue;
+				if ( CHECK_IN.equals(entries.getFieldValue(e, DECIDED_BY)) ) checkIns.merge(java.time.YearMonth.from(entries.date(e)), cents - paid, Long::sum);
+				else owed.add(new Overdue(e, b.getKey(), entries.date(e), cents - paid, kind(entries, e) + " of " + entries.date(e).format(StudentPages.DAY)));
 			}
+			for ( var m : checkIns.entrySet() )
+				owed.add(new Overdue("checkins:" + b.getKey() + ":" + m.getKey(), b.getKey(), m.getKey().atEndOfMonth(), m.getValue(),
+					   "Drop-in classes in " + m.getKey().getMonth().getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH) + " " + m.getKey().getYear()));
 		}
 		return owed;
 
@@ -171,8 +179,8 @@ final class LateFees {
 		for ( String parent : ParentPages.parents().parentsOf(o.student()) ) {
 			String email = ParentPages.parents().getFieldValue(parent, EMAIL);
 			if ( ParentPages.parents().isActive(parent) && Mail.isAddress(email) )
-				Mail.queue(store, studio, new Mail.Message(email, null, "A late fee is coming on " + feeOn.format(StudentPages.DAY), "Hello,\n\n" + child + "'s " + o.kind().toLowerCase(Locale.ROOT)
-					   + " of " + o.due().format(StudentPages.DAY) + " still has " + Ledger.money(o.cents()) + " to pay. If it isn't paid by " + feeOn.format(StudentPages.DAY) + ", a late fee of "
+				Mail.queue(store, studio, new Mail.Message(email, null, "A late fee is coming on " + feeOn.format(StudentPages.DAY), "Hello,\n\n" + child + "'s " + o.what().substring(0, 1).toLowerCase(Locale.ROOT) + o.what().substring(1)
+					   + " still has " + Ledger.money(o.cents()) + " to pay. If it isn't paid by " + feeOn.format(StudentPages.DAY) + ", a late fee of "
 					   + Ledger.money(fee) + " is added.\n\nPay or see the details: " + origin + "/parent/children/" + o.student() + "\n\nIf you've already paid, thank you, and please ignore this.\n"),
 					   "late-fee-warning:" + o.charge() + ":" + parent);
 		}
