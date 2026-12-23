@@ -48,10 +48,10 @@ final class Fittings {
 		site.post("/productions/{name}/fittings", ctx -> fittings(ctx, ( store, p, name ) -> {
 			String role = ctx.formParam("role"), room = blank(ctx.formParam("room")), seamstress = blank(ctx.formParam("seamstress")), notes = blank(ctx.formParam("notes"));
 			LocalDate day = StudentPages.date(ctx.formParam("day"), null);
-			LocalTime starts = time(ctx.formParam("starts")), ends = time(ctx.formParam("ends"));
+			LocalTime starts = Lessons.time(ctx.formParam("starts")), ends = Lessons.time(ctx.formParam("ends"));
 			if ( role == null || !p.getAllRoles().contains(role) || day == null || starts == null || ends == null || !ends.isAfter(starts) || room.length() > 60 || seamstress.length() > 100 || notes.length() > 500 )
 				return "Choose the role, the date, and times like 4:30 PM (ending after they start).";
-			List<String> everyone = dancers(store, p, name, role);
+			List<String> everyone = ProductionCostumes.dancers(store, p, name, role);
 			List<String> chosen = ctx.formParams("dancers").stream().map(Reports.ReportCatalog::idOf).distinct().toList();
 			if ( !everyone.containsAll(chosen) ) return "Choose dancers from the role's cast and covers.";
 			List<String> who = chosen.isEmpty() ? everyone : chosen;
@@ -122,7 +122,7 @@ final class Fittings {
 		List<View.Row> waiting = new ArrayList<>();
 		List<String> never = new ArrayList<>();
 		for ( String role : p.getAllRoles() ) {
-			List<String> dancers = dancers(store, p, name, role);
+			List<String> dancers = ProductionCostumes.dancers(store, p, name, role);
 			if ( !scheduled.contains(role) && !dancers.isEmpty() ) never.add(role);
 			for ( String s : dancers )
 				if ( !fitted.getOrDefault(role, Set.of()).contains(s) ) waiting.add(new View.Row(List.of(View.Cell.of(role), View.Cell.of(students().getDisplay(s))), List.of()));
@@ -176,16 +176,6 @@ final class Fittings {
 
 	}
 
-	/** The role's cast and covers. */
-	private static List<String> dancers ( PostgresStore store, ProductionEntity p, String name, String role ) throws Exception {
-
-		Set<String> all = new LinkedHashSet<>(List.of(p.getStudentsByRole(role)));
-		all.addAll(Covers.of(store, name, role));
-		all.retainAll(students().getOrderedIDs());
-		return new ArrayList<>(all);
-
-	}
-
 	/** {id} as one of this production's fittings: id, production, role, day, starts, ends, room, seamstress, notes; or null. */
 	private static Object[] fitting ( PostgresStore store, Context ctx, String name ) throws Exception {
 
@@ -217,16 +207,6 @@ final class Fittings {
 	private static String back ( String name, Object[] f ) { return base(name) + "/" + f[0]; }
 
 	static String base ( String name ) { return ProductionEdits.base(name) + "/fittings"; }
-
-	private static LocalTime time ( String text ) {
-
-		try {
-			return text == null || text.isBlank() ? null : Core.Utilities.Chronos.getStandardizedTime(text.strip());
-		} catch ( Exception e ) {
-			return null;
-		}
-
-	}
 
 	private static String time ( Object t ) {
 

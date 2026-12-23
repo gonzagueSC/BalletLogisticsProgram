@@ -136,6 +136,11 @@ final class ProductionEdits {
 				refuse(ctx, "/costumes", id + " is assigned to " + String.join("; ", places) + ". Take it off them first.");
 				return;
 			}
+			String out = Uploads.store() == null ? null : CostumePages.busy(Uploads.store(), id, Core.Utilities.Chronos.today(), Core.Utilities.Chronos.today());
+			if ( out != null ) {
+				refuse(ctx, "/costumes", id + " is " + out + ". Mark it back first.");
+				return;
+			}
 			costumes.deleteCostume(id);
 			if ( Uploads.store() != null ) CostumePages.forget(Uploads.store(), id);
 			ctx.redirect("/costumes");

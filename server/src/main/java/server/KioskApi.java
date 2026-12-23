@@ -175,16 +175,17 @@ final class KioskApi {
 	static List<Map<String, String>> week ( String student ) throws Exception {
 
 		String level = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getInfo()[2];
+		java.time.LocalDate today = Core.Utilities.Chronos.today(), sunday = today.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY));
+		List<PdfSchedule.Slot> week = new ArrayList<>(PdfSchedule.slots(Map.of("date", today.format(StudentPages.DAY), "view", PdfSchedule.WEEK, "level", level, "show", PdfSchedule.CLASSES)));
+		if ( Uploads.store() != null ) // and their private lessons
+			for ( Lessons.Lesson l : Lessons.of(Uploads.store(), student, today, sunday) )
+				week.add(new PdfSchedule.Slot(l.day(), l.starts(), l.ends(), "Private lesson in " + l.room(), PdfSchedule.LESSONS, l.room(), "", List.of(), "", ""));
+		week.sort(java.util.Comparator.comparing(PdfSchedule.Slot::date).thenComparing(PdfSchedule.Slot::start, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
 		List<Map<String, String>> schedule = new ArrayList<>();
-		for ( PdfSchedule.Slot s : PdfSchedule.slots(Map.of("date", Core.Utilities.Chronos.today().format(StudentPages.DAY), "view", PdfSchedule.WEEK, "level", level, "show", PdfSchedule.CLASSES)) )
-			if ( !s.date().isBefore(Core.Utilities.Chronos.today()) )
+		for ( PdfSchedule.Slot s : week )
+			if ( !s.date().isBefore(today) && s.start() != null )
 				schedule.add(Map.of("day", s.date().format(java.time.format.DateTimeFormatter.ofPattern("EEE MM/dd", java.util.Locale.ENGLISH)),
 					   "time", StudentPages.time(s.start()) + " – " + StudentPages.time(s.end()), "name", s.name(), "note", s.note()));
-		if ( Uploads.store() != null ) // and their private lessons, in order among the classes
-			for ( Lessons.Lesson l : Lessons.of(Uploads.store(), student, Core.Utilities.Chronos.today(), Core.Utilities.Chronos.today().plusDays(6)) )
-				schedule.add(Map.of("day", l.day().format(java.time.format.DateTimeFormatter.ofPattern("EEE MM/dd", java.util.Locale.ENGLISH)),
-					   "time", StudentPages.time(l.starts()) + " – " + StudentPages.time(l.ends()), "name", "Private lesson in " + l.room(), "note", ""));
-		schedule.sort(java.util.Comparator.comparing(( Map<String, String> m ) -> m.get("day")));
 		return schedule;
 
 	}

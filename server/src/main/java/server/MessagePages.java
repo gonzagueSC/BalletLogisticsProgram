@@ -87,7 +87,7 @@ final class MessagePages {
 				Sql.update(store, "insert into closures (studio_id, notice, until, created_by) values ({studio}, ?, ?, ?)", notice, java.sql.Date.valueOf(until), Session.adminName());
 			}
 			ParentsRegistry parents = ParentPages.parents();
-			List<String> all = parents.getOrderedIDs().stream().filter(parents::isActive).toList();
+			List<String> all = parents.getOrderedIDs().stream().filter(id -> parents.isActive(id) && !parents.isStudentLogin(id)).toList();
 			send(site, ctx, store, all, body);
 			return BASE + "?sent=" + all.size() + "&missing=0";
 		}));

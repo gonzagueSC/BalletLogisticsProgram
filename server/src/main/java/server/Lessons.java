@@ -146,9 +146,10 @@ final class Lessons {
 			if ( !r.status().equals("pending") ) return refuse(ctx, BASE, "This request was already answered" + (r.takenBy() != null ? " by another teacher." : "."));
 			Long rate = rates(store, SignedIn.adminID()).get(r.minutes());
 			if ( rate == null ) return refuse(ctx, BASE, "Set your rate for " + r.minutes() + " minutes first.");
-			List<String> rooms = rooms(store, r);
-			if ( rooms.size() < r.days().size() )
-				return refuse(ctx, BASE, "No studio is free" + (r.campuses().isEmpty() ? "" : " at " + String.join(", ", r.campuses())) + " on " + String.join(", ", taken(store, r, rooms))
+			Free free = rooms(store, r);
+			List<String> rooms = free.rooms();
+			if ( !free.full().isEmpty() )
+				return refuse(ctx, BASE, "No studio is free" + (r.campuses().isEmpty() ? "" : " at " + String.join(", ", r.campuses())) + " on " + String.join(", ", free.full())
 					   + ", so this can't be accepted. Decline it with another time in your reply.");
 			if ( r.intent() != null ) {
 				try {
@@ -161,7 +162,7 @@ final class Lessons {
 			}
 			long cents = r.intent() != null ? Math.min(rate, r.held()) : rate;
 			Sql.update(store, "update lesson_requests set status = 'accepted', taken_by = ?, reply = ? where studio_id = {studio} and id = ?", SignedIn.adminID(), reply, r.id());
-			String student = r.students().getFirst(), who = Meetings.teacherName(SignedIn.adminID());
+			String student = r.students().getFirst(), who = label(SignedIn.adminID());
 			List<LocalDate> days = r.days();
 			for ( int i = 0; i < days.size(); i++ ) {
 				Sql.update(store, "insert into lessons (studio_id, request_id, teacher, room, day, starts, ends, cents, charged_to) values ({studio}, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -186,7 +187,7 @@ final class Lessons {
 			}
 			Sql.update(store, "update lesson_requests set status = 'declined', reply = ? where studio_id = {studio} and id = ?", reply, r.id());
 			release(site.stripe(), connected(site, ctx), r);
-			email(store, r, "Private lesson declined", "Your private lesson request (" + r.when() + ") was declined by " + Meetings.teacherName(SignedIn.adminID()) + "."
+			email(store, r, "Private lesson declined", "Your private lesson request (" + r.when() + ") was declined by " + label(SignedIn.adminID()) + "."
 				   + (reply.isEmpty() ? "" : "\n\nTheir reply: " + reply), "declined");
 			return BASE;
 		}));
@@ -219,6 +220,7 @@ final class Lessons {
 			String teacher = teachers.entrySet().stream().filter(e -> e.getValue().equals(teacherName)).map(Map.Entry::getKey).findFirst().orElse(null);
 			int minutes = length.matches("30|45|60") ? Integer.parseInt(length) : 0;
 			if ( dancers.isEmpty() || dancers.size() > MOST_DANCERS || !own.containsAll(dancers) || teacher == null && !ANY.equals(teacherName) || minutes == 0 || day == null || starts == null
+				   || !starts.plusMinutes(minutes).isAfter(starts) // ends by midnight
 				   || !day.atTime(starts).isAfter(Core.Utilities.Chronos.now()) || until != null && (until.isBefore(day) || until.isAfter(day.plusWeeks(MOST_WEEKS - 1))) || note.length() > 500 ) {
 				refusePortal(ctx, "Choose one to three of your dancers, a teacher, a length, a date and time ahead (like 4:30 PM), and for a series a last date within 26 weeks.");
 				return;
@@ -293,7 +295,7 @@ final class Lessons {
 		List<View.Row> waiting = new ArrayList<>();
 		for ( Request r : requests(store, " and status = 'pending' order by day, starts") )
 			if ( answers(store, r) || office )
-				waiting.add(new View.Row(List.of(View.Cell.link(r.when(), BASE + "/requests/" + r.id()), View.Cell.of(dancers(r)), View.Cell.of(r.teacher() == null ? ANY : Meetings.teacherName(r.teacher())),
+				waiting.add(new View.Row(List.of(View.Cell.link(r.when(), BASE + "/requests/" + r.id()), View.Cell.of(dancers(r)), View.Cell.of(r.teacher() == null ? ANY : label(r.teacher())),
 					   View.Cell.of(r.note())), List.of()));
 		view.add(View.Block.table("Requests waiting", new View.Table(List.of("When", "Dancers", "Asked for", "Note"), waiting, "No requests waiting."), List.of()));
 		List<View.Row> coming = new ArrayList<>();
@@ -304,7 +306,7 @@ final class Lessons {
 			if ( office && !l.early() && !l.teacher().equals(me) )
 				actions.add(View.Action.danger("Cancel, keep the charge", BASE + "/" + l.id() + "/cancel?charge=keep", "Cancel this lesson and keep the late-cancellation charge?"));
 			Request r = request(store, String.valueOf(l.request()));
-			coming.add(new View.Row(List.of(View.Cell.of(l.when()), View.Cell.of(r == null ? "" : dancers(r)), View.Cell.of(Meetings.teacherName(l.teacher())), View.Cell.of(l.room())), actions));
+			coming.add(new View.Row(List.of(View.Cell.of(l.when()), View.Cell.of(r == null ? "" : dancers(r)), View.Cell.of(label(l.teacher())), View.Cell.of(l.room())), actions));
 		}
 		view.add(View.Block.table("Coming lessons", new View.Table(List.of("When", "Dancers", "Teacher", "Studio"), coming, "No lessons coming."), List.of()));
 		if ( teacher() ) {
@@ -345,13 +347,13 @@ final class Lessons {
 			view.add(View.Block.note("Before you send it", String.join(" ", warnings) + " You can still send the request; the teacher decides.", List.of()));
 		List<View.Row> asked = new ArrayList<>();
 		for ( Request r : requests(store, " and account = ? and status <> 'accepted' and created > now() - interval '30 days' order by created desc", account) )
-			asked.add(new View.Row(List.of(View.Cell.of(r.when()), View.Cell.of(dancers(r)), View.Cell.of(r.teacher() == null ? ANY : Meetings.teacherName(r.teacher())),
+			asked.add(new View.Row(List.of(View.Cell.of(r.when()), View.Cell.of(dancers(r)), View.Cell.of(r.teacher() == null ? ANY : label(r.teacher())),
 				   View.Cell.of(status(r) + (r.reply().isEmpty() ? "" : ": " + r.reply()))),
 				   List.of("holding", "pending").contains(r.status()) ? List.of(View.Action.post("Cancel request", PORTAL + "/" + r.id() + "/cancel")) : List.of()));
 		List<View.Row> coming = new ArrayList<>();
 		for ( Lesson l : lessons(store, " and status = 'on' and day >= ? and request_id in (select id from lesson_requests where studio_id = {studio} and account = ?) order by day, starts",
 			   Core.Utilities.Chronos.today(), account) )
-			coming.add(new View.Row(List.of(View.Cell.of(l.when()), View.Cell.of(Meetings.teacherName(l.teacher())), View.Cell.of(l.room())), l.early()
+			coming.add(new View.Row(List.of(View.Cell.of(l.when()), View.Cell.of(label(l.teacher())), View.Cell.of(l.room())), l.early()
 				   ? List.of(View.Action.danger("Cancel", PORTAL + "/lesson/" + l.id() + "/cancel", "Cancel this lesson? It's credited back to your account.")) : List.of()));
 		view.add(View.Block.table("Coming lessons", new View.Table(List.of("When", "Teacher", "Studio"), coming, "No lessons coming."), List.of()))
 			   .add(View.Block.table("Your requests", new View.Table(List.of("When", "Dancers", "Teacher", "Status"), asked, "No requests."), List.of()));
@@ -395,7 +397,7 @@ final class Lessons {
 		if ( store == null ) return null;
 		List<View.Row> rows = new ArrayList<>();
 		for ( Lesson l : of(store, student, Core.Utilities.Chronos.today(), Core.Utilities.Chronos.today().plusWeeks(MOST_WEEKS)) )
-			rows.add(new View.Row(List.of(View.Cell.of(l.when()), View.Cell.of(Meetings.teacherName(l.teacher())), View.Cell.of(l.room())), List.of()));
+			rows.add(new View.Row(List.of(View.Cell.of(l.when()), View.Cell.of(label(l.teacher())), View.Cell.of(l.room())), List.of()));
 		return rows.isEmpty() ? null : View.Block.table("Private lessons", new View.Table(List.of("When", "Teacher", "Studio"), rows, ""), List.of());
 
 	}
@@ -411,7 +413,7 @@ final class Lessons {
 		try {
 			for ( Lesson l : lessons(store, " and status = 'on' and day between ? and ? order by day, starts", from, to) )
 				found.add(new PdfSchedule.Slot(l.day(), l.starts(), l.ends(), "Private lesson: " + String.join(", ", names(students(store, l))), PdfSchedule.LESSONS, l.room(),
-					   Meetings.teacherName(l.teacher()), List.of(), "", String.valueOf(l.id())));
+					   label(l.teacher()), List.of(), "", String.valueOf(l.id())));
 		} catch ( Exception unreadable ) {
 			ServerMain.LOG.warning("Private lessons left off the schedule: " + unreadable.getMessage());
 		}
@@ -473,6 +475,10 @@ final class Lessons {
 		inStudio(site, key, store -> {
 			if ( Sql.update(store, "update lesson_requests set status = 'pending', payment_intent = ?, created = now() where studio_id = {studio} and id = ? and status = 'holding' and stripe_session = ?",
 				   intent, id, session) > 0 ) tellTeachers(store, request(store, String.valueOf(id)));
+			else if ( !intent.isEmpty() ) { // cancelled while Stripe was still holding the card: let the hold go
+				Accounts.Account account = Accounts.account(site.studios().database(), key);
+				release(site.stripe(), account == null ? null : account.connected(), new Request(id, "", null, null, 30, LocalDate.MIN, LocalTime.MIN, null, List.of(), "", "", "", null, intent, List.of(), List.of()));
+			}
 			return null;
 		});
 
@@ -543,10 +549,10 @@ final class Lessons {
 		List<String> found = new ArrayList<>();
 		if ( r.teacher() != null ) {
 			String busy = teacherBusy(store, r.teacher(), r);
-			if ( busy != null ) found.add(Meetings.teacherName(r.teacher()) + " has something else then: " + busy);
+			if ( busy != null ) found.add(label(r.teacher()) + " has something else then: " + busy);
 		}
-		List<String> rooms = rooms(store, r);
-		if ( rooms.size() < r.days().size() ) found.add("Every studio" + (r.campuses().isEmpty() ? "" : " at " + String.join(", ", r.campuses())) + " is taken on " + String.join(", ", taken(store, r, rooms)) + ".");
+		Free free = rooms(store, r);
+		if ( !free.full().isEmpty() ) found.add("Every studio" + (r.campuses().isEmpty() ? "" : " at " + String.join(", ", r.campuses())) + " is taken on " + String.join(", ", free.full()) + ".");
 		return found;
 
 	}
@@ -554,13 +560,13 @@ final class Lessons {
 	/** When the teacher has something else during these lessons (a class, rehearsal, meeting, lesson or a time they're not available), as text; null when free. */
 	static String teacherBusy ( PostgresStore store, String teacher, Request r ) throws Exception {
 
-		String name = Meetings.teacherName(teacher);
+		String name = label(teacher), linked = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class).linkedTo(teacher); // classes store an ID or a name
 		List<String> clashes = new ArrayList<>();
 		for ( LocalDate d : r.days() ) {
 			if ( !Sql.rows(store, "select 1 from lesson_blocks where studio_id = {studio} and teacher = ? and (day = ? or weekday = ?) and starts < ? and ends > ?",
 				   teacher, d, d.getDayOfWeek().getValue(), r.ends(), r.starts()).isEmpty() ) clashes.add(d.format(StudentPages.DAY) + " (not available)");
 			else if ( PdfSchedule.slots(Map.of("view", PdfSchedule.DAY, "date", d.format(StudentPages.DAY))).stream().filter(s -> !s.cancelled() && !s.allDay())
-				   .anyMatch(s -> Entities.TopLevelEntities.SchedulesRegistry.teachers(s.teacher()).stream().anyMatch(name::equalsIgnoreCase) && overlaps(s.start(), s.drawnEnd(), r))
+				   .anyMatch(s -> Entities.TopLevelEntities.SchedulesRegistry.teachers(s.teacher()).stream().anyMatch(t -> t.equals(linked) || t.equalsIgnoreCase(name)) && overlaps(s.start(), s.drawnEnd(), r))
 				   || !Sql.rows(store, "select 1 from meeting_slots where studio_id = {studio} and teacher = ? and starts < ? and starts + minutes * interval '1 minute' > ?",
 				   teacher, instant(d, r.ends()), instant(d, r.starts())).isEmpty() ) clashes.add(d.format(StudentPages.DAY));
 		}
@@ -568,11 +574,14 @@ final class Lessons {
 
 	}
 
-	/** A free studio for each lesson, in order (the same one throughout when it can be); shorter than the lessons when some day has none. */
-	private static List<String> rooms ( PostgresStore store, Request r ) throws Exception {
+	/** A free studio for each lesson, in order (the same one throughout when it can be), and the days with none free (then no rooms). */
+	record Free( List<String> rooms, List<String> full ) { }
+
+	private static Free rooms ( PostgresStore store, Request r ) throws Exception {
 
 		List<String> candidates = r.campuses().isEmpty() ? Locations.rooms() : Locations.roomsIn(store, r.campuses());
 		List<List<String>> free = new ArrayList<>();
+		List<String> full = new ArrayList<>();
 		for ( LocalDate d : r.days() ) {
 			List<PdfSchedule.Slot> day = PdfSchedule.slots(Map.of("view", PdfSchedule.DAY, "date", d.format(StudentPages.DAY)));
 			List<String> open = new ArrayList<>();
@@ -581,27 +590,11 @@ final class Lessons {
 					   && Sql.rows(store, "select 1 from meeting_slots where studio_id = {studio} and lower(room) = lower(?) and starts < ? and starts + minutes * interval '1 minute' > ?",
 					   room, instant(d, r.ends()), instant(d, r.starts())).isEmpty() ) open.add(room);
 			free.add(open);
+			if ( open.isEmpty() ) full.add(d.format(StudentPages.DAY));
 		}
-		for ( String room : candidates ) if ( free.stream().allMatch(f -> f.contains(room)) ) return free.stream().map(f -> room).toList();
-		List<String> each = new ArrayList<>();
-		for ( List<String> f : free ) {
-			if ( f.isEmpty() ) return each.subList(0, 0);
-			each.add(f.getFirst());
-		}
-		return each;
-
-	}
-
-	/** The days with no free studio. */
-	private static List<String> taken ( PostgresStore store, Request r, List<String> rooms ) throws Exception {
-
-		List<String> days = new ArrayList<>();
-		List<String> candidates = r.campuses().isEmpty() ? Locations.rooms() : Locations.roomsIn(store, r.campuses());
-		for ( LocalDate d : r.days() ) {
-			Request one = new Request(r.id(), r.account(), r.teacher(), null, r.minutes(), d, r.starts(), null, r.campuses(), "", "", "", null, null, r.students(), List.of());
-			if ( candidates.isEmpty() || rooms(store, one).isEmpty() ) days.add(d.format(StudentPages.DAY));
-		}
-		return days;
+		if ( !full.isEmpty() ) return new Free(List.of(), full);
+		for ( String room : candidates ) if ( free.stream().allMatch(f -> f.contains(room)) ) return new Free(free.stream().map(f -> room).toList(), full);
+		return new Free(free.stream().map(List::getFirst).toList(), full);
 
 	}
 
@@ -721,7 +714,7 @@ final class Lessons {
 	private static List<View.Fact> facts ( PostgresStore store, Request r ) {
 
 		return List.of(new View.Fact("When", r.when()), new View.Fact("Dancers", dancers(r)), new View.Fact("Family", ParentPages.parents().name(r.account())),
-			   new View.Fact("Asked for", r.teacher() == null ? ANY : Meetings.teacherName(r.teacher())), new View.Fact("Campuses", r.campuses().isEmpty() ? "Any" : String.join(", ", r.campuses())),
+			   new View.Fact("Asked for", r.teacher() == null ? ANY : label(r.teacher())), new View.Fact("Campuses", r.campuses().isEmpty() ? "Any" : String.join(", ", r.campuses())),
 			   new View.Fact("Paid by", r.intent() != null ? "Card (held)" : "Family account"), new View.Fact("Note", r.note()), new View.Fact("Status", status(r)));
 
 	}
@@ -778,6 +771,15 @@ final class Lessons {
 
 	private static boolean teacher () { return Meetings.teachers().containsKey(SignedIn.adminID()); }
 
+	/** The teacher's name as the schedule has it: their linked teacher entry's, else their own. */
+	private static String label ( String admin ) {
+
+		Entities.TopLevelEntities.TeachersRegistry teachers = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class);
+		String linked = admin == null ? null : teachers.linkedTo(admin);
+		return linked == null ? Meetings.teacherName(admin) : teachers.getFieldValue(linked, FIRST_NAME) + " " + teachers.getFieldValue(linked, LAST_NAME);
+
+	}
+
 	private static String refuse ( Context ctx, String back, String message ) {
 
 		ctx.status(HttpStatus.BAD_REQUEST);
@@ -818,7 +820,7 @@ final class Lessons {
 
 	}
 
-	private static LocalTime time ( String text ) {
+	static LocalTime time ( String text ) {
 
 		try {
 			return text == null || text.isBlank() ? null : Core.Utilities.Chronos.getStandardizedTime(text.strip());

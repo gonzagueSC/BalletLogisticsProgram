@@ -193,10 +193,11 @@ final class ProductionCostumes {
 	}
 
 	/** The role's cast and covers. */
-	private static List<String> dancers ( PostgresStore store, ProductionEntity p, String name, String role ) throws Exception {
+	static List<String> dancers ( PostgresStore store, ProductionEntity p, String name, String role ) throws Exception {
 
 		Set<String> all = new LinkedHashSet<>(List.of(p.getStudentsByRole(role)));
 		all.addAll(Covers.of(store, name, role));
+		all.retainAll(students().getOrderedIDs()); // not students removed since
 		return new ArrayList<>(all);
 
 	}
@@ -206,7 +207,6 @@ final class ProductionCostumes {
 
 		Set<String> all = new LinkedHashSet<>();
 		for ( String role : p.getAllRoles() ) all.addAll(dancers(store, p, name, role));
-		all.retainAll(students().getOrderedIDs());
 		return new ArrayList<>(all);
 
 	}

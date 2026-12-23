@@ -2927,6 +2927,8 @@ final class PlatformCheck {
 		check(post("alpha", piece + "/rentals", admin, csrf + "&direction=" + enc("Rented out to") + "&party=" + enc("City Ballet") + "&cost=50&starts=" + today.plusDays(20) + "&due=" + today.plusDays(25)).status() == 302
 			   && post("alpha", piece + "/checkouts", admin, csrf + "&name=Somebody&due=" + today.plusDays(30)).status() == 400
 			   && post("alpha", piece + "/checkouts", admin, csrf + "&name=Somebody&due=" + today.plusDays(10)).status() == 302, "rented-out dates block check-outs that reach them");
+		check(post("alpha", "/costumes/T-12/remove", admin, csrf).status() == 400 && DatabaseCheck.count(database, "select count(*) from costume_checkouts where piece = 'T-12' and returned_on is null") == 1,
+			   "a piece that's checked out can't be removed, so the record of who has it stays");
 
 		check(post("alpha", "/costumes/T-14/remove", admin, csrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from costume_colors where piece = 'T-14'") == 0,
 			   "removing a piece forgets its details");
@@ -3037,7 +3039,7 @@ final class PlatformCheck {
 		Accounts.update(database, "update studios set stripe_account = 'acct_alpha', card_payments = true where subdomain = ?", "alpha");
 		check(post("alpha", "/lessons/settings", coach, csrf + "&pay=card").status() == 403 && post("alpha", "/lessons/settings", admin, "csrf=" + enc(token(get("alpha", "/lessons", admin).body())) + "&pay=card").status() == 302,
 			   "only staff with Finances choose card holds");
-		Reply hold = post("alpha", "/parent/lessons", abby, ask.replace("6:00 AM", "10:00 AM") + "&confirm=1");
+		Reply hold = post("alpha", "/parent/lessons", abby, ask.replace(enc("6:00 AM"), enc("10:00 AM")) + "&confirm=1");
 		Call session = last("/v1/checkout/sessions");
 		long carded = DatabaseCheck.count(database, "select max(id) from lesson_requests");
 		check(hold.status() == 303 && "manual".equals(session.params().get("payment_intent_data[capture_method]")) && "7000".equals(session.params().get("line_items[0][price_data][unit_amount]"))
@@ -3050,13 +3052,28 @@ final class PlatformCheck {
 			   && post("alpha", "/lessons/requests/" + carded + "/accept", coach, csrf).status() == 302 && "7000".equals(last("/v1/payment_intents/pi_lesson_1/capture").params().get("amount_to_capture"))
 			   && studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0002")) == cardBefore,
 			   "once held, the teacher sees it; accepting charges the card, and the account stays even");
-		post("alpha", "/parent/lessons", abby, ask.replace("6:00 AM", "11:00 AM") + "&confirm=1");
+		post("alpha", "/parent/lessons", abby, ask.replace(enc("6:00 AM"), enc("11:00 AM")) + "&confirm=1");
 		long released = DatabaseCheck.count(database, "select max(id) from lesson_requests");
 		webhook(event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + DatabaseCheck.value(database, "select stripe_session from lesson_requests where id = " + released)
 			   + "\",\"mode\":\"payment\",\"payment_status\":\"unpaid\",\"payment_intent\":\"pi_lesson_2\",\"metadata\":{\"studio\":\"alpha\",\"kind\":\"lesson\",\"request\":\"" + released + "\"}}"), CONNECT, Instant.now());
 		check(post("alpha", "/lessons/requests/" + released + "/decline", coach, csrf + "&reply=" + enc("Away that week")).status() == 302
 			   && last("/v1/payment_intents/pi_lesson_2/cancel").path().endsWith("/cancel") && CALLS.stream().anyMatch(c -> c.path().equals("/v1/payment_intents/pi_lesson_2/cancel")),
 			   "declining releases the card hold");
+		post("alpha", "/parent/lessons", abby, ask.replace(enc("6:00 AM"), enc("12:00 PM")) + "&confirm=1");
+		long lapsed = DatabaseCheck.count(database, "select max(id) from lesson_requests");
+		webhook(event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + DatabaseCheck.value(database, "select stripe_session from lesson_requests where id = " + lapsed)
+			   + "\",\"mode\":\"payment\",\"payment_status\":\"unpaid\",\"payment_intent\":\"pi_lesson_3\",\"metadata\":{\"studio\":\"alpha\",\"kind\":\"lesson\",\"request\":\"" + lapsed + "\"}}"), CONNECT, Instant.now());
+		DatabaseCheck.count(database, "with old as (update lesson_requests set created = now() - interval '49 hours' where id = " + lapsed + " returning 1) select count(*) from old");
+		Lessons.hourly(studios, stripe(stripePort));
+		check(CALLS.stream().anyMatch(c -> c.path().equals("/v1/payment_intents/pi_lesson_3/cancel")), "an expired request lets the card hold go");
+		post("alpha", "/parent/lessons", abby, ask.replace(enc("6:00 AM"), enc("1:00 PM")) + "&confirm=1");
+		long early = DatabaseCheck.count(database, "select max(id) from lesson_requests");
+		post("alpha", "/parent/lessons/" + early + "/cancel", abby, family);
+		webhook(event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + DatabaseCheck.value(database, "select stripe_session from lesson_requests where id = " + early)
+			   + "\",\"mode\":\"payment\",\"payment_status\":\"unpaid\",\"payment_intent\":\"pi_lesson_4\",\"metadata\":{\"studio\":\"alpha\",\"kind\":\"lesson\",\"request\":\"" + early + "\"}}"), CONNECT, Instant.now());
+		check(DatabaseCheck.count(database, "select count(*) from lesson_requests where id = " + early + " and status = 'cancelled'") == 1
+			   && CALLS.stream().anyMatch(c -> c.path().equals("/v1/payment_intents/pi_lesson_4/cancel")), "a request cancelled before the card hold arrives lets the hold go when it does");
+		check(post("alpha", "/parent/lessons", abby, ask.replace(enc("6:00 AM"), enc("11:30 PM")) + "&confirm=1").status() == 400, "a lesson can't run past midnight");
 		Accounts.update(database, "update studios set stripe_account = null, card_payments = " + cardsWere + " where subdomain = ?", "alpha");
 
 	}

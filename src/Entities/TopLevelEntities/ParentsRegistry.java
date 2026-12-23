@@ -231,7 +231,10 @@ public class ParentsRegistry extends SimpleRegistry {
 			account.put(SELF, studentID);
 			account.put(STUDENT_LOGIN, "true");
 			id = createNewEntry(account);
-		} else changeRegisterValue(id, CHILDREN, studentID, true);
+		} else { // a removed login's name, used again
+			changeRegisterValue(id, CHILDREN, studentID, true);
+			changeRegisterValue(id, SELF, studentID, true);
+		}
 		changeRegisterValue(id, NAME, name == null ? "" : name.strip(), true);
 		changeRegisterValue(id, PASSWORD, Passwords.hash(password), true);
 		changeRegisterValue(id, IS_ACTIVE, "true", true);
