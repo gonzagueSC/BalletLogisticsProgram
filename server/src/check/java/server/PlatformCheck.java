@@ -640,6 +640,7 @@ final class PlatformCheck {
 		lateFees(studios, database);
 		calendarFeed(studios);
 		yearStatements(studios, database);
+		teenLogins(studios);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2741,6 +2742,55 @@ final class PlatformCheck {
 			Rosters.enroll(store, Rosters.classes().get(found[1]), other, true);
 			Rosters.limit(store, Rosters.CLASS, found[1], null);
 			Sql.update(store, "update waitlist set status = 'removed' where studio_id = {studio} and status in ('waiting', 'offered')");
+			return null;
+		});
+
+	}
+
+	private static void teenLogins ( StudioDirectory studios ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		String admin = signIn("alpha", "director", "pw").cookie();
+		LocalDate today = Core.Utilities.Chronos.today();
+		String[] kids = alpha.run(() -> { // the last two students: one 15, one 10; birth dates put back after
+			var students = EntityMapper.get(StudentsRegistryEntity.class);
+			List<String> all = students.getOrderedIDs();
+			String teen = all.get(all.size() - 1), young = all.get(all.size() - 2);
+			String[] was = { teen, young, String.valueOf((Object) students.getFieldValue(teen, DATE_OF_BIRTH)), String.valueOf((Object) students.getFieldValue(young, DATE_OF_BIRTH)) };
+			students.changeRegisterValue(teen, DATE_OF_BIRTH, today.minusYears(15).toString(), false);
+			students.changeRegisterValue(young, DATE_OF_BIRTH, today.minusYears(10).toString(), false);
+			return was;
+		});
+		String teen = kids[0], young = kids[1], mine = "/parent/children/" + teen;
+		String parent = invite("alpha", admin, teen, "teenparent@alpha.test", "Mona Lake", "mona-long-password"), other = invite("alpha", admin, young, "youngparent@alpha.test", "Ray Pine", "ray-long-password");
+		String csrf = "csrf=" + enc(token(get("alpha", mine, parent).body()));
+		check(get("alpha", mine, parent).body().contains("own login") && !get("alpha", "/parent/children/" + young, other).body().contains("own login")
+			   && post("alpha", "/parent/children/" + young + "/login", other, "csrf=" + enc(token(get("alpha", "/parent", other).body())) + "&login=kid.one&password=" + enc("kid-long-password")).status() == 404,
+			   "a parent can make a login for a child of 13 or older, never a younger one");
+		check(post("alpha", mine + "/login", parent, csrf + "&login=" + enc("x") + "&password=" + enc("teen-long-password")).status() == 422
+			   && post("alpha", mine + "/login", parent, csrf + "&login=" + enc("Teen.Dancer") + "&password=" + enc("teen-long-password")).status() == 302
+			   && post("alpha", mine + "/login", parent, csrf + "&login=" + enc("teen.dancer2") + "&password=" + enc("teen-long-password")).status() == 422,
+			   "the login is a username (or the teen's email) and a password, one per child");
+		check(alpha.run(() -> ParentPages.parents().parentsOf(teen).stream().noneMatch(ParentPages.parents()::isStudentLogin) && ParentPages.parents().resetLink("teen.dancer") == null),
+			   "a teen's login never counts as a parent, and only the parent resets its password");
+
+		String me = signInParent("alpha", "teen.dancer", "teen-long-password"), meCsrf = "csrf=" + enc(token(get("alpha", mine, me).body()));
+		Reply home = get("alpha", "/parent", me), page = get("alpha", mine, me);
+		check(home.status() == 302 && home.headers().firstValue("Location").orElse("").endsWith(mine) && page.status() == 200 && page.body().contains("Attendance, last 90 days")
+			   && !page.body().contains("Tuition") && !page.body().contains("Medical") && get("alpha", "/parent/calendar", me).status() == 200, "the teen signs in to their own schedule, attendance and report cards");
+		check(get("alpha", "/parent/messages", me).status() == 404 && get("alpha", mine + "/medical-documents", me).status() == 404 && get("alpha", "/parent/tickets", me).status() == 404
+			   && get("alpha", "/parent/families/1/autopay", me).status() == 404 && post("alpha", mine + "/pay", me, meCsrf).status() == 404
+			   && post("alpha", mine + "/login", me, meCsrf + "&login=again&password=" + enc("teen-long-password")).status() == 404, "a teen's login can't reach money, medical documents, messages or anything else");
+
+		check(post("alpha", mine + "/login/password", parent, csrf + "&password=" + enc("new-teen-password")).status() == 302 && signInParent("alpha", "teen.dancer", "new-teen-password") != null
+			   && get("alpha", "/parent", signInParent("alpha", "teen.dancer", "teen-long-password")).status() == 302 && get("alpha", "/parent", signInParent("alpha", "teen.dancer", "teen-long-password")).headers().firstValue("Location").orElse("").contains("login"),
+			   "the parent sets a new password; the old one stops working");
+		check(post("alpha", mine + "/login/remove", parent, csrf).status() == 302 && get("alpha", mine, me).status() == 302, "the parent removes the login and the teen is signed out");
+
+		alpha.run(() -> {
+			var students = EntityMapper.get(StudentsRegistryEntity.class);
+			students.changeRegisterValue(teen, DATE_OF_BIRTH, "null".equals(kids[2]) ? "" : kids[2], false);
+			students.changeRegisterValue(young, DATE_OF_BIRTH, "null".equals(kids[3]) ? "" : kids[3], false);
 			return null;
 		});
 

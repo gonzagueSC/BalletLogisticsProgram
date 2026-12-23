@@ -357,7 +357,7 @@ final class MessagePages {
 		ParentsRegistry parents = ParentPages.parents();
 		Set<String> to = new LinkedHashSet<>();
 		for ( String id : parents.getOrderedIDs() )
-			if ( parents.isActive(id) && parents.children(id).stream().anyMatch(students::contains) ) to.add(id);
+			if ( parents.isActive(id) && !parents.isStudentLogin(id) && parents.children(id).stream().anyMatch(students::contains) ) to.add(id);
 		return to;
 
 	}

@@ -82,7 +82,7 @@ final class StudentRemoval {
 		List<String> found = new ArrayList<>();
 		if ( !AttendanceRegistry.visits(LocalDate.of(1900, 1, 1), LocalDate.of(2200, 1, 1), id).isEmpty() ) found.add("check-ins");
 		if ( !EntityMapper.get(TuitionEntriesRegistry.class).forStudent(id).isEmpty() ) found.add("tuition entries");
-		if ( !ParentPages.parents().parentsOf(id).isEmpty() ) found.add("parent accounts");
+		if ( !ParentPages.parents().loginsOf(id).isEmpty() ) found.add("parent accounts");
 		String[] kept = { StudentEntity.CASTING, StudentEntity.AUDITION, StudentEntity.FINANCIAL, StudentEntity.BOOKING, StudentEntity.ADMINNOTE, StudentEntity.LEVELCHANGE };
 		if ( Arrays.stream(EntityMapper.get(StudentsRegistryEntity.class).getStudent(id).getAllRecords()).anyMatch(l -> Arrays.stream(kept).anyMatch(l::startsWith)) ) found.add("log entries");
 		PostgresStore store = Uploads.store();

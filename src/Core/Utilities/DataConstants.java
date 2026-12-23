@@ -166,6 +166,7 @@ public class DataConstants {
 	public static final EntityField INVITE_EXPIRES = new EntityField("invite_expires", true, String.class);
 	/** A parent account that is the adult student themself: that student's ID ("" for a parent). Data version 2. */
 	public static final EntityField SELF = new EntityField("self", true, String.class);
+	public static final EntityField STUDENT_LOGIN = new EntityField("student_login", true, String.class); // "true": a login a parent made for their teen
 	/** The age from which a student signs their own forms and uploads their own medical documents. Data version 2. */
 	public static final EntityField ADULT_AGE = new EntityField("adult_age", true, String.class);
 	public static final EntityField TAX_ID = new EntityField("tax_id", true, String.class); // the studio's EIN or tax number, for year-end statements

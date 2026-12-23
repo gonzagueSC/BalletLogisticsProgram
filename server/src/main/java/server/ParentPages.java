@@ -64,9 +64,10 @@ final class ParentPages {
 				return;
 			}
 			List<View.Row> rows = new ArrayList<>();
-			for ( String parent : parents().parentsOf(student) )
+			for ( String parent : parents().loginsOf(student) )
 				rows.add(new View.Row(List.of(View.Cell.of(parents().name(parent)), View.Cell.of(parents().getFieldValue(parent, EMAIL)),
-					   View.Cell.of((parents().selfOf(parent).isEmpty() ? "" : "The student's own account · ") + (parents().isActive(parent) ? "Signed up" : "Invited"))),
+					   View.Cell.of((parents().isStudentLogin(parent) ? "The student's login, made by a parent · " : parents().selfOf(parent).isEmpty() ? "" : "The student's own account · ")
+						   + (parents().isActive(parent) ? "Signed up" : "Invited"))),
 					   List.of(View.Action.post("New sign-in link", "/students/" + student + "/parents/" + parent + "/link"),
 						   View.Action.danger("Remove", "/students/" + student + "/parents/" + parent + "/remove", "Remove this parent's access to this student?"))));
 			String email = StudentPages.blank(StudentPages.info(student)[3]);
@@ -177,6 +178,10 @@ final class ParentPages {
 		// ---- the parent's own pages ----
 		site.config().routes.get("/parent/menu", parentPage(site, false, ctx -> Web.render(ctx, Web.menu(frame(ctx, signedIn(ctx))))));
 		site.config().routes.get("/parent", parentPage(site, false, ctx -> {
+			if ( parents().isStudentLogin(signedIn(ctx)) ) {
+				ctx.redirect("/parent/children/" + parents().selfOf(signedIn(ctx)));
+				return;
+			}
 			View view = new View("Your family", null);
 			List<String> kids = children(ctx);
 			PostgresStore unreadStore = Uploads.store();
@@ -217,6 +222,24 @@ final class ParentPages {
 			Web.render(ctx, view);
 		}));
 		site.config().routes.get("/parent/children/{id}", parentPage(site, false, ctx -> child(site, ctx)));
+		// a parent makes, changes or removes their teen's own login
+		site.config().routes.post("/parent/children/{id}/login", parentPage(site, true, ctx -> teenLoginChange(ctx, id -> {
+			String[] info = StudentPages.info(id);
+			parents().createStudentLogin(id, ctx.formParam("login"), info[0] + " " + info[1], ctx.formParam("password"));
+			return "Login made";
+		})));
+		site.config().routes.post("/parent/children/{id}/login/password", parentPage(site, true, ctx -> teenLoginChange(ctx, id -> {
+			String login = parents().studentLoginOf(id);
+			if ( login == null ) return null;
+			parents().setPassword(login, ctx.formParam("password"));
+			return "Password changed";
+		})));
+		site.config().routes.post("/parent/children/{id}/login/remove", parentPage(site, true, ctx -> teenLoginChange(ctx, id -> {
+			String login = parents().studentLoginOf(id);
+			if ( login == null ) return null;
+			parents().removeStudentLogin(login);
+			return "Login removed";
+		})));
 		childForm(site, "/parent/children/{id}/contact", ( ctx, id, info ) -> FormDialogs.form("Contact details for " + info[0])
 			   .optional("Email", null).value("Email", StudentPages.blank(info[3]))
 			   .optional("Phone", null).value("Phone", StudentPages.blank(info[4]))
@@ -351,15 +374,45 @@ final class ParentPages {
 				return;
 			}
 			if ( post && !ServerMain.csrfMatches(ctx) ) return;
+			if ( parents().isStudentLogin(parent) && !teenMay(ctx.path(), parents().selfOf(parent)) ) { // the whole fence for teens' logins
+				Web.notFound(ctx);
+				return;
+			}
 			ctx.attribute(Web.FRAME, frame(ctx, parent));
 			page.handle(ctx);
 		});
 
 	}
 
+	/**
+	 * What a teen's own login may open: their page, report cards, forms waiting for their signature (and their receipts),
+	 * and their calendar feed. No money, medical documents, messages or anything else.
+	 */
+	static boolean teenMay ( String path, String self ) {
+
+		String me = "/parent/children/" + java.util.regex.Pattern.quote(self);
+		return path.matches("/parent(/menu|/calendar|/calendar/reset)?") || path.matches(me + "(/report-cards/[^/]+|/(forms|signatures|form-files)/[^/]+)?");
+
+	}
+
+	/** A teen's login: the student is 13 or older (by birth date) and not yet the studio's adult age. */
+	static boolean teen ( String student ) {
+
+		try {
+			LocalDate birthday = Chronos.getStandardizedDate(String.valueOf((Object) students().getFieldValue(student, DATE_OF_BIRTH)));
+			return !birthday.plusYears(13).isAfter(Core.Utilities.Chronos.today()) && !adult(student);
+		} catch ( Exception unknown ) {
+			return false; // no birth date: can't tell they're 13
+		}
+
+	}
+
+	private static final List<Web.NavGroup> TEEN_NAV = List.of(new Web.NavGroup("Home", "today", List.of(new Web.NavItem("Home", "/parent", "/parent/children"))),
+		   new Web.NavGroup("Calendar", "classes", List.of(new Web.NavItem("Calendar feed", CalendarFeed.PARENT))));
+
 	private static Web.Frame frame ( Context ctx, String parent ) {
 
-		List<Web.NavGroup> nav = Uploads.store() == null ? NAV.subList(0, 1) : NAV;
+		List<Web.NavGroup> nav = parent != null && parents().isStudentLogin(parent) ? TEEN_NAV : Uploads.store() == null ? NAV.subList(0, 1) : NAV;
 		return new Web.Frame(EntityMapper.get(ConfigEntity.class).studioName(), parent == null ? null : parents().name(parent), ServerMain.csrf(ctx), Web.Frame.place(nav, ctx.path()), nav, "/parent/logout", null);
 
 	}
@@ -452,6 +505,10 @@ final class ParentPages {
 		if ( !ownChild(ctx) ) return;
 		String id = ctx.pathParam("id");
 		String[] info = StudentPages.info(id);
+		if ( parents().isStudentLogin(signedIn(ctx)) ) {
+			teenPage(ctx, id, info);
+			return;
+		}
 		View view = new View(info[0] + " " + info[1], "/parent");
 		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
 		double balance = entries.balance(id);
@@ -500,9 +557,68 @@ final class ParentPages {
 			   new View.Fact("Phone", StudentPages.blank(info[4])), new View.Fact("Address", StudentPages.blank(info[9])),
 			   new View.Fact("Medical notes", StudentPages.blank(info[5]).isEmpty() ? "None noted" : StudentPages.blank(info[5]))),
 			   List.of(View.Action.link("Edit contact details", back(ctx) + "/contact"), View.Action.link("Edit medical notes", back(ctx) + "/medical"))));
+		if ( teen(id) && parents().selfOf(signedIn(ctx)).isEmpty() ) view.add(teenLogin(ctx, id, info));
 		if ( forms != null && (parents().selfOf(signedIn(ctx)).isEmpty() || adult(id)) )
 			view.add(View.Block.note("Medical documents", "Doctors' notes and restrictions for the studio, seen only by staff allowed to.", List.of(View.Action.link("Medical documents", back(ctx) + "/medical-documents"))));
 		Web.render(ctx, view);
+
+	}
+
+	interface TeenChange { String run ( String student ) throws Exception; }
+
+	/** Only a parent (not the teen, not an adult student) of a child aged 13 to adult age; null from change means 404. */
+	private static void teenLoginChange ( Context ctx, TeenChange change ) throws Exception {
+
+		if ( !ownChild(ctx) ) return;
+		String id = ctx.pathParam("id");
+		if ( !parents().selfOf(signedIn(ctx)).isEmpty() || !teen(id) ) {
+			Web.notFound(ctx);
+			return;
+		}
+		try {
+			String done = change.run(id);
+			if ( done == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			ServerMain.LOG.info("Student login: " + done + ": studio=" + ServerMain.studioKey(ctx) + " student=" + id + " parent=" + signedIn(ctx));
+			ctx.redirect(back(ctx));
+		} catch ( FieldWarning e ) {
+			ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
+			Web.render(ctx, new View("Not saved", back(ctx)).add(View.Block.note(null, e.getMessage(), List.of(View.Action.link("Back", back(ctx))))));
+		}
+
+	}
+
+	/** A teen's own page: schedule, attendance, report cards and forms waiting for them. */
+	private static void teenPage ( Context ctx, String id, String[] info ) throws Exception {
+
+		View view = new View(info[0] + " " + info[1], null);
+		View.Block forms = FormPages.forChild(ctx, id);
+		if ( forms != null ) view.add(forms);
+		view.add(View.Block.calendar(List.of(), childCalendar(ctx, id, info[2]), List.of()));
+		LocalDate today = Core.Utilities.Chronos.today();
+		List<View.Row> rows = new ArrayList<>();
+		List<Entities.TopLevelEntities.AttendanceRegistry.Visit> visits = new ArrayList<>(Entities.TopLevelEntities.AttendanceRegistry.visits(today.minusDays(90), today, id));
+		visits.sort(java.util.Comparator.comparing(Entities.TopLevelEntities.AttendanceRegistry.Visit::date).reversed());
+		for ( var v : visits ) rows.add(new View.Row(List.of(View.Cell.of(v.date().format(StudentPages.DAY)), View.Cell.of(v.className())), List.of()));
+		view.add(View.Block.table("Attendance, last 90 days", new View.Table(List.of("Date", "Class"), rows, "No check-ins yet."), List.of()));
+		View.Block reports = ReportCards.forPortal(id);
+		if ( reports != null ) view.add(reports);
+		Web.render(ctx, view);
+
+	}
+
+	/** On a parent's page for a child of 13 or older: make, change or remove the child's own login. */
+	private static View.Block teenLogin ( Context ctx, String id, String[] info ) {
+
+		String login = parents().studentLoginOf(id), base = back(ctx) + "/login";
+		if ( login == null )
+			return View.Block.form(info[0] + "'s own login", info[0] + " can sign in to see their schedule, attendance and report cards, and sign forms that need their signature. No money, medical details or messages.",
+				   new View.Inline(base, List.of(new View.Filter("login", "Username or their email", "", null), new View.Filter("password", "Password (10 or more characters)", "", null, "password")), "Make the login"));
+		return new View.Block(info[0] + "'s own login", "Signs in as " + parents().getFieldValue(login, EMAIL) + ". Set a new password here if they forget it.", List.of(),
+			   List.of(View.Action.danger("Remove the login", base + "/remove", "Remove " + info[0] + "'s login? They're signed out and can't sign in again.")), List.of(), null,
+			   new View.Inline(base + "/password", List.of(new View.Filter("password", "New password", "", null, "password")), "Change the password"));
 
 	}
 
@@ -567,7 +683,7 @@ final class ParentPages {
 	private static String linkedParent ( Context ctx, String student ) {
 
 		String parent = Web.id(ctx.pathParam("parent"));
-		if ( student != null && parent != null && parents().parentsOf(student).contains(parent) ) return parent;
+		if ( student != null && parent != null && parents().loginsOf(student).contains(parent) ) return parent;
 		Web.notFound(ctx);
 		return null;
 

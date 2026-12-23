@@ -28,10 +28,12 @@ import static Core.Utilities.DataConstants.*;
  * Parents' accounts: one per email, linked to any number of their children (and a child can have several parents).
  * The studio invites a parent with a one-time link; following it, the parent sets their name and password. A new link
  * for the same email is also how a forgotten password is replaced. Passwords and links are kept only as hashes.
+ * A parent can also make a login for their teen (a student login): a username or email and a password, linked to that
+ * one student, never counted as a parent (parentsOf leaves it out).
  */
 public class ParentsRegistry extends SimpleRegistry {
 
-	public static final EntityField[] ENTITY_FIELDS = { NAME, EMAIL, PASSWORD, CHILDREN, INVITE_HASH, INVITE_EXPIRES, IS_ACTIVE, SELF };
+	public static final EntityField[] ENTITY_FIELDS = { NAME, EMAIL, PASSWORD, CHILDREN, INVITE_HASH, INVITE_EXPIRES, IS_ACTIVE, SELF, STUDENT_LOGIN };
 	public static final int INVITE_DAYS = 7;
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -81,6 +83,7 @@ public class ParentsRegistry extends SimpleRegistry {
 			children.add(studentID);
 			changeRegisterValue(id, CHILDREN, String.join(",", children), false);
 		}
+		if ( self ) changeRegisterValue(id, STUDENT_LOGIN, "", true); // a teen's login, now the adult student's own account
 		byte[] bytes = new byte[32];
 		RANDOM.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -126,7 +129,7 @@ public class ParentsRegistry extends SimpleRegistry {
 	public String resetLink ( String email ) throws Exception {
 
 		String id = find(normal(email));
-		if ( id == null || !isActive(id) ) return null;
+		if ( id == null || !isActive(id) || isStudentLogin(id) ) return null; // a teen's login: their parent sets a new password
 		byte[] bytes = new byte[32];
 		RANDOM.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -192,7 +195,68 @@ public class ParentsRegistry extends SimpleRegistry {
 	/** The student this account belongs to when it's an adult student's own account; "" for a parent. */
 	public String selfOf ( String id ) { String self = getFieldValue(id, SELF); return self == null ? "" : self; }
 
-	public List<String> parentsOf ( String studentID ) { return getOrderedIDs().stream().filter(id -> children(id).contains(studentID)).toList(); }
+	/** The student's parents' accounts (and an adult student's own); not a student login. */
+	public List<String> parentsOf ( String studentID ) { return loginsOf(studentID).stream().filter(id -> !isStudentLogin(id)).toList(); }
+
+	/** Every account linked to the student, student logins included. */
+	public List<String> loginsOf ( String studentID ) { return getOrderedIDs().stream().filter(id -> children(id).contains(studentID)).toList(); }
+
+	public boolean isStudentLogin ( String id ) { return "true".equals(String.valueOf((Object) getFieldValue(id, STUDENT_LOGIN))); }
+
+	/** The student's working student login, or null. */
+	public String studentLoginOf ( String studentID ) {
+
+		return getOrderedIDs().stream().filter(id -> isStudentLogin(id) && isActive(id) && children(id).contains(studentID)).findFirst().orElse(null);
+
+	}
+
+	/**
+	 * A login a parent makes for their teen: a username (3 to 30 letters, digits, dots, dashes, underscores) or the
+	 * teen's email, and a password, working at once. One per student; the caller checks the parent and the age.
+	 */
+	public String createStudentLogin ( String studentID, String login, String name, String password ) throws Exception {
+
+		String user = normal(login);
+		if ( !user.matches("[a-z0-9._-]{3,30}") && !(user.matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") && user.length() <= 200) )
+			throw new FieldWarning("Username", "Choose a username of 3 to 30 letters, numbers, dots or dashes, or use your child's own email.");
+		if ( studentLoginOf(studentID) != null ) throw new FieldWarning("Username", "Your child already has a login.");
+		String id = find(user);
+		if ( id != null && !(isStudentLogin(id) && !isActive(id) && children(id).isEmpty()) ) throw new FieldWarning("Username", "That username is taken; choose another.");
+		if ( password == null || password.length() < 10 || password.length() > 200 ) throw new FieldWarning("Password", "Choose a password of at least 10 characters.");
+		if ( id == null ) {
+			Map<EntityField, String> account = new HashMap<>();
+			account.put(EMAIL, user);
+			account.put(CHILDREN, studentID);
+			account.put(IS_ACTIVE, "false");
+			account.put(SELF, studentID);
+			account.put(STUDENT_LOGIN, "true");
+			id = createNewEntry(account);
+		} else changeRegisterValue(id, CHILDREN, studentID, true);
+		changeRegisterValue(id, NAME, name == null ? "" : name.strip(), true);
+		changeRegisterValue(id, PASSWORD, Passwords.hash(password), true);
+		changeRegisterValue(id, IS_ACTIVE, "true", true);
+		save();
+		return id;
+
+	}
+
+	/** A student login's new password, set by their parent. */
+	public void setPassword ( String id, String password ) throws Exception {
+
+		if ( password == null || password.length() < 10 || password.length() > 200 ) throw new FieldWarning("Password", "Choose a password of at least 10 characters.");
+		changeRegisterValue(id, PASSWORD, Passwords.hash(password), false);
+
+	}
+
+	/** Turns a student login off: signed out, unlinked, its username free to use again. */
+	public void removeStudentLogin ( String id ) throws Exception {
+
+		changeRegisterValue(id, IS_ACTIVE, "false", true);
+		changeRegisterValue(id, CHILDREN, "", true);
+		changeRegisterValue(id, PASSWORD, "", true);
+		save();
+
+	}
 
 	/** Unlinks the child; the parent keeps any other children. */
 	public void unlink ( String id, String studentID ) throws AppWarning, IOException {
