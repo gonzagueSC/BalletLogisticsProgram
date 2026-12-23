@@ -43,6 +43,7 @@ final class Autopay {
 
 		return "I authorize " + studioName + " to charge my " + (method.equals(Payments.BANK) ? "bank account" : "card") + ", through Stripe, for my family's full balance on the "
 			   + ordinal(day) + " of each month. I'll get an email 3 days before each charge with the amount. If a charge fails it's tried once more 3 days later. "
+			   + "I also authorize charges to my card for front-desk purchases my family approves at the studio. "
 			   + "I can turn auto-pay off at any time from my PointeHQ page; a charge already started will finish.";
 
 	}

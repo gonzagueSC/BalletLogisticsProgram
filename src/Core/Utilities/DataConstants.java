@@ -194,10 +194,12 @@ public class DataConstants {
 	public static final EntityField PERM_INJURIES = new EntityField("perm_injuries", true, Boolean.class);
 	// web only: costumes and fittings without the rest of the shows (a seamstress); Productions & Costumes includes it
 	public static final EntityField PERM_COSTUMES = new EntityField("perm_costumes", true, Boolean.class);
+	// web only: the front-desk register, items and stock; off for all but the top role until given
+	public static final EntityField PERM_SALES = new EntityField("perm_sales", true, Boolean.class);
 	public static final EntityField[] Permissions = { PERM_STUDENTS, PERM_ATTENDANCE, PERM_FINANCES, PERM_BOOKINGS,
-		   PERM_SCHEDULES, PERM_PRODUCTIONS, PERM_AUDITIONS, PERM_ADMINS, PERM_MEDICAL, PERM_MESSAGES, PERM_INJURIES, PERM_COSTUMES };
+		   PERM_SCHEDULES, PERM_PRODUCTIONS, PERM_AUDITIONS, PERM_ADMINS, PERM_MEDICAL, PERM_MESSAGES, PERM_INJURIES, PERM_COSTUMES, PERM_SALES };
 	public static final String[] PERMISSION_LABELS = { "Students", "Attendance", "Finances", "Bookings",
-		   "Schedules & Studios", "Productions & Costumes", "Auditions & Company", "Admins & Settings", "Medical documents", "Messages", "Injuries", "Costumes" };
+		   "Schedules & Studios", "Productions & Costumes", "Auditions & Company", "Admins & Settings", "Medical documents", "Messages", "Injuries", "Costumes", "Sales" };
 	/** Marks the one role that always has every permission and can't be deleted. Used as a "permission" for role editing. */
 	public static final EntityField TOP_ROLE = new EntityField("top_role", true, Boolean.class);
 	public static final String TOP_ROLE_NAME = "Admin";

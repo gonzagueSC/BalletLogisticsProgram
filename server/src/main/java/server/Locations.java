@@ -115,6 +115,7 @@ final class Locations {
 		}));
 		site.post(PAGE + "/places/{id}/remove", ctx -> change(ctx, PERM_SCHEDULES, store -> {
 			String id = ctx.pathParam("id");
+			if ( id.matches("\\d{1,18}") && Sales.inUse(store, Long.parseLong(id)) ) return "This place holds stock or has sales, so it stays. Move its stock elsewhere first; places with sales stay for the records.";
 			return id.matches("\\d{1,18}") && Sql.update(store, "delete from locations where studio_id = {studio} and id = ?", Long.parseLong(id)) == 1 ? null : "";
 		}));
 		site.post(PAGE + "/travel", ctx -> change(ctx, PERM_SCHEDULES, store -> {

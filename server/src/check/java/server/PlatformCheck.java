@@ -665,6 +665,7 @@ final class PlatformCheck {
 		reportCards(database);
 		meetings(studios, database);
 		lessons(studios, database); // after injuries, which makes the teacher login
+		sales(studios, database);
 		messageReports(studios, database);
 		setupEdits(studios, database);
 		studentEdits(studios, database);
@@ -3078,6 +3079,90 @@ final class PlatformCheck {
 
 	}
 
+	private static void sales ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/sales/items", admin).body()));
+		java.util.function.Function<String, Long> ledger = code -> { try { return DatabaseCheck.count(database, "select coalesce(sum(l.cents), 0) from ledger_lines l join ledger_accounts a on a.id = l.account_id "
+			   + "where a.code = '" + code + "' and a.studio_id = (select id from studios where subdomain = 'alpha')"); } catch ( Exception e ) { throw new IllegalStateException(e); } };
+		check(get("alpha", "/sales", desk).status() == 403 && get("alpha", "/sales/items", desk).status() == 403 && post("alpha", "/sales/settings", desk, csrf + "&rate=5").status() == 403,
+			   "the register, items and tax need the Sales (and Finances) permission");
+		for ( String place : List.of("Sales shelf", "Sales closet") )
+			post("alpha", Locations.PAGE + "/places", admin, csrf + "&kind=storage&name=" + enc(place) + "&campus=" + enc(Locations.OUTSIDE));
+		long shelf = DatabaseCheck.count(database, "select id from locations where name = 'Sales shelf'"), closet = DatabaseCheck.count(database, "select id from locations where name = 'Sales closet'");
+		check(post("alpha", "/sales/settings", admin, csrf + "&rate=8.25").status() == 302
+			   && post("alpha", "/sales/items", admin, csrf + "&name=Leotard&barcode=LEO-1&price=30.00&taxable=Taxed&low=2").status() == 302
+			   && post("alpha", "/sales/items", admin, csrf + "&name=Tights&barcode=&price=12&taxable=" + enc("Not taxed") + "&low=").status() == 302
+			   && post("alpha", "/sales/items", admin, csrf + "&name=leotard&barcode=&price=1&taxable=Taxed&low=").status() == 400
+			   && post("alpha", "/sales/items", admin, csrf + "&name=Shoes&barcode=" + enc("<b>") + "&price=1&taxable=Taxed&low=").status() == 400, "items need a unique name, a price and a plain barcode");
+		long leotard = DatabaseCheck.count(database, "select id from sale_items where name = 'Leotard'");
+		check(post("alpha", "/sales/stock/received", admin, csrf + "&item=Leotard&place=" + enc("Sales shelf") + "&count=5").status() == 302
+			   && post("alpha", "/sales/stock/move", admin, csrf + "&item=Leotard&from=" + enc("Sales shelf") + "&to=" + enc("Sales closet") + "&count=2").status() == 302
+			   && DatabaseCheck.count(database, "select count from sale_stock where item_id = " + leotard + " and location_id = " + shelf) == 3
+			   && DatabaseCheck.count(database, "select count from sale_stock where item_id = " + leotard + " and location_id = " + closet) == 2
+			   && DatabaseCheck.count(database, "select count(*) from stock_moves where item_id = " + leotard) == 3, "stock is received and moved per location, and every change is logged");
+
+		String at = "&at=" + shelf;
+		check(post("alpha", "/sales/cart", admin, csrf + at + "&code=LEO-1").status() == 302 && post("alpha", "/sales/cart", admin, csrf + at + "&code=LEO-1").status() == 302
+			   && post("alpha", "/sales/cart", admin, csrf + at + "&code=tigh").status() == 302 && post("alpha", "/sales/cart", admin, csrf + at + "&code=nothing").status() == 400
+			   && get("alpha", "/sales?at=" + shelf, admin).body().contains("$76.95"), "a scanned barcode or part of a name adds to the cart; tax is added on taxed items only");
+		check(post("alpha", "/sales/checkout", admin, csrf + "&buyer=walk-in&method=account").status() == 400, "a walk-in can't be charged to an account");
+		double before = alphaBalance(studios);
+		check(post("alpha", "/sales/checkout", admin, csrf + "&buyer=STUDENT-0002&method=account").status() == 302 && alphaBalance(studios) == before - 76.95
+			   && DatabaseCheck.count(database, "select count from sale_stock where item_id = " + leotard + " and location_id = " + shelf) == 1
+			   && ledger.apply("sales") == -7200 && ledger.apply("sales_tax") == -495
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'sale:%'") == 1, "charged to the family's account: stock comes off, Books gets the sale and the tax, a receipt is emailed");
+		long first = DatabaseCheck.count(database, "select max(id) from sales");
+		check(get("alpha", "/sales/" + first + "/receipt", admin).body().contains("2 × Leotard") && !get("beta", "/sales/" + first + "/receipt", signIn("beta", "director", "pw").cookie()).body().contains("Leotard"),
+			   "the receipt page lists the items; another studio can't open the sale");
+		long cash = ledger.apply("cash");
+		post("alpha", "/sales/cart", admin, csrf + at + "&item=" + DatabaseCheck.count(database, "select id from sale_items where name = 'Tights'"));
+		check(post("alpha", "/sales/checkout", admin, csrf + "&buyer=walk-in&name=" + enc("Visitor") + "&method=cash").status() == 302 && ledger.apply("cash") == cash + 1200, "a walk-in pays cash, recorded");
+		check(post("alpha", "/sales/" + first + "/refund", desk, csrf).status() == 403 && post("alpha", "/sales/" + first + "/refund", admin, csrf).status() == 302 && alphaBalance(studios) == before
+			   && DatabaseCheck.count(database, "select count from sale_stock where item_id = " + leotard + " and location_id = " + shelf) == 3 && ledger.apply("sales") == -1200 && ledger.apply("sales_tax") == 0
+			   && post("alpha", "/sales/" + first + "/refund", admin, csrf).status() == 404, "a refund credits the account back, returns the stock and reverses Books, once");
+
+		boolean cardsWere = DatabaseCheck.count(database, "select card_payments::int from studios where subdomain = 'alpha'") == 1;
+		Accounts.update(database, "update studios set stripe_account = 'acct_alpha', card_payments = true where subdomain = ?", "alpha");
+		post("alpha", "/sales/cart", admin, csrf + at + "&code=LEO-1");
+		Reply away = post("alpha", "/sales/checkout", admin, csrf + "&buyer=walk-in&email=" + enc("guest@example.test") + "&method=stripe");
+		Call session = last("/v1/checkout/sessions");
+		long carded = DatabaseCheck.count(database, "select max(id) from sales");
+		check(away.status() == 303 && "3000".equals(session.params().get("line_items[0][price_data][unit_amount]")) && "248".equals(session.params().get("line_items[1][price_data][unit_amount]"))
+			   && "sale".equals(session.params().get("metadata[kind]")) && DatabaseCheck.count(database, "select count(*) from sales where id = " + carded + " and status = 'pending'") == 1,
+			   "a card at Stripe on the desk computer: the items and the tax go to Stripe's page");
+		String sid = DatabaseCheck.value(database, "select stripe_session from sales where id = " + carded);
+		String paid = event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid + "\",\"mode\":\"payment\",\"payment_status\":\"paid\",\"payment_intent\":\"pi_sale_1\","
+			   + "\"metadata\":{\"studio\":\"alpha\",\"kind\":\"sale\",\"sale\":\"" + carded + "\"}}");
+		webhook(paid, CONNECT, Instant.now());
+		webhook(paid, CONNECT, Instant.now());
+		check(DatabaseCheck.count(database, "select count(*) from sales where id = " + carded + " and status = 'paid' and payment_intent = 'pi_sale_1'") == 1
+			   && DatabaseCheck.count(database, "select count from sale_stock where item_id = " + leotard + " and location_id = " + shelf) == 2, "Stripe's event marks it paid and takes the stock off, once");
+		check(post("alpha", "/sales/" + carded + "/refund", admin, csrf).status() == 302 && "pi_sale_1".equals(last("/v1/refunds").params().get("payment_intent")), "a card sale is refunded at Stripe");
+
+		post("alpha", "/sales/cart", admin, csrf + at + "&code=LEO-1");
+		check(post("alpha", "/sales/checkout", admin, csrf + "&buyer=STUDENT-0002&method=" + enc("saved card")).body().contains("no card saved"), "the saved card needs a card saved for auto-pay");
+		long family = studios.find("alpha").run(() -> Families.of((PostgresStore) studios.find("alpha").store(), "STUDENT-0002"));
+		execute(database, "insert into autopay_authorizations (studio_id, family_id, parent_id, method, typed_name, wording) values ((select id from studios where subdomain = 'alpha'), " + family
+			   + ", 'check', 'card', '\\x00', 'check')");
+		execute(database, "insert into autopays (studio_id, family_id, parent_id, customer, payment_method, method, label, authorization_id) values ((select id from studios where subdomain = 'alpha'), " + family
+			   + ", 'check', 'cus_sale', 'pm_sale', 'card', 'Visa ending 4242', (select max(id) from autopay_authorizations))");
+		check(post("alpha", "/sales/checkout", admin, csrf + "&buyer=STUDENT-0002&method=" + enc("saved card")).status() == 302 && "pm_sale".equals(last("/v1/payment_intents").params().get("payment_method"))
+			   && "3248".equals(last("/v1/payment_intents").params().get("amount")) && DatabaseCheck.count(database, "select count(*) from sales where status = 'paid' and method = 'saved card'") == 1,
+			   "the family's saved card is charged off-session");
+		execute(database, "update autopays set ended = now(), ended_by = 'check' where customer = 'cus_sale'");
+		Accounts.update(database, "update studios set stripe_account = null, card_payments = " + cardsWere + " where subdomain = ?", "alpha");
+
+		check(post("alpha", "/sales/stock/count?at=" + shelf, admin, csrf + "&count-" + leotard + "=10").status() == 302
+			   && DatabaseCheck.count(database, "select count from sale_stock where item_id = " + leotard + " and location_id = " + shelf) == 10
+			   && DatabaseCheck.count(database, "select count(*) from stock_moves where reason = 'counted'") == 1, "a stock count posts the difference in one go");
+		check(post("alpha", Locations.PAGE + "/places/" + shelf + "/remove", admin, csrf).status() != 302 && DatabaseCheck.count(database, "select count(*) from locations where id = " + shelf) == 1,
+			   "a location with stock or sales can't be removed");
+		check(get("alpha", "/sales/report", admin).body().contains("Best sellers") && get("alpha", "/sales/report?item=Leotard", admin).body().contains("Leotard")
+			   && get("alpha", "/sales/report", desk).status() == 403, "the sales report, by item and location, for Sales or Finances");
+
+	}
+
 	private static void fittings ( StudioDirectory studios, DataSource database ) throws Exception {
 
 		var alpha = studios.find("alpha");
@@ -3619,6 +3704,12 @@ final class PlatformCheck {
 
 		return event("checkout.session.completed", Instant.now().getEpochSecond(), null, "{\"id\":\"cs_done_" + studio + "\",\"mode\":\"subscription\",\"payment_status\":\""
 			   + paymentStatus + "\",\"client_reference_id\":\"" + studio + "\",\"customer\":\"" + customer + "\",\"subscription\":\"" + subscription + "\"}");
+
+	}
+
+	private static double alphaBalance ( StudioDirectory studios ) throws Exception {
+
+		return studios.find("alpha").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance("STUDENT-0002"));
 
 	}
 

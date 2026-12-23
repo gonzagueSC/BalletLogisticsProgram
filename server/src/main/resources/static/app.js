@@ -117,3 +117,6 @@ for (const list of document.querySelectorAll("[data-reorder]")) {
         else if (e.key === "ArrowUp" && at >= 0) { e.preventDefault(); (at === 0 ? input : links[at - 1]).focus(); }
     });
 })();
+
+// A receipt's Print button (no inline scripts).
+for (const button of document.querySelectorAll("[data-print]")) button.addEventListener("click", () => print());

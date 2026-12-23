@@ -29,6 +29,7 @@ final class Ledger {
 		   new String[]{ "tuition", "INCOME", "Tuition" }, new String[]{ "rental", "INCOME", "Studio rental" }, new String[]{ "costumes", "INCOME", "Costume fees" },
 		   new String[]{ "productions", "INCOME", "Production and recital fees" }, new String[]{ "other_income", "INCOME", "Other income" },
 		   new String[]{ "tickets", "INCOME", "Recital tickets" },
+		   new String[]{ "sales", "INCOME", "Front-desk sales" }, new String[]{ "sales_tax", "LIABILITY", "Sales tax owed" },
 		   new String[]{ "discounts", "INCOME", "Discounts and credits" },
 		   new String[]{ "rent", "EXPENSE", "Rent" }, new String[]{ "payroll", "EXPENSE", "Payroll" }, new String[]{ "supplies", "EXPENSE", "Costumes and supplies" },
 		   new String[]{ "card_fees", "EXPENSE", "Card fees" }, new String[]{ "guest_teachers", "EXPENSE", "Guest teacher fees" }, new String[]{ "other_expenses", "EXPENSE", "Other expenses" },

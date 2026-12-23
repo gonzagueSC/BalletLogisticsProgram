@@ -94,7 +94,9 @@ public final class Web {
 				   new NavItem("Strikes", "/students/strikes", PERM_ADMINS), new NavItem("Report cards", "/report-cards", PERM_STUDENTS))),
 			   new NavGroup("Shows", "shows", List.of(new NavItem("Productions", "/productions"), new NavItem("Auditions", "/auditions", PERM_AUDITIONS, "/intensives"),
 				   new NavItem("Costumes", "/costumes"), new NavItem("Tickets", "/tickets", PERM_PRODUCTIONS), new NavItem("Volunteers", "/volunteers", PERM_PRODUCTIONS))),
-			   new NavGroup("Money", "money", List.of(new NavItem("Tuition", "/tuition", PERM_FINANCES), new NavItem("Books", "/books", PERM_FINANCES), new NavItem("Printing", "/print"))),
+			   new NavGroup("Money", "money", List.of(new NavItem("Tuition", "/tuition", PERM_FINANCES), new NavItem("Books", "/books", PERM_FINANCES), new NavItem("Register", Sales.BASE, PERM_SALES),
+				   new NavItem("Items and stock", Sales.BASE + "/items", PERM_SALES, Sales.BASE + "/stock"), new NavItem("Sales report", Sales.BASE + "/report", () -> Session.allows(PERM_SALES) || Session.allows(PERM_FINANCES)),
+				   new NavItem("Printing", "/print"))),
 			   new NavGroup("Settings", "settings", List.of(new NavItem("Settings", "/settings"))));
 
 		/** The href of the place path falls under (the closest match), or "" when none does. */
@@ -294,6 +296,7 @@ public final class Web {
 		ProductionCostumes.register(site);
 		Fittings.register(site);
 		Lessons.register(site);
+		Sales.register(site);
 		Reports.PdfSchedule.extra = ( dates, f ) -> { // what the server adds to the schedule
 			List<Reports.PdfSchedule.Slot> more = new ArrayList<>(Fittings.slots(dates[0], dates[1], f));
 			more.addAll(Lessons.slots(dates[0], dates[1]));
