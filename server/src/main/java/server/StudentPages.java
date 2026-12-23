@@ -125,6 +125,8 @@ final class StudentPages {
 		View.Block injured = Injuries.forProfile(id); // before class, teachers look here first
 		if ( injured != null ) view.add(injured);
 		RosterPages.forStudent(id).forEach(view::add);
+		View.Block lessons = Lessons.forStudent(id);
+		if ( lessons != null ) view.add(lessons);
 		if ( Session.allows(PERM_ATTENDANCE) ) view.add(StatsPages.forStudent(ctx, id));
 		if ( Session.allows(PERM_FINANCES) ) {
 			List<View.Action> money = new ArrayList<>(List.of(View.Action.link("Tuition", at + "/tuition")));

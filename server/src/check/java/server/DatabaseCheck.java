@@ -450,6 +450,15 @@ public final class DatabaseCheck {
 
 	}
 
+	/** The first column of the first row, as text. */
+	static String value ( DataSource database, String sql ) throws Exception {
+
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement(sql); ResultSet r = q.executeQuery() ) {
+			return r.next() ? r.getString(1) : null;
+		}
+
+	}
+
 	private static void check ( boolean ok, String what ) {
 
 		System.out.println((ok ? "PASS " : "FAIL ") + what);

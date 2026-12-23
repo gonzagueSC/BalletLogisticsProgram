@@ -101,6 +101,11 @@ final class PlatformCheck {
 				if ( declines ) ctx.status(402).contentType("application/json").result("{\"error\":{\"type\":\"card_error\",\"code\":\"card_declined\"}}");
 				else ctx.contentType("application/json").result("{\"id\":\"pi_auto_" + SESSIONS.incrementAndGet() + "\",\"status\":\"succeeded\"}");
 			});
+			for ( String step : List.of("capture", "cancel") ) // a card hold charged or let go
+				config.routes.post("/v1/payment_intents/{id}/" + step, ctx -> {
+					record.handle(ctx);
+					ctx.contentType("application/json").result("{\"id\":\"" + ctx.pathParam("id") + "\",\"status\":\"" + (step.equals("capture") ? "succeeded" : "canceled") + "\"}");
+				});
 			config.routes.post("/v1/refunds", ctx -> {
 				Map<String, String> params = new LinkedHashMap<>();
 				ctx.formParamMap().forEach(( k, v ) -> params.put(k, v.getFirst()));
@@ -659,6 +664,7 @@ final class PlatformCheck {
 		punchCards(studios, database);
 		reportCards(database);
 		meetings(studios, database);
+		lessons(studios, database); // after injuries, which makes the teacher login
 		messageReports(studios, database);
 		setupEdits(studios, database);
 		studentEdits(studios, database);
@@ -2970,6 +2976,84 @@ final class PlatformCheck {
 			Sql.update(Uploads.store(), "delete from production_fees where studio_id = {studio}");
 			return null;
 		});
+
+	}
+
+	private static void lessons ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		studios.find("alpha").run(() -> { // so the teacher is emailed requests
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			admins.editAdminData(admins.getAdminID("coach"), EMAIL, "cora@alpha.test");
+			return null;
+		});
+		String coach = signIn("alpha", "coach", "pw-coach").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie(), admin = signIn("alpha", "director", "pw").cookie();
+		String abby = signInParent("alpha", "abby@alpha.test", "abby-long-password");
+		String csrf = "csrf=" + enc(token(get("alpha", "/lessons", coach).body())), family = "csrf=" + enc(token(get("alpha", "/parent", abby).body()));
+		LocalDate day = LocalDate.now().plusDays(20);
+		String date = day.toString(), ask = family + "&dancers=" + enc("x · STUDENT-0002") + "&teacher=" + enc("Cora Lind") + "&minutes=" + enc("60 minutes") + "&day=" + date + "&starts=" + enc("6:00 AM");
+		check(get("alpha", "/lessons", desk).status() == 403 && post("alpha", "/lessons/rates", coach, csrf + "&rate30=40.00&rate45=&rate60=70.00").status() == 302
+			   && post("alpha", "/lessons/blocks", coach, csrf + "&weekday=&day=" + date + "&from=" + enc("6:00 AM") + "&to=" + enc("7:00 AM")).status() == 302
+			   && get("alpha", "/parent/lessons", abby).body().contains("Cora Lind: 30 min $40.00, 60 min $70.00"), "a teacher sets their rates and a time they're not available; families see the prices");
+
+		check(post("alpha", "/parent/lessons", abby, ask.replace("STUDENT-0002", "STUDENT-0001")).status() == 400 && post("alpha", "/parent/lessons", abby, ask).body().contains("has something else then")
+			   && DatabaseCheck.count(database, "select count(*) from lesson_requests") == 0, "a family asks only for its own dancers, and is warned when the teacher isn't available");
+		check(post("alpha", "/parent/lessons", abby, ask + "&confirm=1").status() == 302 && DatabaseCheck.count(database, "select count(*) from lesson_requests where status = 'pending'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once like 'lesson-request:%'") == 1, "the warning doesn't stop the request, and the teacher is emailed");
+		long first = DatabaseCheck.count(database, "select max(id) from lesson_requests");
+		double before = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0002"));
+		check(post("alpha", "/lessons/requests/" + first + "/accept", desk, csrf).status() == 403 && post("alpha", "/lessons/requests/" + first + "/accept", coach, csrf + "&reply=" + enc("See you then")).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from lessons where request_id = " + first + " and room <> ''") == 1
+			   && studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0002")) == before - 70,
+			   "the teacher accepts: a studio is assigned and the lesson is charged to the family");
+		String day2 = day.format(StudentPages.DAY);
+		check(get("alpha", "/schedules?view=Day&date=" + enc(day2), admin).body().contains("Private lesson: ") && get("alpha", "/students/STUDENT-0002", admin).body().contains("Private lessons")
+			   && get("alpha", "/parent/children/STUDENT-0002?view=Day&date=" + enc(day2), abby).body().contains("Private lesson"), "the lesson shows on the schedule, the dancer's profile and the family's calendar");
+		long lesson = DatabaseCheck.count(database, "select max(id) from lessons");
+		check(post("alpha", "/parent/lessons/lesson/" + lesson + "/cancel", abby, family).status() == 302
+			   && studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0002")) == before,
+			   "cancelling more than 24 hours ahead credits it back");
+
+		String any = family + "&dancers=" + enc("x · STUDENT-0002") + "&teacher=" + enc("Any teacher") + "&minutes=" + enc("30 minutes") + "&day=" + date + "&starts=" + enc("8:00 AM")
+			   + "&until=" + day.plusWeeks(2) + "&confirm=1";
+		post("alpha", "/parent/lessons", abby, any);
+		long series = DatabaseCheck.count(database, "select max(id) from lesson_requests");
+		check(post("alpha", "/lessons/requests/" + series + "/accept", coach, csrf).status() == 302 && post("alpha", "/lessons/requests/" + series + "/accept", coach, csrf).status() == 400
+			   && DatabaseCheck.count(database, "select count(*) from lessons where request_id = " + series) == 3, "any teacher with a rate takes it, once; a weekly series makes each lesson");
+		post("alpha", "/parent/lessons", abby, any.replace("8:00 AM", "9:00 AM"));
+		long declined = DatabaseCheck.count(database, "select max(id) from lesson_requests");
+		check(post("alpha", "/lessons/requests/" + declined + "/decline", coach, csrf + "&reply=" + enc("Try Fridays")).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from lesson_requests where id = " + declined + " and status = 'pending'") == 1
+			   && !get("alpha", "/lessons", coach).body().contains("/lessons/requests/" + declined + "\""), "declining an any-teacher request leaves it for the others");
+		DatabaseCheck.count(database, "with old as (update lesson_requests set created = now() - interval '49 hours' where id = " + declined + " returning 1) select count(*) from old");
+		Lessons.hourly(studios, null);
+		check(DatabaseCheck.count(database, "select count(*) from lesson_requests where id = " + declined + " and status = 'expired'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from mail_outbox where once = 'lesson:" + declined + ":expired'") == 1, "an unanswered request expires after 48 hours, and the family is told");
+
+		boolean cardsWere = DatabaseCheck.count(database, "select card_payments::int from studios where subdomain = 'alpha'") == 1;
+		Accounts.update(database, "update studios set stripe_account = 'acct_alpha', card_payments = true where subdomain = ?", "alpha");
+		check(post("alpha", "/lessons/settings", coach, csrf + "&pay=card").status() == 403 && post("alpha", "/lessons/settings", admin, "csrf=" + enc(token(get("alpha", "/lessons", admin).body())) + "&pay=card").status() == 302,
+			   "only staff with Finances choose card holds");
+		Reply hold = post("alpha", "/parent/lessons", abby, ask.replace("6:00 AM", "10:00 AM") + "&confirm=1");
+		Call session = last("/v1/checkout/sessions");
+		long carded = DatabaseCheck.count(database, "select max(id) from lesson_requests");
+		check(hold.status() == 303 && "manual".equals(session.params().get("payment_intent_data[capture_method]")) && "7000".equals(session.params().get("line_items[0][price_data][unit_amount]"))
+			   && DatabaseCheck.count(database, "select count(*) from lesson_requests where id = " + carded + " and status = 'holding'") == 1, "a single lesson is held on the card first");
+		String sid = DatabaseCheck.value(database, "select stripe_session from lesson_requests where id = " + carded);
+		webhook(event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + sid + "\",\"mode\":\"payment\",\"payment_status\":\"unpaid\",\"payment_intent\":\"pi_lesson_1\","
+			   + "\"metadata\":{\"studio\":\"alpha\",\"kind\":\"lesson\",\"request\":\"" + carded + "\"}}"), CONNECT, Instant.now());
+		double cardBefore = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0002"));
+		check(DatabaseCheck.count(database, "select count(*) from lesson_requests where id = " + carded + " and status = 'pending'") == 1
+			   && post("alpha", "/lessons/requests/" + carded + "/accept", coach, csrf).status() == 302 && "7000".equals(last("/v1/payment_intents/pi_lesson_1/capture").params().get("amount_to_capture"))
+			   && studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.TuitionEntriesRegistry.class).balance("STUDENT-0002")) == cardBefore,
+			   "once held, the teacher sees it; accepting charges the card, and the account stays even");
+		post("alpha", "/parent/lessons", abby, ask.replace("6:00 AM", "11:00 AM") + "&confirm=1");
+		long released = DatabaseCheck.count(database, "select max(id) from lesson_requests");
+		webhook(event("checkout.session.completed", Instant.now().getEpochSecond(), "acct_alpha", "{\"id\":\"" + DatabaseCheck.value(database, "select stripe_session from lesson_requests where id = " + released)
+			   + "\",\"mode\":\"payment\",\"payment_status\":\"unpaid\",\"payment_intent\":\"pi_lesson_2\",\"metadata\":{\"studio\":\"alpha\",\"kind\":\"lesson\",\"request\":\"" + released + "\"}}"), CONNECT, Instant.now());
+		check(post("alpha", "/lessons/requests/" + released + "/decline", coach, csrf + "&reply=" + enc("Away that week")).status() == 302
+			   && last("/v1/payment_intents/pi_lesson_2/cancel").path().endsWith("/cancel") && CALLS.stream().anyMatch(c -> c.path().equals("/v1/payment_intents/pi_lesson_2/cancel")),
+			   "declining releases the card hold");
+		Accounts.update(database, "update studios set stripe_account = null, card_payments = " + cardsWere + " where subdomain = ?", "alpha");
 
 	}
 

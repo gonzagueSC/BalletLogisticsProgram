@@ -88,7 +88,7 @@ public final class Web {
 			   new NavGroup("Students", "students", List.of(new NavItem("Students", "/students"), new NavItem("Families", "/students/families", PERM_FINANCES),
 				   new NavItem("Trial classes", "/trials", PERM_STUDENTS), new NavItem("Forms", "/students/forms", PERM_STUDENTS), new NavItem("Season registration", "/students/seasons", PERM_STUDENTS), new NavItem("Kiosk PINs", "/students/pins", PERM_ADMINS))),
 			   new NavGroup("Classes", "classes", List.of(new NavItem("Schedule", "/schedules"), new NavItem("Room bookings", "/bookings", PERM_BOOKINGS),
-				   new NavItem("Masterclasses", "/masterclasses", PERM_SCHEDULES), new NavItem("Meetings", "/meetings"), new NavItem("Substitutes", SubstitutePages.BASE, SubstitutePages::visible), new NavItem("Calendar feed", CalendarFeed.STAFF, () -> Uploads.store() != null),
+				   new NavItem("Masterclasses", "/masterclasses", PERM_SCHEDULES), new NavItem("Meetings", "/meetings"), new NavItem("Private lessons", Lessons.BASE), new NavItem("Substitutes", SubstitutePages.BASE, SubstitutePages::visible), new NavItem("Calendar feed", CalendarFeed.STAFF, () -> Uploads.store() != null),
 				   new NavItem("Stats", "/stats", () -> Session.allows(PERM_ATTENDANCE) || Session.allows(PERM_STUDENTS) || Session.allows(PERM_FINANCES) || Session.allows(PERM_PRODUCTIONS)))),
 			   new NavGroup("Care", "heart", List.of(new NavItem("Absences", "/students/absences", PERM_ATTENDANCE), new NavItem("Injuries", "/students/injuries", Injuries::canSee),
 				   new NavItem("Strikes", "/students/strikes", PERM_ADMINS), new NavItem("Report cards", "/report-cards", PERM_STUDENTS))),
@@ -293,6 +293,12 @@ public final class Web {
 		Covers.register(site);
 		ProductionCostumes.register(site);
 		Fittings.register(site);
+		Lessons.register(site);
+		Reports.PdfSchedule.extra = ( dates, f ) -> { // what the server adds to the schedule
+			List<Reports.PdfSchedule.Slot> more = new ArrayList<>(Fittings.slots(dates[0], dates[1], f));
+			more.addAll(Lessons.slots(dates[0], dates[1]));
+			return more;
+		};
 		LateFees.register(site);
 		CalendarFeed.register(site);
 		YearStatements.register(site);

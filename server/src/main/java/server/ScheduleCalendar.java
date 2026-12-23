@@ -76,6 +76,7 @@ public final class ScheduleCalendar {
 			case PdfSchedule.PERFORMANCES -> "performances";
 			case PdfSchedule.AUDITIONS -> "auditions";
 			case PdfSchedule.FITTINGS -> "fittings";
+			case PdfSchedule.LESSONS -> "lessons";
 			default -> "classes";
 		};
 
@@ -91,6 +92,7 @@ public final class ScheduleCalendar {
 			case "performances" -> "Performance";
 			case "auditions" -> "Audition";
 			case "fittings" -> "Costume fitting";
+			case "lessons" -> "Private lesson";
 			default -> "Class";
 		};
 

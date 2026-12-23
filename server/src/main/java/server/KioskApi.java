@@ -107,6 +107,8 @@ final class KioskApi {
 				classes.addAll(others);
 				others.clear();
 			}
+			if ( Uploads.store() != null ) // today's private lessons come first
+				classes.addAll(0, Lessons.of(Uploads.store(), student, Core.Utilities.Chronos.today(), Core.Utilities.Chronos.today()).stream().map(Lessons.Lesson::checkIn).toList());
 			classes.add(AttendanceRegistry.OPEN_PRACTICE);
 			reply.put("classes", classes);
 			reply.put("others", others);
@@ -178,6 +180,11 @@ final class KioskApi {
 			if ( !s.date().isBefore(Core.Utilities.Chronos.today()) )
 				schedule.add(Map.of("day", s.date().format(java.time.format.DateTimeFormatter.ofPattern("EEE MM/dd", java.util.Locale.ENGLISH)),
 					   "time", StudentPages.time(s.start()) + " – " + StudentPages.time(s.end()), "name", s.name(), "note", s.note()));
+		if ( Uploads.store() != null ) // and their private lessons, in order among the classes
+			for ( Lessons.Lesson l : Lessons.of(Uploads.store(), student, Core.Utilities.Chronos.today(), Core.Utilities.Chronos.today().plusDays(6)) )
+				schedule.add(Map.of("day", l.day().format(java.time.format.DateTimeFormatter.ofPattern("EEE MM/dd", java.util.Locale.ENGLISH)),
+					   "time", StudentPages.time(l.starts()) + " – " + StudentPages.time(l.ends()), "name", "Private lesson in " + l.room(), "note", ""));
+		schedule.sort(java.util.Comparator.comparing(( Map<String, String> m ) -> m.get("day")));
 		return schedule;
 
 	}
@@ -277,8 +284,10 @@ final class KioskApi {
 			}
 		}
 		String className = text(body, "className", 100);
-		if ( in && !(AttendanceRegistry.OPEN_PRACTICE.equals(className) || className != null && EntityMapper.get(SchedulesRegistry.class).getClassesOn(at.toLocalDate()).stream()
-			   .anyMatch(c -> c.get(NAME).equals(className))) ) {
+		LocalDateTime when = at;
+		if ( in && !(AttendanceRegistry.OPEN_PRACTICE.equals(className) || className != null && (EntityMapper.get(SchedulesRegistry.class).getClassesOn(at.toLocalDate()).stream()
+			   .anyMatch(c -> c.get(NAME).equals(className)) || Uploads.store() != null && Lessons.of(Uploads.store(), student, when.toLocalDate(), when.toLocalDate()).stream()
+			   .anyMatch(l -> l.checkIn().equals(className)))) ) {
 			fail(ctx, HttpStatus.BAD_REQUEST, "Choose one of today's classes or Open Practice.");
 			return;
 		}

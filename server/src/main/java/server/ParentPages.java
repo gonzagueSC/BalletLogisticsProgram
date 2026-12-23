@@ -41,7 +41,7 @@ final class ParentPages {
 	/** The parent's menu: their home, and (with the PointeHQ service) the studio's events. */
 	static final List<Web.NavGroup> NAV = List.of(new Web.NavGroup("Home", "today", List.of(new Web.NavItem("Home", "/parent", "/parent/children"))),
 		   new Web.NavGroup("Messages", "message", List.of(new Web.NavItem("Messages", "/parent/messages"))),
-		   new Web.NavGroup("Calendar", "classes", List.of(new Web.NavItem("Meetings", "/parent/meetings"), new Web.NavItem("Calendar feed", CalendarFeed.PARENT))),
+		   new Web.NavGroup("Calendar", "classes", List.of(new Web.NavItem("Meetings", "/parent/meetings"), new Web.NavItem("Private lessons", Lessons.PORTAL), new Web.NavItem("Calendar feed", CalendarFeed.PARENT))),
 		   new Web.NavGroup("Tickets", "shows", List.of(new Web.NavItem("Tickets", "/parent/tickets"))),
 		   new Web.NavGroup("Masterclasses", "star", List.of(new Web.NavItem("Masterclasses", "/parent/masterclasses"))),
 		   new Web.NavGroup("Auditions", "clipboard", List.of(new Web.NavItem("Auditions", "/parent/auditions"))),
@@ -425,7 +425,7 @@ final class ParentPages {
 	}
 
 	/** The signed-in parent's children that are still students here. */
-	private static List<String> children ( Context ctx ) {
+	static List<String> children ( Context ctx ) {
 
 		List<String> students = students().getOrderedIDs();
 		return parents().children(signedIn(ctx)).stream().filter(students::contains).toList();
@@ -544,6 +544,8 @@ final class ParentPages {
 		view.add(View.Block.table("Messages from the studio", new View.Table(List.of("Date", "About", "Message"), messages, "No messages."), List.of()));
 		if ( balance > -0.5 ) view.add(tuition);
 
+		View.Block lessons = Lessons.forStudent(id);
+		view.add(lessons != null ? lessons : View.Block.note("Private lessons", "Ask a teacher for a private lesson.", List.of(View.Action.link("Private lessons", Lessons.PORTAL))));
 		View.Block seasons = Seasons.forPortal(ctx, Uploads.store(), id);
 		if ( seasons != null ) view.add(seasons);
 		View.Block waitlists = Waitlists.forPortal(Uploads.store(), id);
@@ -650,6 +652,7 @@ final class ParentPages {
 		return all.stream().filter(s -> switch ( s.kind() ) {
 			case Reports.PdfSchedule.CLASSES, Reports.PdfSchedule.ONE_OFF -> s.levels().contains(level);
 			case Reports.PdfSchedule.REHEARSALS, Reports.PdfSchedule.PERFORMANCES -> cast.contains(s.ref());
+			case Reports.PdfSchedule.LESSONS -> Lessons.isFor(s, student);
 			default -> false;
 		}).toList();
 

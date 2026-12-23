@@ -41,7 +41,6 @@ final class Fittings {
 
 	static void register ( Web.Site site ) {
 
-		PdfSchedule.extra = ( dates, f ) -> slots(dates[0], dates[1], f);
 		site.get("/productions/{name}/fittings", ctx -> fittings(ctx, ( store, p, name ) -> {
 			list(ctx, store, p, name);
 			return SHOWN;
