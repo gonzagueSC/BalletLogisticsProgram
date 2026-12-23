@@ -126,7 +126,7 @@ final class ParentPages {
 				login(ctx, WRONG);
 				return;
 			}
-			String account = ServerMain.studioKey(ctx) + "|parent|" + email.strip().toLowerCase(), address = ServerMain.studioKey(ctx) + "@" + ctx.ip();
+			String account = ServerMain.studioKey(ctx) + "|parent|" + email.strip().toLowerCase(), address = ServerMain.studioKey(ctx) + "@" + ServerMain.clientIp(ctx);
 			long wait = limiter.waitSeconds(account, address);
 			if ( wait > 0 ) {
 				ctx.status(HttpStatus.TOO_MANY_REQUESTS);
@@ -138,7 +138,7 @@ final class ParentPages {
 			String parent = parents().signIn(email, password);
 			if ( parent == null ) {
 				limiter.failed(account, address);
-				ServerMain.LOG.warning("Parent sign-in refused: studio=" + ServerMain.studioKey(ctx) + " ip=" + ctx.ip());
+				ServerMain.LOG.warning("Parent sign-in refused: studio=" + ServerMain.studioKey(ctx) + " ip=" + ServerMain.clientIp(ctx));
 				ctx.status(HttpStatus.UNAUTHORIZED);
 				login(ctx, WRONG);
 				return;
@@ -276,7 +276,7 @@ final class ParentPages {
 				return;
 			}
 			String studioName = EntityMapper.get(ConfigEntity.class).studioName(), key = ServerMain.studioKey(ctx), parent = signedIn(ctx);
-			long agreement = Autopay.agree(store, family, parent, method, name, Autopay.wording(studioName, method, pay.autopayDay()), ctx.ip());
+			long agreement = Autopay.agree(store, family, parent, method, name, Autopay.wording(studioName, method, pay.autopayDay()), ServerMain.clientIp(ctx));
 			ServerMain.LOG.info("Auto-pay agreed: studio=" + key + " family=" + family + " method=" + method);
 			String account = Accounts.account(site.studios().database(), key).connected(), back = site.origin(ctx) + "/parent";
 			BillingPages.redirectTo(ctx, () -> Autopay.checkout(site.stripe(), account, key, family, parent, method, agreement, back));

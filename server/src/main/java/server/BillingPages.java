@@ -248,7 +248,7 @@ final class BillingPages {
 
 		JsonNode event = site.stripe() == null ? null : site.stripe().verifiedEvent(ctx.body(), ctx.header("Stripe-Signature"), Instant.now());
 		if ( event == null ) {
-			ServerMain.LOG.warning("Stripe webhook refused (bad or old signature): ip=" + ctx.ip());
+			ServerMain.LOG.warning("Stripe webhook refused (bad or old signature): ip=" + ServerMain.clientIp(ctx));
 			ctx.status(HttpStatus.BAD_REQUEST).result("Refused.");
 			return;
 		}

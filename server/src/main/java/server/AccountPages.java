@@ -149,7 +149,7 @@ final class AccountPages {
 			Web.render(ctx, new View("Reset your password", home).add(View.Block.note(null, parent ? "Ask the studio for a new sign-in link." : "Ask an admin with the Admins permission to set you up again.", List.of())));
 			return;
 		}
-		String address = "reset@" + ServerMain.studioKey(ctx) + "@" + ctx.ip();
+		String address = "reset@" + ServerMain.studioKey(ctx) + "@" + ServerMain.clientIp(ctx);
 		FormDialogs.Spec form = FormDialogs.form("Reset your password").button("Email me a link", Core.Swing.Icons.CHECK)
 			   .field(parent ? "Email" : "Username or email", parent ? "The email you sign in with" : null)
 			   .save(v -> {

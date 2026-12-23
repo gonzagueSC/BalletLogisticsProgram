@@ -40,7 +40,7 @@ final class VolunteerPages {
 		site.config().routes.post("/volunteer", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			if ( !ServerMain.csrfMatches(ctx) ) return;
 			PostgresStore store = Uploads.store();
-			String address = "volunteer@" + ServerMain.studioKey(ctx) + "@" + ctx.ip();
+			String address = "volunteer@" + ServerMain.studioKey(ctx) + "@" + ServerMain.clientIp(ctx);
 			String name = form(ctx, "name"), email = form(ctx, "email"), phone = form(ctx, "phone"), forText = form(ctx, "for");
 			String problem = store == null ? "Volunteering needs the PointeHQ service." : signups.waitSeconds(address) > 0 ? "Too many sign-ups from this address. Try again later."
 				   : name.isEmpty() || name.length() > 80 ? "Enter your name." : !Mail.isAddress(email) ? "Enter your email address."

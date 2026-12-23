@@ -126,7 +126,7 @@ final class PublicSite {
 		}
 		String password = ctx.formParam("password"), key = sent.get("subdomain").toLowerCase();
 		sent.put("subdomain", key);
-		String address = "signup@" + ctx.ip();
+		String address = "signup@" + ServerMain.clientIp(ctx);
 
 		String problem = !open(site) ? "Sign-ups aren't open yet."
 			   : signups.waitSeconds(address) > 0 ? "Too many sign-ups from this address. Try again later."

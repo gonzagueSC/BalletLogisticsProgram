@@ -203,7 +203,7 @@ final class MasterclassPages {
 			}
 			String name = form(ctx, "name"), email = form(ctx, "email"), phone = form(ctx, "phone");
 			boolean full = left(store, m) <= 0, pay = !full && m.price() > 0;
-			String address = "masterclass@" + ServerMain.studioKey(ctx) + "@" + ctx.ip();
+			String address = "masterclass@" + ServerMain.studioKey(ctx) + "@" + ServerMain.clientIp(ctx);
 			String problem = joins.waitSeconds(address) > 0 ? "Too many sign-ups from this address. Try again later."
 				   : name.isEmpty() || name.length() > 80 ? "Enter the dancer's name." : !Mail.isAddress(email) ? "Enter an email address." : phone.length() > 40 ? "That phone number is too long."
 				   : full && !m.waitlist() ? "Sorry, this masterclass is full."

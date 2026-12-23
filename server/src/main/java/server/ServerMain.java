@@ -100,7 +100,29 @@ public final class ServerMain {
 				}
 			}, 10, 30, java.util.concurrent.TimeUnit.SECONDS);
 		}
+		proxyHeader = switch ( env("TRUST_PROXY", "") ) {
+			case "" -> null;
+			case "render" -> "CF-Connecting-IP"; // Render's edge sets it on every request and overwrites any the visitor sends
+			default -> throw new IllegalStateException("TRUST_PROXY must be render or unset");
+		};
 		create(studios, env("BASE_DOMAIN", "pointehq.com"), !"false".equals(env("SECURE", "true")), stripe).start(port);
+
+	}
+
+	/** The header the host's proxy puts the visitor's address in (TRUST_PROXY), or null to use the connection's own address. */
+	static volatile String proxyHeader;
+
+	private static final java.util.regex.Pattern IP = java.util.regex.Pattern.compile("[0-9A-Fa-f:.]{2,45}");
+
+	/**
+	 * The visitor's IP address, for sign-in limits, signatures and logs. Behind Render the connection comes from its proxy,
+	 * so without TRUST_PROXY every visitor would share one address (and one sign-in limit). Only the header the host
+	 * itself sets is read: X-Forwarded-For can be written by the visitor.
+	 */
+	static String clientIp ( Context ctx ) {
+
+		String header = proxyHeader, sent = header == null ? null : ctx.header(header);
+		return sent != null && IP.matcher(sent.strip()).matches() ? sent.strip() : ctx.ip();
 
 	}
 
@@ -153,7 +175,7 @@ public final class ServerMain {
 					return;
 				}
 				String account = studioKey(ctx) + "|" + username.strip().toLowerCase(),
-					   address = studioKey(ctx) + "@" + ctx.ip();
+					   address = studioKey(ctx) + "@" + clientIp(ctx);
 				long wait = limiter.waitSeconds(account, address);
 				if ( wait > 0 ) {
 					ctx.status(HttpStatus.TOO_MANY_REQUESTS);
@@ -165,7 +187,7 @@ public final class ServerMain {
 				if ( !known ) Passwords.verify(password, unknownUser);
 				if ( !known || !admins.isValidAdmin(username.strip(), password) ) {
 					limiter.failed(account, address);
-					LOG.warning("Sign-in refused: studio=" + studioKey(ctx) + " ip=" + ctx.ip());
+					LOG.warning("Sign-in refused: studio=" + studioKey(ctx) + " ip=" + clientIp(ctx));
 					ctx.status(HttpStatus.UNAUTHORIZED);
 					loginPage(ctx, WRONG);
 					return;

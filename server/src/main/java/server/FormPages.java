@@ -221,7 +221,7 @@ final class FormPages {
 			}
 			name = typed;
 			Signatures.Signature done = Signatures.sign(store, form, forms().version(form), Uploads.find(store, Long.parseLong(forms().file(form))), student, as,
-				   ParentPages.signedIn(ctx), name.strip(), ctx.ip(), ctx.userAgent());
+				   ParentPages.signedIn(ctx), name.strip(), ServerMain.clientIp(ctx), ctx.userAgent());
 			ServerMain.LOG.info("Form signed: studio=" + ServerMain.studioKey(ctx) + " form=" + form + " student=" + student + " signer=" + ParentPages.signedIn(ctx) + " as=" + as);
 			List<Signatures.Signature> now = new ArrayList<>(have);
 			now.add(done);

@@ -177,7 +177,7 @@ final class TrialPages {
 			String first = form(ctx, "first"), last = form(ctx, "last"), parent = form(ctx, "parent"), email = form(ctx, "email").toLowerCase(Locale.US), phone = form(ctx, "phone"), signed = form(ctx, "signature");
 			String emailKey = store.fingerprint("email:" + email + "|" + first.toLowerCase(Locale.US)), digits = phone.replaceAll("\\D", ""),
 				   phoneKey = digits.length() >= 7 ? store.fingerprint("phone:" + digits + "|" + first.toLowerCase(Locale.US)) : null;
-			String address = "trial@" + ServerMain.studioKey(ctx) + "@" + ctx.ip();
+			String address = "trial@" + ServerMain.studioKey(ctx) + "@" + ServerMain.clientIp(ctx);
 			String problem = bookings.waitSeconds(address) > 0 ? "Too many bookings from this address. Please try again later."
 				   : slot == null ? "Choose a class from the list (it may have just filled up)."
 				   : first.isEmpty() || last.isEmpty() || first.length() > 60 || last.length() > 60 ? "Enter the dancer's first and last name."

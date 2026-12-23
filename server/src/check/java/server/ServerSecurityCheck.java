@@ -160,6 +160,16 @@ public final class ServerSecurityCheck {
 		Reply limited = post("alpha", "/login", limitSession, form(limitToken, "director", "pw"));
 		check(limited.status() == 429 && limited.body().contains("Too many wrong attempts"), "after 5 misses even the right password waits");
 
+		// behind the host's proxy: each visitor is limited by their own address, from the header only the host sets
+		ServerMain.proxyHeader = "CF-Connecting-IP";
+		for ( int i = 0; i < 5; i++ ) viaProxy("203.0.113.7", null, "ghost" + i);
+		Reply sameVisitor = viaProxy("203.0.113.7", null, "ghost5"), otherVisitor = viaProxy("203.0.113.8", null, "ghost6"),
+			   spoofed = viaProxy("203.0.113.7", "203.0.113.9", "ghost7"), garbage = viaProxy("not an address", null, "ghost8");
+		ServerMain.proxyHeader = null;
+		Reply untrusted = viaProxy("203.0.113.7", null, "ghost9");
+		check(sameVisitor.status() == 429 && otherVisitor.status() == 401 && spoofed.status() == 429 && garbage.status() == 401 && untrusted.status() == 401,
+			   "behind the proxy one visitor's misses lock only that visitor; X-Forwarded-For and a bad header can't dodge it; the header counts only when trusted");
+
 		// fail closed: outside a request there is no studio and nobody signed in
 		try {
 			Studio.current();
@@ -396,6 +406,17 @@ public final class ServerSecurityCheck {
 	 * Signs in as a person would: the password, then (on the service) two-step, set up the first time with "remember
 	 * this computer" ticked, so later sign-ins skip the code. Answers 302 with the signed-in session once it worked.
 	 */
+	/** A wrong sign-in at beta as if through the host's proxy, which reports the visitor's address in CF-Connecting-IP. */
+	static Reply viaProxy ( String visitor, String forwardedFor, String user ) throws Exception {
+
+		Reply page = get("beta", "/login", null);
+		HttpRequest.Builder request = HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(form(token(page.body()), user, "wrong-password")))
+			   .header("Content-Type", "application/x-www-form-urlencoded").header("CF-Connecting-IP", visitor);
+		if ( forwardedFor != null ) request.header("X-Forwarded-For", forwardedFor);
+		return sendTo("beta.localhost", "/login", page.cookie(), request);
+
+	}
+
 	static Reply signIn ( String studio, String user, String password ) throws Exception {
 
 		Reply page = get(studio, "/login", null);

@@ -27,6 +27,7 @@ About an hour of clicking, plus up to an hour for the certificate.
 | `BASE_DOMAIN` | `pointehq.com` |
 | `SECURE` | `true` |
 | `TZ` | `America/Denver` (or your zone) |
+| `TRUST_PROXY` | `render` (the visitor's real address, for sign-in limits and signatures) |
 | `DATABASE_URL` / `DATABASE_USER` / `DATABASE_PASSWORD` | from `pointehq-db` (`jdbc:postgresql://<host>:5432/<database>`) |
 | `KEYS_DATABASE_URL` / `KEYS_DATABASE_USER` / `KEYS_DATABASE_PASSWORD` | from `pointehq-keys` |
 | `MASTER_KEY` | run `openssl rand -base64 32` once; save it in your password manager first. Lose it and no studio can be read |

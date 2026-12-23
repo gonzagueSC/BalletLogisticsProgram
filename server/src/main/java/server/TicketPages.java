@@ -199,7 +199,7 @@ final class TicketPages {
 			long subtotal = 0;
 			for ( int n = 0; n < chosen.size(); n++ ) subtotal += chosen.get(n).price() * counts.get(n);
 			long fee = subtotal > 0 && e.buyerPaysFee() ? Payments.fee(Payments.CARD, subtotal) : 0;
-			String address = "tickets@" + ServerMain.studioKey(ctx) + "@" + ctx.ip();
+			String address = "tickets@" + ServerMain.studioKey(ctx) + "@" + ServerMain.clientIp(ctx);
 			String problem = buyers.waitSeconds(address) > 0 ? "Too many orders from this address. Try again later."
 				   : !capacities(store, e).containsKey(performance) ? "Choose a performance."
 				   : badCount ? "Choose up to " + MAX_PER_TYPE + " of each ticket type, from those for that performance."

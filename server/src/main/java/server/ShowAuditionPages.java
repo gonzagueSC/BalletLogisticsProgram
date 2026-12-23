@@ -184,7 +184,7 @@ final class ShowAuditionPages {
 				Web.notFound(ctx);
 				return;
 			}
-			String address = "audition@" + ServerMain.studioKey(ctx) + "@" + ctx.ip(), name = form(ctx, "name"), email = form(ctx, "email"), phone = form(ctx, "phone");
+			String address = "audition@" + ServerMain.studioKey(ctx) + "@" + ServerMain.clientIp(ctx), name = form(ctx, "name"), email = form(ctx, "email"), phone = form(ctx, "phone");
 			List<String> roles = chosen(ctx, store, a);
 			boolean pay = a.fee() > 0;
 			String problem = signups.waitSeconds(address) > 0 ? "Too many sign-ups from this address. Try again later." : name.isEmpty() || name.length() > 80 ? "Enter the dancer's name."

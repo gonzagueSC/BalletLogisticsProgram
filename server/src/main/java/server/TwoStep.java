@@ -406,7 +406,7 @@ final class TwoStep {
 	/** False (and the page answered) while too many wrong codes lock this account. */
 	static boolean tried ( Context ctx, String who ) {
 
-		long wait = TRIES.waitSeconds(who, "code@" + ctx.ip());
+		long wait = TRIES.waitSeconds(who, "code@" + ServerMain.clientIp(ctx));
 		if ( wait <= 0 ) return true;
 		ctx.status(HttpStatus.TOO_MANY_REQUESTS).result("Too many wrong codes. Try again in " + (wait + 1) + " seconds.");
 		return false;
@@ -415,8 +415,8 @@ final class TwoStep {
 
 	static void refused ( Context ctx, String who, String action, String heading ) {
 
-		TRIES.failed(who, "code@" + ctx.ip());
-		ServerMain.LOG.warning("Two-step code refused: " + who.replaceFirst("\\|.*", "") + " ip=" + ctx.ip());
+		TRIES.failed(who, "code@" + ServerMain.clientIp(ctx));
+		ServerMain.LOG.warning("Two-step code refused: " + who.replaceFirst("\\|.*", "") + " ip=" + ServerMain.clientIp(ctx));
 		ctx.status(HttpStatus.UNAUTHORIZED);
 		page(ctx, heading, action, "That code didn't work. Codes change every 30 seconds and each works once.", null, null, null, !action.startsWith("/ops"));
 

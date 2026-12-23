@@ -60,6 +60,7 @@ Copy from `server/.env.example`:
 | `OPS_PASSWORD` | a long random password (`openssl rand -base64 24`) for the operator's page `https://pointehq.com/ops` (pilot reports and recent errors). Keep it in your password manager. Unset: the page doesn't exist. |
 | `RESEND_API_KEY` | Resend's sending key (`re_…`), see section 4c. Unset: emails are recorded at `/ops` but not sent, so password resets and invites don't arrive. |
 | `MAIL_FROM` | optional; an address on the domain verified in Resend (defaults to `notices@BASE_DOMAIN`) |
+| `TRUST_PROXY` | `render`: take the visitor's address from the header Render's edge sets. Without it every visitor shares Render's proxy address, so one person's wrong passwords lock the whole studio's sign-in |
 | `TZ` | the default time zone, e.g. `America/Denver`, for studios that haven't chosen their own (Settings > Time zone and currency). Each studio's "today" and online check-in times follow its own zone (offline ones keep the kiosk's). |
 
 - [ ] Deploy from the repository with the `Dockerfile`. Health check path: `/health`. The web server lives on the

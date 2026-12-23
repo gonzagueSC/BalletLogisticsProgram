@@ -144,7 +144,7 @@ final class IntensivePages {
 			String how = i.applyBy().equals("either") ? ("In person".equals(form(ctx, "how")) ? "in_person" : "video") : i.applyBy();
 			LocalDate birth = date(form(ctx, "birth"));
 			boolean pay = i.fee() > 0;
-			String address = "intensive@" + ServerMain.studioKey(ctx) + "@" + ctx.ip();
+			String address = "intensive@" + ServerMain.studioKey(ctx) + "@" + ServerMain.clientIp(ctx);
 			String problem = applications.waitSeconds(address) > 0 ? "Too many applications from this address. Try again later."
 				   : first.isEmpty() || last.isEmpty() || first.length() > 60 || last.length() > 60 ? "Enter the dancer's first and last name."
 				   : birth == null || birth.isAfter(Core.Utilities.Chronos.today()) ? "Enter the dancer's date of birth as MM/DD/YYYY." : !Mail.isAddress(email) ? "Enter an email address."

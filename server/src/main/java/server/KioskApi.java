@@ -59,7 +59,7 @@ final class KioskApi {
 	private void routes ( Web.Site site ) {
 
 		site.config().routes.post("/kiosk/api/pair", inStudio(site, ( ctx, body, kiosk ) -> {
-			String address = "pair@" + ctx.ip();
+			String address = "pair@" + ServerMain.clientIp(ctx);
 			if ( LIMITER.waitSeconds(address) > 0 ) {
 				fail(ctx, HttpStatus.TOO_MANY_REQUESTS, "Too many wrong codes. Wait a few minutes and try again.");
 				return;

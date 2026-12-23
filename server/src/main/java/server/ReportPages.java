@@ -55,7 +55,7 @@ final class ReportPages {
 		});
 		site.config().routes.post("/ops/login", ctx -> {
 			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) || !ServerMain.csrfMatches(ctx) ) return;
-			String address = "ops@" + ctx.ip();
+			String address = "ops@" + ServerMain.clientIp(ctx);
 			if ( limiter.waitSeconds(address) > 0 ) {
 				ctx.status(HttpStatus.TOO_MANY_REQUESTS);
 				signIn(ctx, "Too many wrong attempts. Wait a few minutes.");
@@ -64,7 +64,7 @@ final class ReportPages {
 			String sent = ctx.formParam("password");
 			if ( sent == null || !MessageDigest.isEqual(sent.getBytes(StandardCharsets.UTF_8), expected) ) {
 				limiter.failed(address);
-				ServerMain.LOG.warning("Operator sign-in refused: ip=" + ctx.ip());
+				ServerMain.LOG.warning("Operator sign-in refused: ip=" + ServerMain.clientIp(ctx));
 				ctx.status(HttpStatus.UNAUTHORIZED);
 				signIn(ctx, "That password is incorrect.");
 				return;
@@ -109,14 +109,14 @@ final class ReportPages {
 			if ( !TwoStep.tried(ctx, "ops") ) return;
 			List<String> codes = TwoStep.confirm(operator, secret, ctx.formParam("code"));
 			if ( codes == null ) {
-				TwoStep.TRIES.failed("ops", "code@" + ctx.ip());
+				TwoStep.TRIES.failed("ops", "code@" + ServerMain.clientIp(ctx));
 				ctx.status(HttpStatus.UNAUTHORIZED);
 				TwoStep.setupPage(ctx, HEADING, "/ops/setup", "operator", "That code didn't match. Type the 6 digits the app shows now.");
 				return;
 			}
 			TwoStep.TRIES.succeeded("ops");
 			signedIn(ctx);
-			ServerMain.LOG.info("Operator two-step set up: ip=" + ctx.ip());
+			ServerMain.LOG.info("Operator two-step set up: ip=" + ServerMain.clientIp(ctx));
 			TwoStep.codesPage(ctx, HEADING, codes, "/ops");
 		});
 		site.config().routes.post("/ops/logout", ctx -> {
@@ -155,7 +155,7 @@ final class ReportPages {
 		session.removeAttribute(TwoStep.SECRET);
 		session.setAttribute(OPS, "yes");
 		session.setAttribute(ServerMain.CSRF, ServerMain.randomToken());
-		ServerMain.LOG.info("Operator signed in: ip=" + ctx.ip());
+		ServerMain.LOG.info("Operator signed in: ip=" + ServerMain.clientIp(ctx));
 
 	}
 
