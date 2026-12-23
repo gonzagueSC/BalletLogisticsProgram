@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>PointeHQ</title><rect width="256" height="256" rx="57.6" fill="#111111"/><g transform="translate(48.64 48.64) scale(0.62)" fill="#ffffff">
+<defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="256" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+<linearGradient id="g" x1="0" y1="34" x2="0" y2="234" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect width="256" height="256" rx="56" fill="url(#t)"/>
+<g transform="translate(128 134) scale(.72) translate(-112 -134)"><path fill="url(#g)" d="M68 34H114L90 234Z"/><path fill="url(#g)" fill-rule="evenodd" d="M90 34H146A61 61 0 0 1 146 156H90ZM112 66V124H144A29 29 0 0 0 144 66Z"/></g>
+</g></svg>

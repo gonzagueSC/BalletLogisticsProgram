@@ -386,7 +386,7 @@ body.home > .top { position: sticky; top: 0; z-index: 20; background: color-mix(
     -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); }
 @media (prefers-reduced-transparency: reduce) { body.home > .top { background: var(--wash); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .brand { display: inline-flex; align-items: center; gap: 8px; }
-.brand .mark { width: 15px; height: 20px; fill: currentColor; }
+.brand .mark { width: 17px; height: 22px; }
 body.public > .top nav { justify-content: flex-end; gap: 4px; }
 body.public > .top nav a { color: var(--soft); padding: 6px 12px; border-radius: 8px; min-height: 44px; display: inline-flex; align-items: center; }
 body.public > .top nav a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }

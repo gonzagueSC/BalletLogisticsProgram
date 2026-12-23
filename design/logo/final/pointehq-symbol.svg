@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>PointeHQ</title>
+<defs><linearGradient id="pointehq-satin" x1="0" y1="34" x2="0" y2="234" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-color="#6B3F5C"/><stop offset="1" stop-color="#E08AAA"/></linearGradient></defs>
+<path fill="url(#pointehq-satin)" d="M68 34H114L90 234Z"/><path fill="url(#pointehq-satin)" fill-rule="evenodd" d="M90 34H146A61 61 0 0 1 146 156H90ZM112 66V124H144A29 29 0 0 0 144 66Z"/>
+</svg>

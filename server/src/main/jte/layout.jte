@@ -10,6 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${say(title)} · ${frame.studioName()}</title>
     <link rel="stylesheet" href="/static/app.css">
+    <link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="/static/icons/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="/theme.css">
     <script src="/static/app.js" defer></script>
 </head>
