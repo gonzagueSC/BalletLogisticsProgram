@@ -198,6 +198,9 @@ final class CostumePages {
 		}
 		actions.add(View.Action.link("Sets", "/costumes/sets"));
 		View view = new View("Costumes", null).add(View.Block.filtered(rows.size() + (rows.size() == 1 ? " piece" : " pieces"), filters, new View.Table(List.of("ID", "Name", "Type", "Condition", "Colors", "Tags"), rows, "No pieces match."), actions));
+		List<View.Action> shows = Arrays.stream(EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProductionList(true, false))
+			   .map(row -> row.substring(0, row.length() - 11)).map(name -> View.Action.link(name, ProductionCostumes.base(name))).toList();
+		if ( !shows.isEmpty() ) view.add(View.Block.note("Who wears what", "Each coming production's costumes: assigning pieces or sets, best fits and measurements.", shows));
 		if ( Session.allows(PERM_COSTUMES) ) view.add(ProductionEdits.manage().getLast());
 		Web.render(ctx, view);
 

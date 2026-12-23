@@ -137,7 +137,7 @@ final class ProductionPages {
 		List<View.Row> casts = new ArrayList<>();
 		for ( String cast : p.getAllCasts() )
 			casts.add(new View.Row(List.of(View.Cell.of(cast)), edit ? List.of(View.Action.danger("Remove", at + "/casts/remove?cast=" + SettingsEdits.enc(cast), "Remove the cast " + cast + "? Dancers in it leave it.")) : List.of()));
-		Web.render(ctx, new View(name, "/productions")
+		View view = new View(name, "/productions")
 			   .add(View.Block.table("Roles and casting", new View.Table(List.of("Role", "Dancers"), roles, "No roles yet."),
 				   edit ? List.of(View.Action.link("Add a role", back(ctx) + "/role"), View.Action.link("Cast a dancer", back(ctx) + "/casting"), View.Action.link("Add a cast", back(ctx) + "/cast"),
 					   View.Action.link("Copy to a new production", back(ctx) + "/copy")) : List.of()))
@@ -145,9 +145,12 @@ final class ProductionPages {
 			   .add(View.Block.table("Performances", new View.Table(List.of("Performance"), performances, "No performances yet."),
 				   edit ? List.of(View.Action.link("Add a performance", back(ctx) + "/performance")) : List.of()))
 			   .add(View.Block.note("The show", "The recital wizard: the pieces, their running order, quick changes and the printouts.",
-				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers"), View.Action.link("Backstage", BackstagePages.base(name)), View.Action.link("Covers", "/productions/" + seg(name) + "/covers"))))
+				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers"), View.Action.link("Backstage", BackstagePages.base(name)), View.Action.link("Covers", "/productions/" + seg(name) + "/covers"), View.Action.link("Costumes", ProductionCostumes.base(name)))))
 			   .add(View.Block.note("The production", null, edit ? List.of(View.Action.link("Change the date", at + "/date"),
-				   View.Action.danger("Delete…", at + "/delete", "Delete " + name + "? Only an empty production can be deleted; one with roles, performances, tickets or volunteers stays.")) : List.of())));
+				   View.Action.danger("Delete…", at + "/delete", "Delete " + name + "? Only an empty production can be deleted; one with roles, performances, tickets or volunteers stays.")) : List.of()));
+		View.Block fee = edit ? ProductionCostumes.feeBlock(name, p) : null;
+		if ( fee != null ) view.add(fee);
+		Web.render(ctx, view);
 
 	}
 
@@ -165,6 +168,7 @@ final class ProductionPages {
 					   String[] casts = Arrays.stream(v.get("Casts").split(",")).map(String::strip).filter(c -> !c.isEmpty()).toArray(String[]::new);
 					   for ( String c : casts ) if ( !p.castExists(c) ) throw new Core.Utilities.FieldWarning("Casts", "\"" + c + "\" isn't a cast of " + name + ".");
 					   p.addStudentToRole(dancer, v.get("Role"), casts);
+					   ProductionCostumes.charge(name, dancer);
 				   });
 		} catch ( Exception e ) {
 			throw new IllegalStateException(e);

@@ -291,6 +291,7 @@ public final class Web {
 		Locations.register(site);
 		Waitlists.register(site);
 		Covers.register(site);
+		ProductionCostumes.register(site);
 		LateFees.register(site);
 		CalendarFeed.register(site);
 		YearStatements.register(site);

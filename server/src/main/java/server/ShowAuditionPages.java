@@ -165,6 +165,7 @@ final class ShowAuditionPages {
 				return "";
 			}
 			p.addStudentToRole(d.student(), role, casts.toArray(String[]::new));
+			ProductionCostumes.charge(a.production(), d.student());
 			ServerMain.LOG.info("Cast from an audition: studio=" + ServerMain.studioKey(ctx) + " audition=" + a.id() + " admin=" + SignedIn.adminID());
 			return page(a) + "/roles";
 		}));

@@ -643,6 +643,7 @@ final class PlatformCheck {
 		teenLogins(studios, database);
 		covers(studios, database);
 		costumeDetails(studios, database);
+		productionCostumes(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2914,6 +2915,55 @@ final class PlatformCheck {
 		check(post("alpha", "/costumes/T-14/remove", admin, csrf).status() == 302 && DatabaseCheck.count(database, "select count(*) from costume_colors where piece = 'T-14'") == 0,
 			   "removing a piece forgets its details");
 		alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).adjust("STUDENT-0001", true, "30.00", "check", "check"));
+
+	}
+
+	private static void productionCostumes ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		String admin = signIn("alpha", "director", "pw").cookie(), seam = signIn("alpha", "seamstress", "pw-seamstress").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String show = "/productions/Spring%20Recital", base = show + "/costumes";
+		String[] people = alpha.run(() -> {
+			var costumes = EntityMapper.get(Entities.TopLevelEntities.CostumesRegistry.class);
+			for ( String id : List.of("B-1", "B-2", "B-3") ) costumes.createCostume(id, Map.of(NAME, "Clara piece " + id, TYPE, "Tutu", WAIST, "23"));
+			var p = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital");
+			String clara = p.getStudentsByRole("Clara")[0], students = EntityMapper.get(StudentsRegistryEntity.class).getDisplay("STUDENT-0004");
+			if ( p.getAllCasts().isEmpty() ) p.addCast("Cast A");
+			return new String[]{ clara, students + " · STUDENT-0004", p.getAllCasts().getFirst() };
+		});
+		String clara = people[0], csrf = "csrf=" + enc(token(get("alpha", "/costumes/B-1", admin).body())), scsrf = "csrf=" + enc(token(get("alpha", "/costumes/B-1", seam).body()));
+		post("alpha", "/costumes/sets", admin, csrf + "&name=" + enc("Clara set"));
+		post("alpha", "/costumes/B-1/sets", admin, csrf + "&set=" + enc("Clara set"));
+		post("alpha", "/costumes/B-2/sets", admin, csrf + "&set=" + enc("Clara set"));
+		post("alpha", "/costumes/B-3/details", admin, csrf + "&description=&condition=Retired&damage=&tags=");
+
+		check(get("alpha", base, seam).status() == 200 && get("alpha", show + "/measurements", seam).status() == 200 && get("alpha", base, desk).status() == 403
+			   , "a seamstress sees a production's costumes and its dancers' measurements; staff without Costumes don't");
+		check(post("alpha", base, seam, scsrf + "&role=Clara&dancer=" + clara + "&set=" + enc("Clara set")).status() == 302
+			   && alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getCostumeAssignments().forStudent("Clara", clara).size()) == 2,
+			   "a whole set is assigned to a dancer in one go");
+		check(post("alpha", base, seam, scsrf + "&role=Clara&dancer=" + clara + "&piece=B-3").status() == 400 && post("alpha", base, seam, scsrf + "&role=Clara&dancer=STUDENT-0099&piece=B-1").status() == 400
+			   && !get("alpha", base, seam).body().contains("Clara piece B-3"), "retired pieces aren't offered or assigned, and only the role's dancers and covers get costumes");
+		check(get("alpha", base + "?fit=" + clara, seam).body().contains("Clara piece B-1") || get("alpha", base + "?fit=" + clara, seam).body().contains("Can&#39;t compare"), "the best fits for a dancer are suggested from their measurements");
+		String one = alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getCostumeAssignments().forStudent("Clara", clara).getFirst());
+		check(post("alpha", base + "/" + enc(one) + "/remove", seam, scsrf).status() == 302
+			   && alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").getCostumeAssignments().forStudent("Clara", clara).size()) == 1,
+			   "a piece is taken off a dancer");
+
+		String pcsrf = "csrf=" + enc(token(get("alpha", show, admin).body()));
+		check(post("alpha", show + "/fee", seam, scsrf + "&amount=40").status() == 403 && post("alpha", show + "/fee", admin, pcsrf + "&amount=40").status() == 302
+			   && post("alpha", show + "/fee", admin, pcsrf + "&role=Clara&amount=55").status() == 302, "staff with Productions set the production fee, for everyone and per role");
+		check(submit("alpha", show + "/casting", admin, Map.of("Role", "Clara", "Dancer", people[1], "Casts", people[2])).status() == 302, "the dancer is cast");
+		alpha.run(() -> { ProductionCostumes.charge("Spring Recital", "STUDENT-0004"); return null; });
+		check(DatabaseCheck.count(database, "select cents from production_fee_charges where student_id = 'STUDENT-0004' and production = 'Spring Recital'") == 5500
+			   && DatabaseCheck.count(database, "select count(*) from production_fee_charges where student_id = 'STUDENT-0004'") == 1, "casting a dancer charges their family the production fee once (the role's amount)");
+
+		alpha.run(() -> {
+			EntityMapper.get(TuitionEntriesRegistry.class).adjust("STUDENT-0004", true, "55.00", "check", "check");
+			EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital").takeOffRole("STUDENT-0004", "Clara");
+			Sql.update(Uploads.store(), "delete from production_fees where studio_id = {studio}");
+			return null;
+		});
 
 	}
 

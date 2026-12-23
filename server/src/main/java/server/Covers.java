@@ -137,14 +137,14 @@ final class Covers {
 
 	static void renameRole ( PostgresStore store, String production, String from, String to ) throws Exception {
 
-		for ( String table : List.of("covers", "cover_uses") )
+		for ( String table : List.of("covers", "cover_uses", "production_fees") ) // every table keyed by a production's role
 			Sql.update(store, "update " + table + " set role = ? where studio_id = {studio} and production = ? and role = ?", to, production, from);
 
 	}
 
 	static void removeRole ( PostgresStore store, String production, String role ) throws Exception {
 
-		for ( String table : List.of("covers", "cover_uses") ) Sql.update(store, "delete from " + table + " where studio_id = {studio} and production = ? and role = ?", production, role);
+		for ( String table : List.of("covers", "cover_uses", "production_fees") ) Sql.update(store, "delete from " + table + " where studio_id = {studio} and production = ? and role = ?", production, role);
 
 	}
 
