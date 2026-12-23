@@ -62,6 +62,16 @@ final class SchedulePages {
 			String id = Web.id(ctx.pathParam("id"));
 			return id == null || !changes().getOrderedIDs().contains(id) || !ClassChangesRegistry.ONE_OFF.equals(changes().kind(id)) ? null : editOneOff(id);
 		}, ctx -> "/schedules", ctx -> "/schedules");
+		site.get("/schedules/rehearsals/calls", ctx -> { // who's called: the roles' dancers, then their covers
+			String row = rehearsal(ctx);
+			if ( row == null ) {
+				Web.notFound(ctx);
+				return;
+			}
+			String[] r = row.split(", ");
+			Web.render(ctx, new View(r[1] + ", " + StudentPages.day(r[2]), "/schedules").add(View.Block.facts(null, List.of(new View.Fact("Production", r[0]),
+				   new View.Fact("Time", r[3] + " – " + r[4]), new View.Fact("Studio", r[5])), List.of())).add(Covers.callList(row)));
+		});
 		site.post("/schedules/rehearsals/remove", ctx -> {
 			if ( !Web.allowed(ctx, PERM_SCHEDULES) ) return;
 			String row = rehearsal(ctx);
@@ -145,7 +155,7 @@ final class SchedulePages {
 			String[] r = line.split(", "); // production, name, date, start, end, studio, teacher, roles
 			String q = "?row=" + java.net.URLEncoder.encode(line, java.nio.charset.StandardCharsets.UTF_8);
 			rehearsals.add(new View.Row(List.of(View.Cell.of(r[0]), View.Cell.of(r[1]), View.Cell.of(StudentPages.day(r[2])), View.Cell.of(r[3] + " – " + r[4]), View.Cell.of(r[5]), View.Cell.of(r.length > 6 ? r[6] : "")),
-				   edit ? List.of(View.Action.link("Edit", "/schedules/rehearsals/edit" + q), View.Action.danger("Remove", "/schedules/rehearsals/remove" + q, "Remove the rehearsal " + r[1] + " on " + StudentPages.day(r[2]) + "?")) : List.of()));
+				   edit ? List.of(View.Action.link("Call list", "/schedules/rehearsals/calls" + q), View.Action.link("Edit", "/schedules/rehearsals/edit" + q), View.Action.danger("Remove", "/schedules/rehearsals/remove" + q, "Remove the rehearsal " + r[1] + " on " + StudentPages.day(r[2]) + "?")) : List.of(View.Action.link("Call list", "/schedules/rehearsals/calls" + q))));
 		}
 		view.add(View.Block.table("Upcoming rehearsals", new View.Table(List.of("Production", "Rehearsal", "Date", "Time", "Studio", "Teacher"), rehearsals, "No rehearsals coming."),
 			   edit ? List.of(View.Action.link("Add a rehearsal", "/schedules/new-rehearsal")) : List.of()));

@@ -81,6 +81,7 @@ final class ProductionEdits {
 			p.changeRoleName(role, to);
 			PostgresStore store = Uploads.store();
 			if ( store != null ) Sql.update(store, "update piece_roles set role = ? where role = ? and piece_id in (select id from show_pieces where studio_id = {studio} and production = ?)", to, role, name);
+			if ( store != null ) Covers.renameRole(store, name, role, to);
 			return base(name);
 		}));
 		site.post("/productions/{name}/roles/remove", ctx -> production(ctx, ( p, name ) -> {
@@ -88,6 +89,7 @@ final class ProductionEdits {
 			p.removeRole(role);
 			PostgresStore store = Uploads.store();
 			if ( store != null ) Sql.update(store, "delete from piece_roles where role = ? and piece_id in (select id from show_pieces where studio_id = {studio} and production = ?)", role, name);
+			if ( store != null ) Covers.removeRole(store, name, role);
 			return base(name);
 		}));
 		site.post("/productions/{name}/casts/remove", ctx -> production(ctx, ( p, name ) -> {
@@ -174,7 +176,7 @@ final class ProductionEdits {
 	}
 
 	/** Runs a change on the production in the path (Productions); a refusal shows why, a missing one is 404. */
-	private static void production ( Context ctx, Change change ) throws Exception {
+	static void production ( Context ctx, Change change ) throws Exception {
 
 		if ( !Web.allowed(ctx, PERM_PRODUCTIONS) ) return;
 		String name = ctx.pathParam("name");
@@ -193,7 +195,7 @@ final class ProductionEdits {
 
 	}
 
-	private static String role ( Context ctx, ProductionEntity p ) throws Exception {
+	static String role ( Context ctx, ProductionEntity p ) throws Exception {
 
 		String role = ctx.queryParam("role");
 		if ( role == null || !p.getAllRoles().contains(role) ) throw new Missing();
@@ -216,11 +218,11 @@ final class ProductionEdits {
 
 	}
 
-	private static final class Missing extends RuntimeException { Missing () { super(null, null, false, false); } }
+	static final class Missing extends RuntimeException { Missing () { super(null, null, false, false); } }
 
 	private static ProductionsRegistryEntity productions () { return EntityMapper.get(ProductionsRegistryEntity.class); }
 
-	private static String base ( String name ) { return "/productions/" + ProductionPages.seg(name); }
+	static String base ( String name ) { return "/productions/" + ProductionPages.seg(name); }
 
 	private static String form ( Context ctx, String name ) { return ctx.formParam(name) == null ? "" : ctx.formParam(name).strip(); }
 

@@ -146,7 +146,7 @@ final class ProductionPages {
 			   .add(View.Block.table("Performances", new View.Table(List.of("Performance"), performances, "No performances yet."),
 				   edit ? List.of(View.Action.link("Add a performance", back(ctx) + "/performance")) : List.of()))
 			   .add(View.Block.note("The show", "The recital wizard: the pieces, their running order, quick changes and the printouts.",
-				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers"), View.Action.link("Backstage", BackstagePages.base(name)))))
+				   List.of(View.Action.link("Open the recital wizard", ShowPages.base(name)), View.Action.link("Volunteers", "/productions/" + seg(name) + "/volunteers"), View.Action.link("Backstage", BackstagePages.base(name)), View.Action.link("Covers", "/productions/" + seg(name) + "/covers"))))
 			   .add(View.Block.note("The production", null, edit ? List.of(View.Action.link("Change the date", at + "/date"),
 				   View.Action.danger("Delete…", at + "/delete", "Delete " + name + "? Only an empty production can be deleted; one with roles, performances, tickets or volunteers stays.")) : List.of())));
 

@@ -641,6 +641,7 @@ final class PlatformCheck {
 		calendarFeed(studios);
 		yearStatements(studios, database);
 		teenLogins(studios, database);
+		covers(studios, database);
 		studentLog(studios);
 		medicalLeave(studios);
 		absences(studios);
@@ -2815,6 +2816,55 @@ final class PlatformCheck {
 			var students = EntityMapper.get(StudentsRegistryEntity.class);
 			students.changeRegisterValue(teen, DATE_OF_BIRTH, "null".equals(kids[2]) ? "" : kids[2], false);
 			students.changeRegisterValue(young, DATE_OF_BIRTH, "null".equals(kids[3]) ? "" : kids[3], false);
+			return null;
+		});
+
+	}
+
+	private static void covers ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		String admin = signIn("alpha", "director", "pw").cookie(), base = "/productions/Spring%20Recital/covers";
+		LocalDate day = Core.Utilities.Chronos.today().plusDays(30);
+		long mail = DatabaseCheck.count(database, "select count(*) from mail_outbox");
+		String clara = alpha.run(() -> {
+			var p = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getProduction("Spring Recital");
+			if ( p.getStudentsByRole("Clara").length == 0 ) p.addStudentToRole("STUDENT-0002", "Clara", new String[0]);
+			p.addRehearsal("Clara call", day.toString(), "4:00 PM", "5:00 PM", "Studio A", "", new String[]{ "Clara" });
+			return p.getStudentsByRole("Clara")[0];
+		});
+		String csrf = "csrf=" + enc(token(get("alpha", base, admin).body())), a = "STUDENT-0001".equals(clara) ? "STUDENT-0003" : "STUDENT-0001", b = "STUDENT-0004";
+		check(get("alpha", base, null).status() != 200 && post("alpha", base, admin, csrf + "&role=Clara&dancer=NOBODY").status() == 400, "only staff with Productions keep covers, of real dancers");
+		post("alpha", base, admin, csrf + "&role=Clara&dancer=" + a);
+		post("alpha", base, admin, csrf + "&role=Clara&dancer=" + b);
+		check(post("alpha", base, admin, csrf + "&role=Clara&dancer=" + a).status() == 400 && alpha.run(() -> Covers.of(Uploads.store(), "Spring Recital", "Clara")).equals(List.of(a, b)),
+			   "covers are kept per role in order, each once");
+		post("alpha", base + "/up?role=Clara&student=" + b, admin, csrf);
+		Reply page = get("alpha", base, admin);
+		check(alpha.run(() -> Covers.of(Uploads.store(), "Spring Recital", "Clara")).equals(List.of(b, a)) && page.body().contains("No costume for this role"),
+			   "staff reorder covers, and a cover with no costume for the role is flagged");
+
+		check(post("alpha", base + "/used", admin, csrf + "&performance=Saturday&role=Clara&replaced=" + a + "&cover=" + b).status() == 400
+			   && post("alpha", base + "/used", admin, csrf + "&performance=Saturday&role=Clara&replaced=" + clara + "&cover=" + b).status() == 302
+			   && post("alpha", base + "/used", admin, csrf + "&performance=Saturday&role=Clara&replaced=" + clara + "&cover=" + a).status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from cover_uses where performance = 'Saturday' and cover = '" + a + "'") == 1
+			   && DatabaseCheck.count(database, "select count(*) from cover_uses") == 1, "staff record per performance who was replaced and by which cover (one entry each)");
+
+		String row = alpha.run(() -> java.util.Arrays.stream(EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class).getAllUpcomingRehearsals())
+			   .filter(r -> r.contains("Clara call")).findFirst().orElse(""));
+		String calls = get("alpha", "/schedules/rehearsals/calls?row=" + enc(row), admin).body();
+		String coverName = alpha.run(() -> EntityMapper.get(StudentsRegistryEntity.class).getDisplay(b));
+		check(calls.contains(coverName) && calls.contains("Cover") && DatabaseCheck.count(database, "select count(*) from mail_outbox") == mail,
+			   "covers are on the rehearsal's call list, marked as cover, and their families get no email");
+
+		post("alpha", "/productions/Spring%20Recital/roles/rename?role=Clara", admin, csrf + "&name=Clara2");
+		check(alpha.run(() -> Covers.of(Uploads.store(), "Spring Recital", "Clara2")).size() == 2, "renaming a role keeps its covers");
+		post("alpha", "/productions/Spring%20Recital/roles/rename?role=Clara2", admin, csrf + "&name=Clara");
+		alpha.run(() -> {
+			Sql.update(Uploads.store(), "delete from cover_uses where studio_id = {studio}");
+			Sql.update(Uploads.store(), "delete from covers where studio_id = {studio}");
+			var p = EntityMapper.get(Entities.TopLevelEntities.ProductionsRegistryEntity.class);
+			p.removeRehearsal(row);
 			return null;
 		});
 

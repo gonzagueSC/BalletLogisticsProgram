@@ -289,6 +289,7 @@ public final class Web {
 		SubstitutePages.register(site);
 		Locations.register(site);
 		Waitlists.register(site);
+		Covers.register(site);
 		LateFees.register(site);
 		CalendarFeed.register(site);
 		YearStatements.register(site);
