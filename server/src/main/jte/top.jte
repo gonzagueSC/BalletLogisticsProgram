@@ -1,3 +1,4 @@
+@import static server.Words.say
 @import server.Web.Frame
 @import server.Icons
 @param Frame frame
@@ -22,46 +23,46 @@
                 !{var listId = "group-" + g.icon();}
                 <div class="side-group${g == open ? " expanded" : ""}">
                     <div class="side-row">
-                        <a class="side-link${g == open ? " open" : ""}" href="${g.href()}">$unsafe{Icons.svg(g.icon())}<span>${g.label()}</span></a>
+                        <a class="side-link${g == open ? " open" : ""}" href="${g.href()}">$unsafe{Icons.svg(g.icon())}<span>${say(g.label())}</span></a>
                         <button type="button" class="side-toggle" aria-expanded="${g == open ? "true" : "false"}" aria-controls="${listId}" data-toggle="">
-                            <span class="sr">${g == open ? "Hide" : "Show"} ${g.label()} pages</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                            <span class="sr">${say((g == open ? "Hide " : "Show ") + g.label() + " pages")}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                         </button>
                     </div>
                     <div class="side-items" id="${listId}">
-                        @for(var i : g.items())<a href="${i.href()}" aria-current="${i.href().equals(frame.current()) ? "page" : null}">${i.label()}</a>@endfor
+                        @for(var i : g.items())<a href="${i.href()}" aria-current="${i.href().equals(frame.current()) ? "page" : null}">${say(i.label())}</a>@endfor
                     </div>
                 </div>
             @else
-                <a class="side-link${g == open ? " open" : ""}" href="${g.href()}" aria-current="${g == open ? "page" : null}">$unsafe{Icons.svg(g.icon())}<span>${g.label()}</span></a>
+                <a class="side-link${g == open ? " open" : ""}" href="${g.href()}" aria-current="${g == open ? "page" : null}">$unsafe{Icons.svg(g.icon())}<span>${say(g.label())}</span></a>
             @endif
         @endfor
     </nav>
     <form method="post" action="${frame.signOut()}" class="signout">
         <input type="hidden" name="csrf" value="${frame.csrf()}">
-        <p class="who">Signed in as ${frame.who()}</p>
-        <button type="submit">Sign out</button>
+        <p class="who">${say("Signed in as " + frame.who())}</p>
+        <button type="submit">${say("Sign out")}</button>
     </form>
 </aside>
 <header class="phonebar">
     <a class="studio" href="${frame.nav().getFirst().href()}">${frame.studioName()}</a>
     <form method="post" action="${frame.signOut()}" class="signout">
         <input type="hidden" name="csrf" value="${frame.csrf()}">
-        <button type="submit">Sign out</button>
+        <button type="submit">${say("Sign out")}</button>
     </form>
 </header>
 @if(frame.nav().size() > 1)
 <nav class="tabbar" aria-label="Sections">
     @for(var g : frame.tabs())
-        <a href="${g.href()}" aria-current="${g == open ? "page" : null}">$unsafe{Icons.svg(g.icon())}<span>${g.label()}</span></a>
+        <a href="${g.href()}" aria-current="${g == open ? "page" : null}">$unsafe{Icons.svg(g.icon())}<span>${say(g.label())}</span></a>
     @endfor
     @if(frame.more())
-        <a href="${frame.menu()}" aria-current="${frame.inMore() ? "page" : null}">$unsafe{Icons.svg("more")}<span>More</span></a>
+        <a href="${frame.menu()}" aria-current="${frame.inMore() ? "page" : null}">$unsafe{Icons.svg("more")}<span>${say("More")}</span></a>
     @endif
 </nav>
 @endif
 @if(open != null && open.items().size() > 1)
-<nav class="subnav" aria-label="${open.label()}">
-    @for(var i : open.items())<a href="${i.href()}" aria-current="${i.href().equals(frame.current()) ? "page" : null}">${i.label()}</a>@endfor
+<nav class="subnav" aria-label="${say(open.label())}">
+    @for(var i : open.items())<a href="${i.href()}" aria-current="${i.href().equals(frame.current()) ? "page" : null}">${say(i.label())}</a>@endfor
 </nav>
 @endif
 @if(frame.who() != null && frame.workspace() != null)

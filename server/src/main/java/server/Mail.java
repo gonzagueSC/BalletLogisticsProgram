@@ -66,8 +66,12 @@ final class Mail {
 	static boolean queue ( PostgresStore store, String studioName, Message m, String once ) throws Exception {
 
 		if ( !isAddress(m.to()) || m.replyTo() != null && !isAddress(m.replyTo()) ) throw new IllegalArgumentException("Not an email address.");
-		String subject = m.subject().replaceAll("[\\r\\n]+", " ").strip();
-		Message clean = new Message(m.to(), m.replyTo(), subject.length() > 200 ? subject.substring(0, 200) : subject, m.text(), m.attachment(), m.content());
+		String subject = m.subject().replaceAll("[\\r\\n]+", " ").strip(), text = m.text();
+		if ( "es".equals(Words.of(store, m.to())) ) { // a family that chose Spanish
+			subject = Words.mail(subject);
+			text = Words.mail(text);
+		}
+		Message clean = new Message(m.to(), m.replyTo(), subject.length() > 200 ? subject.substring(0, 200) : subject, text, m.attachment(), m.content());
 		if ( clean.text().length() > 100_000 || clean.content() != null && clean.content().length() > 2_000_000 ) throw new IllegalArgumentException("That email is too long.");
 		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement(
 			   "insert into mail_outbox (studio_id, once, from_name, message) values (?, ?, ?, ?) on conflict (studio_id, once) do nothing") ) {

@@ -667,6 +667,7 @@ final class PlatformCheck {
 		lessons(studios, database); // after injuries, which makes the teacher login
 		sales(studios, database);
 		payroll(studios, database); // after lessons: the coach's lessons are paid
+		spanish(studios, database);
 		messageReports(studios, database);
 		setupEdits(studios, database);
 		studentEdits(studios, database);
@@ -824,6 +825,7 @@ final class PlatformCheck {
 			   .header("Content-Type", "application/x-www-form-urlencoded")).status() == 302 && count(database, "select count(*) from reports where done is not null") == 1
 			   && sendTo("localhost", done.group(1), null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(""))).status() == 403, "the operator closes a report; nobody else can");
 		operatorPanel(studios, database, opsAgain.cookie());
+		operator = opsAgain.cookie(); // for the Spanish check, later
 
 		int before = CHATS.size();
 		for ( int i = 0; i < 2; i++ ) ServerMain.LOG.severe("Check: deliberate failure for STUDENT-0001 after " + (40 + i) + " tries");
@@ -3161,6 +3163,54 @@ final class PlatformCheck {
 			   "a location with stock or sales can't be removed");
 		check(get("alpha", "/sales/report", admin).body().contains("Best sellers") && get("alpha", "/sales/report?item=Leotard", admin).body().contains("Leotard")
 			   && get("alpha", "/sales/report", desk).status() == 403, "the sales report, by item and location, for Sales or Finances");
+
+	}
+
+	private static String operator;
+
+	private static Reply ops ( String path, String form ) throws Exception {
+
+		return sendTo("localhost", path, operator, form == null ? HttpRequest.newBuilder().GET()
+			   : HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(form)).header("Content-Type", "application/x-www-form-urlencoded"));
+
+	}
+
+	private static void spanish ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String es = "; lang=es", director = signIn("alpha", "director", "pw").cookie();
+		Reply login = get("alpha", "/parent/login", "none" + es), switched = get("alpha", "/parent/language?to=es", null);
+		check(login.body().contains("<html lang=\"es\"") && login.body().contains("Parent sign-in") && login.body().contains(">English<") && get("alpha", "/parent/login", null).body().contains(">Español<") && switched.status() == 302
+			   && switched.headers().allValues("Set-Cookie").stream().anyMatch(c -> c.startsWith("lang=es") && c.contains("HttpOnly")), "the sign-in page switches to Spanish in this browser; drafts aren't used until approved");
+		check(get("alpha", Words.PANEL, director).status() == 404 && sendTo("localhost", Words.PANEL, null, HttpRequest.newBuilder().GET()).status() == 302
+			   && sendTo("localhost", Words.PANEL + "/approve-all", null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(""))).status() == 403, "only the operator opens or approves the phrase book");
+		Reply panel = ops(Words.PANEL, null);
+		String csrf = "csrf=" + enc(token(panel.body()));
+		long family = count(database, "select id from words where english = 'Your family'"), signedAs = count(database, "select id from words where english = 'Signed in as {1}'");
+		check(panel.body().contains("Waiting for review") && panel.body().contains("Acceso para padres") && panel.body().contains("Parent sign-in"), "the operator reads each phrase in English and Spanish side by side");
+		check(ops(Words.PANEL + "/" + family, csrf + "&spanish=" + enc("Tu familia {1}")).status() == 400 && ops(Words.PANEL + "/" + signedAs, csrf + "&spanish=" + enc("Sesión iniciada")).status() == 400
+			   && ops(Words.PANEL + "/" + family, csrf + "&spanish=" + enc("Tu familia")).status() == 302
+			   && count(database, "select count(*) from words where id = " + family + " and approved and spanish = 'Tu familia' and changed_by = 'operator'") == 1,
+			   "a correction keeps exactly the phrase's values ({1}...) and counts as approved");
+		check(ops(Words.PANEL + "/approve-all", csrf).status() == 302 && count(database, "select count(*) from words where not approved") == 0, "the operator approves all the drafts at once");
+		String abby = signInParent("alpha", "abby@alpha.test", "abby-long-password"), home = get("alpha", "/parent", abby + es).body();
+		check(home.contains("<html lang=\"es\"") && home.contains("Tu familia") && home.contains("Cerrar sesión") && home.contains("Sesión iniciada como Abby Ruiz") && home.contains("Bea Zamora"),
+			   "a family's portal is in Spanish; names and what the studio wrote stay as written");
+		check(!get("alpha", "/parent", abby).body().contains("Tu familia") && !get("alpha", "/", director + es).body().contains("Cerrar sesión"), "without the choice, and on staff pages, it stays English");
+		Reply kiosk = get("alpha", "/kiosk", "none" + es), pair = send("alpha", "/kiosk/api/pair", "none" + es, HttpRequest.newBuilder()
+			   .POST(HttpRequest.BodyPublishers.ofString("{\"code\":\"NOPE1234\"}")).header("Content-Type", "application/json"));
+		check(kiosk.body().contains("data-lang=\"es\"") && kiosk.body().contains("Vincular este quiosco") && (pair.body().contains("Ese código no funcionó") || pair.body().contains("Demasiados códigos incorrectos")), "the kiosk switches to Spanish, its answers too");
+		Reply menu = get("alpha", "/parent/menu", abby + es);
+		check(menu.body().contains("Idioma") && post("alpha", "/parent/language", abby, "csrf=" + enc(token(menu.body())) + "&language=" + enc("Español")).status() == 302
+			   && count(database, "select count(*) from languages where who = 'abby@alpha.test' and lang = 'es'") == 1, "a parent saves their language");
+		Reply again = get("alpha", "/parent/login", null);
+		Reply in = post("alpha", "/parent/login", again.cookie(), "csrf=" + enc(token(again.body())) + "&email=" + enc("abby@alpha.test") + "&password=" + enc("abby-long-password"));
+		check(in.headers().allValues("Set-Cookie").stream().anyMatch(c -> c.startsWith("lang=es")), "signing in on another device brings their language back");
+		var alpha = studios.find("alpha");
+		alpha.run(() -> Mail.queue((PostgresStore) alpha.store(), "Alpha Ballet", new Mail.Message("abby@alpha.test", null, "New message from Alpha Ballet",
+			   "Hello Abby Ruiz,\n\nPlease reply there rather than to this email.\nBring your pointe shoes on Saturday."), "check-spanish"));
+		String mail = lastMail(studios, database, "alpha");
+		check(mail.startsWith("Hola, Abby Ruiz:") && mail.contains("Por favor, responda ahí") && mail.contains("Bring your pointe shoes on Saturday."), "a family's emails follow their language; what the studio wrote stays");
+		execute(database, "delete from languages");
 
 	}
 

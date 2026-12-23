@@ -298,6 +298,7 @@ public final class Web {
 		Lessons.register(site);
 		Sales.register(site);
 		Payroll.register(site);
+		Words.register(site);
 		Reports.PdfSchedule.extra = ( dates, f ) -> { // what the server adds to the schedule
 			List<Reports.PdfSchedule.Slot> more = new ArrayList<>(Fittings.slots(dates[0], dates[1], f));
 			more.addAll(Lessons.slots(dates[0], dates[1]));

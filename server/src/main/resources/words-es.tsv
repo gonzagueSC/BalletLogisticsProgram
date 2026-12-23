@@ -1,0 +1,541 @@
+# PointeHQ's Spanish drafts. One phrase a line: English, a tab, Spanish. {1} {2}... stand for values (names, amounts, dates).
+# These are only drafts: the operator approves or corrects them at /ops/spanish, and only approved phrases are used.
+# Portal: frame and navigation
+Back	Volver
+Sign out	Cerrar sesión
+Signed in as {1}	Sesión iniciada como {1}
+More	Más
+Home	Inicio
+Menu	Menú
+Language	Idioma
+Report a problem	Reportar un problema
+Show	Mostrar
+All	Todos
+Download as a spreadsheet	Descargar como hoja de cálculo
+Show {1} pages	Mostrar páginas de {1}
+Hide {1} pages	Ocultar páginas de {1}
+Not saved	No se guardó
+Save	Guardar
+Send	Enviar
+Done	Listo
+Next	Siguiente
+None	Ninguno
+None yet.	Nada todavía.
+none	ninguno
+Notice	Aviso
+Reported	Reportado
+Report	Reportar
+Reply	Responder
+Calendar	Calendario
+Calendar feed	Calendario para su teléfono
+Messages	Mensajes
+Message	Mensaje
+Account	Cuenta
+Family	Familia
+Your family	Su familia
+Your details	Sus datos
+The portal, the check-in kiosk and the studio's emails. What the studio writes itself stays as written.	El portal, el quiosco de registro y los correos del estudio. Lo que el estudio escribe por su cuenta queda como está.
+# Sign-in
+Sign in	Iniciar sesión
+Parent sign-in	Acceso para padres
+Staff sign-in	Acceso para el personal
+Studio staff?	¿Personal del estudio?
+Email	Correo electrónico
+Password	Contraseña
+Forgot your password?	¿Olvidó su contraseña?
+The email or password is incorrect.	El correo o la contraseña no son correctos.
+Please sign in again.	Por favor, inicie sesión de nuevo.
+Sign in first.	Primero inicie sesión.
+Reset your password	Restablecer su contraseña
+Email me a link	Envíenme un enlace
+This link has expired	Este enlace ha vencido
+Sign-in links work once, for 7 days. Ask the studio for a new one.	Los enlaces de acceso funcionan una vez, durante 7 días. Pida uno nuevo al estudio.
+Choose a password of at least 10 characters.	Elija una contraseña de al menos 10 caracteres.
+Password (10 or more characters)	Contraseña (10 caracteres o más)
+At least 10 characters	Al menos 10 caracteres
+Your name	Su nombre
+Your full name	Su nombre completo
+Welcome to {1}	Bienvenido a {1}
+# Home and children
+Classes, balance and forms	Clases, saldo y formularios
+Balance and forms	Saldo y formularios
+You have a new message from the studio.	Tiene un mensaje nuevo del estudio.
+You have {1} new messages from the studio.	Tiene {1} mensajes nuevos del estudio.
+Read messages	Leer mensajes
+No children are linked to this account yet. Please ask the studio.	Todavía no hay hijos vinculados a esta cuenta. Por favor, consulte al estudio.
+Family balance	Saldo de la familia
+Balance	Saldo
+Tuition: {1} credit	Colegiatura: {1} a favor
+Tuition: owes {1}	Colegiatura: debe {1}
+Tuition: {1}	Colegiatura: {1}
+owes {1}	debe {1}
+{1} credit	{1} a favor
+{1} family	Familia {1}
+{1} & {2} family	Familia {1} y {2}
+Level	Nivel
+Level {1}	Nivel {1}
+Class	Clase
+Classes missed	Clases perdidas
+Classes taken	Clases tomadas
+Attendance	Asistencia
+Attendance, last 90 days	Asistencia, últimos 90 días
+Check-ins each month, the last six months.	Registros de entrada por mes, últimos seis meses.
+No check-ins yet.	Todavía no hay registros de entrada.
+Late	Tarde
+Excused	Justificada
+Strikes this term	Faltas este periodo
+Report cards	Boletas de calificaciones
+Report card: {1}	Boleta: {1}
+Report card progress	Progreso en las boletas
+The average of the skill grades on each published report card (5 out of 5 is 100%).	El promedio de las calificaciones de cada boleta publicada (5 de 5 es 100%).
+Skills	Habilidades
+Recommendation	Recomendación
+From the teacher	De la maestra o el maestro
+{1} of {2}	{1} de {2}
+Contact and medical details	Datos de contacto y médicos
+Contact details for {1}	Datos de contacto de {1}
+Medical notes for {1}	Notas médicas de {1}
+Medical notes	Notas médicas
+Edit contact details	Editar datos de contacto
+Edit medical notes	Editar notas médicas
+None noted	Nada anotado
+Address	Dirección
+Phone	Teléfono
+Enter a valid email, or leave it empty.	Escriba un correo válido o déjelo vacío.
+Medical documents	Documentos médicos
+Medical Documents: {1}	Documentos médicos: {1}
+Doctors' notes and restrictions for the studio, seen only by staff allowed to.	Notas del médico y restricciones para el estudio; solo las ve el personal autorizado.
+Upload a document	Subir un documento
+Upload	Subir
+Document	Documento
+Uploaded by	Subido por
+Not uploaded	No se ha subido
+No documents yet.	Todavía no hay documentos.
+A PDF or a photo (JPG, PNG or iPhone HEIC), up to 10 MB. Only staff allowed to see medical documents can open it.	Un PDF o una foto (JPG, PNG o HEIC de iPhone), de hasta 10 MB. Solo el personal autorizado a ver documentos médicos puede abrirlo.
+Choose a PDF, JPG, PNG or HEIC file of up to 10 MB.	Elija un archivo PDF, JPG, PNG o HEIC de hasta 10 MB.
+# Absences
+Absences	Ausencias
+Absences for {1}	Ausencias de {1}
+Ask to excuse an absence	Pedir que se justifique una ausencia
+Ask the studio to excuse a planned absence, so it doesn't count against attendance.	Pida al estudio que justifique una ausencia planeada para que no cuente en contra de la asistencia.
+For a trip, a family event or anything else planned. The studio approves it, and those days won't count against {1}'s attendance. Dates as MM/DD/YYYY; the same day twice for one day.	Para un viaje, un evento familiar o cualquier otra cosa planeada. El estudio la aprueba y esos días no contarán en contra de la asistencia de {1}. Fechas como MM/DD/AAAA; el mismo día dos veces para un solo día.
+An absence needs a first and last day (MM/DD/YYYY, at most a year apart, the last not before the first) and a reason of up to 500 characters.	Una ausencia necesita un primer y un último día (MM/DD/AAAA, con un año de diferencia como máximo, el último no antes del primero) y un motivo de hasta 500 caracteres.
+Requests and excused absences	Solicitudes y ausencias justificadas
+Reason	Motivo
+From	Desde
+To	Hasta
+Days	Días
+Approved	Aprobada
+Waiting for approval	Esperando aprobación
+# Money
+Pay with	Pagar con
+Pay {1} by card	Pagar {1} con tarjeta
+Pay {1} by bank account (+{2} fee)	Pagar {1} con cuenta bancaria (+{2} de comisión)
+Continue to Stripe	Continuar a Stripe
+Card	Tarjeta
+Bank account	Cuenta bancaria
+Payment	Pago
+Payment (pending)	Pago (pendiente)
+Adjustment	Ajuste
+Amount	Monto
+Receipt	Recibo
+See the receipt	Ver el recibo
+No tuition entries yet.	Todavía no hay movimientos de colegiatura.
+{1} payment statement	Estado de pagos {1}
+Download	Descargar
+Download as PDF	Descargar como PDF
+Auto-pay	Pago automático
+Set up auto-pay	Activar el pago automático
+Turn off auto-pay	Desactivar el pago automático
+Turn off auto-pay? You can set it up again any time.	¿Desactivar el pago automático? Puede activarlo de nuevo cuando quiera.
+On: {1}, the 10th of each month	Activo: {1}, el día 10 de cada mes
+Visa ending {1}	Visa terminada en {1}
+Your family's whole balance is charged on the 10th of each month, after an email 3 days before. Next, Stripe's page asks for the bank account or card (it never reaches PointeHQ).	El saldo completo de su familia se cobra el día 10 de cada mes, después de un correo 3 días antes. A continuación, la página de Stripe le pide la cuenta bancaria o la tarjeta (nunca llega a PointeHQ).
+What you agree to (card)	Lo que usted acepta (tarjeta)
+What you agree to (bank account)	Lo que usted acepta (cuenta bancaria)
+Agree	Acepto
+Registered ({1} on the account)	Inscrito ({1} en la cuenta)
+# Forms and signatures
+Forms	Formularios
+Form	Formulario
+To sign	Por firmar
+No forms to sign.	No hay formularios por firmar.
+Read and sign	Leer y firmar
+Sign	Firmar
+Signed	Firmado
+Signed {1}	Firmado el {1}
+Signed at	Firmado el
+Signed by	Firmado por
+Signed by {1} on {2}.	Firmado por {1} el {2}.
+Download the form (PDF)	Descargar el formulario (PDF)
+Download the signed PDF	Descargar el PDF firmado
+Sign first: {1}	Firme primero: {1}
+Sign the season's forms first.	Primero firme los formularios de la temporada.
+Type your full name and tick the box to agree.	Escriba su nombre completo y marque la casilla para aceptar.
+Type your full name and tick the box to sign.	Escriba su nombre completo y marque la casilla para firmar.
+Typing your full name and ticking the box is your signature.	Escribir su nombre completo y marcar la casilla es su firma.
+{1}, as a parent or guardian	{1}, como padre, madre o tutor
+{1}, as the student	{1}, como estudiante
+{1} (parent)	{1} (padre o madre)
+Waiting for {1}	Esperando a {1}
+Now {1} signs	Ahora firma {1}
+Hand {1} the device: they read the PDF, then type their own full name.	Entregue el dispositivo a {1}: lee el PDF y luego escribe su propio nombre completo.
+{1}'s full name	Nombre completo de {1}
+Signature Receipt	Comprobante de firma
+PDF fingerprint	Huella digital del PDF
+PDF fingerprint (SHA-256)	Huella digital del PDF (SHA-256)
+Record fingerprint	Huella digital del registro
+Previous record	Registro anterior
+IP address	Dirección IP
+Device	Dispositivo
+Version	Versión
+Void	Anulado
+The PDF's fingerprint changes completely if a single character of it changes. Keep this receipt and the PDF: together they show exactly what was signed. Each record's fingerprint also covers the one before it, so no record can be changed unnoticed.	La huella digital del PDF cambia por completo si cambia un solo carácter. Guarde este comprobante y el PDF: juntos muestran exactamente lo que se firmó. La huella de cada registro también cubre la del anterior, así que ningún registro puede cambiarse sin que se note.
+# Teen logins
+{1}'s own login	Acceso propio de {1}
+{1} can sign in to see their schedule, attendance and report cards, and sign forms that need their signature. No money, medical details or messages.	{1} puede iniciar sesión para ver su horario, su asistencia y sus boletas, y firmar los formularios que necesitan su firma. Sin dinero, datos médicos ni mensajes.
+Username or their email	Nombre de usuario o su correo
+Make the login	Crear el acceso
+Your child already has a login.	Su hijo o hija ya tiene un acceso.
+Choose a username of 3 to 30 letters, numbers, dots or dashes, or use your child's own email.	Elija un nombre de usuario de 3 a 30 letras, números, puntos o guiones, o use el correo de su hijo o hija.
+# Calendar feed
+Your calendar link	Su enlace de calendario
+How to add it	Cómo agregarlo
+Reset the link	Cambiar el enlace
+Reset the link? Calendars using the old one stop updating until you add the new one.	¿Cambiar el enlace? Los calendarios que usan el anterior dejarán de actualizarse hasta que agregue el nuevo.
+Apple Calendar	Calendario de Apple
+Your children's classes, rehearsals, shows and meetings show in your own calendar. Google Calendar: Other calendars, +, From URL, and paste the link. Apple Calendar: File, New Calendar Subscription. Outlook: Add calendar, Subscribe from web. Google refreshes it every few hours; Apple and Outlook sooner. Keep the link private: anyone with it can see the schedule. If it gets out, reset it.	Las clases, ensayos, funciones y reuniones de sus hijos aparecen en su propio calendario. Google Calendar: Otros calendarios, +, Desde URL, y pegue el enlace. Calendario de Apple: Archivo, Nueva suscripción a calendario. Outlook: Agregar calendario, Suscribirse desde la web. Google lo actualiza cada pocas horas; Apple y Outlook antes. Mantenga el enlace en privado: cualquiera que lo tenga puede ver el horario. Si se comparte, cámbielo.
+# Messages
+Messages from the studio	Mensajes del estudio
+Messaging with the studio is paused. Please call the studio.	Los mensajes con el estudio están en pausa. Por favor, llame al estudio.
+Report a message	Reportar un mensaje
+What's wrong with it	Qué tiene de malo
+Your report goes to the studio's director, not to whoever wrote it. The message stays in the conversation, marked reported.	Su reporte va a la dirección del estudio, no a quien lo escribió. El mensaje se queda en la conversación, marcado como reportado.
+Before you send it	Antes de enviarlo
+Send anyway	Enviar de todos modos
+# Meetings and private lessons
+Meetings	Reuniones
+Meetings with teachers	Reuniones con maestros
+Your meetings	Sus reuniones
+Book a meeting	Reservar una reunión
+Book	Reservar
+Booking	Reserva
+None booked.	Nada reservado.
+Open times	Horarios disponibles
+In person	En persona
+In person. You can cancel up to 24 hours before.	En persona. Puede cancelar hasta 24 horas antes.
+What you'd like to talk about (optional)	De qué le gustaría hablar (opcional)
+A meeting can be cancelled up to 24 hours before it starts. Please message the studio instead.	Una reunión se puede cancelar hasta 24 horas antes de que empiece. Por favor, envíe un mensaje al estudio.
+Someone booked this time a moment ago. Please choose another.	Alguien reservó este horario hace un momento. Por favor, elija otro.
+Private lessons	Clases particulares
+Request a lesson	Pedir una clase
+Ask a teacher for a private lesson.	Pida una clase particular a un maestro.
+Coming lessons	Próximas clases
+No lessons coming.	No hay clases próximas.
+Your requests	Sus solicitudes
+No requests.	No hay solicitudes.
+Send request	Enviar solicitud
+Teacher	Maestro
+Any teacher	Cualquier maestro
+Dancers	Bailarines
+Dancer	Bailarín o bailarina
+Dancers (up to 3 of yours; they share the lesson)	Bailarines (hasta 3 de los suyos; comparten la clase)
+Length	Duración
+{1} minutes	{1} minutos
+Date	Fecha
+Time	Hora
+Time (like 4:30 PM)	Hora (como 4:30 PM)
+Every week until (optional)	Cada semana hasta (opcional)
+Note for the teacher	Nota para el maestro
+Choose one to three of your dancers, a teacher, a length, a date and time ahead (like 4:30 PM), and for a series a last date within 26 weeks.	Elija de uno a tres de sus bailarines, un maestro, una duración, una fecha y hora futuras (como 4:30 PM) y, para una serie, una última fecha dentro de 26 semanas.
+{1} has something else then: {2}. You can still send the request; the teacher decides.	{1} tiene otra cosa a esa hora: {2}. Aun así puede enviar la solicitud; el maestro decide.
+{1}: 30 min {2}, 60 min {3}. The teacher accepts or declines; a request nobody answers expires after 48 hours. Each lesson is charged when it's accepted; cancelling 24 hours or more ahead credits it back.	{1}: 30 min {2}, 60 min {3}. El maestro acepta o rechaza; una solicitud sin respuesta vence a las 48 horas. Cada clase se cobra cuando se acepta; si cancela con 24 horas o más de anticipación, se le devuelve el crédito.
+not available	no disponible
+{1}, {2} at {3} ({4} min)	{1}, {2} a las {3} ({4} min)
+{1} at {2} ({3} min)	{1} a las {2} ({3} min)
+# Schedule notices
+{1} is cancelled on {2}.	{1} se cancela el {2}.
+{1} is cancelled on {2}. {3}	{1} se cancela el {2}. {3}
+{1} on {2} is back to normal: {3} in {4} with {5}.	{1} el {2} vuelve a lo normal: {3} en {4} con {5}.
+Change for {1}: {2} is at {3} in {4} with {5}. {6}	Cambio para el {1}: {2} es a las {3} en {4} con {5}. {6}
+Extra class on {1}: {2}, {3} in {4} with {5}.	Clase extra el {1}: {2}, {3} en {4} con {5}.
+The extra class {1} on {2} is cancelled.	La clase extra {1} del {2} se cancela.
+Substitute teacher.	Maestro suplente.
+Closed today for {1}	Cerrado hoy por {1}
+Your booking for {1}, {2}, {3} was approved.	Su reserva de {1}, {2}, {3} fue aprobada.
+Your results for {1}, {2} are in. Open Past Auditions to see them.	Ya están sus resultados de {1}, {2}. Abra Audiciones pasadas para verlos.
+# Seasons and waitlists
+Season	Temporada
+Season registration	Inscripción de temporada
+Season {1}	Temporada {1}
+Sign up	Inscribirse
+Signed up	Inscrito
+Full	Lleno
+Join the waitlist	Entrar a la lista de espera
+Waitlists	Listas de espera
+Leave the list	Salir de la lista
+Leave the waitlist for {1}?	¿Salir de la lista de espera de {1}?
+Waiting: number {1} on the list	En espera: número {1} de la lista
+A spot is yours until {1}	El lugar es suyo hasta el {1}
+Take the spot	Tomar el lugar
+Give up the spot in {1}?	¿Renunciar al lugar en {1}?
+No thanks	No, gracias
+{1} is already signed up.	{1} ya está inscrito.
+Status	Estado
+Status: {1}	Estado: {1}
+# Shows, volunteering, backstage, tickets
+Tickets	Boletos
+Buy tickets	Comprar boletos
+Get the tickets	Obtener los boletos
+Free tickets for {1}	Boletos gratis para {1}
+{1} free tickets for the family, for one performance, emailed to you.	{1} boletos gratis para la familia, para una función, enviados por correo.
+Performance	Función
+Every show	Todas las funciones
+Volunteer	Voluntario
+Volunteers	Voluntarios
+Volunteering	Voluntariado
+Job	Tarea
+Usher	Acomodador
+Chaperone	Acompañante
+Seamstress	Costurera
+Costume changer	Ayudante de vestuario
+Hours count for	Las horas cuentan para
+That shift isn't open to you: either its spots are taken, or there's something to finish first (listed under the show).	Ese turno no está disponible para usted: sus lugares están ocupados o hay algo que terminar primero (aparece bajo la función).
+Training	Capacitación
+Trainings	Capacitaciones
+No trainings needed.	No se necesitan capacitaciones.
+Read or watch	Leer o ver
+I've read or watched it	Ya lo leí o lo vi
+Open it	Abrirlo
+Before signing up for {1}: {2}	Antes de inscribirse en {1}: {2}
+Training to finish: {1}.	Capacitación por terminar: {1}.
+Waiting for the studio's approval; Training to finish: {1}.	Esperando la aprobación del estudio; capacitación por terminar: {1}.
+Background check	Verificación de antecedentes
+Backstage rules	Reglas de tras bambalinas
+General backstage	Tras bambalinas general
+{1}: backstage · {2}	{1}: tras bambalinas · {2}
+Dressing rooms	Camerinos
+Who's dressing there	Quién se cambia ahí
+Room	Salón
+Lineup	Orden del programa
+Piece	Pieza
+Cast	Elenco
+Cast: {1}	Elenco: {1}
+No dancers	Sin bailarines
+On stage	En escena
+On stage now	En escena ahora
+In the wings next	Siguen en bastidores
+None after this piece or the next.	Nadie después de esta pieza o la siguiente.
+Quick changes coming up	Cambios rápidos próximos
+Over capacity	Sobrecupo
+More dancers than recommended in: {1}.	Más bailarines de lo recomendado en: {1}.
+Numbers are given in sign-up order.	Los números se dan en orden de inscripción.
+# Auditions, masterclasses, intensives
+Auditions	Audiciones
+Audition Results	Resultados de audiciones
+Callbacks	Segundas audiciones
+Callback: {1} at {2}	Segunda audición: {1} a las {2}
+Trying out for	Audiciona para
+Sign up for {1}	Inscribirse en {1}
+Masterclasses	Clases magistrales
+{1} with {2}	{1} con {2}
+No one signed up yet.	Todavía no hay nadie inscrito.
+{1}, {2}. {3} on your balance. {4}	{1}, {2}. {3} en su saldo. {4}
+Summer intensives	Intensivos de verano
+Trip contract	Contrato del viaje
+Code of conduct	Código de conducta
+Waiver	Exención de responsabilidad
+# Words on their own
+Kind	Tipo
+What	Qué
+When	Cuándo
+Where	Dónde
+For	Para
+Day	Día
+Studio	Estudio
+Number	Número
+Item	Artículo
+Link	Enlace
+Not set yet	Sin definir todavía
+Not cancelled	No cancelada
+Not checked	No revisado
+Not done	Sin hacer
+Not sent	No enviado
+Off	Apagado
+To do	Pendiente
+Already taken	Ya está ocupado
+Compliance	Cumplimiento
+Party	Fiesta
+About	Acerca de
+Check in	Registrar entrada
+Loading…	Cargando…
+Monday	lunes
+Tuesday	martes
+Wednesday	miércoles
+Thursday	jueves
+Friday	viernes
+Saturday	sábado
+Sunday	domingo
+# Kiosk (students: tú)
+Something went wrong. Please try again.	Algo salió mal. Inténtalo de nuevo.
+Pair this kiosk	Vincular este quiosco
+An admin gets a code under Settings → Kiosks.	Un administrador obtiene un código en Ajustes → Quioscos.
+Pairing code	Código de vinculación
+Pair	Vincular
+Your first and last name	Tu nombre y apellido
+Your 4-digit PIN	Tu PIN de 4 dígitos
+Hello! Let's check you in.	¡Hola! Vamos a registrar tu entrada.
+Number keys	Teclas numéricas
+Clear	Borrar
+Pick 4 digits only you know. Not 1234, not one number four times, not your birthday.	Elige 4 dígitos que solo tú conozcas. No 1234, no el mismo número cuatro veces, no tu cumpleaños.
+Those two PINs don't match. Try again.	Esos dos PIN no coinciden. Inténtalo de nuevo.
+New PIN	PIN nuevo
+The same PIN again	El mismo PIN otra vez
+Save my PIN	Guardar mi PIN
+Check out	Registrar salida
+Or check in to another class:	O registra tu entrada en otra clase:
+Tap the class you're here for.	Toca la clase a la que vienes.
+Another class	Otra clase
+My week	Mi semana
+You're checked in. Have a great class!	Ya registraste tu entrada. ¡Que tengas una gran clase!
+You're checked out. See you next time!	Ya registraste tu salida. ¡Hasta la próxima!
+Saved. It will be sent as soon as the kiosk is back online.	Guardado. Se enviará en cuanto el quiosco vuelva a tener conexión.
+The kiosk is offline	El quiosco no tiene conexión
+Your check-in will be saved here and sent as soon as the connection is back.	Tu entrada se guardará aquí y se enviará en cuanto vuelva la conexión.
+Cancel	Cancelar
+No classes this week.	No hay clases esta semana.
+No messages.	No hay mensajes.
+This week	Esta semana
+1 check-in waiting to be sent.	1 registro esperando a enviarse.
+{1} check-ins waiting to be sent.	{1} registros esperando a enviarse.
+Hi, {1}! Choose your own PIN	¡Hola, {1}! Elige tu propio PIN
+Happy birthday, {1}!	¡Feliz cumpleaños, {1}!
+Hi, {1}!	¡Hola, {1}!
+Check-ins are paused: this studio's PointeHQ subscription needs attention. Please tell the front desk.	Los registros están en pausa: la suscripción de PointeHQ de este estudio necesita atención. Avisa en la recepción.
+Choose a PIN different from the one you were given.	Elige un PIN distinto del que te dieron.
+Choose exactly 4 digits.	Elige exactamente 4 dígitos.
+That PIN is too easy to guess. Choose another.	Ese PIN es muy fácil de adivinar. Elige otro.
+That check-in is too old or in the future.	Ese registro es demasiado antiguo o está en el futuro.
+That code didn't work. Ask an admin for a new one.	Ese código no funcionó. Pide uno nuevo a un administrador.
+That name and PIN don't match. Ask at the front desk if you need a PIN.	Ese nombre y PIN no coinciden. Pregunta en la recepción si necesitas un PIN.
+This kiosk isn't paired. Ask an admin to pair it again.	Este quiosco no está vinculado. Pide a un administrador que lo vuelva a vincular.
+Too many wrong PINs. Wait a few minutes or ask at the front desk.	Demasiados PIN incorrectos. Espera unos minutos o pregunta en la recepción.
+You already chose your PIN. Ask at the front desk to change it.	Ya elegiste tu PIN. Pregunta en la recepción para cambiarlo.
+# Emails to families (each line of an email is a phrase)
+Hello,	Hola:
+Hello {1},	Hola, {1}:
+Thank you.	Gracias.
+(Sent by PointeHQ.)	(Enviado por PointeHQ.)
+New message from {1}	Mensaje nuevo de {1}
+You have a new message from {1}. Read it and reply in your account:	Tiene un mensaje nuevo de {1}. Léalo y responda en su cuenta:
+Please reply there rather than to this email.	Por favor, responda ahí y no a este correo.
+You're invited to {1} on PointeHQ	Está invitado a {1} en PointeHQ
+Follow this link to set up your {1} account on PointeHQ: you choose your name and a password. It works once, within 7 days:	Siga este enlace para crear su cuenta de {1} en PointeHQ: usted elige su nombre y una contraseña. Funciona una vez, dentro de 7 días:
+Your {1} account	Su cuenta de {1}
+Reset your password: {1}	Restablezca su contraseña: {1}
+Someone asked to reset the password for your {1} account. To choose a new one, follow this link (it works once, for an hour):	Alguien pidió restablecer la contraseña de su cuenta de {1}. Para elegir una nueva, siga este enlace (funciona una vez, durante una hora):
+If it wasn't you, ignore this email: your password stays the same.	Si no fue usted, ignore este correo: su contraseña sigue igual.
+To see the schedule, the balance and the studio's forms, set up your account here (the link works for 7 days):	Para ver el horario, el saldo y los formularios del estudio, cree su cuenta aquí (el enlace funciona durante 7 días):
+Welcome! {1} is now a student. Set up your account to see the schedule, the balance and the studio's forms (the link works for 7 days):	¡Bienvenidos! {1} ya es estudiante. Cree su cuenta para ver el horario, el saldo y los formularios del estudio (el enlace funciona durante 7 días):
+# Trial classes
+Trial class booked: {1}	Clase de prueba reservada: {1}
+{1} is booked for a trial class: {2} on {3} ({4}), {5}.	{1} tiene reservada una clase de prueba: {2} el {3} ({4}), {5}.
+{1} is booked for a trial class: {2} on {3} ({4}), {5}. Paid: {6}.	{1} tiene reservada una clase de prueba: {2} el {3} ({4}), {5}. Pagado: {6}.
+Please arrive a few minutes early. Reply to this email if anything changes.	Por favor, llegue unos minutos antes. Responda a este correo si algo cambia.
+Trial class cancelled	Clase de prueba cancelada
+{1}'s trial class ({2}, {3}) is cancelled, and {4} is on its way back to your card. Please get in touch to find another time.	La clase de prueba de {1} ({2}, {3}) se canceló y {4} se le devolverá a su tarjeta. Por favor, comuníquese con nosotros para buscar otro horario.
+How was {1}'s trial class?	¿Cómo le fue a {1} en su clase de prueba?
+Thank you for bringing {1} to {2} yesterday. We hope they loved it!	Gracias por traer a {1} a {2} ayer. ¡Esperamos que le haya encantado!
+If you'd like to join, just reply to this email and we'll find the right class.	Si desea inscribirse, responda a este correo y encontraremos la clase adecuada.
+# Money
+Your receipt from {1}	Su recibo de {1}
+Thank you for your purchase.	Gracias por su compra.
+Sale #{1}, {2}	Venta n.º {1}, {2}
+Subtotal   {1}	Subtotal   {1}
+Sales tax   {1}	Impuesto sobre ventas   {1}
+Total   {1}	Total   {1}
+Paid by: charged to your family's account	Pagado: cargado a la cuenta de su familia
+Paid by: the family's saved card	Pagado: con la tarjeta guardada de la familia
+Paid by: card at stripe, on this computer	Pagado: con tarjeta en Stripe, en esta computadora
+Paid by: {1}	Pagado: {1}
+A late fee is coming on {1}	Se aplicará un cargo por pago tardío el {1}
+{1}'s tuition of {2} still has {3} to pay. If it isn't paid by {4}, a late fee of {5} is added.	La colegiatura de {1} del {2} todavía tiene {3} por pagar. Si no se paga antes del {4}, se agrega un cargo por pago tardío de {5}.
+Pay or see the details: {1}	Pague o vea los detalles: {1}
+If you've already paid, thank you, and please ignore this.	Si ya pagó, gracias, y por favor ignore este mensaje.
+Auto-pay on {1}	Pago automático el {1}
+Auto-pay will charge {1} to your {2} on {3} for your family's balance. The amount is the balance on that day, so it changes if there are new charges or payments before then.	El pago automático cobrará {1} a su {2} el {3} por el saldo de su familia. El monto es el saldo de ese día, así que cambia si hay cargos o pagos nuevos antes.
+To turn auto-pay off, sign in at {1}.	Para desactivar el pago automático, inicie sesión en {1}.
+Auto-pay couldn't charge your {1}	El pago automático no pudo cobrar a su {1}
+Auto-pay tried twice to charge {1} to your {2} and it was declined both times. Please pay your balance at {3}, or set up auto-pay again with another card or bank account.	El pago automático intentó cobrar {1} a su {2} dos veces y fue rechazado ambas veces. Por favor, pague su saldo en {3} o active el pago automático de nuevo con otra tarjeta o cuenta bancaria.
+Your {1} payment statement	Su estado de pagos {1}
+Your statement of the payments you made to {1} in {2} is ready, with the studio's tax ID, for childcare tax credits or FSA claims.	Su estado de los pagos que hizo a {1} en {2} está listo, con el número de identificación fiscal del estudio, para créditos fiscales por cuidado infantil o reclamos de FSA.
+Download it: {1}	Descárguelo: {1}
+# Waitlists and seasons
+A spot opened in {1}	Se abrió un lugar en {1}
+A spot opened in {1} for {2}. It's held for 48 hours: say yes or no on their page: {3}	Se abrió un lugar en {1} para {2}. Se reserva durante 48 horas: diga sí o no en su página: {3}
+After that it goes to the next dancer on the waitlist.	Después pasa al siguiente bailarín de la lista de espera.
+Register {1} for Season {2}	Inscriba a {1} en la Temporada {2}
+{1} isn't registered for {2} yet. Registration closes on {3}. Register on their page: {4}	{1} todavía no está inscrito en {2}. La inscripción cierra el {3}. Inscríbalo en su página: {4}
+# Report cards, fittings, meetings, lessons
+{1}'s report card for {2} is ready. Read it in your account:	La boleta de {1} de {2} está lista. Léala en su cuenta:
+Costume fitting for {1}: {2}	Prueba de vestuario de {1}: {2}
+{1} has a costume fitting for {2} ({3}) on {4}.	{1} tiene una prueba de vestuario para {2} ({3}) el {4}.
+Meeting booked	Reunión reservada
+Meeting booked: {1}.	Reunión reservada: {1}.
+Meeting cancelled by the family	Reunión cancelada por la familia
+Reminder: meeting tomorrow	Recordatorio: reunión mañana
+Reminder: meeting tomorrow: {1}.	Recordatorio: reunión mañana: {1}.
+Your meetings: {1}	Sus reuniones: {1}
+With {1}.	Con {1}.
+Private lesson accepted	Clase particular aceptada
+Private lesson declined	Clase particular rechazada
+Private lesson cancelled	Clase particular cancelada
+Private lesson request expired	Solicitud de clase particular vencida
+Your private lesson request ({1}) was accepted by {2}, in {3}.	Su solicitud de clase particular ({1}) fue aceptada por {2}, en {3}.
+Your private lesson request ({1}) was declined by {2}.	Su solicitud de clase particular ({1}) fue rechazada por {2}.
+Your private lesson request ({1}) wasn't answered in time, so it expired. The hold on your card is released. You're welcome to request another time.	Su solicitud de clase particular ({1}) no se respondió a tiempo, así que venció. La retención en su tarjeta se liberó. Puede pedir otro horario cuando quiera.
+Your private lesson request ({1}) wasn't answered in time, so it expired. You're welcome to request another time.	Su solicitud de clase particular ({1}) no se respondió a tiempo, así que venció. Puede pedir otro horario cuando quiera.
+{1}, weekly until {2}	{1}, cada semana hasta el {2}
+# Masterclasses, auditions, intensives
+You're in: {1}	Ya está inscrito: {1}
+Thank you! You're signed up for {1}, {2}. Paid: {3}.	¡Gracias! Está inscrito en {1}, {2}. Pagado: {3}.
+Waitlist: {1}	Lista de espera: {1}
+You're on the waitlist for {1} ({2}). We'll email you if a place opens.	Está en la lista de espera de {1} ({2}). Le escribiremos si se abre un lugar.
+A place opened: {1}	Se abrió un lugar: {1}
+A place opened in {1} ({2}). It's yours once you pay {3} here:	Se abrió un lugar en {1} ({2}). Es suyo en cuanto pague {3} aquí:
+Cancelled: {1}	Cancelado: {1}
+Your place in {1} ({2}) is cancelled, and {3} is on its way back to your card.	Su lugar en {1} ({2}) se canceló y {3} se le devolverá a su tarjeta.
+Audition number {1}: {2}	Número de audición {1}: {2}
+{1} is signed up for {2} with number {3}, trying out for {4}.	{1} está inscrito en {2} con el número {3}, audicionando para {4}.
+Application received: {1}	Solicitud recibida: {1}
+We've received {1}'s application for {2} ({3}). We'll watch their video and let you know.	Recibimos la solicitud de {1} para {2} ({3}). Veremos su video y le avisaremos.
+We've received {1}'s application for {2} ({3}). Their audition number is {4}. {5}	Recibimos la solicitud de {1} para {2} ({3}). Su número de audición es {4}. {5}
+We'll email you once we've decided.	Le escribiremos cuando hayamos decidido.
+{1}: you're in!	{1}: ¡está dentro!
+{1}: our decision	{1}: nuestra decisión
+Please find {1}'s letter for {2} attached.	Adjuntamos la carta de {1} para {2}.
+# Shows, tickets, volunteering
+Your tickets: {1}	Sus boletos: {1}
+Thank you! {1} {2} tickets for {3}, {4}.	¡Gracias! {1} boletos de {2} para {3}, {4}.
+Thank you! 1 {1} ticket for {2}, {3}.	¡Gracias! 1 boleto de {1} para {2}, {3}.
+Your tickets are attached: show the QR codes at the door, on your phone or printed.	Sus boletos van adjuntos: muestre los códigos QR en la entrada, en su teléfono o impresos.
+Refund: {1}	Reembolso: {1}
+Your tickets for {1} ({2}) are cancelled, and {3} is on its way back to your card (less the {4} refund fee). It usually shows within 5 to 10 days.	Sus boletos para {1} ({2}) se cancelaron y {3} se le devolverá a su tarjeta (menos el cargo de reembolso de {4}). Suele aparecer en 5 a 10 días.
+Your seats: {1}	Sus asientos: {1}
+About your seats for {1} ({2}):	Sobre sus asientos para {1} ({2}):
+Your seat request: {1}	Su solicitud de asientos: {1}
+The studio will email you about your seats.	El estudio le escribirá sobre sus asientos.
+Volunteering with {1}	Voluntariado con {1}
+Thanks for signing up to volunteer with {1}. Choose a password here to finish (the link works for 7 days):	Gracias por inscribirse como voluntario con {1}. Elija una contraseña aquí para terminar (el enlace funciona durante 7 días):
+Finish signing up to volunteer	Termine su inscripción como voluntario
+The studio will confirm you, and then you can sign up for shifts.	El estudio le confirmará y después podrá inscribirse en turnos.
+You already have an account with {1}. Sign in at {2} and choose Volunteer to sign up.	Ya tiene una cuenta con {1}. Inicie sesión en {2} y elija Voluntario para inscribirse.
+Welcome aboard.	Bienvenido al equipo.
+Tomorrow: {1} for {2}	Mañana: {1} en {2}
+A reminder that you're volunteering tomorrow as {1} for {2} ({3}). Thank you!	Le recordamos que mañana es voluntario como {1} en {2} ({3}). ¡Gracias!
+Your shifts: {1}	Sus turnos: {1}
+Choose one of today's classes or Open Practice.	Elige una de las clases de hoy o Práctica libre.
+That time isn't readable.	No se puede leer esa hora.
+Too many wrong codes. Wait a few minutes and try again.	Demasiados códigos incorrectos. Espera unos minutos e inténtalo de nuevo.
+Type your name and PIN.	Escribe tu nombre y tu PIN.
+Open Practice	Práctica libre

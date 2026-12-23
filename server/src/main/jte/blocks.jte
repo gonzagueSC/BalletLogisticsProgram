@@ -1,11 +1,12 @@
+@import static server.Words.say
 @import server.View
 @param View view
 @param String csrf
 @param String csv = null
 !{long postForms = java.util.stream.Stream.concat(view.blocks().stream(), view.side().stream()).filter(b -> b.inline() != null).count(); int downloads = 0; boolean hasMain = java.util.stream.Stream.concat(view.blocks().stream(), view.side().stream()).anyMatch(b -> b.actions().stream().anyMatch(server.View.Action::primary));}
     <div class="pagehead">
-        @if(view.back() != null)<a class="back" href="${view.back()}" data-back>← Back</a>@endif
-        <h1>${view.title()}</h1>
+        @if(view.back() != null)<a class="back" href="${view.back()}" data-back>← ${say("Back")}</a>@endif
+        <h1>${say(view.title())}</h1>
     </div>
     @if(view.side().isEmpty())
         @for(var block : view.blocks())!{if ( block.downloadable() ) downloads++;}@template.block(block = block, csrf = csrf, primaryForm = postForms == 1 && !hasMain, download = csv != null && block.downloadable() ? csv + downloads : null)@endfor

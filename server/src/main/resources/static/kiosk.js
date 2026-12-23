@@ -5,6 +5,9 @@ const KEY = "pointehq.kiosk.key", QUEUE = "pointehq.kiosk.queue", TODAY = "point
 const app = document.getElementById("app");
 const studio = app.dataset.studio;
 let idle;
+// Spanish, when the kiosk is switched to it: the server sends the approved words for the strings below (English to Spanish).
+const WORDS = JSON.parse(app.dataset.words || "{}"), SPANISH = app.dataset.lang === "es";
+function t(text, ...values) { return values.reduce((out, v, i) => out.replace(`{${i + 1}}`, v), WORDS[text] || text); }
 // The landing page's tour runs this same kiosk in demo mode: sample answers, nothing sent, stored or focused.
 const demo = "demo" in app.dataset;
 const DEMO = { signin: { firstName: "Maya", token: "demo", checkedIn: false, classes: ["Ballet 3", "Pointe"] }, checkin: {}, checkout: {},
@@ -39,7 +42,7 @@ async function api(path, body) {
     const reply = await fetch(path, { method: body === undefined ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = await reply.json().catch(() => ({}));
     if (!reply.ok) {
-        const error = new Error(data.error || "Something went wrong. Please try again.");
+        const error = new Error(data.error || t("Something went wrong. Please try again."));
         error.status = reply.status; // no status means the network is down
         if (reply.status === 401 && path !== "/kiosk/api/pair" && /isn't paired/.test(error.message)) localStorage.removeItem(KEY);
         throw error;
@@ -51,8 +54,8 @@ function queued() { try { return JSON.parse(localStorage.getItem(QUEUE)) || []; 
 
 function pairScreen(message) {
     const code = el("input", { id: "code", autocomplete: "off", maxlength: "8", required: "", autocapitalize: "characters" });
-    show(el("h2", {}, "Pair this kiosk"),
-        el("p", { class: "note" }, "An admin gets a code under Settings → Kiosks."),
+    show(el("h2", {}, t("Pair this kiosk")),
+        el("p", { class: "note" }, t("An admin gets a code under Settings → Kiosks.")),
         message ? el("p", { class: "error", role: "alert" }, message) : "",
         el("form", { class: "form", onsubmit: async (e) => {
             e.preventDefault();
@@ -62,8 +65,8 @@ function pairScreen(message) {
                 home();
             } catch (error) { pairScreen(error.message); }
         } },
-            el("div", { class: "field" }, el("label", { for: "code" }, "Pairing code"), code),
-            el("button", { type: "submit", class: "primary" }, "Pair")));
+            el("div", { class: "field" }, el("label", { for: "code" }, t("Pairing code")), code),
+            el("button", { type: "submit", class: "primary" }, t("Pair"))));
 }
 
 function home(message) {
@@ -72,13 +75,14 @@ function home(message) {
     const pin = el("input", { id: "pin", type: "password", inputmode: "numeric", maxlength: "4", pattern: "[0-9]{4}", autocomplete: "off", required: "" });
     const waiting = queued().length;
     const form = el("form", { class: "form", onsubmit: (e) => { e.preventDefault(); signIn(name.value.trim(), pin.value.trim()); } },
-        el("div", { class: "field" }, el("label", { for: "sname" }, "Your first and last name"), name),
-        el("div", { class: "field" }, el("label", { for: "pin" }, "Your 4-digit PIN"), pin, keypad(pin, () => { if (name.value.trim()) signIn(name.value.trim(), pin.value.trim()); })),
-        el("button", { type: "submit", class: "primary" }, "Sign in"));
-    show(el("h2", {}, "Hello! Let's check you in."),
+        el("div", { class: "field" }, el("label", { for: "sname" }, t("Your first and last name")), name),
+        el("div", { class: "field" }, el("label", { for: "pin" }, t("Your 4-digit PIN")), pin, keypad(pin, () => { if (name.value.trim()) signIn(name.value.trim(), pin.value.trim()); })),
+        el("button", { type: "submit", class: "primary" }, t("Sign in")));
+    show(el("h2", {}, t("Hello! Let's check you in.")),
         message ? el("p", { class: message.error ? "error" : "note", role: "alert" }, message.text) : "",
         form,
-        waiting ? el("p", { class: "note" }, `${waiting} check-in${waiting === 1 ? "" : "s"} waiting to be sent.`) : "");
+        demo ? "" : el("p", { class: "note" }, el("a", { href: `/kiosk/language?to=${SPANISH ? "en" : "es"}`, lang: SPANISH ? "en" : "es" }, SPANISH ? "English" : "Español")),
+        waiting ? el("p", { class: "note" }, waiting === 1 ? t("1 check-in waiting to be sent.") : t("{1} check-ins waiting to be sent.", waiting)) : "");
     if (!demo) name.focus();
 }
 
@@ -86,16 +90,16 @@ function home(message) {
 function keypad(input, full) {
     const press = (digit) => { if (input.value.length < 4) { input.value += digit; if (input.value.length === 4 && !demo) full(); } };
     const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => el("button", { type: "button", onclick: () => press(d) }, d));
-    return el("div", { class: "keypad", role: "group", "aria-label": "Number keys" }, ...keys,
-        el("button", { type: "button", class: "quiet", onclick: () => { input.value = ""; } }, "Clear"),
+    return el("div", { class: "keypad", role: "group", "aria-label": t("Number keys") }, ...keys,
+        el("button", { type: "button", class: "quiet", onclick: () => { input.value = ""; } }, t("Clear")),
         el("button", { type: "button", onclick: () => press("0") }, "0"),
-        el("button", { type: "button", class: "quiet", onclick: () => { input.value = input.value.slice(0, -1); } }, "Back"));
+        el("button", { type: "button", class: "quiet", onclick: () => { input.value = input.value.slice(0, -1); } }, t("Back")));
 }
 
 /** The check-in went through: a big, clear confirmation, then back to the start. */
 function checkedIn(text) {
     show(el("p", { class: "done-mark", "aria-hidden": "true" }, "✓"), el("h2", {}, text),
-        el("div", { class: "actions" }, el("button", { type: "button", class: "primary", onclick: () => home() }, "Done")));
+        el("div", { class: "actions" }, el("button", { type: "button", class: "primary", onclick: () => home() }, t("Done"))));
     clearTimeout(idle);
     if (!demo) idle = setTimeout(home, 6000);
 }
@@ -115,34 +119,34 @@ async function signIn(name, pin) {
 function choosePin(data, name, message) {
     const first = el("input", { id: "newpin", type: "password", inputmode: "numeric", maxlength: "4", pattern: "[0-9]{4}", autocomplete: "off", required: "" });
     const again = el("input", { id: "newpin2", type: "password", inputmode: "numeric", maxlength: "4", pattern: "[0-9]{4}", autocomplete: "off", required: "" });
-    show(el("h2", {}, `Hi, ${data.firstName}! Choose your own PIN`),
-        el("p", { class: "note" }, "Pick 4 digits only you know. Not 1234, not one number four times, not your birthday."),
+    show(el("h2", {}, t("Hi, {1}! Choose your own PIN", data.firstName)),
+        el("p", { class: "note" }, t("Pick 4 digits only you know. Not 1234, not one number four times, not your birthday.")),
         message ? el("p", { class: "error", role: "alert" }, message) : "",
         el("form", { class: "form", onsubmit: async (e) => {
             e.preventDefault();
-            if (first.value !== again.value) return choosePin(data, name, "Those two PINs don't match. Try again.");
+            if (first.value !== again.value) return choosePin(data, name, t("Those two PINs don't match. Try again."));
             try {
                 await api("/kiosk/api/pin", { token: data.token, pin: first.value });
                 signedIn(data, name, first.value);
             } catch (error) { choosePin(data, name, error.message); }
         } },
-            el("div", { class: "field" }, el("label", { for: "newpin" }, "New PIN"), first),
-            el("div", { class: "field" }, el("label", { for: "newpin2" }, "The same PIN again"), again),
-            el("button", { type: "submit", class: "primary" }, "Save my PIN")));
+            el("div", { class: "field" }, el("label", { for: "newpin" }, t("New PIN")), first),
+            el("div", { class: "field" }, el("label", { for: "newpin2" }, t("The same PIN again")), again),
+            el("button", { type: "submit", class: "primary" }, t("Save my PIN"))));
     first.focus();
 }
 
 function signedIn(data, name, pin) {
     const buttons = data.classes.map((c) => el("button", { type: "button", class: data.checkedIn ? "" : "primary", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c));
-    show(el("h2", {}, data.birthday ? `Happy birthday, ${data.firstName}!` : `Hi, ${data.firstName}!`),
-        data.checkedIn ? el("div", { class: "choices" }, el("button", { type: "button", class: "primary", onclick: () => attend("checkout", { token: data.token }, name, pin) }, "Check out")) : "",
-        el("p", {}, data.checkedIn ? "Or check in to another class:" : "Tap the class you're here for."),
+    show(el("h2", {}, data.birthday ? t("Happy birthday, {1}!", data.firstName) : t("Hi, {1}!", data.firstName)),
+        data.checkedIn ? el("div", { class: "choices" }, el("button", { type: "button", class: "primary", onclick: () => attend("checkout", { token: data.token }, name, pin) }, t("Check out"))) : "",
+        el("p", {}, data.checkedIn ? t("Or check in to another class:") : t("Tap the class you're here for.")),
         el("div", { class: "choices" }, ...buttons),
         data.others && data.others.length ? el("div", { class: "actions" }, el("button", { type: "button", class: "quiet", onclick: (e) => e.target.parentNode.replaceChildren(
-            ...data.others.map((c) => el("button", { type: "button", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c))) }, "Another class")) : "",
+            ...data.others.map((c) => el("button", { type: "button", onclick: () => attend("checkin", { token: data.token, className: c }, name, pin) }, c))) }, t("Another class"))) : "",
         el("div", { class: "actions" },
-            el("button", { type: "button", onclick: () => mine(data.token) }, "My week"),
-            el("button", { type: "button", class: "quiet", onclick: () => home() }, "Done")));
+            el("button", { type: "button", onclick: () => mine(data.token) }, t("My week")),
+            el("button", { type: "button", class: "quiet", onclick: () => home() }, t("Done"))));
 }
 
 /** Check in or out now (the server's time); offline, it's saved with this moment's time and the student's name and PIN, and sent later. */
@@ -152,13 +156,13 @@ async function attend(kind, body, name, pin) {
     const item = { ...body, id };
     try {
         await api(`/kiosk/api/${kind}`, item);
-        checkedIn(kind === "checkin" ? "You're checked in. Have a great class!" : "You're checked out. See you next time!");
+        checkedIn(kind === "checkin" ? t("You're checked in. Have a great class!") : t("You're checked out. See you next time!"));
     } catch (error) {
         if (error.status) return home({ text: error.message, error: true });
         const saved = queued();
         saved.push({ kind, name, pin, className: body.className, id: item.id, at: localTime() });
         localStorage.setItem(QUEUE, JSON.stringify(saved));
-        home({ text: "Saved. It will be sent as soon as the kiosk is back online." });
+        home({ text: t("Saved. It will be sent as soon as the kiosk is back online.") });
     }
 }
 
@@ -166,23 +170,23 @@ function offline(name, pin) {
     let classes = [];
     try { const t = JSON.parse(localStorage.getItem(TODAY)); if (t && t.day === localTime().slice(0, 10)) classes = t.classes; } catch {}
     if (!classes.length) classes = ["Open Practice"];
-    show(el("h2", {}, "The kiosk is offline"),
-        el("p", { class: "note" }, "Your check-in will be saved here and sent as soon as the connection is back."),
+    show(el("h2", {}, t("The kiosk is offline")),
+        el("p", { class: "note" }, t("Your check-in will be saved here and sent as soon as the connection is back.")),
         el("div", { class: "actions" }, ...classes.map((c) => el("button", { type: "button", class: "primary", onclick: () => attend("checkin", { className: c }, name, pin) }, c))),
         el("div", { class: "actions" },
-            el("button", { type: "button", onclick: () => attend("checkout", {}, name, pin) }, "Check out"),
-            el("button", { type: "button", class: "quiet", onclick: () => home() }, "Cancel")));
+            el("button", { type: "button", onclick: () => attend("checkout", {}, name, pin) }, t("Check out")),
+            el("button", { type: "button", class: "quiet", onclick: () => home() }, t("Cancel"))));
 }
 
 async function mine(token) {
     try {
         const data = await api("/kiosk/api/me", { token });
         const week = data.schedule.length ? el("ul", {}, ...data.schedule.map((s) => el("li", {}, `${s.day} · ${s.time} · ${s.name}${s.note ? " (" + s.note + ")" : ""}`)))
-            : el("p", { class: "note" }, "No classes this week.");
+            : el("p", { class: "note" }, t("No classes this week."));
         const inbox = data.messages.length ? el("ul", {}, ...data.messages.map((m) => el("li", {}, `${m.date} · ${m.kind}: ${m.text}`)))
-            : el("p", { class: "note" }, "No messages.");
-        show(el("h2", {}, "This week"), week, el("h2", {}, "Messages"), inbox,
-            el("div", { class: "actions" }, el("button", { type: "button", class: "quiet", onclick: () => home() }, "Done")));
+            : el("p", { class: "note" }, t("No messages."));
+        show(el("h2", {}, t("This week")), week, el("h2", {}, t("Messages")), inbox,
+            el("div", { class: "actions" }, el("button", { type: "button", class: "quiet", onclick: () => home() }, t("Done"))));
     } catch (error) { home({ text: error.message, error: true }); }
 }
 

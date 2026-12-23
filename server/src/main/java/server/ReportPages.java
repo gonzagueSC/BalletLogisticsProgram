@@ -275,7 +275,7 @@ final class ReportPages {
 	static Web.Frame frame ( Context ctx, String who ) {
 
 		List<Web.NavGroup> nav = who == null ? List.of(new Web.NavGroup("Overview", "today", List.of(new Web.NavItem("Overview", "/ops"))))
-			   : List.of(new Web.NavGroup("Overview", "today", List.of(new Web.NavItem("Overview", "/ops"))), new Web.NavGroup("Studios", "students", List.of(new Web.NavItem("Studios", "/ops/studios"))));
+			   : List.of(new Web.NavGroup("Overview", "today", List.of(new Web.NavItem("Overview", "/ops"))), new Web.NavGroup("Studios", "students", List.of(new Web.NavItem("Studios", "/ops/studios"), new Web.NavItem("Spanish", Words.PANEL))));
 		return new Web.Frame("PointeHQ operations", who, ServerMain.csrf(ctx), Web.Frame.place(nav, ctx.path()), nav, "/ops/logout", null);
 
 	}

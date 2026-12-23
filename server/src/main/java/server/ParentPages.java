@@ -176,7 +176,9 @@ final class ParentPages {
 		site.config().routes.post("/parent/invite/{token}", invite);
 
 		// ---- the parent's own pages ----
-		site.config().routes.get("/parent/menu", parentPage(site, false, ctx -> Web.render(ctx, Web.menu(frame(ctx, signedIn(ctx))))));
+		site.config().routes.get("/parent/menu", parentPage(site, false, ctx -> Web.render(ctx, Web.menu(frame(ctx, signedIn(ctx))).add(View.Block.form("Language",
+			   "The portal, the check-in kiosk and the studio's emails. What the studio writes itself stays as written.", new View.Inline("/parent/language",
+			   List.of(new View.Filter("language", "Language", "es".equals(Words.lang()) ? "Español" : "English", List.of("English", "Español"))), "Save"))))));
 		site.config().routes.get("/parent", parentPage(site, false, ctx -> {
 			if ( parents().isStudentLogin(signedIn(ctx)) ) {
 				ctx.redirect("/parent/children/" + parents().selfOf(signedIn(ctx)));
@@ -360,6 +362,11 @@ final class ParentPages {
 		session.setAttribute(ServerMain.PARENT, parent);
 		session.setAttribute(ServerMain.CSRF, ServerMain.randomToken());
 		ServerMain.LOG.info("Parent signed in: studio=" + ServerMain.studioKey(ctx) + " parent=" + parent);
+		try {
+			Words.signedIn(ctx, parents().getFieldValue(parent, EMAIL));
+		} catch ( Exception e ) {
+			ServerMain.LOG.warning("Couldn't read a parent's language: " + e.getMessage()); // the page stays in the browser's language
+		}
 
 	}
 

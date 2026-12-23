@@ -323,7 +323,7 @@ final class KioskApi {
 	private static void fail ( Context ctx, HttpStatus status, String message ) {
 
 		try {
-			ctx.status(status).contentType("application/json").result(JSON.writeValueAsString(Map.of("error", message)));
+			ctx.status(status).contentType("application/json").result(JSON.writeValueAsString(Map.of("error", Words.say(message))));
 		} catch ( Exception e ) {
 			ctx.status(status);
 		}
