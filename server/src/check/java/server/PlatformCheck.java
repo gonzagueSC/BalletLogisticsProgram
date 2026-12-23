@@ -666,6 +666,7 @@ final class PlatformCheck {
 		meetings(studios, database);
 		lessons(studios, database); // after injuries, which makes the teacher login
 		sales(studios, database);
+		payroll(studios, database); // after lessons: the coach's lessons are paid
 		messageReports(studios, database);
 		setupEdits(studios, database);
 		studentEdits(studios, database);
@@ -3160,6 +3161,92 @@ final class PlatformCheck {
 			   "a location with stock or sales can't be removed");
 		check(get("alpha", "/sales/report", admin).body().contains("Best sellers") && get("alpha", "/sales/report?item=Leotard", admin).body().contains("Leotard")
 			   && get("alpha", "/sales/report", desk).status() == 403, "the sales report, by item and location, for Sales or Finances");
+
+	}
+
+	private static void payroll ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		String admin = signIn("alpha", "director", "pw").cookie(), coach = signIn("alpha", "coach", "pw-coach").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", "/payroll", admin).body())), alpha = "(select id from studios where subdomain = 'alpha')";
+		String[] ids = studios.find("alpha").run(() -> {
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			String c = admins.getAdminID("coach"), d = admins.getAdminID("director");
+			return new String[]{ c, d, Meetings.teacherName(c), Meetings.teacherName(d) };
+		});
+		check(get("alpha", "/payroll", desk).status() == 403 && get("alpha", "/payroll", coach).status() == 403 && get("alpha", "/payroll/mine", coach).status() == 404,
+			   "payroll needs Finances; My pay only exists for people whose pay is set");
+		check(post("alpha", "/payroll/settings", admin, csrf + "&period=Monthly&anchor=2027-01-04&share=20").status() == 302
+			   && post("alpha", "/payroll/people", admin, csrf + "&admin=" + enc(ids[2]) + "&type=" + enc("By the hour") + "&rate=40&salary=&hours=").status() == 302
+			   && post("alpha", "/payroll/people", admin, csrf + "&admin=" + enc(ids[3]) + "&type=" + enc("Office, set hours") + "&rate=20&salary=&hours=").status() == 400
+			   && post("alpha", "/payroll/people", admin, csrf + "&admin=" + enc(ids[3]) + "&type=" + enc("Office, set hours") + "&rate=20&salary=&hours=10").status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from pay_setups where position(convert_to('hourly', 'UTF8') in terms) > 0 or position(convert_to('office', 'UTF8') in terms) > 0") == 0
+			   && DatabaseCheck.count(database, "select count(*) from pay_setups") == 2, "pay is set per person (office staff need their hours) and stored sealed");
+		long masterclass = DatabaseCheck.count(database, "select max(id) from masterclasses where studio_id = " + alpha);
+		execute(database, "update masterclasses set day = current_date + 5 where id = " + masterclass);
+		String mcsrf = "csrf=" + enc(token(get("alpha", "/masterclasses/" + masterclass, admin).body()));
+		check(post("alpha", "/masterclasses/" + masterclass + "/studio-teacher", admin, mcsrf + "&teacher=" + enc("Nobody") + "&fee=50").status() == 400
+			   && post("alpha", "/masterclasses/" + masterclass + "/studio-teacher", admin, mcsrf + "&teacher=" + enc(ids[2]) + "&fee=50").status() == 302, "a masterclass can name a studio teacher and their fee");
+		execute(database, "insert into pay_periods (studio_id, starts, ends) values (" + alpha + ", current_date - 7, current_date + 60)");
+		long period = DatabaseCheck.count(database, "select max(id) from pay_periods");
+		String lines = "select count(*) from pay_lines where period_id = " + period;
+		check(post("alpha", "/payroll/" + period + "/work-out", admin, csrf).status() == 302
+			   && DatabaseCheck.count(database, lines + " and admin = '" + ids[0] + "' and kind = 'lesson' and cents = 3200") == 3
+			   && DatabaseCheck.count(database, lines + " and admin = '" + ids[0] + "' and kind = 'lesson' and cents = 5600") == 1
+			   && DatabaseCheck.count(database, lines + " and admin = '" + ids[0] + "' and kind = 'masterclass' and cents = 5000") == 1
+			   && DatabaseCheck.count(database, lines + " and admin = '" + ids[1] + "' and kind = 'office' and cents > 0") == 1,
+			   "working out a period: private lessons less the studio's share, the masterclass fee, office hours");
+		long lesson = DatabaseCheck.count(database, "select min(id) from pay_lines where period_id = " + period + " and kind = 'lesson'");
+		check(post("alpha", "/payroll/" + period + "/lines/" + lesson, admin, csrf + "&amount=10&reason=").status() == 400
+			   && post("alpha", "/payroll/" + period + "/lines/" + lesson, admin, csrf + "&amount=10&reason=" + enc("Cut short")).status() == 302
+			   && post("alpha", "/payroll/" + period + "/people/" + ids[0], admin, csrf + "&kind=Bonus&amount=25&reason=" + enc("Recital")).status() == 302
+			   && post("alpha", "/payroll/" + period + "/people/" + ids[0], admin, csrf + "&kind=Deduction&amount=5&reason=" + enc("Uniform")).status() == 302
+			   && post("alpha", "/payroll/" + period + "/work-out", admin, csrf).status() == 302
+			   && DatabaseCheck.count(database, lines + " and kind = 'lesson'") == 4 && DatabaseCheck.count(database, "select cents from pay_lines where id = " + lesson) == 1000
+			   && DatabaseCheck.count(database, lines + " and kind = 'deduction' and cents = -500") == 1, "a changed line and one-off lines stay when the period is worked out again");
+		long other = DatabaseCheck.count(database, "select min(id) from pay_lines where period_id = " + period + " and admin = '" + ids[1] + "'");
+		String ccsrf = "csrf=" + enc(token(get("alpha", "/payroll/mine/" + lesson, coach).body()));
+		check(get("alpha", "/payroll/mine", coach).body().contains("Private lesson") && !get("alpha", "/payroll/mine", coach).body().contains("Office hours")
+			   && get("alpha", "/payroll/" + period, coach).status() == 403 && post("alpha", "/payroll/mine/" + other, coach, ccsrf + "&note=" + enc("mine?")).status() == 404
+			   && post("alpha", "/payroll/mine/" + lesson, coach, ccsrf + "&note=" + enc("It was the full hour")).status() == 302
+			   && get("alpha", "/payroll/" + period, admin).body().contains("1 flag"), "each person sees only their own lines and can flag one; Finances sees the flag");
+		long total = DatabaseCheck.count(database, "select sum(cents) from pay_lines where period_id = " + period), payroll = DatabaseCheck.count(database,
+			   "select coalesce(sum(l.cents), 0) from ledger_lines l join ledger_accounts a on a.id = l.account_id where a.code = 'payroll' and a.studio_id = " + alpha);
+		check(post("alpha", "/payroll/" + period + "/approve", admin, csrf).status() == 302 && post("alpha", "/payroll/" + period + "/people/" + ids[0], admin, csrf + "&kind=Bonus&amount=1&reason=x").status() == 404
+			   && post("alpha", "/payroll/" + period + "/paid", admin, csrf + "&how=Check").status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from pay_periods where id = " + period + " and status = 'paid' and paid_how = 'Check'") == 1
+			   && DatabaseCheck.count(database, "select coalesce(sum(l.cents), 0) from ledger_lines l join ledger_accounts a on a.id = l.account_id where a.code = 'payroll' and a.studio_id = " + alpha) == payroll + total,
+			   "the director approves (lines are then locked); marking it paid posts the total to Books as Payroll");
+		check(get("alpha", "/payroll/year?year=" + LocalDate.now().plusDays(60).getYear(), admin).body().contains(ids[2]) && get("alpha", "/payroll/" + period + "?csv=1", admin).body().contains(ids[2]),
+			   "year totals and a spreadsheet per period for the accountant");
+
+		// from the schedule: Sub Stitute (a login linked to that teacher) subs a real class
+		String[] found = studios.find("alpha").run(() -> {
+			var schedules = EntityMapper.get(Entities.TopLevelEntities.SchedulesRegistry.class);
+			for ( int d = 1; d < 15; d++ ) {
+				LocalDate day = Core.Utilities.Chronos.today().plusDays(d);
+				for ( var c : schedules.getClassesOn(day) ) {
+					Rosters.SchoolClass sc = Rosters.classes().get(c.get(NAME));
+					if ( sc != null && !Entities.TopLevelEntities.SchedulesRegistry.teachers(c.get(TEACHER)).isEmpty() && !c.get(TEACHER).contains("Sub Stitute") )
+						return new String[]{ sc.id(), day.toString(), c.get(START_TIME), c.get(END_TIME) };
+				}
+			}
+			return null;
+		});
+		String scsrf = "csrf=" + enc(token(get("alpha", "/schedules/classes/" + found[0] + "/substitute?date=" + found[1], admin).body()));
+		post("alpha", "/schedules/classes/" + found[0] + "/substitute?date=" + found[1] + "&teacher=" + enc("Sub Stitute"), admin, scsrf);
+		String sub = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class).getAdminID("subteach"));
+		post("alpha", "/payroll/people", admin, csrf + "&admin=" + enc(studios.find("alpha").run(() -> Meetings.teacherName(sub))) + "&type=" + enc("By the hour") + "&rate=30&salary=&hours=");
+		execute(database, "insert into pay_periods (studio_id, starts, ends) values (" + alpha + ", current_date - 8, current_date + 20)");
+		long schedule = DatabaseCheck.count(database, "select max(id) from pay_periods");
+		post("alpha", "/payroll/" + schedule + "/work-out", admin, csrf);
+		long minutes = DatabaseCheck.count(database, "select coalesce(sum(minutes), 0) from pay_lines where period_id = " + schedule + " and admin = '" + sub + "' and kind = 'substitute' and day = '" + found[1] + "'");
+		check(minutes > 0 && DatabaseCheck.count(database, "select cents from pay_lines where period_id = " + schedule + " and admin = '" + sub + "' and kind = 'substitute' and day = '" + found[1] + "'") == minutes * 50,
+			   "a substitute class on the schedule is paid at the substitute's hourly rate");
+		post("alpha", "/payroll/people", admin, csrf + "&admin=" + enc(studios.find("alpha").run(() -> Meetings.teacherName(sub))) + "&type=" + enc("Yearly salary") + "&rate=&salary=52000&hours=");
+		post("alpha", "/payroll/" + schedule + "/work-out", admin, csrf);
+		check(DatabaseCheck.count(database, "select count(*) from pay_lines where period_id = " + schedule + " and admin = '" + sub + "' and kind = 'salary' and cents = 433333") == 1
+			   && DatabaseCheck.count(database, "select cents from pay_lines where period_id = " + schedule + " and admin = '" + sub + "' and kind = 'substitute' and day = '" + found[1] + "'") == 0,
+			   "a yearly salary is split by period and covers the classes taught");
 
 	}
 

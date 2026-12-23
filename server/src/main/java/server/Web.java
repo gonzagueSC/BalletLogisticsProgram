@@ -96,7 +96,7 @@ public final class Web {
 				   new NavItem("Costumes", "/costumes"), new NavItem("Tickets", "/tickets", PERM_PRODUCTIONS), new NavItem("Volunteers", "/volunteers", PERM_PRODUCTIONS))),
 			   new NavGroup("Money", "money", List.of(new NavItem("Tuition", "/tuition", PERM_FINANCES), new NavItem("Books", "/books", PERM_FINANCES), new NavItem("Register", Sales.BASE, PERM_SALES),
 				   new NavItem("Items and stock", Sales.BASE + "/items", PERM_SALES, Sales.BASE + "/stock"), new NavItem("Sales report", Sales.BASE + "/report", () -> Session.allows(PERM_SALES) || Session.allows(PERM_FINANCES)),
-				   new NavItem("Printing", "/print"))),
+				   new NavItem("Payroll", Payroll.BASE, PERM_FINANCES), new NavItem("My pay", Payroll.MINE, Payroll::paid), new NavItem("Printing", "/print"))),
 			   new NavGroup("Settings", "settings", List.of(new NavItem("Settings", "/settings"))));
 
 		/** The href of the place path falls under (the closest match), or "" when none does. */
@@ -297,6 +297,7 @@ public final class Web {
 		Fittings.register(site);
 		Lessons.register(site);
 		Sales.register(site);
+		Payroll.register(site);
 		Reports.PdfSchedule.extra = ( dates, f ) -> { // what the server adds to the schedule
 			List<Reports.PdfSchedule.Slot> more = new ArrayList<>(Fittings.slots(dates[0], dates[1], f));
 			more.addAll(Lessons.slots(dates[0], dates[1]));

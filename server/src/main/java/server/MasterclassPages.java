@@ -39,6 +39,7 @@ final class MasterclassPages {
 	private MasterclassPages () { }
 
 	private static final String BASE = "/masterclasses";
+	private static final String NO_STUDIO_TEACHER = "None";
 	private static final int HOLD_MINUTES = 40;
 	private static final SecureRandom RANDOM = new SecureRandom();
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US);
@@ -141,6 +142,14 @@ final class MasterclassPages {
 			if ( m.feePaid() != null && (fee != m.guestFee() || guest == null || guest.id() != m.guest()) ) return refuse(ctx, page(m), "The guest's fee is already paid, so the guest and fee stay as they are.");
 			Sql.update(store, "update masterclasses set title = ?, day = ?, starts = ?, ends = ?, room = ?, price = ?, capacity = ?, guest_id = ?, guest_fee = ? where studio_id = {studio} and id = ?",
 				   title, java.sql.Date.valueOf(day), starts, ends, room.equals(NO_ROOM) ? "" : room, price, capacity.isEmpty() ? null : Integer.parseInt(capacity), guest == null ? null : guest.id(), fee, m.id());
+			return page(m);
+		}));
+		site.post(BASE + "/{m}/studio-teacher", ctx -> onClass(ctx, ( store, m ) -> { // paid on top through Payroll
+			String chosen = form(ctx, "teacher");
+			String admin = Meetings.teachers().entrySet().stream().filter(e -> e.getValue().equals(chosen)).map(Map.Entry::getKey).findFirst().orElse(null);
+			Long fee = cents(form(ctx, "fee"));
+			if ( fee == null || admin == null && !chosen.equals(NO_STUDIO_TEACHER) ) return refuse(ctx, page(m), "Pick one of the studio's teachers (or none) and their fee in dollars.");
+			Sql.update(store, "update masterclasses set studio_teacher = ?, studio_fee = ? where studio_id = {studio} and id = ?", admin, admin == null ? 0 : fee, m.id());
 			return page(m);
 		}));
 		site.post(BASE + "/{m}/settings", ctx -> onClass(ctx, ( store, m ) -> {
@@ -691,6 +700,12 @@ final class MasterclassPages {
 					   new View.Filter("ends", "Ends", c.ends(), null), new View.Filter("room", "Room", c.room().isEmpty() ? NO_ROOM : c.room(), roomChoices), new View.Filter("price", "Price (" + Zones.symbol() + ")", Payments.dollars(c.price()), null),
 					   new View.Filter("capacity", "Places (empty: the room's limit)", c.capacity() == null ? "" : String.valueOf(c.capacity()), null),
 					   new View.Filter("guest", "Guest teacher", c.guest() == null ? NO_GUEST : guestName(store, c), guestChoices), new View.Filter("fee", "Guest's fee (" + Zones.symbol() + ")", Payments.dollars(c.guestFee()), null)), "Save details")));
+			List<Object[]> own = Sql.rows(store, "select studio_teacher, studio_fee from masterclasses where studio_id = {studio} and id = ?", m.id());
+			List<String> teacherChoices = new ArrayList<>(List.of(NO_STUDIO_TEACHER));
+			teacherChoices.addAll(Meetings.teachers().values());
+			String ownTeacher = own.getFirst()[0] == null ? NO_STUDIO_TEACHER : Meetings.teacherName((String) own.getFirst()[0]);
+			view.add(View.Block.form("Studio teacher", "One of the studio's own teachers teaching it, paid a flat fee on top of their pay (Payroll).", new View.Inline(page(m) + "/studio-teacher",
+				   List.of(new View.Filter("teacher", "Teacher", ownTeacher, teacherChoices), new View.Filter("fee", "Their fee (" + Zones.symbol() + ")", Payments.dollars(((Number) own.getFirst()[1]).longValue()), null)), "Save")));
 			List<String> choices = new ArrayList<>();
 			for ( String s : Rosters.activeLevels().keySet() ) choices.add(students().getDisplay(s) + " · " + s);
 			choices.sort(String.CASE_INSENSITIVE_ORDER);
