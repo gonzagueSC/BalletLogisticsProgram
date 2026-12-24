@@ -31,7 +31,7 @@ final class FormPages {
 
 	private FormPages () { }
 
-	private static final String BASE = "/students/forms", EVERY = "Every student", OPTIONAL = "Optional", CAST = "Cast of ";
+	private static final String BASE = "/students/forms", EVERY = "Every student", OPTIONAL = "Optional", CAST = "Cast of ", SCHOLARSHIP = "Scholarship families (a fund's contract)";
 	private static final Map<String, String> SIGNED_BY = new java.util.LinkedHashMap<>(Map.of()); // label -> FormsRegistry value
 	static {
 		SIGNED_BY.put("A parent or guardian", FormsRegistry.BY_PARENT);
@@ -321,6 +321,14 @@ final class FormPages {
 
 		String needed = forms().neededBy(form);
 		StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
+		if ( Scholarships.AUDIENCE.equals(needed) ) {
+			PostgresStore store = Uploads.store();
+			try {
+				return store == null ? Set.of() : Scholarships.mustSign(store, form);
+			} catch ( java.sql.SQLException e ) {
+				throw new IllegalStateException(e);
+			}
+		}
 		if ( FormsRegistry.EVERYONE.equals(needed) )
 			return new LinkedHashSet<>(students.getOrderedIDs().stream().filter(id -> !"INACTIVE".equalsIgnoreCase(String.valueOf((Object) students.getFieldValue(id, ACTIVITY_STATUS)))).toList());
 		if ( needed == null || !productions().getOrderedIDs().contains(needed) ) return Set.of();
@@ -392,7 +400,7 @@ final class FormPages {
 
 	private static List<String> choices () {
 
-		List<String> choices = new ArrayList<>(List.of(EVERY, OPTIONAL));
+		List<String> choices = new ArrayList<>(List.of(EVERY, OPTIONAL, SCHOLARSHIP));
 		for ( String production : productions().getOrderedIDs() ) choices.add(CAST + productions().getFieldValue(production, NAME));
 		return choices;
 
@@ -403,6 +411,7 @@ final class FormPages {
 		String needed = forms().neededBy(form);
 		if ( FormsRegistry.EVERYONE.equals(needed) ) return EVERY;
 		if ( FormsRegistry.OPTIONAL.equals(needed) ) return OPTIONAL;
+		if ( Scholarships.AUDIENCE.equals(needed) ) return SCHOLARSHIP;
 		return productions().getOrderedIDs().contains(needed) ? CAST + productions().getFieldValue(needed, NAME) : "Nobody (its production was removed)";
 
 	}
@@ -412,6 +421,7 @@ final class FormPages {
 
 		if ( EVERY.equals(choice) ) return FormsRegistry.EVERYONE;
 		if ( OPTIONAL.equals(choice) ) return FormsRegistry.OPTIONAL;
+		if ( SCHOLARSHIP.equals(choice) ) return Scholarships.AUDIENCE;
 		if ( choice == null || !choice.startsWith(CAST) ) return null;
 		String name = choice.substring(CAST.length());
 		return productions().getOrderedIDs().stream().filter(id -> name.equals(productions().getFieldValue(id, NAME))).findFirst().orElse(null);

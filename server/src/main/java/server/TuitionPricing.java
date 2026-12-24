@@ -172,14 +172,17 @@ final class TuitionPricing {
 			String plan = QUARTERLY.equals(ctx.queryParam("plan")) ? QUARTERLY : MONTHLY;
 			Cycle c = cycle(settings(store), plan, "next".equals(ctx.queryParam("which")) ? nextStart(settings(store), plan) : Core.Utilities.Chronos.today());
 			TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
+			Scholarships.Ready scholarships = Scholarships.ready(store);
 			int n = 0;
 			for ( Line l : lines(store, plan, c) ) {
 				if ( l.charged() || l.amount() <= 0 ) continue;
 				// recorded first, so a second press (or a retry) can't charge anyone twice
 				if ( Sql.update(store, "insert into tuition_charges (studio_id, student_id, cycle, per_week, amount, charged_by) values ({studio}, ?, ?, ?, ?, ?) on conflict do nothing",
 					   l.student(), c.key(), l.perWeek(), l.amount(), SignedIn.adminID()) != 1 ) continue;
-				entries.chargeTuition(l.student(), c.start().isAfter(Core.Utilities.Chronos.today()) ? c.start() : Core.Utilities.Chronos.today(), l.amount() / 100.0,
+				LocalDate day = c.start().isAfter(Core.Utilities.Chronos.today()) ? c.start() : Core.Utilities.Chronos.today();
+				entries.chargeTuition(l.student(), day, l.amount() / 100.0,
 					   "Tuition, " + c.label() + " (" + l.perWeek() + (l.perWeek() == 1 ? " class" : l.perWeek() == 6 ? " or more classes" : " classes") + " a week)", SignedIn.adminID(), "tuition:" + c.key());
+				Scholarships.apply(store, scholarships, l.student(), c, l.amount(), day);
 				n++;
 			}
 			ServerMain.LOG.info("Tuition charged: studio=" + ServerMain.studioKey(ctx) + " cycle=" + c.key() + " students=" + n + " admin=" + SignedIn.adminID());
@@ -237,6 +240,7 @@ final class TuitionPricing {
 		Map<Integer, Long[]> prices = prices(store);
 		View view = new View("Tuition", null);
 		if ( Session.allows(PERM_FINANCES) ) view.aside(View.Block.note("Late fees", "A fee on tuition left unpaid past a grace period, with a warning first.", List.of(View.Action.link("Late fees…", LateFees.PAGE))));
+		if ( Session.allows(PERM_FINANCES) ) view.aside(View.Block.note("Scholarships", "Funds and awards that come off each tuition charge, with their contracts.", List.of(View.Action.link("Scholarships…", Scholarships.BASE))));
 		if ( prices.isEmpty() ) {
 			view.add(View.Block.note("Set your prices first", "Enter what 1 to 6 classes a week cost for a month and for a quarter, and the drop-in price. Until then, every check-in is charged the class price, as before.",
 				   List.of(View.Action.link("Set the prices", "/tuition/pricing").asMain())));
@@ -244,7 +248,7 @@ final class TuitionPricing {
 			return;
 		}
 		List<String> plans = s.billing().equals("both") ? List.of(MONTHLY, QUARTERLY) : List.of(s.billing().equals("quarterly") ? QUARTERLY : MONTHLY);
-		String plan = plans.contains(ctx.queryParam("plan")) ? ctx.queryParam("plan") : plans.getFirst();
+		String plan = ctx.queryParam("plan") != null && plans.contains(ctx.queryParam("plan")) ? ctx.queryParam("plan") : plans.getFirst();
 		boolean next = "next".equals(ctx.queryParam("which"));
 		Cycle c = cycle(s, plan, next ? nextStart(s, plan) : Core.Utilities.Chronos.today());
 		List<Line> lines = lines(store, plan, c);
@@ -252,7 +256,10 @@ final class TuitionPricing {
 		List<View.Row> rows = new ArrayList<>();
 		long due = 0;
 		int toCharge = 0;
+		Scholarships.Ready scholarships = Scholarships.ready(store);
+		Map<String, Long> taken = Scholarships.taken(store, c);
 		for ( Line l : lines ) {
+			long off = l.charged() ? taken.getOrDefault(l.student(), 0L) : Scholarships.uses(scholarships, l.student(), c, l.amount()).stream().mapToLong(Scholarships.Use::cents).sum();
 			String status = l.charged() ? "Charged" : l.perWeek() == 0 ? "In no classes" : l.price() == null ? "No price for " + l.perWeek() + " a week" : "To charge";
 			if ( !l.charged() && l.amount() > 0 ) {
 				due += l.amount();
@@ -260,7 +267,7 @@ final class TuitionPricing {
 			}
 			rows.add(new View.Row(List.of(View.Cell.link(students.getDisplay(l.student()), "/students/" + l.student()), View.Cell.of(l.perWeek() == 6 ? "6 or more" : String.valueOf(l.perWeek())),
 				   View.Cell.of(l.price() == null ? "" : Ledger.money(l.price())), View.Cell.of(l.discount() == 0 ? "" : trim(l.discount()) + "%"), View.Cell.of(l.amount() == 0 ? "" : Ledger.money(l.amount())),
-				   new View.Cell(status, null, status.startsWith("No price"))), List.of()));
+				   View.Cell.of(off == 0 ? "" : "−" + Ledger.money(off)), new View.Cell(status, null, status.startsWith("No price"))), List.of()));
 		}
 		List<View.Action> switches = new ArrayList<>();
 		for ( String p : plans ) for ( String w : List.of("this", "next") ) {
@@ -271,7 +278,7 @@ final class TuitionPricing {
 			   new View.Fact("Students on this plan", String.valueOf(lines.size())), new View.Fact("Still to charge", toCharge == 0 ? "Nobody" : toCharge + (toCharge == 1 ? " student, " : " students, ") + Ledger.money(due))),
 			   toCharge == 0 ? switches : concat(View.Action.danger("Charge " + toCharge + (toCharge == 1 ? " student " : " students ") + Ledger.money(due), "/tuition/charge?plan=" + plan + (next ? "&which=next" : ""),
 				   "Put " + c.label() + "'s tuition on " + toCharge + (toCharge == 1 ? " student's" : " students'") + " balances (" + Ledger.money(due) + " in all)? Each student is charged once for this cycle.").asMain(), switches)));
-		view.add(View.Block.table("Students", new View.Table(List.of("Student", "Classes a week", "Price", "Discount", "Amount", ""), rows, "No students on this plan."),
+		view.add(View.Block.table("Students", new View.Table(List.of("Student", "Classes a week", "Price", "Discount", "Amount", "Scholarship", ""), rows, "No students on this plan."),
 			   List.of(View.Action.link("Prices and billing", "/tuition/pricing"))));
 		view.add(View.Block.note("How check-ins are charged", "A student on a plan pays nothing at check-in while the plan covers it. A missed class isn't taken off: it can be made up at a later class this cycle, and unused make-ups reset when the cycle ends. A class beyond what the plan covers so far costs the drop-in price (" + Web.money(EntityMapper.get(ConfigEntity.class).classPrice()) + "), as does every class for drop-in students.", List.of()));
 		Web.render(ctx, view);

@@ -79,6 +79,7 @@ public final class ServerMain {
 				// each job on its own: one failing doesn't stop the others
 				hourly("Auto-pay", () -> Autopay.run(inDatabase, stripe, Core.Utilities.Chronos.today(), origin));
 				hourly("Volunteer reminders", () -> Volunteers.remind(inDatabase, Core.Utilities.Chronos.today(), origin));
+				hourly("Volunteer hour reminders", () -> VolunteerHours.remind(inDatabase, Core.Utilities.Chronos.today(), origin));
 				hourly("Lesson requests", () -> Lessons.hourly(inDatabase, stripe));
 				hourly("Meeting reminders", () -> Meetings.remind(inDatabase, Core.Utilities.Chronos.today(), origin));
 				hourly("Trial follow-ups", () -> TrialPages.followUp(inDatabase, Core.Utilities.Chronos.today()));

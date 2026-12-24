@@ -158,7 +158,7 @@ final class TuitionLedger {
 		if ( CLASS_CHARGE.equals(kind) ) return "tuition";
 		if ( STUDIO_CHARGE.equals(kind) || REFUND.equals(kind) ) return "rental";
 		if ( STARTING.equals(kind) ) return "opening";
-		if ( ADJUSTMENT.equals(kind) ) return cents > 0 ? "discounts" : "other_income";
+		if ( ADJUSTMENT.equals(kind) ) return link != null && link.startsWith("scholarship:") ? "scholarships" : cents > 0 ? "discounts" : "other_income";
 		return "other_income";
 
 	}

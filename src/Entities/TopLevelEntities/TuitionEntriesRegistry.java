@@ -179,6 +179,13 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 
 	}
 
+	/** A scholarship taken off a tuition charge (the web service's): a credit, linked to the award and cycle it's for. */
+	public String scholarship ( String studentID, LocalDate day, double amount, String note, String admin, String link ) throws Exception {
+
+		return add(studentID, day, ADJUSTMENT, round(amount), admin, null, note, link);
+
+	}
+
 	/** An approved booking costs its hours at the studio's hourly rate. */
 	public void chargeBooking ( String bookingID, String admin ) throws Exception {
 

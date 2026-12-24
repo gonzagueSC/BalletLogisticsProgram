@@ -681,6 +681,7 @@ final class PlatformCheck {
 		birthdays(studios, database);
 		accountsByEmail(studios, database);
 		tuitionByClasses(studios, database);
+		scholarshipsAndHours(studios, database);
 		stats();
 		deletion(studios, database, gamma, session);
 	}
@@ -1663,6 +1664,132 @@ final class PlatformCheck {
 			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0002", TUITION_PLAN, "-1", false);
 			return null;
 		});
+
+	}
+
+	/**
+	 * Scholarships come off the tuition run (once, as their own credit on the books) after their contract is signed,
+	 * within the fund's budget unless the director confirms; volunteer hours logged in the portal wait for a teacher of the
+	 * family's student or staff; shortfalls are decided once; families short are reminded once.
+	 */
+	private static void scholarshipsAndHours ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		var alpha = studios.find("alpha");
+		PostgresStore store = (PostgresStore) alpha.store();
+		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
+		String csrf = "csrf=" + enc(token(get("alpha", Scholarships.BASE, admin).body())), deskCsrf = "csrf=" + enc(token(get("alpha", "/", desk).body()));
+		LocalDate today = LocalDate.now(), year = today.plusYears(1);
+		check(get("alpha", Scholarships.BASE, desk).status() == 403 && post("alpha", Scholarships.BASE, desk, deskCsrf + "&name=X").status() == 403, "scholarships are for staff with Finances");
+		String fund = "&name=Merit&starts=" + today + "&ends=" + year + "&budget=100&contract=" + enc("No contract");
+		check(post("alpha", Scholarships.BASE, admin, csrf + fund.replace("&ends=" + year, "&ends=" + today.minusDays(1))).status() == 422, "a fund's end can't come before its start");
+		String merit = post("alpha", Scholarships.BASE, admin, csrf + fund).headers().firstValue("Location").orElse("");
+		check(merit.matches(Scholarships.BASE + "/\\d+"), "the studio adds a fund with its budget");
+		String award = "&student=" + enc("x · STUDENT-0001") + "&kind=" + enc("Percent off each tuition charge") + "&value=50&cap=&starts=" + today + "&ends=" + year + "&hours=10&reason=" + enc("Strong year");
+		check(post("alpha", merit + "/awards", admin, csrf + award).status() == 409 && post("alpha", merit + "/awards", admin, csrf + award + "&over=on").status() == 302
+			   && DatabaseCheck.count(database, "select count(*) from scholarship_awards where student_id = 'STUDENT-0001' and position(convert_to('Strong year', 'UTF8') in reason) > 0") == 0,
+			   "an award past the fund's budget needs the director to confirm it, and its reason is stored sealed");
+
+		TuitionPricing.Cycle next = alpha.run(() -> TuitionPricing.cycle(TuitionPricing.settings(store), "Monthly", today.withDayOfMonth(1).plusMonths(1)));
+		long amount = alpha.run(() -> TuitionPricing.lines(store, "Monthly", next).stream().filter(l -> l.student().equals("STUDENT-0001")).findFirst().orElseThrow().amount());
+		double before = alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance("STUDENT-0001"));
+		String tcsrf = "csrf=" + enc(token(get("alpha", "/tuition", admin).body()));
+		post("alpha", "/tuition/charge?plan=Monthly&which=next", admin, tcsrf);
+		post("alpha", "/tuition/charge?plan=Monthly&which=next", admin, tcsrf);
+		double after = alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance("STUDENT-0001"));
+		long off = Math.round(amount * 0.5), given = alpha.run(() -> Math.abs(Ledger.balance(store, Ledger.account(store, "scholarships"))));
+		check(amount > 0 && Math.round((before - after) * 100) == amount - off && given == off && alpha.run(() -> Scholarships.taken(store, next)).get("STUDENT-0001") == off,
+			   "the tuition run takes the scholarship off once, after the discount, as its own credit to Scholarships given");
+
+		String form = alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.FormsRegistry.class).add("Scholarship contract", "0", Scholarships.AUDIENCE));
+		String need = post("alpha", Scholarships.BASE, admin, csrf + fund.replace("Merit", "Need").replace(enc("No contract"), enc("Scholarship contract"))).headers().firstValue("Location").orElse("");
+		post("alpha", need + "/awards", admin, csrf + award.replace("STUDENT-0001", "STUDENT-0002").replace("value=50", "value=10") + "&over=on");
+		long needAward = DatabaseCheck.count(database, "select id from scholarship_awards where student_id = 'STUDENT-0002'");
+		boolean waits = alpha.run(() -> !Scholarships.ready(store).awards().containsKey("STUDENT-0002") && FormPages.needing(form).contains("STUDENT-0002") && !FormPages.needing(form).contains("STUDENT-0001"));
+		post("alpha", need + "/awards/" + needAward + "/paper", admin, csrf);
+		check(waits && alpha.run(() -> Scholarships.ready(store).awards().containsKey("STUDENT-0002")),
+			   "an award waits for its contract (asked only of that family), and counts once signed (here, on paper)");
+		alpha.run(() -> { EntityMapper.get(Entities.TopLevelEntities.FormsRegistry.class).setActive(form, false); return null; });
+
+		// volunteer hours
+		String hcsrf = "csrf=" + enc(token(get("alpha", VolunteerHours.BASE, admin).body()));
+		String period = "&name=" + enc("School year") + "&starts=" + today.minusMonths(1) + "&ends=" + today.plusDays(10) + "&hours=4&fee=10";
+		check(post("alpha", VolunteerHours.BASE + "/periods", admin, hcsrf + period).status() == 302 && post("alpha", VolunteerHours.BASE + "/periods", admin, hcsrf + period).status() == 409,
+			   "the studio sets the hours each family owes, once per name");
+		String hal = invite("alpha", admin, "STUDENT-0001", "hal@hours.test", "Hal Hours", "hal-long-password"), pcsrf = "csrf=" + enc(token(get("alpha", VolunteerHours.PORTAL, hal).body()));
+		String log = "&on=" + today + "&hours=3&what=" + enc("Front desk at the open house");
+		check(post("alpha", VolunteerHours.PORTAL, hal, pcsrf + "&who=" + enc("x · STUDENT-0001") + log).status() == 302
+			   && post("alpha", VolunteerHours.PORTAL, hal, pcsrf + "&who=" + enc("x · STUDENT-0003") + log).status() == 422
+			   && post("alpha", VolunteerHours.PORTAL, hal, pcsrf + "&who=" + enc("x · STUDENT-0001") + log.replace("hours=3", "hours=30")).status() == 422
+			   && post("alpha", VolunteerHours.PORTAL, hal, pcsrf + "&who=" + enc("x · STUDENT-0001") + log.replace("on=" + today, "on=" + today.plusDays(1))).status() == 422,
+			   "a parent logs hours for their own child only, within limits");
+		check(DatabaseCheck.count(database, "select count(*) from volunteer_hour_logs where status = 'pending' and position(convert_to('Front desk', 'UTF8') in what) > 0") == 0
+			   && ParentPages.teenMay(VolunteerHours.PORTAL, "STUDENT-0001") && !ParentPages.teenMay("/parent/volunteer", "STUDENT-0001"), "what was done is stored sealed, and a teen's own login can log hours");
+		long logId = DatabaseCheck.count(database, "select max(id) from volunteer_hour_logs where student_id = 'STUDENT-0001'");
+		// the desk account, linked to a teacher of STUDENT-0001's class, may confirm that family's hours and log for that student, not others
+		String deskId = alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class).getAdminID("bookingsdesk"));
+		String[] teacherAndOther = alpha.run(() -> {
+			var teachers = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class);
+			for ( Rosters.SchoolClass c : Rosters.classesOf(store, "STUDENT-0001") )
+				for ( String t : teachers.getOrderedIDs() ) {
+					if ( !Entities.TopLevelEntities.SchedulesRegistry.teachers(c.teacher()).stream().anyMatch(n -> n.equals(t) || n.equalsIgnoreCase(teachers.getFieldValue(t, FIRST_NAME) + " " + teachers.getFieldValue(t, LAST_NAME))) ) continue;
+					java.util.Set<String> taught = new java.util.HashSet<>();
+					for ( Rosters.SchoolClass k : Rosters.classes().values() )
+						if ( Entities.TopLevelEntities.SchedulesRegistry.teachers(k.teacher()).stream().anyMatch(n -> n.equals(t) || n.equalsIgnoreCase(teachers.getFieldValue(t, FIRST_NAME) + " " + teachers.getFieldValue(t, LAST_NAME))) )
+							taught.addAll(Rosters.roster(k, Rosters.activeLevels(), Rosters.changes(store)));
+					String other = Rosters.activeLevels().keySet().stream().filter(s -> !taught.contains(s)).findFirst().orElse(null);
+					return new String[]{ t, other };
+				}
+			return new String[]{ null, null };
+		});
+		check(teacherAndOther[0] != null, "the sample's STUDENT-0001 has a teacher");
+		List<String> linked = alpha.run(() -> {
+			var teachers = EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class);
+			List<String> was = teachers.getOrderedIDs().stream().filter(t -> deskId.equals(teachers.getFieldValue(t, LINKED_ADMIN))).toList();
+			for ( String t : was ) teachers.editTeacherData(t, LINKED_ADMIN, "");
+			return was;
+		});
+		check(post("alpha", VolunteerHours.BASE + "/logs/" + logId + "/confirm", desk, deskCsrf).status() == 403 && get("alpha", VolunteerHours.BASE, desk).status() == 403,
+			   "someone neither in Productions nor a teacher can't confirm hours");
+		if ( teacherAndOther[0] != null ) {
+			alpha.run(() -> { EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class).editTeacherData(teacherAndOther[0], LINKED_ADMIN, deskId); return null; });
+			String staffLog = "&on=" + today + "&hours=2&what=" + enc("Cleaning the studio");
+			check(get("alpha", VolunteerHours.BASE, desk).status() == 200 && post("alpha", VolunteerHours.BASE + "/logs", desk, deskCsrf + "&student=" + enc("x · STUDENT-0001") + staffLog).status() == 302
+				   && (teacherAndOther[1] == null || post("alpha", VolunteerHours.BASE + "/logs", desk, deskCsrf + "&student=" + enc("x · " + teacherAndOther[1]) + staffLog).status() == 422)
+				   && post("alpha", VolunteerHours.BASE + "/logs/" + logId + "/confirm", desk, deskCsrf).status() == 302
+				   && DatabaseCheck.count(database, "select count(*) from volunteer_hour_logs where student_id = 'STUDENT-0001' and status = 'confirmed'") == 2,
+				   "a teacher confirms hours for the families of students they teach, and logs hours for those students only");
+			alpha.run(() -> { EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class).editTeacherData(teacherAndOther[0], LINKED_ADMIN, ""); return null; });
+		}
+		alpha.run(() -> { for ( String t : linked ) EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class).editTeacherData(t, LINKED_ADMIN, deskId); return null; });
+
+		// reminders: Ana's family owes 4 + 10 (her award) = 14, has 5; the period ends in 10 days
+		VolunteerHours.Period open = alpha.run(() -> VolunteerHours.periods(store).getFirst());
+		long family = alpha.run(() -> Families.of(store, "STUDENT-0001"));
+		double[] worked = alpha.run(() -> VolunteerHours.hours(store, open).get(family));
+		String mail = "select count(*) from mail_outbox where once like 'hours-reminder:" + open.id() + ":" + family + ":30:%'";
+		alpha.run(() -> { VolunteerHours.remind(store, today, "http://alpha.localhost"); VolunteerHours.remind(store, today, "http://alpha.localhost"); return null; });
+		check(worked != null && worked[0] >= 5 && alpha.run(() -> VolunteerHours.extra(store, open)).get(family) == 10 && DatabaseCheck.count(database, mail) >= 1
+			   && DatabaseCheck.count(database, mail) == DatabaseCheck.count(database, "select count(distinct once) from mail_outbox where once like 'hours-reminder:" + open.id() + ":" + family + ":30:%'"),
+			   "a family's hours count its confirmed logs, it owes its scholarship's extra hours, and a family short is reminded once");
+
+		// after a requirement ends: charge once, or pause the family's scholarships
+		String ended = "&name=" + enc("Last term") + "&starts=" + today.minusMonths(3) + "&ends=" + today.minusDays(40) + "&hours=6&fee=10";
+		post("alpha", VolunteerHours.BASE + "/periods", admin, hcsrf + ended);
+		long last = DatabaseCheck.count(database, "select id from volunteer_periods where name = 'Last term'");
+		String decide = VolunteerHours.BASE + "/periods/" + last + "/families/" + family;
+		String first = alpha.run(() -> Families.find(store, family).students().getFirst());
+		double owedBefore = alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(first));
+		check(post("alpha", decide + "/charge", desk, deskCsrf).status() == 403 && post("alpha", VolunteerHours.BASE + "/periods/" + DatabaseCheck.count(database, "select id from volunteer_periods where name = 'School year'") + "/families/" + family + "/excuse", admin, hcsrf).status() == 404,
+			   "only Productions decides, and only after the requirement ends");
+		post("alpha", decide + "/charge", admin, hcsrf);
+		post("alpha", decide + "/charge", admin, hcsrf);
+		double owedAfter = alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(first));
+		check(DatabaseCheck.count(database, "select count(*) from volunteer_hour_outcomes where period_id = " + last) == 1 && Math.round((owedBefore - owedAfter) * 100) == 6000
+			   && get("alpha", VolunteerHours.BASE + "/periods/" + last, admin).body().contains("Charged $60.00"), "a family short of an ended requirement is charged its missing hours, once");
+		execute(database, "delete from volunteer_hour_outcomes where period_id = " + last);
+		post("alpha", decide + "/pause", admin, hcsrf);
+		check(DatabaseCheck.count(database, "select count(*) from scholarship_awards where student_id = 'STUDENT-0001' and status = 'paused'") == 1,
+			   "or its scholarships are paused instead");
 
 	}
 

@@ -93,8 +93,8 @@ public final class Web {
 			   new NavGroup("Care", "heart", List.of(new NavItem("Absences", "/students/absences", PERM_ATTENDANCE), new NavItem("Injuries", "/students/injuries", Injuries::canSee),
 				   new NavItem("Strikes", "/students/strikes", PERM_ADMINS), new NavItem("Report cards", "/report-cards", PERM_STUDENTS))),
 			   new NavGroup("Shows", "shows", List.of(new NavItem("Productions", "/productions"), new NavItem("Auditions", "/auditions", PERM_AUDITIONS, "/intensives"),
-				   new NavItem("Costumes", "/costumes"), new NavItem("Tickets", "/tickets", PERM_PRODUCTIONS), new NavItem("Volunteers", "/volunteers", PERM_PRODUCTIONS))),
-			   new NavGroup("Money", "money", List.of(new NavItem("Tuition", "/tuition", PERM_FINANCES), new NavItem("Books", "/books", PERM_FINANCES), new NavItem("Register", Sales.BASE, PERM_SALES),
+				   new NavItem("Costumes", "/costumes"), new NavItem("Tickets", "/tickets", PERM_PRODUCTIONS), new NavItem("Volunteers", "/volunteers", PERM_PRODUCTIONS), new NavItem("Volunteer hours", VolunteerHours.BASE, VolunteerHours::visible))),
+			   new NavGroup("Money", "money", List.of(new NavItem("Tuition", "/tuition", PERM_FINANCES), new NavItem("Scholarships", Scholarships.BASE, PERM_FINANCES), new NavItem("Books", "/books", PERM_FINANCES), new NavItem("Register", Sales.BASE, PERM_SALES),
 				   new NavItem("Items and stock", Sales.BASE + "/items", PERM_SALES, Sales.BASE + "/stock"), new NavItem("Sales report", Sales.BASE + "/report", () -> Session.allows(PERM_SALES) || Session.allows(PERM_FINANCES)),
 				   new NavItem("Payroll", Payroll.BASE, PERM_FINANCES), new NavItem("My pay", Payroll.MINE, Payroll::paid), new NavItem("Printing", "/print"))),
 			   new NavGroup("Settings", "settings", List.of(new NavItem("Settings", "/settings"))));
@@ -306,6 +306,8 @@ public final class Web {
 			return more;
 		};
 		LateFees.register(site);
+		Scholarships.register(site);
+		VolunteerHours.register(site);
 		CalendarFeed.register(site);
 		YearStatements.register(site);
 		Search.register(site);

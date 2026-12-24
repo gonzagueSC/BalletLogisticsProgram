@@ -45,7 +45,7 @@ final class ParentPages {
 		   new Web.NavGroup("Tickets", "shows", List.of(new Web.NavItem("Tickets", "/parent/tickets"))),
 		   new Web.NavGroup("Masterclasses", "star", List.of(new Web.NavItem("Masterclasses", "/parent/masterclasses"))),
 		   new Web.NavGroup("Auditions", "clipboard", List.of(new Web.NavItem("Auditions", "/parent/auditions"))),
-		   new Web.NavGroup("Volunteer", "heart", List.of(new Web.NavItem("Volunteer", "/parent/volunteer"))),
+		   new Web.NavGroup("Volunteer", "heart", List.of(new Web.NavItem("Volunteer", "/parent/volunteer"), new Web.NavItem("Volunteer hours", VolunteerHours.PORTAL))),
 		   new Web.NavGroup("Summer intensives", "sun", List.of(new Web.NavItem("Summer intensives", "/parent/intensives"))));
 
 	static ParentsRegistry parents () { return EntityMapper.get(ParentsRegistry.class); }
@@ -398,7 +398,7 @@ final class ParentPages {
 	static boolean teenMay ( String path, String self ) {
 
 		String me = "/parent/children/" + java.util.regex.Pattern.quote(self);
-		return path.matches("/parent(/menu|/calendar|/calendar/reset)?") || path.matches(me + "(/report-cards/[^/]+|/(forms|signatures|form-files)/[^/]+)?");
+		return path.matches("/parent(/menu|/calendar|/calendar/reset|/hours)?") || path.matches(me + "(/report-cards/[^/]+|/(forms|signatures|form-files)/[^/]+)?");
 
 	}
 
@@ -415,7 +415,8 @@ final class ParentPages {
 	}
 
 	private static final List<Web.NavGroup> TEEN_NAV = List.of(new Web.NavGroup("Home", "today", List.of(new Web.NavItem("Home", "/parent", "/parent/children"))),
-		   new Web.NavGroup("Calendar", "classes", List.of(new Web.NavItem("Calendar feed", CalendarFeed.PARENT))));
+		   new Web.NavGroup("Calendar", "classes", List.of(new Web.NavItem("Calendar feed", CalendarFeed.PARENT))),
+		   new Web.NavGroup("Volunteer hours", "heart", List.of(new Web.NavItem("Volunteer hours", VolunteerHours.PORTAL))));
 
 	private static Web.Frame frame ( Context ctx, String parent ) {
 
@@ -538,6 +539,8 @@ final class ParentPages {
 		View.Block forms = FormPages.forChild(ctx, id);
 		if ( balance <= -0.5 ) view.add(tuition); // something to pay comes first
 		if ( forms != null ) view.add(forms);
+		View.Block scholarship = Uploads.store() == null ? null : Scholarships.forPortal(Uploads.store(), id);
+		if ( scholarship != null ) view.add(scholarship);
 
 		view.add(View.Block.calendar(List.of(), childCalendar(ctx, id, info[2]), List.of()));
 
