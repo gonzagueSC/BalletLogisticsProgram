@@ -1,6 +1,7 @@
 @import java.util.Map
 @param String page
 @param java.util.List<String[]> tiers
+@param int campus
 @param String baseDomain
 @param String csrf
 @param Map<String, String> sent
@@ -20,6 +21,7 @@
     <meta name="description" content="Students, schedules, tuition, productions and a check-in kiosk for dance studios, in one place.">
     @if(page.equals("welcome") && !ready)<meta http-equiv="refresh" content="3">@endif
     <link rel="stylesheet" href="/static/app.css">
+    <link rel="stylesheet" href="/static/public.css">
     <link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="/static/icons/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
     @if(page.equals("home"))<script src="/static/kiosk.js" defer></script><script src="/static/showcase.js" defer></script>@endif
 </head>
@@ -27,9 +29,9 @@
 <header class="top">
     <a class="studio brand" href="/"><svg class="mark" viewBox="56 30 160 208" aria-hidden="true"><defs><linearGradient id="satin" x1="0" y1="34" x2="0" y2="234" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-color="#E3C3D6"/><stop offset="1" stop-color="#F08DB0"/></linearGradient></defs><path fill="url(#satin)" d="M68 34H114L90 234Z"/><path fill="url(#satin)" fill-rule="evenodd" d="M90 34H146A61 61 0 0 1 146 156H90ZM112 66V124H144A29 29 0 0 0 144 66Z"/></svg>PointeHQ</a>
     <nav aria-label="Site">
-        <a href="/" class="${page.equals("home") ? "current" : ""}">Home</a>
-        <a href="/pricing" class="${page.equals("pricing") ? "current" : ""}">Pricing</a>
-        <a href="/signup" class="${page.equals("signup") ? "current" : ""}">Sign up</a>
+        @for(var tab : java.util.List.of(new String[]{ "home", "/", "Home" }, new String[]{ "pricing", "/pricing", "Pricing" }, new String[]{ "signup", "/signup", "Sign up" }))
+            <a href="${tab[1]}" aria-current="${page.equals(tab[0]) ? "page" : null}">@if(page.equals(tab[0]))<span class="tab"></span>@endif${tab[2]}</a>
+        @endfor
     </nav>
 </header>
 <main>
@@ -156,11 +158,7 @@
             <p class="lead">You pay by your number of active students. Unlimited admins, the kiosk, parent accounts and website embeds are in every plan, and you get 2% off for every 3 months subscribed, up to 20%.</p>
             <p class="home-actions"><a class="button" href="/pricing">Pricing details</a></p>
         </div>
-        <figure class="tiers"><figcaption id="tiers-caption">Monthly price by number of active students</figcaption>
-        <table class="tier-list" aria-labelledby="tiers-caption">
-            <thead><tr><th scope="col">Students</th><th scope="col">Price</th></tr></thead>
-            <tbody>@for(var tier : tiers)<tr><td>${tier[0]}</td><td>${tier[1]}</td></tr>@endfor</tbody>
-        </table></figure>
+        @template.tiers(tiers = tiers, campus = campus)
     </section>
     <section class="closing">
         <svg class="closing-mark" viewBox="56 30 160 208" aria-hidden="true"><path fill="url(#satin)" d="M68 34H114L90 234Z"/><path fill="url(#satin)" fill-rule="evenodd" d="M90 34H146A61 61 0 0 1 146 156H90ZM112 66V124H144A29 29 0 0 0 144 66Z"/></svg>
@@ -169,21 +167,22 @@
         <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a><a class="button" href="/pricing">See pricing</a></p>
     </section>
 @elseif(page.equals("pricing"))
-    <h1>Pricing</h1>
-    <section class="block">
-        <h2>Everything included, priced by your number of students</h2>
-        <div class="tablewrap"><table>
-            <thead><tr><th scope="col">Students</th><th scope="col">Price</th></tr></thead>
-            <tbody>@for(var tier : tiers)<tr><td>${tier[0]}</td><td>${tier[1]}</td></tr>@endfor</tbody>
-        </table></div>
-        <ul class="terms">
-            <li>Every feature, unlimited admins, the kiosk, parent accounts and website embeds</li>
-            <li>Students are counted before each monthly renewal; inactive students don't count</li>
-            <li>A loyalty discount of 2% off for every 3 months subscribed, up to 20%, kept when your tier changes</li>
-            <li>Cancel any time</li>
-            <li>If a payment fails you have ${graceDays} days to fix it; after that your studio is read-only until it's paid. Your data is never deleted for a missed payment</li>
-        </ul>
-        <p><a class="button primary" href="/signup">Start your studio</a></p>
+    <section class="price-teaser price-page">
+        <div>
+            <h1>Every feature in every plan</h1>
+            <p class="lead">You pay by your number of active students. The kiosk, parent accounts, website embeds and unlimited admins are all included.</p>
+            <p class="home-actions"><a class="button primary" href="/signup">Start your studio</a></p>
+        </div>
+        @template.tiers(tiers = tiers, campus = campus)
+    </section>
+    <section class="price-terms" aria-labelledby="billing">
+        <h2 id="billing">How billing works</h2>
+        <dl>
+            <div><dt>Counted every month</dt><dd>We count your students and campuses before each renewal. Inactive students don't count.</dd></div>
+            <div><dt>Loyalty discount</dt><dd>2% off your whole bill for every 3 months subscribed, up to 20%. You keep it when your tier changes.</dd></div>
+            <div><dt>Cancel any time</dt><dd>You pay month to month, with no minimum term.</dd></div>
+            <div><dt>If a payment fails</dt><dd>You have ${graceDays} days to fix it. After that your studio is read-only until it's paid. Your data is never deleted for a missed payment.</dd></div>
+        </dl>
     </section>
 @elseif(page.equals("signup"))
     <section class="signup">

@@ -55,6 +55,7 @@ Copy from `server/.env.example`:
 | `MASTER_KEY` | the master key from step 3 |
 | `STRIPE_SECRET_KEY` | Stripe's secret key (`sk_test_…` on staging, `sk_live_…` in production); see section 4b |
 | `STRIPE_PRICE` | the monthly plan's tiered Price ID (`price_…`), see section 4b |
+| `STRIPE_CAMPUS_PRICE` | the extra-campus Price ID (`price_…`), see section 4b. Unset: extra campuses are free |
 | `STRIPE_WEBHOOK_SECRET` / `STRIPE_CONNECT_WEBHOOK_SECRET` | the two webhook endpoints' signing secrets (`whsec_…`) |
 | `CHAT_WEBHOOK_URL` | a Google Chat incoming webhook (in the Chat space: Apps & integrations > Webhooks > Add; it starts `https://chat.googleapis.com/`). Server errors and pilot reports post there, with no personal data. Leave unset for no messages. |
 | `OPS_PASSWORD` | a long random password (`openssl rand -base64 24`) for the operator's page `https://pointehq.com/ops` (pilot reports and recent errors). Keep it in your password manager. Unset: the page doesn't exist. |
@@ -72,6 +73,9 @@ Copy from `server/.env.example`:
       and $0 per unit: 1–100 $40, 101–250 $70, 251–500 $100, 501–1,000 $140, 1,001–3,000 $175, 3,001 and up $205. The
       quantity is the student count, so Stripe charges the whole tier's flat amount. Its ID is `STRIPE_PRICE`. The same
       tiers are on the site's pricing page (`BillingPages.TIERS`): change both together.
+- [ ] A second monthly, recurring Price for "Extra campus": standard pricing, **$60 per unit**. Its ID is
+      `STRIPE_CAMPUS_PRICE`; the quantity is the campuses past the first. The same $60 is on the pricing page
+      (`BillingPages.CAMPUS`): change both together.
 - [ ] Upcoming renewal events on (Settings > Billing > Subscriptions and emails: "Send upcoming renewal events", a few
       days ahead). Before each renewal PointeHQ counts the studio's students (all but inactive) and sets the quantity,
       without proration, so the next month is billed at the right tier. It also sets the loyalty discount (a coupon

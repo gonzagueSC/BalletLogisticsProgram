@@ -35,6 +35,9 @@ final class BillingPages {
 	 */
 	static final int[][] TIERS = { { 100, 40 }, { 250, 70 }, { 500, 100 }, { 1000, 140 }, { 3000, 175 }, { Integer.MAX_VALUE, 205 } };
 
+	/** What each campus past the first adds a month, in dollars; the Stripe price in STRIPE_CAMPUS_PRICE must match it. */
+	static final int CAMPUS = 60;
+
 	static int monthly ( int students ) {
 
 		for ( int[] tier : TIERS ) if ( students <= tier[0] ) return tier[1];

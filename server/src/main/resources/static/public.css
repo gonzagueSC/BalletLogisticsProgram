@@ -1,0 +1,8 @@
+/* Moving between the public pages: the highlight behind the current tab leans back a little, then slides to the new one.
+   Browsers without page-to-page transitions just open the page. Apart from app.css, so the studios' own pages don't animate. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    body.public > .top { view-transition-name: bar; } /* holds still while the page under it fades */
+    .top .tab { view-transition-name: tab; }
+    ::view-transition-group(tab) { animation-duration: .5s; animation-timing-function: cubic-bezier(.45, -.5, .2, 1); } /* below 0 first: the lean back */
+}

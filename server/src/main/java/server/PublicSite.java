@@ -100,6 +100,7 @@ final class PublicSite {
 			from = tier[0] + 1;
 		}
 		values.put("tiers", tiers);
+		values.put("campus", BillingPages.CAMPUS);
 		values.put("baseDomain", site.baseDomain());
 		values.put("csrf", page.equals("signup") ? ServerMain.csrf(ctx) : "");
 		values.put("sent", sent);

@@ -266,8 +266,6 @@ body.kiosk main, .kiosk #app { max-width: 44rem; text-align: center; }
 .lead { font-size: 1.15rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
 .prose { max-width: 44rem; }
-.terms { margin: 16px 0 24px; padding-left: 20px; color: var(--soft); line-height: 1.6; max-width: 44rem; }
-.terms li { margin-bottom: 6px; }
 .prose h2 { margin-top: 1.25rem; }
 .legal mark { background: var(--warn-bg); color: var(--warn-ink); padding: 0 .15em; }
 .legal table { border-collapse: collapse; margin: .5rem 0; }
@@ -379,18 +377,22 @@ body.public {
     --wash: #0E0D0C; --paper: #181715; --ink: #F1ECE4; --soft: #ABA49A; --line: rgba(241, 236, 228, .09); --raised: #24221F;
     --link: color-mix(in srgb, var(--accent) 45%, #fff);
     color-scheme: dark; background: var(--wash); color: var(--ink);
+    display: flow-root; /* keeps the floating bar's top margin inside, on the dark */
 }
-body.public > .top { background: transparent; border-bottom: 1px solid var(--line); padding: 12px 32px; min-height: 60px; }
-/* Glass: the page shows through the bar, blurred, as it scrolls under it */
-body.home > .top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--wash) 62%, transparent); border-bottom-color: rgba(255, 255, 255, .08);
-    -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); }
-@media (prefers-reduced-transparency: reduce) { body.home > .top { background: var(--wash); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+body.public:not(.home) { background: radial-gradient(56rem 26rem at 50% -6rem, rgba(240, 141, 176, .16), transparent) no-repeat var(--wash); } /* one stage light, for the glass to catch */
+/* Glass: a floating bar the page shows through, blurred, as it scrolls under it. 64px with its margin (.intro counts on it) */
+body.public > .top { position: sticky; top: 12px; z-index: 20; width: min(1200px, calc(100% - 32px)); min-height: 52px; margin: 12px auto 0; padding: 0 6px 0 20px;
+    border: 1px solid rgba(255, 255, 255, .13); border-radius: 999px;
+    background: linear-gradient(rgba(255, 255, 255, .11), rgba(255, 255, 255, .03)), color-mix(in srgb, var(--wash) 45%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 10px 32px rgba(0, 0, 0, .35);
+    -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); }
+@media (prefers-reduced-transparency: reduce) { body.public > .top { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .brand { display: inline-flex; align-items: center; gap: 8px; }
 .brand .mark { width: 17px; height: 22px; }
 body.public > .top nav { justify-content: flex-end; gap: 4px; }
-body.public > .top nav a { color: var(--soft); padding: 6px 12px; border-radius: 8px; min-height: 44px; display: inline-flex; align-items: center; }
-body.public > .top nav a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
-body.public > .top nav a.current { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
+body.public > .top nav a { position: relative; isolation: isolate; align-self: center; min-height: 44px; padding: 0 16px; border-radius: 999px; color: var(--soft); }
+body.public > .top nav a:hover, body.public > .top nav a[aria-current] { color: var(--ink); }
+.top .tab { position: absolute; inset: 3px 0; z-index: -1; border-radius: 999px; background: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); } /* slides between pages (public.css) */
 body.public > main { max-width: 1200px; padding: 0 32px; }
 body.home > main { max-width: none; padding: 0; }
 /* Sign-up: one centered column; the web address shows its domain right after the box. */
@@ -468,7 +470,7 @@ body.home > main { max-width: none; padding: 0; }
 .chapter-copy p { color: var(--soft); line-height: 1.6; margin: 0; font-size: 17px; }
 .chapter-copy .kicker { color: var(--link); font-size: 14px; font-weight: 500; margin: 0 0 12px; }
 /* The hero: the demo holds the middle; the words sit under it, centred, and scroll away first */
-.intro { min-height: 150vh; display: flex; justify-content: center; align-items: flex-start; padding-top: calc(100vh - 61px - clamp(280px, 37vh, 330px)); }
+.intro { min-height: 150vh; display: flex; justify-content: center; align-items: flex-start; padding-top: calc(100vh - 64px - clamp(280px, 37vh, 330px)); }
 .intro .chapter-copy { position: static; max-width: 60rem; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
 .story.live .intro .chapter-copy { opacity: calc(1 - var(--hero) * 2.5); }
 .intro h1 { font-size: clamp(30px, 3.3vw, 46px); line-height: 1.06; font-weight: 600; letter-spacing: -0.03em; margin: 0 0 12px; text-wrap: balance; }
@@ -506,9 +508,19 @@ body.home > main > section:not(.story) { max-width: 1200px; margin: 0 auto; padd
 .tiers figcaption { color: var(--soft); font-size: 14px; margin: 0 0 12px; }
 .tier-list th, .tier-list td { padding: 12px 20px; text-align: left; border-bottom: 1px solid var(--line); }
 .tier-list th { font-size: 14px; font-weight: 500; color: var(--soft); }
-.tier-list td:last-child, .tier-list th:last-child { text-align: right; }
+.tier-list td:last-child, .tier-list th:last-child { text-align: right; white-space: nowrap; }
 .tier-list tr:last-child td { border-bottom: 0; }
 .tier-list tbody tr:first-child td { color: #F3C6D9; }
+.tier-list tfoot td { background: var(--raised); vertical-align: top; }
+.tier-list tfoot span { display: block; color: var(--soft); font-size: 14px; }
+/* The pricing page: the price list beside the headline, then how billing works */
+.price-page { padding: 72px 0 80px; }
+.price-page h1 { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.05; font-weight: 600; letter-spacing: -0.03em; margin: 0 0 20px; text-wrap: balance; }
+.price-terms { padding: 48px 0 96px; border-top: 1px solid var(--line); }
+.price-terms h2 { font-size: 24px; font-weight: 500; margin: 0 0 28px; }
+.price-terms dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 64px; margin: 0; }
+.price-terms dt { font-weight: 600; margin: 0 0 4px; }
+.price-terms dd { margin: 0; color: var(--soft); max-width: 32rem; }
 /* The last word: the mark under a single light, like a curtain call */
 .closing { position: relative; text-align: center; padding-bottom: 144px !important; isolation: isolate; }
 .closing::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 40px; width: min(760px, 100%); height: 420px; translate: -50% 0; border-radius: 50%;
@@ -541,7 +553,7 @@ body.public .sitefoot { border-top: 1px solid var(--line); }
     .beam { width: 60vw; } /* narrower screens: the beams still reach the window */
     .floor { display: none; }
     .glow { top: calc(64px + 23vh); }
-    .intro { min-height: calc(100vh - 61px); align-items: flex-end; padding: 0 16px 24px; }
+    .intro { min-height: calc(100vh - 64px); align-items: flex-end; padding: 0 16px 24px; }
     .chapter-copy { padding: 24px; }
     .chapter-copy h2 { font-size: 26px; }
     .chapter-copy p { font-size: 16px; }
@@ -551,12 +563,17 @@ body.public .sitefoot { border-top: 1px solid var(--line); }
     .feature-list, .steps, .price-teaser { grid-template-columns: 1fr; }
     .steps li::after { display: none; }
     .price-teaser { gap: 32px; }
+    .price-page { padding: 40px 0 48px; }
+    .price-terms dl { grid-template-columns: 1fr; }
     .pubfoot { grid-template-columns: 1fr 1fr; padding: 40px 16px 32px; }
     .pubfoot-about { grid-column: 1 / -1; }
     body.home > main > section:not(.story) { padding: 64px 16px 0; }
 }
 @media (max-width: 40rem) {
-    body.public > main, body.public > .top { padding-left: 16px; padding-right: 16px; }
+    body.public > main { padding-left: 16px; padding-right: 16px; }
+    body.public > .top { padding-left: 14px; gap: 8px; }
+    body.public > .top nav { gap: 0; }
+    body.public > .top nav a { padding: 0 9px; font-size: 15px; }
     body.home > main { padding: 0; }
     .lead { font-size: 17px; }
 }

@@ -452,6 +452,8 @@ final class PlatformCheck {
 		check(!home.contains("class=\"quotes\""), "the testimonials section stays hidden until there's a quote");
 		Reply pricing = sendTo("localhost", "/pricing", null, HttpRequest.newBuilder().GET());
 		check(pricing.body().contains("0 to 100</td><td>$40 a month") && pricing.body().contains("3,001 or more</td><td>$205 a month"), "the pricing page shows the tiers by student count");
+		check(pricing.body().contains("+ $60 a month") && home.contains("+ $60 a month") && pricing.body().contains("<a href=\"/pricing\" aria-current=\"page\">")
+			   && !pricing.body().contains("<a href=\"/\" aria-current"), "both price lists show the extra campus, and only the open page's tab is marked");
 		check(java.util.stream.Stream.of("/privacy", "/terms", "/customer-agreement", "/data-processing").allMatch(path -> {
 			try {
 				Reply page = sendTo("localhost", path, null, HttpRequest.newBuilder().GET());
