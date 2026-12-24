@@ -52,9 +52,12 @@ final class BillingPages {
 	static int loyaltyPercent ( Instant start, Instant now ) {
 
 		long renewal = java.time.temporal.ChronoUnit.MONTHS.between(start.atZone(ZoneId.of("UTC")), now.atZone(ZoneId.of("UTC"))) + 1;
-		return (int) Math.max(0, Math.min(20, 2 * (renewal / 3)));
+		return loyaltyPercent(renewal);
 
 	}
+
+	/** The loyalty discount on a subscription's renewal'th renewal (0 is the first payment). */
+	static int loyaltyPercent ( long renewal ) { return (int) Math.max(0, Math.min(20, 2 * (renewal / 3))); }
 
 	/** The students the price counts (inside a studio): everyone not marked inactive. */
 	static int billableStudents () {

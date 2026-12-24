@@ -52,6 +52,34 @@ public final class Csv {
 
 	}
 
+	/** The rows of a CSV file: quoted cells may hold commas, quotes (doubled) and line breaks. Empty lines are left out. */
+	static List<List<String>> parse ( String text ) {
+
+		List<List<String>> rows = new ArrayList<>();
+		List<String> row = new ArrayList<>();
+		StringBuilder cell = new StringBuilder();
+		boolean quoted = false;
+		String t = text.startsWith("\uFEFF") ? text.substring(1) : text;
+		for ( int i = 0; i <= t.length(); i++ ) {
+			char c = i < t.length() ? t.charAt(i) : '\n';
+			if ( quoted && i < t.length() ) {
+				if ( c != '"' ) cell.append(c);
+				else if ( i + 1 < t.length() && t.charAt(i + 1) == '"' ) cell.append(t.charAt(i++));
+				else quoted = false;
+			} else if ( c == '"' && cell.isEmpty() ) quoted = true;
+			else if ( c == ',' || c == '\n' ) {
+				row.add(cell.toString());
+				cell.setLength(0);
+				if ( c == '\n' ) {
+					if ( row.stream().anyMatch(v -> !v.isBlank()) ) rows.add(row);
+					row = new ArrayList<>();
+				}
+			} else if ( c != '\r' ) cell.append(c);
+		}
+		return rows;
+
+	}
+
 	/** An amount as the page shows it: "$1,234.50", "−$45.00", "+$12.00", "€3.00", "(paid)" not included. */
 	private static final java.util.regex.Pattern AMOUNT = java.util.regex.Pattern.compile("([+\\-−]?)\\s?[$€£]\\s?(\\d{1,3}(?:,\\d{3})*|\\d+)(\\.\\d{1,2})?");
 

@@ -126,6 +126,8 @@ final class ReportPages {
 			ctx.redirect("/ops");
 		});
 		OpsPages.register(site);
+		OutreachPages.register(site);
+		RevenuePages.register(site);
 		site.config().routes.post("/ops/reports/{id}/done", ctx -> {
 			if ( !PublicSite.isPublicHost(ctx, site.baseDomain()) || ServerMain.sessionValue(ctx, OPS, null) == null ) {
 				ctx.status(HttpStatus.FORBIDDEN).result("Sign in first.");
@@ -271,11 +273,11 @@ final class ReportPages {
 
 	}
 
-	/** The operator's menu: the overview (with reports) and the studios. */
+	/** The operator's menu: the overview (with reports), the studios, outreach and the revenue calculator. */
 	static Web.Frame frame ( Context ctx, String who ) {
 
 		List<Web.NavGroup> nav = who == null ? List.of(new Web.NavGroup("Overview", "today", List.of(new Web.NavItem("Overview", "/ops"))))
-			   : List.of(new Web.NavGroup("Overview", "today", List.of(new Web.NavItem("Overview", "/ops"))), new Web.NavGroup("Studios", "students", List.of(new Web.NavItem("Studios", "/ops/studios"), new Web.NavItem("Spanish", Words.PANEL))));
+			   : List.of(new Web.NavGroup("Overview", "today", List.of(new Web.NavItem("Overview", "/ops"))), new Web.NavGroup("Studios", "students", List.of(new Web.NavItem("Studios", "/ops/studios"), new Web.NavItem("Outreach", OutreachPages.PANEL), new Web.NavItem("Revenue", RevenuePages.PANEL), new Web.NavItem("Spanish", Words.PANEL))));
 		return new Web.Frame("PointeHQ operations", who, ServerMain.csrf(ctx), Web.Frame.place(nav, ctx.path()), nav, "/ops/logout", null);
 
 	}

@@ -839,6 +839,8 @@ final class PlatformCheck {
 			   .header("Content-Type", "application/x-www-form-urlencoded")).status() == 302 && count(database, "select count(*) from reports where done is not null") == 1
 			   && sendTo("localhost", done.group(1), null, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(""))).status() == 403, "the operator closes a report; nobody else can");
 		operatorPanel(studios, database, opsAgain.cookie());
+		outreach(database, opsAgain.cookie());
+		revenue(opsAgain.cookie());
 		operator = opsAgain.cookie(); // for the Spanish check, later
 
 		int before = CHATS.size();
@@ -981,6 +983,67 @@ final class PlatformCheck {
 
 	}
 
+	/** The outreach list: only the operator's; one click per step, counted once; the sheet brought in without touching studios already there. */
+	private static void outreach ( DataSource database, String operator ) throws Exception {
+
+		String panel = OutreachPages.PANEL, csrf = "csrf=" + enc(token(ops(panel, operator, null).body()));
+		check(ops(panel, null, null).status() == 302 && ops(panel + "/new", null, "csrf=x&name=Hack").status() == 403 && get("alpha", panel, null).status() == 404 && get("alpha", RevenuePages.PANEL, null).status() == 404
+			   && ops(RevenuePages.PANEL, null, null).status() == 302 && sendTo("localhost", panel + "/import", null, multipart(Map.of("csrf", "x"), "sheet", "s.csv", "Studio,Status\nHack,Sent".getBytes(StandardCharsets.UTF_8))).status() == 403
+			   && ops(panel + "/new", operator, "name=Hack").status() == 403 && count(database, "select count(*) from prospects") == 0, "only the signed-in operator, on the bare domain, with the form token, opens or changes outreach");
+
+		String form = csrf + "&name=Swan+%3Cb%3EStudio&location=Provo%2C+UT&email=hi%40swan.test&stage=To+contact&follow_ups=0";
+		check(ops(panel + "/new", operator, form).status() == 302 && ops(panel + "/new", operator, form.replace("Swan", "SWAN")).status() == 422 && ops(panel + "/new", operator, form.replace("Provo", "Orem").replace("follow_ups=0", "follow_ups=-1")).status() == 422
+			   && ops(panel + "/new", operator, form.replace("Provo", "Orem").replace("To+contact", "Best+friend")).status() == 422 && count(database, "select count(*) from prospects") == 1
+			   && ops(panel, operator, null).body().contains("Swan &lt;b&gt;Studio"), "a studio is added once (same name and place), with a real stage, and shown escaped");
+		long id = count(database, "select id from prospects");
+		String at = panel + "/" + id + "/";
+		ops(at + "closed", operator, csrf);
+		ops(at + "followed-up?was=0", operator, csrf);
+		check(count(database, "select count(*) from prospects where stage = 'To contact' and follow_ups = 0") == 1, "a studio can't be closed or followed up before it's emailed");
+		Reply emailed = ops(at + "emailed?stage=To+contact&q=swan", operator, csrf);
+		for ( int i = 0; i < 2; i++ ) ops(at + "followed-up?was=0", operator, csrf);
+		ops(at + "followed-up?was=1", operator, csrf);
+		check(emailed.headers().firstValue("Location").orElse("").equals(panel + "?stage=To+contact&q=swan") && ops(at + "sold", operator, csrf).status() == 404 && ops(at + "replied", null, csrf).status() == 403
+			   && count(database, "select count(*) from prospects where stage = 'Emailed' and follow_ups = 2 and emailed_on is not null and last_contact is not null") == 1, "one click marks an email or a follow-up, dated; a double click counts once, and the filter stays");
+		ops(at + "replied", operator, csrf);
+		ops(at + "closed", operator, csrf);
+		check(count(database, "select count(*) from prospects where stage = 'Closed' and replied_on is not null and closed_on is not null") == 1, "a reply, then a close, each with its day");
+
+		String sheet = "\uFEFFStudio,Website,Status,Send date,Contact,Email / route,Location,What they use now,Subject,Email,Flags\r\n"
+			   + "swan <b>studio,,Sent,,,,\"provo, ut\",,,,\r\n"
+			   + "\"Barre, \"\"The\"\" Studio\",barre.test,Follow-up 2 sent,,Ana,ana@barre.test,\"Reno, NV\",Jackrabbit,Hi,\"Dear Ana,\r\nline two\",Two campuses\r\n"
+			   + "Held Ballet,,Hold,,,,\"Tampa, FL\",,,,Ask first\r\nSkipped Ballet,,Skip,,,,,,,,\r\n\r\nNo Ballet,,Not interested,,,,Boise,,,,\r\n";
+		Reply in = sendTo("localhost", panel + "/import", operator, multipart(Map.of("csrf", token(ops(panel, operator, null).body())), "sheet", "Outreach.csv", sheet.getBytes(StandardCharsets.UTF_8)));
+		check(in.status() == 200 && in.body().contains("Added 3 studios. 1 already on the list, 1 marked Skip.") && count(database, "select count(*) from prospects where stage = 'Closed'") == 1
+			   && count(database, "select count(*) from prospects where name = 'Barre, \"The\" Studio' and stage = 'Emailed' and follow_ups = 2 and email = 'ana@barre.test' and location = 'Reno, NV' and notes = 'Two campuses'") == 1
+			   && count(database, "select count(*) from prospects where name = 'Held Ballet' and stage = 'To contact' and notes = 'Hold: Ask first'") == 1, "the sheet comes in with its statuses; studios already listed stay as they are, and Hold stays visible");
+		Reply wrong = sendTo("localhost", panel + "/import", operator, multipart(Map.of("csrf", token(ops(panel, operator, null).body())), "sheet", "x.csv", "a,b\n1,2".getBytes(StandardCharsets.UTF_8)));
+		long no = count(database, "select id from prospects where name = 'No Ballet'");
+		ops(panel + "/" + no + "/followed-up?was=0", operator, csrf);
+		check(wrong.status() == 422 && count(database, "select follow_ups from prospects where id = " + no) == 0 && !ops(panel + "?stage=Not+interested", operator, null).body().contains("Followed up"),
+			   "another file is refused, and someone not interested gets no more follow-ups");
+		check(ops(panel + "?q=ANA%40barre", operator, null).body().contains("Barre, ") && !ops(panel + "?q=ANA%40barre", operator, null).body().contains("Held Ballet") && ops(panel + "/" + no, operator, form.replace("Swan", "Barre2") + "x").status() == 422
+			   && ops(panel + "/" + no, operator, form.replace("Swan", "Renamed")).status() == 302 && count(database, "select count(*) from prospects where id = " + no + " and name like 'Renamed%' and stage = 'To contact'") == 1
+			   && ops(panel + "/" + no + "/remove", operator, csrf).status() == 302 && ops(panel + "/" + no, operator, null).status() == 404, "studios are searched, edited and removed");
+
+	}
+
+	/** The revenue calculator against sums worked out by hand. */
+	private static void revenue ( String operator ) throws Exception {
+
+		check(RevenuePages.blended(1) == 40 && RevenuePages.blended(125) == 58 && RevenuePages.blended(175) == 70 && RevenuePages.blended(200) == 73.75 && RevenuePages.blended(3000) == 190 && RevenuePages.blended(20000) == 205,
+			   "the mixed price runs between the plans' prices and never past the first or last");
+		RevenuePages.Year all = RevenuePages.year(10, 175, 0, true, true, 2.9, 0.30), list = RevenuePages.year(10, 175, 2, false, false, 0, 0), none = RevenuePages.year(0, 175, 0, true, true, 2.9, 0.30);
+		check(near(all.list(), 8400) && near(all.discounts(), 1092) && near(all.fees(), 247.93) && near(all.kept(), 7060.07) && near(all.firstMonth(), 608.73) && near(all.laterMonth(), 540.76)
+			   && near(list.kept(), 9840) && near(none.kept(), 0), "ten studios of 175: 10% off growing 2% a quarter, then 2.9% and 30 cents a payment");
+		Reply page = ops(RevenuePages.PANEL + "?closed=10&students=175&campuses=0&percent=2.9&fixed=0.30&off=Founding+10%25+off&off=Loyalty+discount&off=Card+fees", operator, null);
+		check(page.status() == 200 && page.body().contains("$7,060.07") && ops(RevenuePages.PANEL + "?closed=10&students=175&campuses=0&percent=2.9&fixed=0.30", operator, null).body().contains("$8,400.00")
+			   && !ops(RevenuePages.PANEL + "?closed=%3Cb%3E&students=-4", operator, null).body().contains("First 12 months"), "the calculator's page shows them, takes off only what's ticked, and refuses nonsense");
+
+	}
+
+	private static boolean near ( double a, double b ) { return Math.abs(a - b) < 0.006; }
+
 	private static boolean waitFor ( java.util.function.BooleanSupplier done ) throws InterruptedException {
 
 		for ( int i = 0; i < 50 && !done.getAsBoolean(); i++ ) Thread.sleep(100);
@@ -1022,6 +1085,12 @@ final class PlatformCheck {
 
 	private static Reply upload ( String studio, String path, String session, Map<String, String> fields, String field, String filename, byte[] content ) throws Exception {
 
+		return send(studio, path, session, multipart(fields, field, filename, content));
+
+	}
+
+	private static HttpRequest.Builder multipart ( Map<String, String> fields, String field, String filename, byte[] content ) throws Exception {
+
 		String boundary = "----pointehq" + System.nanoTime();
 		ByteArrayOutputStream body = new ByteArrayOutputStream();
 		for ( var f : fields.entrySet() )
@@ -1029,7 +1098,7 @@ final class PlatformCheck {
 		body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\"" + filename + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
 		body.write(content);
 		body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-		return send(studio, path, session, HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).header("Content-Type", "multipart/form-data; boundary=" + boundary));
+		return HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).header("Content-Type", "multipart/form-data; boundary=" + boundary);
 
 	}
 

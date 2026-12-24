@@ -107,8 +107,8 @@
                             <label>${say(f.label())} <input type="password" name="${f.name()}" maxlength="200" autocomplete="current-password" required></label>
                         @elseif("date".equals(f.type()))
                             <label>${say(f.label())} <input type="date" name="${f.name()}" value="${f.value()}" required></label>
-                        @elseif("textarea".equals(f.type()))
-                            <label class="wide">${say(f.label())} <textarea name="${f.name()}" rows="4" maxlength="4000" required>${f.value()}</textarea></label>
+                        @elseif("textarea".equals(f.type()) || "notes".equals(f.type()))
+                            <label class="wide">${say(f.label())} <textarea name="${f.name()}" rows="4" maxlength="4000" required="${"textarea".equals(f.type())}">${f.value()}</textarea></label>
                         @elseif("checkbox".equals(f.type()))
                             <label class="check"><input type="checkbox" name="${f.name()}" required> ${say(f.label())}</label>
                         @elseif("checks".equals(f.type()))

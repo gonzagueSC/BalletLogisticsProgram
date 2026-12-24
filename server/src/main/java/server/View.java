@@ -89,7 +89,8 @@ public record View( String title, String back, List<Block> blocks, List<Block> s
 
 	/**
 	 * A filter in a GET form above a table, or a field of an Inline form: a text box, or a dropdown when options are
-	 * given. type "file" is a file to upload, "checkbox" a box to tick (its label says what ticking means).
+	 * given. type "file" is a file to upload, "checkbox" a box to tick (its label says what ticking means),
+	 * "notes" a few lines of writing that may stay empty.
 	 */
 	public record Filter( String name, String label, String value, List<String> options, String type ) {
 

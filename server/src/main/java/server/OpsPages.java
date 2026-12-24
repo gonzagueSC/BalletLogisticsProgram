@@ -29,7 +29,7 @@ import java.util.function.Function;
 
 /**
  * The operator's panel at the bare domain (/ops, signed in with OPS_PASSWORD and two-step): how the studios are doing
- * in counts (studios, money, usage, problems, health, weekly charts), never anyone's details; studios started by hand
+ * in counts (studios, money, usage, problems, health, weekly charts), never anyone's details (its own outreach contacts are in OutreachPages); studios started by hand
  * for a check or cash payment, with their payments; and a daily summary in Google Chat.
  */
 final class OpsPages {

@@ -782,6 +782,17 @@ Exists only when the server has `OPS_PASSWORD`; not on any studio's address. Its
 
 Tables: Open (Sent, Studio, What, Page, Message) · Recent errors (What, Times, First, Last) · Done lately.
 
+### Outreach and Revenue Calculator — `/ops/outreach`, `/ops/revenue` (pointehq.com only, operator)
+In the operator menu under Studios.
+
+| Label | Goes to | Kind | Shown when |
+|---|---|---|---|
+| Emailed / Followed up / Replied / Closed | POST `/ops/outreach/{id}/{step}` → the same list | button | by stage; none once closed or not interested |
+| Add a studio | `/ops/outreach/new` | link | always |
+| (studio's name) | `/ops/outreach/{id}`: edit, stage, notes, Remove | link | each row |
+| Import | POST `/ops/outreach/import` (CSV of the Outreach sheet) | button | always |
+| Show | `/ops/revenue?…` | button | the calculator; saves nothing |
+
 ## 18. Notes for redesign
 
 Facts only.
