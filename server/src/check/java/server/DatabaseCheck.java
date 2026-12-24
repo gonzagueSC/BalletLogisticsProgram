@@ -39,6 +39,12 @@ public final class DatabaseCheck {
 			System.out.println("Database check skipped: TEST_DATABASE_URL isn't set.");
 			return;
 		}
+		String[] render = Database.jdbc("postgresql://owner:p%40ss:w@dpg-x.oregon-postgres.render.com:5432/pointehq?sslmode=require", null, null);
+		check(java.util.Arrays.equals(render, new String[] { "jdbc:postgresql://dpg-x.oregon-postgres.render.com:5432/pointehq?sslmode=require", "owner", "p@ss:w" }),
+			  "Render's postgresql:// address becomes a JDBC address with the login apart");
+		check(java.util.Arrays.equals(Database.jdbc("postgresql://owner:secret@dpg-x/db", "pointehq_app", "own"), new String[] { "jdbc:postgresql://dpg-x/db", "pointehq_app", "own" }),
+			  "a separately set user keeps its own password");
+		check(Database.jdbc(url, "u", "p")[0].equals(url), "a jdbc: address is used as it is");
 		Path sample = Path.of(args.length > 0 ? args[0] : "compat/data-v1");
 		String schema = "check_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
 		DataSource database = Database.connect(url, System.getenv("TEST_DATABASE_USER"), System.getenv("TEST_DATABASE_PASSWORD"), schema);
