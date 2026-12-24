@@ -15,10 +15,13 @@ import javax.sql.DataSource;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.Base64;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +39,11 @@ final class PublicSite {
 	static final Set<String> RESERVED = Set.of("www", "api", "admin", "app", "mail", "email", "staging", "status", "help", "support",
 		   "billing", "kiosk", "static", "login", "signup", "pointehq", "test", "dev", "demo");
 	private static final String SIGNUP = "signup"; // the session's own unpaid sign-up, so going back to fix something can retry it
+
+	/** Turns on the slide between pages. Inside the page, because Chrome skips the slide when this arrives in a stylesheet just before it paints. */
+	private static final String SLIDE = "@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }";
+	/** Allows that one inline style, by its exact text, and no other. */
+	private static final String ALLOW_SLIDE = "; style-src 'self' 'sha256-" + Base64.getEncoder().encodeToString(HexFormat.of().parseHex(Uploads.sha256(SLIDE.getBytes(StandardCharsets.UTF_8)))) + "'";
 
 	static boolean isPublicHost ( Context ctx, String baseDomain ) {
 
@@ -111,6 +119,8 @@ final class PublicSite {
 		values.put("legal", LEGAL.containsKey(page) ? new String[]{ LEGAL.get(page), legalText(page) } : null);
 		values.put("scenes", page.equals("home") ? Showcase.scenes(Core.Utilities.Chronos.today()) : List.of());
 		values.put("quotes", Showcase.QUOTES);
+		values.put("slide", SLIDE);
+		ctx.header("Content-Security-Policy", ctx.res().getHeader("Content-Security-Policy") + ALLOW_SLIDE);
 		StringOutput out = new StringOutput();
 		Web.PAGES.render("public.jte", values, out);
 		ctx.html(out.toString());

@@ -12,6 +12,7 @@
 @param String[] legal
 @param java.util.List<server.Showcase.Scene> scenes
 @param java.util.List<String[]> quotes
+@param String slide
 <!doctype html>
 <html lang="en">
 <head>
@@ -20,6 +21,7 @@
     <title>${legal != null ? legal[0] + " · PointeHQ" : page.equals("pricing") ? "Pricing · PointeHQ" : page.equals("signup") ? "Start your studio · PointeHQ" : page.equals("welcome") ? "Welcome · PointeHQ" : "PointeHQ · Studio management for dance schools"}</title>
     <meta name="description" content="Students, schedules, tuition, productions and a check-in kiosk for dance studios, in one place.">
     @if(page.equals("welcome") && !ready)<meta http-equiv="refresh" content="3">@endif
+    <style>$unsafe{slide}</style>
     <link rel="stylesheet" href="/static/app.css">
     <link rel="stylesheet" href="/static/public.css">
     <%-- Paint only once the bar is here, or a slow page skips the tab's slide. --%>

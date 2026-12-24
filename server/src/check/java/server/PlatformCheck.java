@@ -456,6 +456,11 @@ final class PlatformCheck {
 			   && !pricing.body().contains("<a href=\"/\" aria-current"), "both price lists show the extra campus, and only the open page's tab is marked");
 		check(java.util.stream.Stream.of(home, pricing.body()).allMatch(page -> page.contains("<link rel=\"expect\" href=\"#top\" blocking=\"render\">") && page.contains("id=\"top\"")),
 			  "the public pages wait for the bar before painting, so the tab's slide never gets skipped");
+		String slide = home.substring(home.indexOf("<style>") + 7, home.indexOf("</style>")), policy = pricing.headers().firstValue("Content-Security-Policy").orElse("");
+		check(slide.contains("@view-transition") && policy.contains("frame-ancestors 'none'") && !policy.contains("unsafe-inline")
+			   && policy.contains("style-src 'self' 'sha256-" + java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(slide.getBytes(java.nio.charset.StandardCharsets.UTF_8))) + "'")
+			   && !get("alpha", "/login", null).headers().firstValue("Content-Security-Policy").orElse("").contains("sha256-"),
+			  "the public pages allow their one inline style by its exact text, and studio pages allow none");
 		check(java.util.stream.Stream.of("/privacy", "/terms", "/customer-agreement", "/data-processing").allMatch(path -> {
 			try {
 				Reply page = sendTo("localhost", path, null, HttpRequest.newBuilder().GET());
