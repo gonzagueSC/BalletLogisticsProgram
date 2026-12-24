@@ -454,6 +454,8 @@ final class PlatformCheck {
 		check(pricing.body().contains("0 to 100</td><td>$40 a month") && pricing.body().contains("3,001 or more</td><td>$205 a month"), "the pricing page shows the tiers by student count");
 		check(pricing.body().contains("+ $60 a month") && home.contains("+ $60 a month") && pricing.body().contains("<a href=\"/pricing\" aria-current=\"page\">")
 			   && !pricing.body().contains("<a href=\"/\" aria-current"), "both price lists show the extra campus, and only the open page's tab is marked");
+		check(java.util.stream.Stream.of(home, pricing.body()).allMatch(page -> page.contains("<link rel=\"expect\" href=\"#top\" blocking=\"render\">") && page.contains("id=\"top\"")),
+			  "the public pages wait for the bar before painting, so the tab's slide never gets skipped");
 		check(java.util.stream.Stream.of("/privacy", "/terms", "/customer-agreement", "/data-processing").allMatch(path -> {
 			try {
 				Reply page = sendTo("localhost", path, null, HttpRequest.newBuilder().GET());

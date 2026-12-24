@@ -22,11 +22,13 @@
     @if(page.equals("welcome") && !ready)<meta http-equiv="refresh" content="3">@endif
     <link rel="stylesheet" href="/static/app.css">
     <link rel="stylesheet" href="/static/public.css">
+    <%-- Paint only once the bar is here, or a slow page skips the tab's slide. --%>
+    <link rel="expect" href="#top" blocking="render">
     <link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="/static/icons/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
     @if(page.equals("home"))<script src="/static/kiosk.js" defer></script><script src="/static/showcase.js" defer></script>@endif
 </head>
 <body class="${page.equals("home") ? "public home" : "public"}">
-<header class="top">
+<header class="top" id="top">
     <a class="studio brand" href="/"><svg class="mark" viewBox="56 30 160 208" aria-hidden="true"><defs><linearGradient id="satin" x1="0" y1="34" x2="0" y2="234" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-color="#E3C3D6"/><stop offset="1" stop-color="#F08DB0"/></linearGradient></defs><path fill="url(#satin)" d="M68 34H114L90 234Z"/><path fill="url(#satin)" fill-rule="evenodd" d="M90 34H146A61 61 0 0 1 146 156H90ZM112 66V124H144A29 29 0 0 0 144 66Z"/></svg>PointeHQ</a>
     <nav aria-label="Site">
         @for(var tab : java.util.List.of(new String[]{ "home", "/", "Home" }, new String[]{ "pricing", "/pricing", "Pricing" }, new String[]{ "signup", "/signup", "Sign up" }))
