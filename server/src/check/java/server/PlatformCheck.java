@@ -2672,9 +2672,11 @@ final class PlatformCheck {
 		String classId = studios.find("alpha").run(() -> {
 			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
 			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
-			String pt = roles.createRole("Physical therapist"), coach = roles.createRole("Class teacher");
+			String pt = roles.createRole("Physical therapist"), coach = roles.createRole("Class teacher"), door = roles.createRole("Door");
 			roles.editRole(pt, "Physical therapist", Map.of(PERM_INJURIES, true), false);
 			roles.editRole(coach, "Class teacher", Map.of(PERM_ATTENDANCE, true), true);
+			roles.editRole(door, "Door", Map.of(PERM_ATTENDANCE, true), false);
+			admins.update(admins.createAdmin("door", "pw-door"), door, true, "", "");
 			admins.update(admins.createAdmin("pt", "pw-pt"), pt, true, "", "");
 			admins.update(admins.createAdmin("coach", "pw-coach"), coach, true, "Cora", "Lind");
 			List<Rosters.SchoolClass> mine = Rosters.classesOf((PostgresStore) studios.find("alpha").store(), "STUDENT-0001");
@@ -2693,6 +2695,15 @@ final class PlatformCheck {
 		if ( classId != null ) {
 			String roster = get("alpha", "/schedules/classes/" + classId + "/roster", coach).body();
 			check(roster.contains("On modifications") && roster.contains("No jumps, barre only"), "the class roster tags the student and lists the modifications");
+			String door = signIn("alpha", "door", "pw-door").cookie(), called = "", hidden = "";
+			for ( int back = 0; back <= 7 && called.isEmpty(); back++ ) {
+				String roll = "/roll-call/" + LocalDate.now().minusDays(back) + "/" + classId;
+				if ( get("alpha", roll, coach).status() != 200 ) continue; // it didn't meet that day
+				called = get("alpha", roll, coach).body();
+				hidden = get("alpha", roll, door).body();
+			}
+			check(called.contains("Left ankle: No jumps, barre only") && hidden.contains("STUDENT-0001") && !hidden.contains("No jumps"),
+				   "roll call shows the modifications on the student's row to teachers, not to others who take attendance");
 		}
 		check(DatabaseCheck.count(database, "select count(*) from injuries where position(convert_to('barre only', 'UTF8') in modifications) > 0") == 0, "injury details are sealed in the database");
 		Matcher edit = Pattern.compile(page + "/(\\d+)/edit").matcher(get("alpha", page, pt).body());
@@ -3602,6 +3613,18 @@ final class PlatformCheck {
 
 	}
 
+	private static void plan ( Core.Databases.Studio studio, String student, String plan ) throws Exception {
+
+		studio.run(() -> { EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue(student, TUITION_PLAN, plan == null ? "-1" : plan, false); return null; });
+
+	}
+
+	private static long rollCard ( Core.Databases.Studio studio, PostgresStore store, String student ) throws Exception {
+
+		return studio.run(() -> Sql.one(store, "select used::bigint from punch_cards where studio_id = {studio} and student = ? and name = 'Roll card'", student));
+
+	}
+
 	private static void rollCall ( StudioDirectory studios ) throws Exception {
 
 		String admin = signIn("alpha", "director", "pw").cookie(), desk = signIn("alpha", "bookingsdesk", "pw-bookingsdesk").cookie();
@@ -3627,6 +3650,109 @@ final class PlatformCheck {
 			   "marking a student here saves one visit (marking twice doesn't double it)");
 		check(post("alpha", page + "/" + student + "/away", admin, csrf).status() == 302 && !get("alpha", page, admin).body().contains(page + "/" + student + "/away")
 			   && studios.find("alpha").run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student)) == before, "taking it back removes the visit and gives any class charge back");
+
+		// marked by mistake more than once: every charge and punch comes back, whatever the student's plan
+		var alpha = studios.find("alpha");
+		String cell = page + "/" + student + "/", className = alpha.run(() -> Rosters.byId(url.split("/")[3]).name());
+		java.util.function.Supplier<Double> balance = () -> { try { return alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student)); } catch ( Exception e ) { throw new RuntimeException(e); } };
+		String ownPlan = alpha.run(() -> EntityMapper.get(StudentsRegistryEntity.class).getFieldValue(student, TUITION_PLAN));
+		double ownPrice = alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).classPrice());
+		alpha.run(() -> { EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).setClassPrice(20); return null; });
+		plan(alpha, student, TuitionPricing.DROP_IN);
+		boolean charged = true, returned = true;
+		for ( int i = 0; i < 3; i++ ) {
+			post("alpha", cell + "here", admin, csrf);
+			charged &= balance.get() < before - 0.005;
+			post("alpha", cell + "away", admin, csrf);
+			returned &= Math.abs(balance.get() - before) < 0.005;
+		}
+		check(charged && returned, "marked here by mistake again and again, a class is charged and given back every time");
+
+		plan(alpha, student, PunchCards.PLAN);
+		PostgresStore store = (PostgresStore) alpha.store();
+		alpha.run(() -> Sql.update(store, "insert into punch_cards (studio_id, student, name, classes, used, starts, expires, price, sold_by) values ({studio}, ?, 'Roll card', 5, 2, current_date - 10, current_date + 10, 0, 'check')", student));
+		charged = returned = true;
+		for ( int i = 0; i < 2; i++ ) {
+			post("alpha", cell + "here", admin, csrf);
+			charged &= rollCard(alpha, store, student) == 3;
+			post("alpha", cell + "away", admin, csrf);
+			returned &= rollCard(alpha, store, student) == 2;
+		}
+		check(charged && returned && Math.abs(balance.get() - before) < 0.005, "taking back a class paid with a punch returns the punch, and only that one");
+		alpha.run(() -> Sql.update(store, "delete from punch_cards where studio_id = {studio} and student = ? and name = 'Roll card'", student));
+
+		plan(alpha, student, TuitionPricing.MONTHLY);
+		boolean again = alpha.run(() -> {
+			var entries = EntityMapper.get(TuitionEntriesRegistry.class);
+			java.time.LocalTime at = java.time.LocalTime.of(9, 0);
+			int extra = 0;
+			while ( Math.abs(entries.balance(student) - before) < 0.005 && extra < 60 ) AttendanceRegistry.markPresent(student, "Extra " + ++extra, onDay, at, at.plusHours(1)); // until the plan is used up
+			String last = "Extra " + extra;
+			double owed = entries.balance(student);
+			AttendanceRegistry.unmark(student, last, onDay);
+			entries.unchargeClass(student, last, onDay, "check");
+			AttendanceRegistry.markPresent(student, last, onDay, at, at.plusHours(1));
+			boolean same = owed < before - 0.005 && Math.abs(entries.balance(student) - owed) < 0.005;
+			for ( int i = 1; i <= extra; i++ ) AttendanceRegistry.unmark(student, "Extra " + i, onDay);
+			entries.unchargeClass(student, last, onDay, "check");
+			return same;
+		});
+		check(again && Math.abs(balance.get() - before) < 0.005, "on a monthly plan, an extra class taken back and marked again is charged again");
+		plan(alpha, student, ownPlan);
+		alpha.run(() -> { EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).setClassPrice(ownPrice); return null; });
+
+		// marks: late, left early, in observation
+		java.util.function.Supplier<AttendanceRegistry.Visit> visit = () -> {
+			try {
+				return alpha.run(() -> AttendanceRegistry.visits(onDay, onDay, student).stream().filter(v -> v.className().equals(className)).findFirst().orElse(null));
+			} catch ( Exception e ) { throw new RuntimeException(e); }
+		};
+		check(post("alpha", cell + "left", admin, csrf).status() == 404 && post("alpha", cell + "not-late", admin, csrf).status() == 404 && post("alpha", cell + "nonsense", admin, csrf).status() == 404 && visit.get() == null,
+			   "only someone in class can be marked as leaving early");
+		check(post("alpha", cell + "late", admin, csrf).status() == 302 && post("alpha", cell + "left", admin, csrf).status() == 302 && post("alpha", cell + "observe", admin, csrf).status() == 302
+			   && visit.get().marks().equals(List.of("Late", "Left early", "In observation")) && get("alpha", page, admin).body().contains("Late, Left early, In observation")
+			   && get("alpha", "/students/" + student + "/attendance", admin).body().contains("Late, Left early, In observation"), "late, left early and in observation show on roll call and the student's attendance");
+		check(alpha.run(() -> AttendanceRegistry.visits(onDay, onDay, student).size()) == visits + 1, "a marked student has one visit, which counts as attendance");
+		post("alpha", cell + "not-late", admin, csrf);
+		post("alpha", cell + "not-left", admin, csrf);
+		check(visit.get().marks().equals(List.of("In observation")), "a mark can be taken off again");
+		java.time.LocalTime in = visit.get().in(), out = visit.get().out();
+		int full = visit.get().minutes();
+		alpha.run(() -> {
+			AttendanceRegistry.mark(student, className, onDay, LATE, Core.Utilities.Chronos.standardizeTime(in.plusMinutes(10)));
+			AttendanceRegistry.mark(student, className, onDay, LEFT_EARLY, Core.Utilities.Chronos.standardizeTime(out.minusMinutes(5)));
+			return null;
+		});
+		check(visit.get().minutes() == full - 15 && visit.get().in().equals(in.plusMinutes(10)), "the time tapped shortens the student's hours");
+		post("alpha", cell + "not-late", admin, csrf);
+		post("alpha", cell + "not-left", admin, csrf);
+		check(visit.get().minutes() == full, "taking the marks off brings the full class back");
+		post("alpha", cell + "away", admin, csrf);
+
+		// excused: the class's own teacher sees it but only Attendance records it
+		String teacher = alpha.run(() -> {
+			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
+			var admins = EntityMapper.get(Entities.TopLevelEntities.AdminRegistry.class);
+			String role = roles.createRole("Roll teacher"), name = Entities.TopLevelEntities.SchedulesRegistry.teachers(Rosters.byId(url.split("/")[3]).teacher()).getFirst();
+			roles.editRole(role, "Roll teacher", Map.of(), true);
+			admins.update(admins.createAdmin("rollteacher", "pw-rollteacher"), role, true, name.substring(0, name.indexOf(' ')), name.substring(name.indexOf(' ') + 1));
+			return signIn("alpha", "rollteacher", "pw-rollteacher").cookie();
+		});
+		Reply taught = get("alpha", page, teacher);
+		String theirs = "csrf=" + enc(token(get("alpha", "/", teacher).body()));
+		check(taught.status() == 200 && !taught.body().contains(cell + "excuse") && post("alpha", cell + "excuse", teacher, theirs).status() == 404 && !alpha.run(() -> AttendanceRegistry.away(student, onDay)),
+			   "a teacher takes their class's roll but can't excuse anyone without Attendance");
+		check(post("alpha", cell + "excuse", admin, csrf).status() == 302 && alpha.run(() -> AttendanceRegistry.away(student, onDay) && !AttendanceRegistry.away(student, onDay.minusDays(1)))
+			   && get("alpha", "/students/" + student + "/attendance", admin).body().contains("Excused at roll call"), "Attendance excuses a student for that one day from roll call");
+		String excused = get("alpha", page, teacher).body();
+		check(excused.contains(">Excused<") && !excused.contains(cell + "late") && post("alpha", cell + "late", admin, csrf).status() == 404 && post("alpha", cell + "left", admin, csrf).status() == 404 && visit.get() == null,
+			   "an excused student shows as Excused and can't be marked late or as leaving early");
+		check(post("alpha", page + "/all", admin, csrf).status() == 302 && visit.get() == null, "marking the others here skips an excused student");
+		check(post("alpha", cell + "observe", admin, csrf).status() == 302 && visit.get().marks().equals(List.of("In observation")) && post("alpha", cell + "left", admin, csrf).status() == 404,
+			   "an excused student who comes anyway can be marked in observation");
+		java.util.regex.Matcher absence = java.util.regex.Pattern.compile("(/students/" + student + "/absences/\\d+)/remove").matcher(get("alpha", "/students/" + student + "/attendance", admin).body());
+		check(absence.find() && post("alpha", absence.group(1) + "/remove", admin, csrf).status() == 302 && post("alpha", cell + "away", admin, csrf).status() == 302 && get("alpha", page, admin).body().contains(cell + "late"),
+			   "removing the absence puts the student back on the normal roll");
 
 	}
 

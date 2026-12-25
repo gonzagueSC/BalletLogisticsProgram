@@ -63,12 +63,15 @@ public record View( String title, String back, List<Block> blocks, List<Block> s
 	}
 
 	/** A table cell: text, optionally a link, optionally flagged (shown in red, like low compliance). */
-	public record Cell( String text, String href, boolean flagged, Double meter ) {
+	public record Cell( String text, String href, boolean flagged, Double meter, String warning ) {
 
-		public Cell ( String text, String href, boolean flagged ) { this(text, href, flagged, null); }
+		public Cell ( String text, String href, boolean flagged ) { this(text, href, flagged, null, ""); }
+
+		/** A warning under the text (none when it's empty), so on a phone it takes no width from the row's buttons. */
+		public static Cell warned ( String text, String warning ) { return new Cell(text == null ? "" : text, null, false, null, warning); }
 
 		/** A progress bar (0 to 1) with its text beside it. */
-		public static Cell meter ( String text, double share ) { return new Cell(text == null ? "" : text, null, false, Math.max(0, Math.min(1, share))); }
+		public static Cell meter ( String text, double share ) { return new Cell(text == null ? "" : text, null, false, Math.max(0, Math.min(1, share)), ""); }
 
 		public static Cell of ( String text ) { return new Cell(text == null ? "" : text, null, false); }
 
@@ -76,7 +79,12 @@ public record View( String title, String back, List<Block> blocks, List<Block> s
 
 	}
 
-	public record Row( List<Cell> cells, List<Action> actions ) { }
+	/** more: the row's less used actions, folded behind a More button so the row still fits a phone. */
+	public record Row( List<Cell> cells, List<Action> actions, List<Action> more ) {
+
+		public Row ( List<Cell> cells, List<Action> actions ) { this(cells, actions, List.of()); }
+
+	}
 
 	public record Table( List<String> columns, List<Row> rows, String empty ) { }
 

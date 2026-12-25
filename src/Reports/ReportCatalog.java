@@ -219,8 +219,9 @@ public final class ReportCatalog {
 			   .column("class", "Class", "Clase", AttendanceRegistry.Visit::className)
 			   .column("in", "In", "Entrada", v -> time(v.in()))
 			   .column("out", "Out", "Salida", v -> time(v.out()))
-			   .column("hours", "Hours", "Horas", v -> v.in() == null || v.out() == null ? "" : hours(java.time.Duration.between(v.in(), v.out()).toMinutes() / 60.0))
-			   .defaults(List.of("date", "class", "in", "out", "hours"), "date", null);
+			   .column("hours", "Hours", "Horas", v -> v.in() == null || v.out() == null ? "" : hours(v.minutes() / 60.0))
+			   .column("marks", "Marks", "Marcas", v -> String.join(", ", v.marks()))
+			   .defaults(List.of("date", "class", "in", "out", "hours", "marks"), "date", null);
 		REPORTS.put(history.key, history);
 
 		Report<String> inventory = new Report<String>("costumes", "Costume Inventory", "Inventario de Vestuario", PERM_PRODUCTIONS, f -> costumes().getOrderedIDs().stream()

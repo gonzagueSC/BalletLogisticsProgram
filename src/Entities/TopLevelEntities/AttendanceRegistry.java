@@ -34,7 +34,7 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	protected static final String format = "ATT-%04d";
 
-	public static final EntityField[] ENTITY_FIELDS = { ID, NAME, START_TIME, END_TIME };
+	public static final EntityField[] ENTITY_FIELDS = { ID, NAME, START_TIME, END_TIME, LATE, LEFT_EARLY, OBSERVED };
 
 	public static final int AUTO_CHECKOUT_MINUTES = 90;
 	public static final String OPEN_PRACTICE = "Open Practice";
@@ -45,10 +45,10 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	}
 
-	/** A finished or open visit, read back from a day file. */
-	public record Visit( LocalDate date, String studentID, String className, LocalTime in, LocalTime out ) {
+	/** A finished or open visit, read back from a day file; in and out follow a late or left-early time, and marks holds "Late", "Left early" and "In observation". */
+	public record Visit( LocalDate date, String studentID, String className, LocalTime in, LocalTime out, List<String> marks ) {
 
-		public int minutes () { return out == null ? 0 : (int) Duration.between(in, out).toMinutes(); }
+		public int minutes () { return out == null ? 0 : (int) Math.max(0, Duration.between(in, out).toMinutes()); }
 
 	}
 
@@ -96,6 +96,23 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	}
 
+	/** Sets a roll call mark (LATE, LEFT_EARLY or OBSERVED) on the student's visits to that class that day; null clears it. The check-in and check-out times stay as they were. */
+	public static void mark ( String studentID, String className, LocalDate day, EntityField mark, String value ) throws Exception {
+
+		AttendanceRegistry d = new AttendanceRegistry(day);
+		for ( String key : d.getOrderedIDs() )
+			if ( studentID.equals(d.getFieldValue(key, ID)) && className.equals(d.getFieldValue(key, NAME)) ) d.changeRegisterValue(key, mark, value, false);
+
+	}
+
+	/** The time a late or left-early mark holds, or null (not marked, or marked outside the class). */
+	private LocalTime markedTime ( String key, EntityField mark ) throws AppWarning {
+
+		String value = getFieldValue(key, mark);
+		return value == null || value.equals("yes") ? null : Chronos.getStandardizedTime(value);
+
+	}
+
 	public static void checkOut ( String studentID ) throws Exception { checkOut(studentID, Core.Utilities.Chronos.now()); }
 
 	public static void checkOut ( String studentID, java.time.LocalDateTime at ) throws Exception {
@@ -134,11 +151,11 @@ public class AttendanceRegistry extends SimpleRegistry {
 
 	}
 
-	private List<String> openVisitIDs ( String studentID ) {
+	private List<String> openVisitIDs ( String studentID ) throws AppWarning {
 
 		List<String> open = new ArrayList<>();
 		for ( String key : getOrderedIDs() ) {
-			if ( getFieldValue(key, END_TIME) != null ) continue;
+			if ( getFieldValue(key, END_TIME) != null || markedTime(key, LEFT_EARLY) != null ) continue;
 			if ( studentID == null || studentID.equals(getFieldValue(key, ID)) ) open.add(key);
 		}
 		return open;
@@ -181,8 +198,13 @@ public class AttendanceRegistry extends SimpleRegistry {
 			for ( String key : day.getOrderedIDs() ) {
 				String student = day.getFieldValue(key, ID);
 				if ( studentID != null && !studentID.equals(student) ) continue;
-				visits.add(new Visit(date, student, day.getFieldValue(key, NAME), day.getFieldValue(key, START_TIME),
-					   day.getFieldValue(key, END_TIME)));
+				LocalTime in = day.getFieldValue(key, START_TIME), out = day.getFieldValue(key, END_TIME), late = day.markedTime(key, LATE), left = day.markedTime(key, LEFT_EARLY);
+				List<String> marks = new ArrayList<>();
+				if ( day.getFieldValue(key, LATE) != null ) marks.add("Late");
+				if ( day.getFieldValue(key, LEFT_EARLY) != null ) marks.add("Left early");
+				if ( day.getFieldValue(key, OBSERVED) != null ) marks.add("In observation");
+				visits.add(new Visit(date, student, day.getFieldValue(key, NAME), late != null && late.isAfter(in) ? late : in,
+					   left != null && (out == null || left.isBefore(out)) ? left : out, marks));
 			}
 
 		}
@@ -319,6 +341,13 @@ public class AttendanceRegistry extends SimpleRegistry {
 		LocalDate a = from.isAfter(start) ? from : start;
 		LocalDate b = to.isBefore(end.plusDays(1)) ? to : end.plusDays(1);
 		if ( a.isBefore(b) ) days.set((int) ChronoUnit.DAYS.between(start, a), (int) ChronoUnit.DAYS.between(start, b));
+
+	}
+
+	/** Whether the student isn't expected in class that day: on medical leave, or inside an excused absence. */
+	public static boolean away ( String studentID, LocalDate day ) throws Exception {
+
+		return daysAway(day, day, EntityMapper.get(StudentsRegistryEntity.class).getStudent(studentID).getAllRecords(), excusedRanges(studentID)) > 0;
 
 	}
 

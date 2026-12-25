@@ -73,12 +73,16 @@
                         <thead><tr>@for(var c : block.table().columns())<th scope="col">${say(c)}</th>@endfor</tr></thead>
                         <tbody>
                         @for(var row : block.table().rows())
-                            <tr>
+                            <tr class="${row.more().isEmpty() ? null : "stack"}">
                                 @for(var cell : row.cells())
-                                    <td class="${cell.flagged() ? "flagged" : ""}">@if(cell.meter() != null)<meter min="0" max="1" value="${cell.meter()}"></meter> @endif@if(cell.href() != null)<a href="${cell.href()}">${say(cell.text())}</a>@else${say(cell.text())}@endif</td>
+                                    <td class="${cell.flagged() ? "flagged" : ""}">@if(cell.meter() != null)<meter min="0" max="1" value="${cell.meter()}"></meter> @endif@if(cell.href() != null)<a href="${cell.href()}">${say(cell.text())}</a>@else${say(cell.text())}@endif@if(!cell.warning().isEmpty())<span class="warning">${cell.warning()}</span>@endif</td>
                                 @endfor
                                 @if(!row.actions().isEmpty())
-                                    <td class="rowactions">@template.actions(actions = row.actions(), csrf = csrf)</td>
+                                    <td class="rowactions">@template.actions(actions = row.actions(), csrf = csrf)
+                                        @if(!row.more().isEmpty())
+                                            <details class="more"><summary class="button" aria-label="${say("More")}: ${row.cells().getFirst().text()}">${say("More")}</summary>@template.actions(actions = row.more(), csrf = csrf)</details>
+                                        @endif
+                                    </td>
                                 @endif
                             </tr>
                         @endfor

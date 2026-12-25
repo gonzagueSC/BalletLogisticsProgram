@@ -41,6 +41,10 @@ public class DataConstants {
 	public static final EntityField END_DATE = new EntityField("end_date", true, LocalDate.class);
 	public static final EntityField END_TIME = new EntityField("end_time", true, LocalTime.class,
 		   true);
+	/** Roll call marks on a visit, empty when not marked: late and left early hold the time tapped, or "yes" when marked outside the class. */
+	public static final EntityField LATE = new EntityField("late", true, String.class);
+	public static final EntityField LEFT_EARLY = new EntityField("left_early", true, String.class);
+	public static final EntityField OBSERVED = new EntityField("observed", true, String.class);
 	public static final EntityField MISC = new EntityField("notes", false, String.class);
 	public static final EntityField CAST = new EntityField("cast", true, String.class);
 	public static final EntityField ROLE = new EntityField("role", true, String.class);

@@ -104,6 +104,9 @@ final class Absences {
 
 	}
 
+	/** Roll call's Excused: an approved absence for that one day, recorded by the signed-in admin (the caller checked Attendance). */
+	static void excuse ( PostgresStore store, String student, LocalDate day ) throws Exception { add(store, student, day, day, "Excused at roll call", "approved", SignedIn.adminID()); }
+
 	/** Approved absences of one student, each {first day, last day}; none outside a request (the desktop) or without a database. */
 	static List<LocalDate[]> ranges ( String student ) throws Exception {
 
@@ -204,11 +207,17 @@ final class Absences {
 		String reason = ctx.formParam("reason") == null ? "" : ctx.formParam("reason").strip();
 		if ( first == null || last == null || last.isBefore(first) || ChronoUnit.DAYS.between(first, last) > 365 || reason.isEmpty() || reason.length() > 500 )
 			return "An absence needs a first and last day (MM/DD/YYYY, at most a year apart, the last not before the first) and a reason of up to 500 characters.";
+		add(store, student, first, last, reason, status, by);
+		return null;
+
+	}
+
+	private static void add ( PostgresStore store, String student, LocalDate first, LocalDate last, String reason, String status, String by ) throws Exception {
+
 		Sql.update(store, "insert into absences (studio_id, student, first_day, last_day, reason, status, asked_by, decided_by, decided_at) values ({studio}, ?, ?, ?, ?, ?, ?, ?, ?)",
 			   student, java.sql.Date.valueOf(first), java.sql.Date.valueOf(last), store.seal(reason.getBytes(StandardCharsets.UTF_8), "absence"), status, by,
 			   status.equals("approved") ? by : null, status.equals("approved") ? java.sql.Timestamp.from(Instant.now()) : null);
 		changed(store);
-		return null;
 
 	}
 

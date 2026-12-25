@@ -15,9 +15,11 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import static Core.Utilities.DataConstants.*;
 
@@ -156,17 +158,25 @@ public class TuitionEntriesRegistry extends SimpleRegistry {
 
 	}
 
-	/** Gives back the class charge of a check-in taken back (a roll call marked by mistake), once. */
+	/** A check-in's class charge, not tuition charged by staff. */
+	public boolean isCheckInCharge ( String id ) { return CLASS_CHARGE.equals(kind(id)) && "check-in".equals(getFieldValue(id, DECIDED_BY)); }
+
+	/** Gives back the check-in charges for that class that day (a roll call marked by mistake), each one once. */
 	public void unchargeClass ( String studentID, String className, LocalDate day, String admin ) throws Exception {
 
-		String note = "Taken back: " + className + " on " + day.format(DateFormat);
-		List<Map<EntityField, String>> mine = getOrderedIDs().stream().map(this::getMapForID).filter(e -> studentID.equals(e.get(STUDENT))).toList();
-		if ( mine.stream().anyMatch(e -> note.equals(e.get(NOTES))) ) return;
-		for ( Map<EntityField, String> e : mine )
-			if ( day.toString().equals(e.get(DATE)) && CLASS_CHARGE.equals(e.get(ENTRY_KIND)) && "check-in".equals(e.get(DECIDED_BY)) && className.equals(e.get(NOTES)) ) {
-				add(studentID, Core.Utilities.Chronos.today(), ADJUSTMENT, -Double.parseDouble(e.get(AMOUNT)), admin, null, note, null);
-				return;
-			}
+		Set<String> back = takenBack(studentID);
+		for ( String id : forStudent(studentID) )
+			if ( isCheckInCharge(id) && day.equals(date(id)) && className.equals(getFieldValue(id, NOTES)) && !back.contains(id) )
+				add(studentID, Core.Utilities.Chronos.today(), ADJUSTMENT, -amount(id), admin, null, "Taken back: " + className + " on " + day.format(DateFormat), id);
+
+	}
+
+	/** The student's charges that were given back: an adjustment names the charge it gives back in LINK. */
+	public Set<String> takenBack ( String studentID ) {
+
+		Set<String> back = new HashSet<>();
+		for ( String id : forStudent(studentID) ) if ( ADJUSTMENT.equals(kind(id)) && getFieldValue(id, LINK) != null ) back.add(getFieldValue(id, LINK));
+		return back;
 
 	}
 

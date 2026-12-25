@@ -310,7 +310,7 @@ final class StatsPages {
 			int i = p.index(v.date());
 			if ( start == null || i < 0 ) continue;
 			known.set(i, known.get(i) + 1);
-			if ( v.in().isAfter(start.plusMinutes(GRACE_MINUTES)) ) late.set(i, late.get(i) + 1);
+			if ( v.marks().contains("Late") || v.in().isAfter(start.plusMinutes(GRACE_MINUTES)) ) late.set(i, late.get(i) + 1);
 		}
 		List<Double> share = new ArrayList<>();
 		double allLate = 0, allKnown = 0;
@@ -319,7 +319,7 @@ final class StatsPages {
 			allLate += late.get(i);
 			allKnown += known.get(i);
 		}
-		return View.Block.chart("Late arrivals", "Check-ins more than " + GRACE_MINUTES + " minutes after the class started, as a share of check-ins to scheduled classes.",
+		return View.Block.chart("Late arrivals", "Check-ins more than " + GRACE_MINUTES + " minutes after the class started or marked late on roll call, as a share of check-ins to scheduled classes.",
 			   List.of(new View.Fact("Late in this period", allKnown == 0 ? "No check-ins" : Math.round(allLate / allKnown * 100) + "%")), new View.Chart("line", p.labels(), List.of(new View.Chart.Series("Late", share)), "percent"), List.of());
 
 	}

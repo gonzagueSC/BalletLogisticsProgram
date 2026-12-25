@@ -120,8 +120,12 @@ th { color: var(--soft); font-weight: 500; font-size: 15px; padding-top: 0; }
 tbody tr:last-child td { border-bottom: 0; }
 td a { font-weight: 500; }
 td.flagged { color: var(--danger); font-weight: 600; }
+td .warning { display: block; margin-top: 2px; color: var(--danger); font-weight: 600; }
 .rowactions { white-space: nowrap; text-align: right; }
 .rowactions button, .rowactions .button { min-height: 44px; padding: 0 16px; font-size: 16px; }
+.more { display: inline-block; }
+.more[open] { display: inline; } .more[open]::details-content { display: contents; } /* its buttons follow on the same line */
+.more summary { cursor: pointer; list-style: none; } .more summary::-webkit-details-marker { display: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .skip { margin-top: 20px; }
 .notice .button { margin: 4px 0 4px 8px; }
@@ -179,6 +183,11 @@ fieldset.field { border: 0; padding: 0; }
 fieldset.field legend { font-weight: 600; margin-bottom: 8px; }
 fieldset.field label.check { display: flex; }
 @media (max-width: 40rem) {
+    /* Rows with a More button: the name and status on one line, the buttons on the next, wrapping as they need */
+    table:has(.stack) thead { display: none; } table:has(.stack), table:has(.stack) tbody { display: block; }
+    .stack { display: flex; flex-wrap: wrap; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 10px 0; } .stack:last-child { border-bottom: 0; }
+    .stack td { border: 0; padding: 4px 8px; max-width: 65%; } .stack .rowactions { flex: 0 0 100%; max-width: none; white-space: normal; text-align: left; }
+    .stack :is(button, .button) { margin: 4px 0; }
     .facts { grid-template-columns: 1fr; gap: 2px; } .facts dt { margin-top: 12px; } .facts dt:first-child { margin-top: 0; }
     .block { padding: 20px; border-radius: 14px; }
     .filters label:not(.check) { flex-basis: 100%; } .filters input:not([type=checkbox]):not([type=radio]), .filters select { width: 100%; }

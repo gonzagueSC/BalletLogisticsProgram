@@ -20,7 +20,7 @@ import static Core.Utilities.DataConstants.*;
 /**
  * Injuries and modifications: what a student can and can't do while injured, shown before class. Staff with Injuries
  * (PTs, chosen teachers) record, edit and clear them; anyone with Injuries or a role that counts as teacher reads them,
- * on the student's profile (a banner), the class roster (a tag and a card) and the Injuries list. Parents don't see them.
+ * on the student's profile (a banner), the class roster (a tag and a card), roll call and the Injuries list. Parents don't see them.
  */
 final class Injuries {
 
@@ -158,7 +158,7 @@ final class Injuries {
 		String[] info = StudentPages.info(id);
 		View view = new View(info[0] + " " + info[1] + ": Injuries", "/students/" + id)
 			   .add(View.Block.table(null, new View.Table(List.of("Area", "What happened", "Modifications", "Since", "Status", "Entered by"), rows, "No injuries recorded."), List.of()));
-		if ( edit ) view.add(View.Block.form("Record an injury", "Teachers see the modifications on the roster and the profile until it's marked cleared. It doesn't put the student "
+		if ( edit ) view.add(View.Block.form("Record an injury", "Teachers see the modifications on roll call, the roster and the profile until it's marked cleared. It doesn't put the student "
 			   + "on medical leave; change their status for that. Dates as MM/DD/YYYY.", new View.Inline(page(id), fields(null), "Save")));
 		Web.render(ctx, view);
 

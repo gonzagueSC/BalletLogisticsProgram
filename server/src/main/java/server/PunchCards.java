@@ -235,13 +235,22 @@ final class PunchCards {
 	 * Uses one punch from the student's card for a check-in on day: the card that expires first. False when there's none
 	 * usable, which also puts the student on Today's list; selling a card takes them off.
 	 */
-	static boolean use ( PostgresStore store, String student, LocalDate day ) throws Exception {
+	static boolean use ( PostgresStore store, String student, LocalDate day, String className ) throws Exception {
 
-		Long used = Sql.one(store, "update punch_cards set used = used + 1 where id = (select id from punch_cards where studio_id = {studio} and student = ? and starts <= ? and expires >= ? "
-			   + "and used < classes order by expires, id limit 1) and used < classes returning id", student, java.sql.Date.valueOf(day), java.sql.Date.valueOf(day));
+		Long used = Sql.one(store, "update punch_cards set used = used + 1, uses = array_append(uses, ?::text) where id = (select id from punch_cards where studio_id = {studio} and student = ? and starts <= ? and expires >= ? "
+			   + "and used < classes order by expires, id limit 1) and used < classes returning id", day + " " + className, student, java.sql.Date.valueOf(day), java.sql.Date.valueOf(day));
 		if ( used == null ) Sql.update(store, "insert into punch_alerts (studio_id, student, day) values ({studio}, ?, ?) on conflict (studio_id, student) do update set day = excluded.day",
 			   student, java.sql.Date.valueOf(day));
 		return used != null;
+
+	}
+
+	/** Puts back the punches a check-in used, on the card they came from, when the check-in is taken back. */
+	static void giveBack ( PostgresStore store, String student, LocalDate day, String className ) throws Exception {
+
+		String use = day + " " + className;
+		Sql.update(store, "update punch_cards set used = used - cardinality(array_positions(uses, ?::text)), uses = array_remove(uses, ?::text) where studio_id = {studio} and student = ? and ?::text = any(uses)",
+			   use, use, student, use);
 
 	}
 

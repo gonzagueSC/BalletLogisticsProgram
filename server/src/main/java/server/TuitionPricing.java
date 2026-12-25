@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import static Core.Utilities.DataConstants.*;
 
@@ -120,7 +121,7 @@ final class TuitionPricing {
 		PostgresStore store = Uploads.store();
 		if ( store == null ) return dropIn;
 		Settings s = settings(store);
-		if ( plan(s, student).equals(PunchCards.PLAN) ) return PunchCards.use(store, student, day) ? 0 : dropIn; // one punch, or the drop-in price with none left
+		if ( plan(s, student).equals(PunchCards.PLAN) ) return PunchCards.use(store, student, day, className) ? 0 : dropIn; // one punch, or the drop-in price with none left
 		if ( prices(store).isEmpty() ) return dropIn; // no price table yet: every check-in costs the class price, as before
 		String plan = plan(s, student);
 		int perWeek = perWeek(store, student);
@@ -128,7 +129,8 @@ final class TuitionPricing {
 		Cycle c = cycle(s, plan, day);
 		long attended = AttendanceRegistry.visits(c.start(), day, student).stream().filter(v -> !AttendanceRegistry.OPEN_PRACTICE.equals(v.className())).count(); // this one included
 		TuitionEntriesRegistry entries = EntityMapper.get(TuitionEntriesRegistry.class);
-		long extras = entries.forStudent(student).stream().filter(e -> CLASS_CHARGE.equals(entries.kind(e)) && "check-in".equals(entries.getFieldValue(e, DECIDED_BY))
+		Set<String> back = entries.takenBack(student);
+		long extras = entries.forStudent(student).stream().filter(e -> entries.isCheckInCharge(e) && !back.contains(e)
 			   && !entries.date(e).isBefore(c.start()) && !entries.date(e).isAfter(day)).count(); // classes already paid as extras don't use up the plan
 		return attended - extras > covered(perWeek, c.start(), day) ? dropIn : 0;
 

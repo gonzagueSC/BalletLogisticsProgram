@@ -139,7 +139,7 @@ final class StudentLog {
 		Stream<Entry> lines = Arrays.stream(student(id).getAllRecords()).map(Entry::of);
 		if ( show.equals("All") && Session.allows(PERM_ATTENDANCE) ) // check-ins read as on the attendance page
 			lines = Stream.concat(lines, AttendanceRegistry.visits(LocalDate.MIN, LocalDate.MAX, id).stream().map(v -> new Entry("", StudentEntity.ATTENDANCE, v.date().toString(),
-				   v.className() + ", in " + StudentPages.time(v.in()) + (v.out() == null ? "" : ", out " + StudentPages.time(v.out())))));
+				   v.className() + ", in " + StudentPages.time(v.in()) + (v.out() == null ? "" : ", out " + StudentPages.time(v.out())) + (v.marks().isEmpty() ? "" : " (" + String.join(", ", v.marks()) + ")"))));
 		List<Entry> entries = new ArrayList<>(lines
 			   .filter(e -> show.equals("All") || SHOW.get(show).contains(e.kind()))
 			   .filter(e -> !e.kind().equals(StudentEntity.FINANCIAL) || Session.allows(PERM_FINANCES))
