@@ -189,7 +189,7 @@ public final class Importer {
 					   "delete from intensive_levels where studio_id = ?", "delete from intensives where studio_id = ?", "delete from callbacks where studio_id = ?",
 					   "delete from audition_marks where studio_id = ?", "delete from auditioner_roles where studio_id = ?", "delete from auditioners where studio_id = ?",
 					   "delete from audition_roles where studio_id = ?", "delete from show_auditions where studio_id = ?", "delete from reports where studio_id = ?", "delete from families where studio_id = ?",
-					   "delete from signatures where studio_id = ?", "delete from files where studio_id = ?", "delete from documents where studio_id = ?", "delete from studios where id = ?") )
+					   "delete from signatures where studio_id = ?", "delete from studio_setup where studio_id = ?", "delete from files where studio_id = ?", "delete from documents where studio_id = ?", "delete from studios where id = ?") )
 					try ( PreparedStatement q = c.prepareStatement(sql) ) {
 						q.setLong(1, id);
 						q.executeUpdate();

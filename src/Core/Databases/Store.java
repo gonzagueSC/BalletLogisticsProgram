@@ -27,4 +27,7 @@ public interface Store {
 	/** What's directly inside a folder; empty when it doesn't exist. */
 	List<File> children ( File folder );
 
+	/** The studio's logo as a picture, where the store keeps it (the server); null otherwise. */
+	default byte[] logo () { return null; }
+
 }

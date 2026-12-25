@@ -62,7 +62,7 @@ final class StudioDeletion {
 			if ( account.deleteAfter() == null ) {
 				Instant after = Instant.now().plus(WAIT);
 				Accounts.update(database, "update studios set delete_after = ? where id = ?", Timestamp.from(after), account.id());
-				if ( !cancelSubscription(site.stripe(), account) ) {
+				if ( !cancelSubscription(site.stripe(), account.subscription(), account.id()) ) {
 					Accounts.update(database, "update studios set delete_after = null where id = ?", account.id());
 					ctx.status(HttpStatus.BAD_GATEWAY);
 					Web.render(ctx, new View("Delete Studio", PAGE).add(View.Block.note(null, "The subscription couldn't be cancelled just now, so nothing "
@@ -169,19 +169,19 @@ final class StudioDeletion {
 
 	}
 
-	/** Cancels the studio's subscription now; true when there's none left running. */
-	private static boolean cancelSubscription ( Stripe stripe, Accounts.Account account ) {
+	/** Cancels a studio's subscription now; true when there's none left running. */
+	static boolean cancelSubscription ( Stripe stripe, String subscription, long studio ) {
 
-		if ( account.subscription() == null ) return true;
+		if ( subscription == null ) return true;
 		if ( stripe == null ) return false;
 		try {
-			stripe.delete("v1/subscriptions/" + account.subscription());
+			stripe.delete("v1/subscriptions/" + subscription);
 			return true;
 		} catch ( Exception e ) {
 			try { // already cancelled (Stripe refuses to cancel twice)?
-				return "canceled".equals(stripe.get("v1/subscriptions/" + account.subscription(), null).path("status").asText());
+				return "canceled".equals(stripe.get("v1/subscriptions/" + subscription, null).path("status").asText());
 			} catch ( Exception again ) {
-				ServerMain.LOG.warning("Subscription couldn't be cancelled for a deletion: studio id=" + account.id() + " (" + e.getMessage() + ")");
+				ServerMain.LOG.warning("Subscription couldn't be cancelled: studio id=" + studio + " (" + e.getMessage() + ")");
 				return false;
 			}
 		}

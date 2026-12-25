@@ -50,11 +50,12 @@ final class PlatformCheck {
 
 	private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
 
-	/** What the stand-in Stripe answers: each subscription's status, whether a studio's account can take charges, whether a Checkout can still be closed. */
+	/** What the stand-in Stripe answers: each subscription's status, whether a studio's account can take charges. */
 	private static final Map<String, String> SUBSCRIPTIONS = new java.util.concurrent.ConcurrentHashMap<>();
 	private static final Map<String, Long> STARTS = new java.util.concurrent.ConcurrentHashMap<>(); // subscription start dates (epoch seconds); unset: now
 	private static final java.util.Set<String> COUPONS = java.util.concurrent.ConcurrentHashMap.newKeySet();
-	private static volatile boolean chargesEnabled = false, expires = true, declines = false; // declines: the stand-in refuses auto-pay charges, as a card can
+	private static final Map<String, String> CHECKOUTS = new java.util.concurrent.ConcurrentHashMap<>(); // a Checkout page's status; unset: open
+	private static volatile boolean chargesEnabled = false, declines = false; // declines: the stand-in refuses auto-pay charges, as a card can
 	private static final java.util.concurrent.atomic.AtomicInteger SESSIONS = new java.util.concurrent.atomic.AtomicInteger();
 
 	static int stripePort;
@@ -77,8 +78,9 @@ final class PlatformCheck {
 			});
 			config.routes.post("/v1/checkout/sessions/{id}/expire", ctx -> {
 				record.handle(ctx);
-				ctx.status(expires ? 200 : 400).contentType("application/json").result(expires ? "{\"status\":\"expired\"}" : "{\"error\":{\"type\":\"invalid_request_error\"}}");
+				ctx.contentType("application/json").result("{\"status\":\"expired\"}");
 			});
+			config.routes.get("/v1/checkout/sessions/{id}", ctx -> ctx.contentType("application/json").result("{\"status\":\"" + CHECKOUTS.getOrDefault(ctx.pathParam("id"), "open") + "\"}"));
 			config.routes.post("/v1/billing_portal/sessions", ctx -> {
 				record.handle(ctx);
 				ctx.contentType("application/json").result("{\"url\":\"https://billing.stripe.test/portal\"}");
@@ -485,25 +487,186 @@ final class PlatformCheck {
 
 	}
 
+	/** The lines of an email the Spanish phrase book has no draft for (wording changed in the code but not in words-es.tsv). */
+	private static List<String> noSpanish ( String text ) throws Exception {
+
+		List<Pattern> known = new java.util.ArrayList<>();
+		for ( String line : new String(PlatformCheck.class.getResourceAsStream("/words-es.tsv").readAllBytes(), StandardCharsets.UTF_8).split("\n") )
+			if ( line.contains("\t") ) known.add(Pattern.compile("\\Q" + line.substring(0, line.indexOf('\t')).replaceAll("\\{\\d}", "\\\\E.+\\\\Q") + "\\E"));
+		return text.lines().filter(l -> !l.isBlank() && !l.startsWith("http") && known.stream().noneMatch(p -> p.matcher(l).matches())).toList();
+
+	}
+
+	/** Where a reply redirects to, or "". */
+	private static String to ( Reply r ) { return r.headers().firstValue("Location").orElse(""); }
+
+	/** Posts a setup step (its fields as "a=1&b=2", already encoded) with the page's own token. */
+	private static Reply step ( String session, String path, String fields ) throws Exception {
+
+		return post("gamma", path, session, "csrf=" + enc(token(get("gamma", "/setup/about", session).body())) + (fields.isEmpty() ? "" : "&" + fields));
+
+	}
+
+	private static byte[] png () throws Exception {
+
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(900, 300, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", out);
+		return out.toByteArray();
+
+	}
+
+	/** Signing up, going through setup and looking around before paying: what works, and everything that mustn't. Returns the director's session. */
+	private static String setup ( StudioDirectory studios, DataSource database ) throws Exception {
+
+		long before = CALLS.stream().filter(c -> c.path().equals("/v1/checkout/sessions")).count();
+		check(signup(null, Map.of("name", "Win at evil.test", "subdomain", "spam", "email", "x@y.test", "username", "x", "password", "a-long-password")).status() == 422 && Accounts.account(database, "spam") == null,
+			   "a studio's name can't carry a web address into the emails");
+		Reply made = signup(null, Map.of("name", "Gamma Dance", "subdomain", "gamma", "email", "Owner@gamma.test", "username", "owner", "password", "a-long-password"));
+		String start = to(made).replaceFirst("^https://gamma\\.localhost:\\d+", "");
+		check(made.status() == 303 && start.startsWith("/setup/start?t=") && CALLS.stream().filter(c -> c.path().equals("/v1/checkout/sessions")).count() == before
+			   && sendTo("localhost", "/signup", null, HttpRequest.newBuilder().GET()).headers().firstValue("Content-Security-Policy").orElse("").contains("form-action 'self' https://*.localhost:"),
+			   "a sign-up goes to setting up the new studio, before any payment");
+		Reply in = get("gamma", start, null);
+		String session = in.cookie();
+		check("/setup".equals(to(in)) && "/setup/about".equals(to(get("gamma", "/setup", session))) && "/login".equals(to(get("gamma", "/setup", get("gamma", start, null).cookie())))
+			   && "/login".equals(to(get("gamma", "/setup", get("gamma", "/setup/start?t=guess", null).cookie()))), "the link from sign-up signs the director in, once; a made-up one doesn't");
+
+		// signed out, nothing answers but signing in
+		List<String> open = new java.util.ArrayList<>();
+		for ( String path : List.of("/", "/students", "/setup/about", "/kiosk", "/trial", "/embed/schedule", "/parent/login", "/tickets", "/staff/invite/x", "/shop", "/calendar/x.ics") )
+			if ( !"/login".equals(to(get("gamma", path, null))) ) open.add(path);
+		check(open.isEmpty() && post("gamma", "/parent/login", null, "email=a").status() == 403 && post("gamma", "/trial", null, "a=b").status() == 403 && get("gamma", "/login", null).status() == 200
+			   && api("gamma", "/kiosk/api/pair", null, "{\"code\":\"x\"}").status() == 402 && api("gamma", "/kiosk/api/today", null).status() == 402,
+			   "an unpaid studio has no public pages and no kiosk: " + open);
+
+		// the steps
+		check(step(session, "/setup/about", "director=Olga&students=lots&shows=No&company=No&lang=English&uses=").status() == 422
+			   && post("gamma", "/setup/about", session, "director=Eve&students=5").status() == 403, "a wrong answer is explained, and a form without its token is refused");
+		check("/setup/logo".equals(to(step(session, "/setup/about", "director=Olga&students=150&shows=No&company=No&lang=English&uses=" + enc("Paper & Excel")))), "the first step asks about the studio");
+		String token = token(get("gamma", "/setup/logo", session).body());
+		Reply bad = upload("gamma", "/setup/logo", session, Map.of("csrf", token), "logo", "logo.png", "<svg onload=alert(1)>".getBytes(StandardCharsets.UTF_8)),
+			  logo = upload("gamma", "/setup/logo", session, Map.of("csrf", token), "logo", "logo.png", png());
+		check(bad.status() == 422 && "/setup/levels".equals(to(logo)) && "image/png".equals(get("gamma", "/logo", null).headers().firstValue("Content-Type").orElse(""))
+			   && get("gamma", "/theme.css", null).body().contains("/logo"), "a logo has to be a real picture; it shows on the sign-in page at once");
+		String levels = get("gamma", "/setup/levels", session).body();
+		check(levels.contains("Level 5") && !levels.contains("Company") && step(session, "/setup/levels", "levels=" + enc("Level 1, many")).status() == 422
+			   && "/setup/rooms".equals(to(step(session, "/setup/levels", "levels=" + enc("Pre-Ballet\nLevel 1, 2\n\nLevel 2, 3")))), "levels are suggested from the answers and saved from a list");
+		check("/setup/team".equals(to(step(session, "/setup/rooms", "rooms=" + enc("Studio A, 25\nStudio B")))), "rooms are saved from a list");
+		check(step(session, "/setup/team", "teachers=" + enc("Ana Diaz, not-an-email") + "&staff=").status() == 422
+			   && "/setup/prices".equals(to(step(session, "/setup/team", "teachers=" + enc("Ana Diaz, Ana@gamma.test\nLuz María De la O") + "&staff=" + enc("Kim, kim@gamma.test"))))
+			   && count(database, "select count(*) from mail_outbox where studio_id = " + studioID(database, "gamma")) == 0, "teachers and staff are named during setup, and nobody is emailed yet");
+		check(step(session, "/setup/prices", "m1=free").status() == 422 && "/setup/class".equals(to(step(session, "/setup/prices", "m1=60&m2=110.50&single=18"))), "prices are set during setup");
+		Reply form = get("gamma", "/setup/class", session);
+		Reply first = submit("gamma", "/setup/class", session, Map.of("Class Name", "Ballet 1", "Days", "Mon Wed", "Times", "4:30 - 6 PM", "Studio", "Studio A", "Teacher", "Ana Diaz", "Levels", "Level 1"));
+		check(form.body().contains("Skip for now") && "/setup/done".equals(to(first)) && "/setup/pay".equals(to(get("gamma", "/setup/done", session))) && get("gamma", "/schedules", session).body().contains("Ballet 1"),
+			   "the last step makes the first real class");
+		String[] saved = studios.find("gamma").run(() -> new String[]{ String.valueOf(EntityMapper.get(Entities.TopLevelEntities.LevelsRegistry.class).getAllLevelNames().size()),
+			   String.valueOf(EntityMapper.get(Entities.TopLevelEntities.StudiosRegistry.class).getAllStudioNames()), String.valueOf(EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).classPrice()),
+			   String.valueOf(TuitionPricing.prices((PostgresStore) studios.find("gamma").store()).get(2)[0]), String.valueOf(EntityMapper.get(Entities.TopLevelEntities.TeachersRegistry.class).getAllTeacherNames()) });
+		check(saved[0].equals("3") && saved[1].contains("Studio B") && saved[2].equals("18.0") && saved[3].equals("11050") && saved[4].contains("Luz María De la O"), "what was typed is what's saved: " + String.join(" | ", saved));
+
+		// looking around: open to see, nothing that reaches a family, a student, an inbox or the public
+		String price = get("gamma", "/setup/pay", session).body();
+		check(price.contains("$" + BillingPages.monthly(150) + " a month") && "/".equals(to(step(session, "/setup/look", ""))), "the price follows the size they told us");
+		String today = get("gamma", "/", session).body();
+		check(today.contains("Finish and pay") && !today.contains("/productions\"") && get("gamma", "/schedules", session).status() == 200 && get("gamma", "/kiosk", session).body().contains("data-demo=\"Ballet 1\"") && !get("alpha", "/kiosk", null).body().contains("data-demo"),
+			   "the director can look around: a bar on top leads to paying, Shows is left out of the menu, and the kiosk is a try-out (a paid studio's never is)");
+		List<String> reached = new java.util.ArrayList<>();
+		for ( String path : List.of("/students/new", "/settings/new-admin", "/settings/embeds", "/settings/kiosks", "/settings/card-payments", "/settings/billing", "/settings/delete", "/students/families/invite", "/setup/invites", "/setup/students") )
+			if ( get("gamma", path, session).status() != 402 ) reached.add(path);
+		for ( String path : List.of("/students/new", "/settings/new-admin", "/settings/embeds/trial", "/settings/kiosks", "/settings/card-payments/connect", "/settings/billing/subscribe", "/messages/new", "/students/families/invite",
+			   "/setup/invites", "/setup/students", "/masterclasses/new", "/trials/levels", "/tickets", "/volunteers", "/settings/new-levels", "/settings/roles/x/edit", "/schedules/classes/x/substitute", "/anything") )
+			if ( step(session, path, "email=x%40y.test&role=Teacher").status() != 402 ) reached.add("POST " + path);
+		check(reached.isEmpty() && count(database, "select count(*) from mail_outbox where studio_id = " + studioID(database, "gamma")) == 0,
+			   "until it's paid: no students, invites, families, messages, card payments, kiosks or public pages, whatever is posted: " + reached);
+
+		// paying
+		Reply pay = step(session, "/setup/pay", "");
+		Call checkout = last("/v1/checkout/sessions");
+		String id = String.valueOf(studioID(database, "gamma"));
+		check(pay.status() == 303 && to(pay).startsWith("https://checkout.stripe.test/") && id.equals(checkout.params().get("client_reference_id")) && id.equals(checkout.params().get("subscription_data[metadata][studio]"))
+			   && checkout.params().get("success_url").matches("https://localhost:\\d+/welcome\\?studio=gamma") && "150".equals(checkout.params().get("line_items[0][quantity]")), "paying goes to Stripe Checkout for the size they told us");
+		String session1 = Accounts.account(database, "gamma").checkout();
+		Reply again = step(session, "/setup/pay", "");
+		boolean closed = again.status() == 303 && last("/v1/checkout/sessions/" + session1 + "/expire") != null;
+		String session2 = Accounts.account(database, "gamma").checkout();
+		CHECKOUTS.put(session2, "complete");
+		int so = SESSIONS.get();
+		check(closed && step(session, "/setup/pay", "").status() == 409 && SESSIONS.get() == so, "an earlier Checkout is closed before a new one opens, and one already paid is never charged again");
+		String failed = event("checkout.session.async_payment_failed", Instant.now().getEpochSecond(), null, "{\"id\":\"" + session2 + "\",\"mode\":\"subscription\",\"client_reference_id\":\"" + id + "\",\"subscription\":\"sub_bounced\"}");
+		boolean refused = webhook(failed, "whsec_wrong", Instant.now()).status() == 400 && session2.equals(Accounts.account(database, "gamma").checkout());
+		check(refused && webhook(failed, PLATFORM, Instant.now()).status() == 200 && last("/v1/subscriptions/sub_bounced") != null && step(session, "/setup/pay", "").status() == 303,
+			   "a first bank payment that fails ends its subscription, and the director can pay again");
+		check(welcome("gamma").contains("Setting up"), "the page after paying waits for Stripe's signed event");
+		return session;
+
+	}
+
+	/** Once open: invites for the people named in setup, the student list, and inviting every family at once. */
+	private static void afterSetup ( StudioDirectory studios, DataSource database, String director ) throws Exception {
+
+		long gamma = studioID(database, "gamma");
+		Accounts.update(database, "update studio_setup set finished = null where studio_id = ?", gamma);
+		get("gamma", "/setup/pay", director);
+		check(get("gamma", "/", director).status() == 200, "a paid studio whose setup was never marked finished still opens");
+		String mails = "select count(*) from mail_outbox where studio_id = " + gamma;
+		Reply page = get("gamma", "/setup/invites", director);
+		long before = count(database, mails);
+		Reply unknown = step(director, "/setup/invites", "role0=Queen&role1=Teacher"), sent = step(director, "/setup/invites", "role0=Teacher&role1=" + enc("Not now"));
+		check(page.body().contains("ana@gamma.test") && page.body().contains("kim@gamma.test") && unknown.status() == 422 && sent.status() == 302 && count(database, mails) == before + 1
+			   && lastMail(studios, database, "gamma").contains("as Teacher") && !get("gamma", "/setup/invites", director).body().contains("ana@gamma.test") && get("gamma", "/setup/invites", director).body().contains("kim@gamma.test"),
+			   "the people named during setup are invited after paying, each with a role, or left for later");
+
+		String token = token(get("gamma", "/setup/students", director).body());
+		Reply exe = upload("gamma", "/setup/students", director, Map.of("csrf", token), "list", "list.csv", new byte[]{ 'M', 'Z', 0, 1, 2 }),
+			  csv = upload("gamma", "/setup/students", director, Map.of("csrf", token), "list", "../list.csv", "Name,Born\nBo Diaz,2015-01-02\n".getBytes(StandardCharsets.UTF_8));
+		check(exe.status() == 422 && csv.status() == 302 && get("gamma", "/setup/students", director).body().contains("We have your list")
+			   && count(database, "select count(*) from files where studio_id = " + gamma + " and kind = 'students' and position('Bo Diaz'::bytea in sealed) = 0") == 1, "a studio sends its student list, kept encrypted; other kinds of files are refused");
+		String teacher = signIn("alpha", "teacher", "pw5").cookie(), alphaDirector = signIn("alpha", "director", "pw").cookie();
+		check(get("alpha", "/setup/students", teacher).status() == 403 && get("alpha", "/setup/invites", teacher).status() == 403 && get("alpha", "/setup/prices", teacher).status() == 403
+			   && get("alpha", "/settings/logo", teacher).status() == 403 && get("alpha", FamilyInvites.PATH, teacher).status() == 403 && get("alpha", "/setup/students", alphaDirector).status() == 404,
+			   "setup is for the top role, a logo for admins, and inviting families takes Students and Finances; studios from before setup have none");
+
+		for ( String[] s : new String[][]{ { "Bo", "Diaz", "Diaz@home.test" }, { "Lia", "Diaz", "diaz@home.test" }, { "Max", "Roe", "roe@home.test" } } )
+			check(submit("gamma", "/students/new", director, Map.of("First Name", s[0], "Last Name", s[1], "Level", "Level 1", "Email", s[2], "Phone No.", "801-555-0101", "Date Of Birth", "04/05/2014", "Gender", "Female")).status() == 302, s[0] + " is added once the studio is open");
+		Reply families = get("gamma", FamilyInvites.PATH, director);
+		long start = count(database, mails);
+		Reply all = step(director, FamilyInvites.PATH, ""), twice = step(director, FamilyInvites.PATH, ""), early = step(director, FamilyInvites.PATH + "/remind", "");
+		check(families.body().contains("Invite 2 families") && all.status() == 302 && twice.status() == 302 && early.status() == 302 && count(database, mails) == start + 2,
+			   "every family is invited at once, one email each even with two children, and never twice in a row");
+		studios.find("gamma").run(() -> {
+			var parents = EntityMapper.get(Entities.TopLevelEntities.ParentsRegistry.class);
+			parents.changeRegisterValue(parents.find("diaz@home.test"), INVITE_EXPIRES, Core.Utilities.Chronos.now().plusDays(3).toString(), true);
+			return null;
+		});
+		check(get("gamma", FamilyInvites.PATH, director).body().contains("Remind 1 family") && step(director, FamilyInvites.PATH + "/remind", "").status() == 302 && count(database, mails) == start + 3,
+			   "a family that hasn't joined after two days gets a reminder");
+		Matcher link = Pattern.compile("/parent/invite/([A-Za-z0-9_-]{20,})").matcher(lastMail(studios, database, "gamma"));
+		String path = link.find() ? "/parent/invite/" + link.group(1) : "/none";
+		Reply joined = submit("gamma", path, get("gamma", path, null).cookie(), Map.of("Your name", "Dee Diaz", "Password", "a-long-password"));
+		String home = get("gamma", "/parent", joined.cookie()).body();
+		check(joined.status() == 302 && home.contains("Bo") && home.contains("Lia") && !home.contains("Max") && get("gamma", FamilyInvites.PATH, director).body().contains("1 of 2"), "one link brings in both children, and the page shows who joined");
+
+	}
+
 	private static void withDatabase ( StudioDirectory studios, DataSource database ) throws Exception {
 
-		// sign-up, starting fresh: not served until Stripe's signed event says paid
-		Reply made = signup(null, Map.of("name", "Gamma Dance", "subdomain", "gamma", "email", "owner@gamma.test", "username", "owner", "password", "a-long-password"));
+		String setup = setup(studios, database); // the new studio "gamma", set up and looked around in, not paid yet
 		long gamma = studioID(database, "gamma");
-		Call checkout = last("/v1/checkout/sessions");
-		check(made.status() == 303 && made.headers().firstValue("Location").orElse("").startsWith("https://checkout.stripe.test/")
-			   && checkout.params().get("client_reference_id").equals(String.valueOf(gamma)) && checkout.params().get("subscription_data[metadata][studio]").equals(String.valueOf(gamma))
-			   && checkout.params().get("success_url").endsWith("/welcome?studio=gamma") && "1".equals(checkout.params().get("line_items[0][quantity]")),
-			   "a sign-up goes to Stripe Checkout for the monthly plan (a new studio counts as the first tier)");
-		check(get("gamma", "/login", null).status() == 404 && welcome("gamma").contains("Setting up"), "an unpaid sign-up isn't served");
 		String paid = completed(gamma, "paid", "cus_gamma", "sub_gamma");
 		check(webhook(paid, "whsec_wrong", Instant.now()).status() == 400, "a webhook with a wrong signature is refused");
 		check(webhook(paid, PLATFORM, Instant.now().minusSeconds(600)).status() == 400, "an old signed webhook (a replay) is refused");
-		check(get("gamma", "/login", null).status() == 404, "refused webhooks change nothing");
+		check("pending".equals(Accounts.account(database, "gamma").status()) && welcome("gamma").contains("Setting up"), "refused webhooks change nothing");
 		check(webhook(paid, PLATFORM, Instant.now()).status() == 200 && webhook(paid, PLATFORM, Instant.now()).status() == 200, "a signed webhook is accepted, twice");
+		Reply next = get("gamma", "/", setup);
+		check(next.status() == 302 && "/login/setup".equals(next.headers().firstValue("Location").orElse("")) && "/login".equals(get("gamma", "/students", next.cookie()).headers().firstValue("Location").orElse("")),
+			   "once paid, the browser that signed up has to set up two-step before anything else opens");
+		check(lastMail(studios, database, "gamma").startsWith("Hello Olga") && noSpanish(lastMail(studios, database, "gamma")).isEmpty() && count(database, "select count(*) from mail_outbox where studio_id = " + gamma + " and once = 'welcome'") == 1,
+			   "the welcome email goes once, with the director's name, however often Stripe tells us");
 		Reply owner = signIn("gamma", "owner", "a-long-password");
-		check(owner.status() == 302 && get("gamma", "/", owner.cookie()).body().contains("Signed in as owner") && welcome("gamma").contains("Your studio is ready"),
-			   "once paid, the new studio is served and its first admin signs in");
+		check(owner.status() == 302 && get("gamma", "/", owner.cookie()).body().contains("Signed in as owner") && get("gamma", "/", owner.cookie()).body().contains("Invite your teachers and staff") && welcome("gamma").contains("Your studio is ready"),
+			   "once paid, the new studio opens and its Today page lists what's left");
+		afterSetup(studios, database, owner.cookie());
 		check(studios.find("gamma").run(() -> {
 			var roles = EntityMapper.get(Entities.TopLevelEntities.AdminRolesRegistry.class);
 			String role = roles.getRoleID("Seamstress");
@@ -550,20 +713,23 @@ final class PlatformCheck {
 		check("price_campus_check".equals(last("/v1/subscriptions/sub_delta").params().get("items[1][price]")) && "2".equals(last("/v1/subscriptions/sub_delta").params().get("items[1][quantity]")),
 			   "before a renewal, each campus past the first is added to the bill");
 
-		// trying again from the same browser closes the first Checkout first; if it can't be closed (paid), the first try stays
-		String browser = sendTo("localhost", "/signup", null, HttpRequest.newBuilder().GET()).cookie();
-		Map<String, String> kappa = Map.of("name", "Kappa", "subdomain", "kappa", "email", "k@k.test", "username", "k", "password", "a-long-password");
-		signup(browser, kappa);
-		long first = studioID(database, "kappa");
-		expires = false;
-		Reply kept = signup(browser, kappa);
-		long afterKept = studioID(database, "kappa");
-		expires = true;
-		Reply again = signup(browser, kappa);
-		check(kept.status() == 409 && afterKept == first && again.status() == 303 && studioID(database, "kappa") != first
-			   && CALLS.stream().filter(c -> c.path().endsWith("/expire")).count() == 2,
-			   "a second try replaces the first only once its Checkout is closed, so a paid first try is never thrown away");
-		for ( String key : List.of("iota", "mu") ) // the 4th and 5th sign-ups from this address
+		// a sign-up never paid: three reminders at most, then deleted, but never when its Checkout may have been paid
+		signup(null, Map.of("name", "Kappa", "subdomain", "kappa", "email", "k@k.test", "username", "k", "password", "a-long-password"));
+		check(signup(null, Map.of("name", "Kappa", "subdomain", "kappa", "email", "k@k.test", "username", "k", "password", "a-long-password")).body().contains("sign in at kappa.localhost/login"),
+			   "signing up again for the same address points to signing in");
+		long kappa = studioID(database, "kappa");
+		Accounts.update(database, "update studios set checkout_session = 'cs_kappa' where id = ?", kappa);
+		for ( int day : new int[]{ 0, 1, 1, 2, 8, 9, 26, 27 } ) Setup.hourly(studios, stripe(stripePort), Instant.now().plus(java.time.Duration.ofDays(day)).plusSeconds(60), k -> "http://" + k);
+		check(count(database, "select count(*) from mail_outbox where studio_id = " + kappa) == 3 && lastMail(studios, database, "kappa").contains("http://kappa/setup") && noSpanish(lastMail(studios, database, "kappa")).isEmpty(),
+			   "an unpaid sign-up gets reminders after 1, 7 and 25 days, once each, with the link back");
+		CHECKOUTS.put("cs_kappa", "complete");
+		Setup.hourly(studios, stripe(stripePort), Instant.now().plus(java.time.Duration.ofDays(31)), k -> "http://" + k);
+		boolean stays = Accounts.account(database, "kappa") != null && "active".equals(Accounts.account(database, "gamma").status());
+		CHECKOUTS.put("cs_kappa", "open");
+		Setup.hourly(studios, stripe(stripePort), Instant.now().plus(java.time.Duration.ofDays(31)), k -> "http://" + k);
+		check(stays && Accounts.account(database, "kappa") == null && get("kappa", "/login", null).status() == 404 && last("/v1/checkout/sessions/cs_kappa/expire") != null,
+			   "after 30 days an unpaid sign-up is deleted with its Checkout closed first; one that may have been paid stays, and open studios aren't touched");
+		for ( String key : List.of("iota", "mu", "nu") ) // the 3rd to 5th sign-ups from this address
 			signup(null, Map.of("name", "E", "subdomain", key, "email", "e@e.test", "username", "x", "password", "a-long-password"));
 		check(signup(null, Map.of("name", "E", "subdomain", "theta", "email", "e@e.test", "username", "x", "password", "a-long-password")).body().contains("Too many sign-ups"),
 			   "sign-ups are limited per address");
@@ -713,7 +879,7 @@ final class PlatformCheck {
 		String csrf = token(get("alpha", "/students/forms/new", director).body());
 
 		Reply fake = upload("alpha", "/students/forms/new", director, Map.of("csrf", csrf, "title", "Waiver", "needed", "Every student"), "pdf", "waiver.pdf", "<html><script>alert(1)</script>".getBytes());
-		check(fake.status() == 422 && count(database, "select count(*) from files") == 0, "a file that isn't really a PDF is refused, whatever its name");
+		check(fake.status() == 422 && count(database, "select count(*) from files where kind = 'form'") == 0, "a file that isn't really a PDF is refused, whatever its name");
 		Reply made = upload("alpha", "/students/forms/new", director, Map.of("csrf", csrf, "title", "Waiver", "needed", "Every student"), "pdf", "waiver.pdf", v1);
 		upload("alpha", "/students/forms/new", director, Map.of("csrf", csrf, "title", "Nutcracker consent", "needed", "Cast of Nutcracker"), "pdf", "consent.pdf", v1);
 		String waiver = made.headers().firstValue("Location").orElse("").replace("/students/forms/", ""), consent = "FORM-0002";
@@ -734,7 +900,7 @@ final class PlatformCheck {
 		String receiptPath = signed.headers().firstValue("Location").orElse("");
 		Reply receipt = get("alpha", receiptPath, lee);
 		check(signed.status() == 302 && receipt.body().contains(HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(v1)))
-			   && receipt.body().contains("Lee Lopez, as a parent or guardian") && get("alpha", child + "/form-files/1", lee).body().contains("waiver v1"),
+			   && receipt.body().contains("Lee Lopez, as a parent or guardian") && get("alpha", child + "/form-files/" + count(database, "select min(id) from files where kind = 'form'"), lee).body().contains("waiver v1"),
 			   "a parent signs with their typed name and gets a receipt with the PDF and its fingerprint");
 		check(post("alpha", "/parent/children/STUDENT-0002/forms/" + waiver, lee, parentCsrf + "&name=Lee+Lopez&agree=on").status() == 404
 			   && get("alpha", receiptPath.replace("STUDENT-0001", "STUDENT-0002"), lee).status() == 404, "a parent can't sign or see receipts for someone else's child");
@@ -936,12 +1102,26 @@ final class PlatformCheck {
 		String welcome = lastMail(studios, database, "epsilon");
 		Matcher invite = Pattern.compile("/staff/invite/([A-Za-z0-9_-]{43})").matcher(welcome);
 		check(made.status() == 302 && epsilon != null && "active".equals(epsilon.status()) && "free".equals(epsilon.billing()) && today.plusDays(50).equals(epsilon.paidUntil())
-			   && welcome.contains("Hello Eve") && invite.find(), "the operator starts a studio paid by check or cash; the director gets a welcome email with an invite");
+			   && welcome.contains("Hello Eve") && noSpanish(welcome).isEmpty() && invite.find(), "the operator starts a studio paid by check or cash; the director gets a welcome email with an invite");
 		Reply joined = open("epsilon", "/staff/invite/" + invite.group(1), Map.of("Username", "eve", "First name", "Eve", "Last name", "Stone", "Password", "a-long-eve-password"));
 		String eve = signIn("epsilon", "eve", "a-long-eve-password").cookie();
 		check(joined.status() == 302 && get("epsilon", "/settings", eve).body().contains("Add a role"), "the director joins from the welcome email with the top role");
+		Reply first = get("epsilon", "/", eve);
+		check("/setup".equals(first.headers().firstValue("Location").orElse("")) && get("epsilon", "/setup/about", eve).body().contains("value=\"Eve\"") && get("epsilon", "/students/new", eve).status() == 200
+			   && "/".equals(get("epsilon", "/setup/pay", eve).headers().firstValue("Location").orElse("")), "a studio the operator started gets the setup steps too, with nothing locked and no payment");
+		Reply end = post("epsilon", "/setup/skip?step=class", eve, "csrf=" + enc(token(get("epsilon", "/setup/about", eve).body())));
+		check("/".equals(end.headers().firstValue("Location").orElse("")) && get("epsilon", "/", eve).body().contains("Getting started"), "after the last step, Today lists what was skipped");
 		check(count(database, "select count(*) from active_weeks a join studios s on s.id = a.studio_id where s.subdomain = 'epsilon' and a.who like 'a:%'") == 1,
 			   "a visit is counted once a week, by ID, never by name");
+
+		String lists = "/ops/studios/" + studioID(database, "gamma");
+		Reply sent = ops(lists, operator, null), file = ops(lists + "/students", operator, null);
+		check(overview.body().contains("Student lists to move over") && sent.body().contains("Download their list") && file.status() == 200 && file.body().contains("Bo Diaz")
+			   && ops(lists + "/students", null, null).status() == 302 && get("gamma", lists + "/students", null).status() == 404, "the operator, and nobody else, sees and downloads the student list a studio sent");
+		boolean guarded = ops(lists + "/migrated", null, "csrf=x").status() != 302 && ops(lists + "/migrated", operator, "csrf=wrong").status() == 403;
+		check(guarded && ops(lists + "/migrated", operator, csrf).status() == 302 && count(database, "select count(*) from files where kind = 'students'") == 0
+			   && ops(lists + "/students", operator, null).status() == 404 && !ops("/ops", operator, null).body().contains("Student lists to move over"),
+			   "marking the students as moved over deletes the uploaded list");
 
 		String page = "/ops/studios/" + epsilon.id();
 		Reply studio = ops(page, operator, null);
@@ -4195,6 +4375,7 @@ final class PlatformCheck {
 
 		Reply form = sendTo("localhost", "/signup", browser, HttpRequest.newBuilder().GET());
 		StringBuilder body = new StringBuilder("csrf=" + enc(token(form.body())) + "&terms=yes");
+		if ( !fields.containsKey("director") ) body.append("&director=Olga");
 		for ( var f : fields.entrySet() ) body.append("&").append(f.getKey()).append("=").append(enc(f.getValue()));
 		return sendTo("localhost", "/signup", form.cookie(), HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString(body.toString()))
 			   .header("Content-Type", "application/x-www-form-urlencoded"));

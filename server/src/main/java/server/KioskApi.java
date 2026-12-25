@@ -201,7 +201,12 @@ final class KioskApi {
 				return;
 			}
 			ctx.header("Cache-Control", "no-store");
-			if ( SAVES.contains(ctx.path()) && Accounts.standing(site.studios().database(), key, java.time.Instant.now()).readOnly() ) {
+			Accounts.Standing standing = Accounts.standing(site.studios().database(), key, java.time.Instant.now());
+			if ( Setup.NOTICE.equals(standing.notice()) ) {
+				fail(ctx, HttpStatus.PAYMENT_REQUIRED, "This studio isn't open yet.");
+				return;
+			}
+			if ( SAVES.contains(ctx.path()) && standing.readOnly() ) {
 				fail(ctx, HttpStatus.PAYMENT_REQUIRED, "Check-ins are paused: this studio's PointeHQ subscription needs attention. Please tell the front desk.");
 				return;
 			}

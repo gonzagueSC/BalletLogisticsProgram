@@ -14,7 +14,7 @@ Kinds: **link** (opens a page), **button** (saves straight away), **asks to conf
 pointehq.com  (public site, bare domain only)
 ├── Home  /
 ├── Pricing  /pricing
-├── Sign up  /signup  ──(Stripe Checkout)──> /welcome?studio=…
+├── Sign up  /signup  ──> <studio>/setup (7 steps) ──> /setup/pay ──(Stripe Checkout)──> /welcome?studio=…
 └── Footer: Privacy Policy /privacy · Terms of Use /terms · Customer Agreement /customer-agreement · Data Processing Addendum /data-processing
 
 <studio>.pointehq.com  (studio admin site)
@@ -65,6 +65,8 @@ Website embeds  (iframes on the studio's own site, only when turned on)
 ---
 
 ## 2. Parts every admin page shares
+
+The menu on the left collapses to a strip of icons (button at its top); the browser remembers it. Phones keep the bottom bar.
 
 Rendered by layout.jte / view.jte / form.jte.
 
@@ -617,6 +619,11 @@ Admins & Settings. Back → `/settings`. Two blocks: "Class schedule", "Trial-cl
 | Turn on / Turn off (Class schedule) | POST `/settings/embeds/schedule` | button | always (label by state) |
 | Turn on / Turn off (Trial-class form) | POST `/settings/embeds/trial` | button | always (label by state) |
 
+"Links for your website" shows two addresses to copy: `/trial` (book a trial class) and `/parent/login` (family sign-in).
+
+### Studio Logo — `/settings/logo`
+Admins & Settings. Back → `/settings`. **Upload** / **Replace the logo**, **Remove the logo**. Shown in the menu, on the sign-in pages, the kiosk, the parent portal and printouts.
+
 ### Delete Studio — `/settings/delete`
 Top role. Back → `/settings`.
 
@@ -730,15 +737,32 @@ Answers only on the bare domain (and www). Header: **PointeHQ** (→ `/`), nav *
 |---|---|---|
 | Home | `/` | **Start your studio** (→ `/signup`), **See pricing** (→ `/pricing`) |
 | Pricing | `/pricing` | tier table; **Start your studio** (→ `/signup`) |
-| Start your studio | `/signup` | form below; **Continue to payment** (POST `/signup` → Stripe Checkout) |
+| Start your studio | `/signup` | form below; **Set up my studio** (POST `/signup` → `<studio>/setup/start` → `/setup`) |
 | Welcome | `/welcome?studio=<key>` | ready: **Open <studio>.<domain>** (→ `https://<studio>.<domain>/login`); not ready: "Setting up your studio…", page refreshes every 3 s |
 | Privacy Policy | `/privacy` | none |
 | Terms of Use | `/terms` | none |
 | Customer Agreement | `/customer-agreement` | none |
 | Data Processing Addendum | `/data-processing` | none |
 
-Sign-up fields: Studio name, Web address, Your email, "How do you want to start?" (Start fresh / Bring my data from the PointeHQ desktop app), Admin username (starting fresh), Password (starting fresh), Desktop data, as a .zip (bringing your data), terms checkbox (links to Customer Agreement, Data Processing Addendum, Terms of Use, Privacy Policy).
-Stripe's cancel returns to `/signup`.
+Sign-up fields: Studio name, Your first name, Web address, Your email, Admin username, Password, terms checkbox (links to Customer Agreement, Data Processing Addendum, Terms of Use, Privacy Policy).
+Stripe's cancel returns to `/setup/pay`.
+
+### Setup, before and after paying — `/setup` (on the studio's address, top role only)
+
+| Step | Path | Notes |
+|---|---|---|
+| About your studio | `/setup/about` | first name, number of students (sets the first price), shows, company, email language, what they use now |
+| Logo, levels, rooms, teachers and staff, prices, first class | `/setup/logo` … `/setup/class` | each can be skipped (**Skip for now**) |
+| Pay | `/setup/pay` | **Pay and open my studio** (→ Stripe Checkout), **Look around first** (→ `/`), **Change the number of students** |
+| Teachers and staff invites | `/setup/invites` | once paid |
+| Student list | `/setup/students` | once paid; the operator sees it on `/ops` and marks the studio as moved over |
+
+Until it's paid: a bar with **Finish and pay** on every page, `/kiosk` is a try-out, and students, families, emails, card payments and public pages answer "This opens once you've paid".
+After: Today (`/`) lists what's left under "Getting started" (**Hide this list**). Studios started at `/ops/studios/new` get the same steps without the payment.
+Unpaid studios get emails after 1, 7 and 25 days and are deleted after 30.
+
+### Invite families — `/students/families/invite`
+Students and Finances. From Families. **Invite N families** (one email per address), **Remind N families** (2 days after the last email), who has joined.
 
 ---
 

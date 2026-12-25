@@ -127,6 +127,10 @@ final class OpsPages {
 		}
 		blocks.add(View.Block.chart("Check and cash payments a month", "Card payments are in Stripe's dashboard.", List.of(),
 			   new View.Chart("bars", months, List.of(new View.Chart.Series("Recorded", list(paid))), "money"), List.of()));
+		List<View.Row> lists = new ArrayList<>();
+		for ( Object[] r : rows(db, "select s.id, s.name, t.list_sent from studio_setup t join studios s on s.id = t.studio_id where t.list_sent is not null and t.migrated is null order by t.list_sent") )
+			lists.add(new View.Row(List.of(View.Cell.link(r[1].toString(), "/ops/studios/" + r[0]), View.Cell.of(DAY.format(((java.sql.Timestamp) r[2]).toInstant().atZone(Core.Utilities.Chronos.zone())))), List.of()));
+		if ( !lists.isEmpty() ) blocks.addFirst(View.Block.table("Student lists to move over", new View.Table(List.of("Studio", "Sent"), lists, ""), List.of()));
 		return blocks;
 
 	}
@@ -190,6 +194,16 @@ final class OpsPages {
 		site.config().routes.get("/ops/studios/{id}", ctx -> {
 			if ( ReportPages.operator(site, ctx) ) studio(site, ctx, null);
 		});
+		site.config().routes.get("/ops/studios/{id}/students", ctx -> { // the list a studio sent, for moving its students over
+			Long id = ReportPages.operator(site, ctx) ? id(db, ctx) : null;
+			if ( id != null && !Setup.sendList(store(site, id), ctx) || id == null && ctx.status() == HttpStatus.OK ) ServerMain.notFound(ctx);
+		});
+		site.config().routes.post("/ops/studios/{id}/migrated", ctx -> {
+			if ( !ReportPages.operator(site, ctx) || !ServerMain.csrfMatches(ctx) ) return;
+			Long id = id(db, ctx);
+			if ( id == null || !Setup.migrated(store(site, id)) ) ServerMain.notFound(ctx);
+			else ctx.redirect("/ops/studios/" + id);
+		});
 		site.config().routes.post("/ops/studios/{id}/payments", ctx -> {
 			if ( !ReportPages.operator(site, ctx) || !ServerMain.csrfMatches(ctx) ) return;
 			Long id = id(db, ctx);
@@ -251,6 +265,7 @@ final class OpsPages {
 				   new View.Filter("address", "Street address", sent.getOrDefault("address", ""), null),
 				   new View.Filter("director", "Director's first name", sent.getOrDefault("director", ""), null),
 				   new View.Filter("email", "Director's email", sent.getOrDefault("email", ""), null),
+				   new View.Filter("lang", "Our emails to them in", sent.getOrDefault("lang", "English"), List.of("English", "Español")),
 				   new View.Filter("plan", "Plan", sent.getOrDefault("plan", "Monthly"), List.of("Monthly", "Yearly")),
 				   new View.Filter("paid_until", "Paid until", sent.getOrDefault("paid_until", ""), null, "date")), "Start the studio"))));
 
@@ -259,7 +274,7 @@ final class OpsPages {
 	private static void create ( Web.Site site, Context ctx ) throws Exception {
 
 		Map<String, String> sent = new HashMap<>();
-		for ( String f : List.of("name", "subdomain", "address", "director", "email", "plan", "paid_until") ) sent.put(f, ctx.formParam(f) == null ? "" : ctx.formParam(f).strip());
+		for ( String f : List.of("name", "subdomain", "address", "director", "email", "lang", "plan", "paid_until") ) sent.put(f, ctx.formParam(f) == null ? "" : ctx.formParam(f).strip());
 		String key = sent.get("subdomain").toLowerCase(Locale.ROOT), email = sent.get("email").toLowerCase(Locale.ROOT);
 		LocalDate paidUntil = date(sent.get("paid_until"));
 		DataSource db = site.studios().database();
@@ -284,11 +299,12 @@ final class OpsPages {
 			new Studio(root, store).run(() -> {
 				Migrations.run();
 				EntityMapper.get(ConfigEntity.class).setStudio(sent.get("name"), sent.get("address"));
+				Setup.begin(store, sent.get("director"), email, "Español".equals(sent.get("lang")) ? "es" : "en");
 				String link = origin + AccountPages.invite(store, email, EntityMapper.get(AdminRolesRegistry.class).topRoleID(), "operator");
-				Mail.queue(store, sent.get("name"), new Mail.Message(email, null, "Welcome to PointeHQ, " + sent.get("name"),
-					   "Hello " + sent.get("director") + ",\n\n" + sent.get("name") + " is ready on PointeHQ at " + origin + "\n\nChoose your username and password here (the link works once, for "
-					   + AccountPages.INVITE_DAYS + " days):\n" + link + "\n\nYour payment covers PointeHQ through " + DAY.format(paidUntil)
-					   + ". We'll remind you before then. You can switch to paying by card any time under Settings > Billing; the time you've paid for stays free.\n\nWelcome aboard."), "welcome");
+				Mail.queue(store, sent.get("name"), new Mail.Message(email, Setup.SUPPORT, "Welcome to PointeHQ, " + sent.get("name"),
+					   "Hello " + sent.get("director") + ",\n\n" + sent.get("name") + " is ready on PointeHQ: " + origin + "\n\nChoose your username and password here (the link works once, for "
+					   + AccountPages.INVITE_DAYS + " days):\n" + link + "\n\nWhen you first sign in, a few short steps set up your studio: your logo, levels, rooms, teachers, prices and first class.\n\n" + Setup.WHATS_LEFT + "\n\nYour payment covers PointeHQ through " + DAY.format(paidUntil)
+					   + ". We'll remind you before then. You can switch to paying by card any time under Settings > Billing; the time you've paid for stays free.\n\n" + Setup.REACH_US), "welcome");
 				return null;
 			});
 			Accounts.update(db, "update studios set status = 'active', name = ?, billing = 'free', paid_until = ?, plan = ? where id = ?",
@@ -321,6 +337,8 @@ final class OpsPages {
 			   new View.Fact("Billing", billing((String) s[3], paidUntil, today).text()), new View.Fact("Plan", s[5] == null ? "" : View.label(s[5].toString().toUpperCase(Locale.ROOT))),
 			   new View.Fact("Billing email", s[6].toString()), new View.Fact("Staff in the last 4 weeks", s(people[0])), new View.Fact("Families in the last 4 weeks", s(people[1])),
 			   new View.Fact("Started", DAY.format(((java.sql.Timestamp) s[7]).toInstant().atZone(Core.Utilities.Chronos.zone())))), List.of()));
+		View.Block setup = Setup.forOperator(store(site, id), "/ops/studios/" + id);
+		if ( setup != null ) view.add(setup);
 		List<View.Row> rows = new ArrayList<>();
 		for ( Object[] p : rows(db, "select paid_on, amount_cents, method, check_number, recorded_by from offline_payments where studio_id = ? order by paid_on desc, id desc", id) )
 			rows.add(new View.Row(List.of(View.Cell.of(DAY.format(((java.sql.Date) p[0]).toLocalDate())), View.Cell.of(Web.money(((Number) p[1]).doubleValue() / 100)),
@@ -371,6 +389,12 @@ final class OpsPages {
 		}
 		ServerMain.LOG.info("Offline payment recorded: studio id=" + id + " paid_until=" + until);
 		return null;
+
+	}
+
+	private static PostgresStore store ( Web.Site site, long id ) throws SQLException {
+
+		return Setup.store(site.studios().database(), site.studios().keys(), id, (String) rows(site.studios().database(), "select subdomain from studios where id = ?", id).getFirst()[0]);
 
 	}
 

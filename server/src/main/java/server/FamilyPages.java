@@ -41,7 +41,7 @@ final class FamilyPages {
 			for ( Families.Family f : Families.all(store) )
 				rows.add(new View.Row(List.of(View.Cell.link(name(f), BASE + "/" + f.id()), View.Cell.of(String.join(", ", f.students().stream().map(students::getDisplay).toList())),
 					   owes(Families.owes(store, f.id()))), List.of()));
-			View view = new View("Families", null).add(View.Block.table(null, new View.Table(List.of("Family", "Students", "Balance"), rows, "No students yet."), List.of()));
+			View view = new View("Families", null).add(View.Block.table(null, new View.Table(List.of("Family", "Students", "Balance"), rows, "No students yet."), Session.allows(Core.Utilities.DataConstants.PERM_STUDENTS) ? List.of(View.Action.link("Invite families", FamilyInvites.PATH)) : List.of()));
 			List<View.Row> suggested = new ArrayList<>();
 			for ( List<String> pair : suggestions(store) )
 				suggested.add(new View.Row(List.of(View.Cell.of(students.getDisplay(pair.get(0)) + " and " + students.getDisplay(pair.get(1)))),

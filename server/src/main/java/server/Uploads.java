@@ -164,7 +164,7 @@ final class Uploads {
 
 	}
 
-	private static byte[] content ( PostgresStore store, File file ) throws SQLException {
+	static byte[] content ( PostgresStore store, File file ) throws SQLException {
 
 		byte[] content;
 		try ( Connection c = store.database().getConnection(); PreparedStatement q = c.prepareStatement("select sealed from files where studio_id = ? and id = ?") ) {

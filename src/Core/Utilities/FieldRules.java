@@ -53,18 +53,30 @@ public final class FieldRules {
 
 	}
 
+	/** A student key is "First Last BirthDate ID"; first and last names may be several words ("María José De la Cruz"). */
 	public static String fullName ( String studentKey ) {
 
 		String[] parts = studentKey.split(" ");
-
-		return parts[0] + " " + parts[1];
+		return String.join(" ", java.util.Arrays.copyOf(parts, Math.min(parts.length, birthAt(parts))));
 
 	}
 
 	public static String birthDate ( String studentKey ) {
 
-		return studentKey.split(" ")[2];
+		String[] parts = studentKey.split(" ");
+		return parts[birthAt(parts)];
 
 	}
+
+	/** Where the birth date is in a key's words: the first that looks like a date, after at least two words of name. */
+	private static int birthAt ( String[] parts ) {
+
+		for ( int i = 2; i < parts.length; i++ ) if ( parts[i].matches("\\d{1,4}[-/]\\d{1,2}[-/]\\d{1,4}") ) return i;
+		return 2;
+
+	}
+
+	/** A name as saved: no spaces around it, one between words. */
+	public static String name ( String typed ) { return typed.replaceAll("[\\s\\u00A0]+", " ").strip(); }
 
 }

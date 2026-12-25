@@ -21,6 +21,22 @@ for (const toggle of document.querySelectorAll(".side [data-toggle]")) {
     });
 }
 
+// The menu made small: only its icons, each naming its place on hover; the open group's pages move to the top of the page.
+const small = document.querySelector("[data-menu-small]");
+if (small) {
+    const root = document.documentElement;
+    const show = () => {
+        const on = root.classList.contains("menu-small");
+        small.setAttribute("aria-expanded", String(!on));
+        for (const link of document.querySelectorAll(".side-link")) link.title = on ? link.querySelector("span").textContent : "";
+    };
+    small.addEventListener("click", () => {
+        localStorage.setItem("menu", root.classList.toggle("menu-small") ? "small" : "full");
+        show();
+    });
+    show();
+}
+
 // A list with data-reorder: drag its items (not pinned ones) into place; dropping one saves the order (its form's hidden
 // "order" inputs, top to bottom). The arrow buttons do the same without dragging, for keyboards and older devices.
 for (const list of document.querySelectorAll("[data-reorder]")) {

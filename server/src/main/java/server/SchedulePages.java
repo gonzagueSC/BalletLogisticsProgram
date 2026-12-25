@@ -41,7 +41,7 @@ final class SchedulePages {
 	static void register ( Web.Site site ) {
 
 		site.get("/schedules", SchedulePages::schedules);
-		site.form("/schedules/new-class", PERM_SCHEDULES, ctx -> newClass(), ctx -> "/schedules", ctx -> "/schedules");
+		site.form("/schedules/new-class", PERM_SCHEDULES, ctx -> newClass("New Class"), ctx -> "/schedules", ctx -> "/schedules");
 		site.form("/schedules/classes/{id}/pause", PERM_SCHEDULES, ctx -> {
 			String id = schoolClass(ctx);
 			return id == null ? null : FormDialogs.capture(() -> FormDialogs.pauseClass(id, () -> { }));
@@ -277,9 +277,9 @@ final class SchedulePages {
 
 	}
 
-	private static FormDialogs.Spec newClass () {
+	static FormDialogs.Spec newClass ( String title ) {
 
-		return FormDialogs.form("New Class")
+		return FormDialogs.form(title)
 			   .field("Class Name").field("Days", "e.g. Mon Wed").field("Times", "e.g. 4:30 - 6 PM")
 			   .choice("Studio", studios()).choice("Teacher", teachers()).optional("Also teaching", ALSO).field("Levels", "e.g. Level 1, Level 2")
 			   .save(v -> {

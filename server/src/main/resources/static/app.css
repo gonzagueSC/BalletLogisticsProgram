@@ -40,7 +40,8 @@ main { max-width: 1120px; margin: 0 auto; padding: 36px 40px 48px; }
 body.app { padding-left: var(--side); }
 .side { position: fixed; inset: 0 auto 0 0; z-index: 5; width: var(--side); display: flex; flex-direction: column; padding: 24px 16px 20px; background: var(--paper);
     border-right: 1px solid var(--line); overflow-y: auto; }
-.side .studio { display: block; padding: 4px 12px 24px; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+.side-head { display: flex; align-items: flex-start; gap: 4px; padding-bottom: 20px; }
+.side .studio { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 8px 0 0 12px; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .side nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .side-link { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border-radius: 12px; color: var(--ink); text-decoration: none; font-weight: 500; }
 .side-link .icon { flex: none; color: var(--soft); }
@@ -65,6 +66,18 @@ body.app { padding-left: var(--side); }
 .side .who { margin: 0 0 10px; color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
 .side .signout button { width: 100%; }
 .phonebar, .tabbar, .subnav { display: none; }
+.subnav a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--control);
+    background: var(--paper); color: var(--ink); text-decoration: none; }
+.subnav a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600; }
+/* The menu made small (menu.js, app.js): icons only, with the open group's pages as chips above the page. */
+@media (min-width: 64.01rem) {
+    .menu-small { --side: 84px; }
+    .menu-small .side { align-items: center; padding-inline: 12px; }
+    .menu-small .side :is(.studio, .workspace, .search-open, .side-items, .side-row .side-toggle, .signout) { display: none; }
+    .menu-small .side-link { justify-content: center; width: 60px; padding: 0; }
+    .menu-small .side-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .menu-small .subnav { display: flex; flex-wrap: wrap; gap: 8px; max-width: 1120px; margin: 0 auto; padding: 24px 40px 0; }
+}
 @media (max-width: 64rem) {
     body.app { padding-left: 0; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
     .side { display: none; }
@@ -80,9 +93,6 @@ body.app { padding-left: var(--side); }
     .tabbar a[aria-current] { color: var(--ink); background: var(--raised); }
     .tabbar a[aria-current] .icon { color: var(--link); }
     .subnav { display: flex; gap: 8px; overflow-x: auto; padding: 16px 16px 0; scrollbar-width: none; }
-    .subnav a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--control);
-        background: var(--paper); color: var(--ink); text-decoration: none; }
-    .subnav a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600; }
     main { padding: 20px 16px 32px; }
 }
 
@@ -113,6 +123,8 @@ td.flagged { color: var(--danger); font-weight: 600; }
 .rowactions { white-space: nowrap; text-align: right; }
 .rowactions button, .rowactions .button { min-height: 44px; padding: 0 16px; font-size: 16px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.skip { margin-top: 20px; }
+.notice .button { margin: 4px 0 4px 8px; }
 .notice { margin: 0; padding: 14px 20px; background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid var(--line); }
 
 /* Buttons: every one looks like a button, big enough for any finger. The studio's color is only for the main action. */
@@ -449,7 +461,7 @@ body.home > main { max-width: none; padding: 0; }
 .screen.on { visibility: visible; }
 .screen-main { padding: 24px 32px; margin-left: 330px; }
 .screen > .side { position: absolute; display: flex; width: 330px; padding-left: 110px; z-index: 1; } /* starts clear of the chapter card, which overlaps the window's left edge */
-.screen > .phonebar, .screen > .tabbar, .screen > .subnav { display: none !important; }
+.screen > .phonebar, .screen > .tabbar, .screen > .subnav, .screen .side-small { display: none !important; }
 .spot { position: absolute; left: 0; top: 0; opacity: 0; border-radius: 8px; pointer-events: none; } /* the transitions' spotlight (showcase.js) */
 .screen .kiosk { height: 100%; display: flex; align-items: center; }
 .screen .kiosk #app { margin: 0 auto; width: 100%; padding: 0 32px; zoom: 1.3; } /* a kiosk fills a tablet; drawn larger so it reads that way */

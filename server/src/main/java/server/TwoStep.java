@@ -320,6 +320,7 @@ final class TwoStep {
 		session.removeAttribute(ServerMain.ADMIN);
 		session.removeAttribute(ServerMain.PARENT);
 		session.removeAttribute(SECRET);
+		session.removeAttribute(Setup.FROM_SIGNUP);
 		session.setAttribute(ServerMain.STUDIO, studio);
 		session.setAttribute(PENDING, admin);
 		session.setAttribute(PENDING_AT, String.valueOf(System.currentTimeMillis()));

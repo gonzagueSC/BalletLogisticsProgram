@@ -25,8 +25,10 @@ final class KioskPages {
 
 		site.config().routes.get("/kiosk", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			ctx.header("Cache-Control", "no-cache");
-			Web.html(ctx, "kiosk.jte", java.util.Map.of("studioName", EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).studioName(),
+			java.util.Map<String, Object> values = new java.util.HashMap<>(java.util.Map.of("studioName", EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).studioName(),
 				   "notices", MessagePages.closures(Uploads.store())));
+			if ( ctx.attribute(Setup.UNPAID) != null ) values.put("demo", String.join("\n", Rosters.classes().values().stream().map(Rosters.SchoolClass::name).toList()));
+			Web.html(ctx, "kiosk.jte", values);
 		}));
 		site.config().routes.get("/kiosk-sw.js", ctx -> { // the offline helper; at the top level so its scope can cover /kiosk
 			ctx.contentType("text/javascript").header("Cache-Control", "no-cache");

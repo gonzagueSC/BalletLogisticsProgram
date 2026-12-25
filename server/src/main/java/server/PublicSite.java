@@ -7,7 +7,6 @@ import Entities.TopLevelEntities.AdminRegistry;
 import Entities.TopLevelEntities.AdminRolesRegistry;
 import Entities.TopLevelEntities.ConfigEntity;
 import gg.jte.output.StringOutput;
-import com.fasterxml.jackson.databind.JsonNode;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 
@@ -16,9 +15,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -38,7 +34,6 @@ final class PublicSite {
 	/** Subdomains a studio can't take: ours, or ones people would mistake for ours. */
 	static final Set<String> RESERVED = Set.of("www", "api", "admin", "app", "mail", "email", "staging", "status", "help", "support",
 		   "billing", "kiosk", "static", "login", "signup", "pointehq", "test", "dev", "demo");
-	private static final String SIGNUP = "signup"; // the session's own unpaid sign-up, so going back to fix something can retry it
 
 	/** Turns on the slide between pages. Inside the page, because Chrome skips the slide when this arrives in a stylesheet just before it paints. */
 	private static final String SLIDE = "@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }";
@@ -64,10 +59,21 @@ final class PublicSite {
 				ServerMain.notFound(ctx);
 				return;
 			}
-			page(site, ctx, "welcome", Map.of(), null, key, site.studios().find(key) != null);
+			page(site, ctx, "welcome", Map.of(), null, key, paid(site, key));
 		}));
 
 	}
+
+	/** Whether the studio is open: its first payment arrived. */
+	private static boolean paid ( Web.Site site, String key ) {
+
+		Accounts.Account account = Accounts.account(site.studios().database(), key);
+		return account == null ? site.studios().find(key) != null : "active".equals(account.status());
+
+	}
+
+	/** A studio's address, from a page on the bare domain (the host keeps a dev port; the site also opens on www). */
+	static String studioOrigin ( Web.Site site, Context ctx, String key ) { return (site.secure() ? "https://" : "http://") + key + "." + ctx.host().replaceFirst("^www\\.", ""); }
 
 	/** The home page, for "/" on the bare domain. */
 	static void home ( Web.Site site, Context ctx ) { page(site, ctx, "home", Map.of(), null, null, false); }
@@ -120,7 +126,9 @@ final class PublicSite {
 		values.put("scenes", page.equals("home") ? Showcase.scenes(Core.Utilities.Chronos.today()) : List.of());
 		values.put("quotes", Showcase.QUOTES);
 		values.put("slide", SLIDE);
-		ctx.header("Content-Security-Policy", ctx.res().getHeader("Content-Security-Policy") + ALLOW_SLIDE);
+		String policy = ctx.res().getHeader("Content-Security-Policy") + ALLOW_SLIDE;
+		if ( page.equals("signup") ) policy = policy.replace("form-action 'self'", "form-action 'self' " + studioOrigin(site, ctx, "*")); // sign-up's form ends in the new studio
+		ctx.header("Content-Security-Policy", policy);
 		StringOutput out = new StringOutput();
 		Web.PAGES.render("public.jte", values, out);
 		ctx.html(out.toString());
@@ -131,7 +139,7 @@ final class PublicSite {
 
 		if ( !ServerMain.csrfMatches(ctx) ) return;
 		Map<String, String> sent = new HashMap<>();
-		for ( String name : new String[]{ "name", "subdomain", "email", "username" } ) {
+		for ( String name : new String[]{ "name", "director", "subdomain", "email", "username" } ) {
 			String value = ctx.formParam(name);
 			sent.put(name, value == null ? "" : value.strip());
 		}
@@ -142,6 +150,8 @@ final class PublicSite {
 		String problem = !open(site) ? "Sign-ups aren't open yet."
 			   : signups.waitSeconds(address) > 0 ? "Too many sign-ups from this address. Try again later."
 			   : sent.get("name").isEmpty() || sent.get("name").length() > 80 ? "Enter the studio's name (up to 80 characters)."
+			   : sent.get("director").isEmpty() || sent.get("director").length() > 60 ? "Enter your first name."
+			   : Setup.hasLink(sent.get("name")) || Setup.hasLink(sent.get("director")) ? "Leave web addresses out of the names."
 			   : !StudioDirectory.validKey(key) || RESERVED.contains(key) ? "Choose a web address of lowercase letters, digits and hyphens (not " + key + ")."
 			   : !sent.get("email").matches("[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+") || sent.get("email").length() > 200 ? "Enter a valid email address."
 			   : !"yes".equals(ctx.formParam("terms")) ? "Please agree to the Customer Agreement for your studio."
@@ -155,23 +165,16 @@ final class PublicSite {
 		}
 
 		DataSource database = site.studios().database();
-		removeAbandoned(database, site.studios().keys());
-		boolean ownTry = key.equals(ServerMain.sessionValue(ctx, SIGNUP, null));
-		if ( !ownTry && Accounts.account(database, key) != null ) {
+		if ( Accounts.account(database, key) != null ) {
+			String taken = key + "." + site.baseDomain();
 			ctx.status(HttpStatus.UNPROCESSABLE_CONTENT);
-			page(site, ctx, "signup", sent, key + "." + site.baseDomain() + " is taken. Choose another web address.", null, false);
-			return;
-		}
-		if ( ownTry && !closeOwnTry(site, key) ) {
-			ctx.status(HttpStatus.CONFLICT);
-			page(site, ctx, "signup", sent, "Your first try for " + key + "." + site.baseDomain() + " is already paid or being paid. Wait a minute, then open "
-				   + "https://" + key + "." + site.baseDomain() + ".", null, false);
+			page(site, ctx, "signup", sent, taken + " is taken. If you started it, sign in at " + taken + "/login to carry on; otherwise choose another web address.", null, false);
 			return;
 		}
 		signups.failed(address); // every studio made counts toward this address's limit, finished or not
 		long id;
 		try {
-			id = createFresh(database, site.studios().keys(), key, sent.get("name"), sent.get("email"), sent.get("username"), password);
+			id = createFresh(database, site.studios().keys(), key, sent.get("name"), sent.get("director"), sent.get("email").toLowerCase(java.util.Locale.ROOT), sent.get("username"), password);
 		} catch ( Exception e ) { // the studio was removed again; say what to fix without the details
 			String message = e.getMessage() != null && e.getMessage().contains("already exists") ? key + "." + site.baseDomain() + " is taken. Choose another web address."
 				   : "The studio couldn't be created. Please try again.";
@@ -181,76 +184,28 @@ final class PublicSite {
 			return;
 		}
 		Accounts.update(database, "update studios set name = ? where id = ?", sent.get("name"), id);
-		ctx.req().getSession().setAttribute(SIGNUP, key);
 		ServerMain.LOG.info("Signed up (waiting for payment): studio=" + key + " id=" + id);
 
-		String url;
-		try {
-			File root = new File("/pointehq-studios", key); // not served yet, so nothing else is using it
-			int students = new Studio(root, new PostgresStore(database, site.studios().keys(), id, root)).run(BillingPages::billableStudents);
-			JsonNode session = BillingPages.checkoutSession(site.stripe(), id, null, sent.get("email"), students, site.origin(ctx) + "/welcome?studio=" + key, site.origin(ctx) + "/signup");
-			Accounts.update(database, "update studios set checkout_session = ? where id = ?", session.path("id").asText(), id);
-			url = session.path("url").asText();
-		} catch ( Exception e ) {
-			ServerMain.LOG.warning("Stripe call failed at sign-up: " + e.getMessage());
-			Importer.discard(database, site.studios().keys(), id);
-			ctx.status(HttpStatus.BAD_GATEWAY);
-			page(site, ctx, "signup", sent, "Payment couldn't be started. Please try again in a minute.", null, false);
-			return;
-		}
-		ctx.redirect(url, HttpStatus.SEE_OTHER);
-
-	}
-
-	/**
-	 * Removes sign-ups never paid within 4 days (and imports that never finished): by then their Checkout page has
-	 * expired (24 hours) and Stripe has stopped retrying a payment's event (3 days), so nothing paid is thrown away.
-	 */
-	private static void removeAbandoned ( DataSource database, Keys keys ) throws Exception {
-
-		List<Long> abandoned = new java.util.ArrayList<>();
-		try ( Connection c = database.getConnection();
-		      PreparedStatement q = c.prepareStatement("select id from studios where status in ('pending', 'importing') and created < now() - interval '4 days'");
-		      ResultSet r = q.executeQuery() ) {
-			while ( r.next() ) abandoned.add(r.getLong(1));
-		}
-		for ( long id : abandoned ) Importer.discard(database, keys, id);
-
-	}
-
-	/**
-	 * This browser signing up again for the address it tried before: closes the earlier Checkout page and removes that
-	 * try. False when it can't be closed (it was paid, or Stripe can't say), so the paid studio is kept.
-	 */
-	private static boolean closeOwnTry ( Web.Site site, String key ) throws Exception {
-
-		Accounts.Account earlier = Accounts.account(site.studios().database(), key);
-		if ( earlier == null ) return true;
-		if ( !"pending".equals(earlier.status()) ) return false;
-		if ( earlier.checkout() != null ) {
-			try {
-				site.stripe().post("v1/checkout/sessions/" + earlier.checkout() + "/expire", Map.of(), null);
-			} catch ( Exception e ) {
-				ServerMain.LOG.info("An earlier Checkout couldn't be closed, so its sign-up stays: studio=" + key + " (" + e.getMessage() + ")");
-				return false;
-			}
-		}
-		Importer.discard(site.studios().database(), site.studios().keys(), earlier.id());
-		return true;
+		ctx.redirect(studioOrigin(site, ctx, key) + Setup.ticket(key, sent.get("username")), HttpStatus.SEE_OTHER);
 
 	}
 
 	/** A new, empty studio with its first admin (in the top role), waiting for payment. */
-	static long createFresh ( DataSource database, Keys keys, String key, String name, String email, String username, String password ) throws Exception {
+	static long createFresh ( DataSource database, Keys keys, String key, String name, String director, String email, String username, String password ) throws Exception {
 
 		long id = Importer.newStudio(database, keys, key, email);
 		File root = new File("/pointehq-studios", key);
 		try {
-			new Studio(root, new PostgresStore(database, keys, id, root)).run(() -> {
+			PostgresStore store = new PostgresStore(database, keys, id, root);
+			new Studio(root, store).run(() -> {
 				Migrations.run();
 				EntityMapper.get(ConfigEntity.class).setStudio(name, "");
-				EntityMapper.get(AdminRegistry.class).createAdmin(username, password);
-				EntityMapper.get(AdminRegistry.class).giveRoleWhereMissing(EntityMapper.get(AdminRolesRegistry.class).topRoleID());
+				AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
+				String admin = admins.createAdmin(username, password);
+				admins.editAdminData(admin, Core.Utilities.DataConstants.EMAIL, email); // for "Forgot your password?"
+				admins.editAdminData(admin, Core.Utilities.DataConstants.FIRST_NAME, director);
+				admins.giveRoleWhereMissing(EntityMapper.get(AdminRolesRegistry.class).topRoleID());
+				Setup.begin(store, director, email, "en");
 				return null;
 			});
 			Accounts.update(database, "update studios set status = 'pending' where id = ?", id);

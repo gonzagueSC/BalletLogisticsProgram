@@ -255,6 +255,14 @@ public final class Words {
 
 	}
 
+	/** Saves the language ("es" or "en") for an email address: its emails follow. */
+	static void choose ( PostgresStore store, String email, String lang ) throws Exception {
+
+		Sql.update(store, "insert into languages (studio_id, who, lang) values ({studio}, ?, ?) on conflict (studio_id, who) do update set lang = excluded.lang",
+			   email.strip().toLowerCase(java.util.Locale.ROOT), lang);
+
+	}
+
 	static void register ( Web.Site site ) {
 
 		platform = site.studios().database();
@@ -276,8 +284,7 @@ public final class Words {
 		site.config().routes.post("/parent/language", ParentPages.parentPage(site, true, ctx -> {
 			String lang = "Español".equals(ctx.formParam("language")) ? "es" : "en", email = ParentPages.parents().<String>getFieldValue(ParentPages.signedIn(ctx), Core.Utilities.DataConstants.EMAIL);
 			PostgresStore store = Uploads.store();
-			if ( store != null && email != null ) Sql.update(store, "insert into languages (studio_id, who, lang) values ({studio}, ?, ?) on conflict (studio_id, who) do update set lang = excluded.lang",
-				   email.strip().toLowerCase(java.util.Locale.ROOT), lang);
+			if ( store != null && email != null ) choose(store, email, lang);
 			remember(ctx, lang);
 			ctx.redirect("/parent");
 		}));

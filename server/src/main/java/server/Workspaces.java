@@ -73,6 +73,9 @@ final class Workspaces {
 			return menu;
 		}
 		List<Web.NavGroup> menu = filter(Web.Frame.STAFF, PAGES.get(current(ctx)));
+		PostgresStore store = Uploads.store();
+		if ( store != null && !Sql.rows(store, "select 1 from studio_setup where studio_id = {studio} and not shows").isEmpty() )
+			menu = menu.stream().filter(g -> !g.label().equals("Shows")).toList(); // they said they don't put on any (Settings > About your studio); search still finds the pages
 		ctx.attribute(MENU, menu);
 		return menu;
 

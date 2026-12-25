@@ -325,7 +325,7 @@ final class TuitionPricing {
 
 	private static String form ( Context ctx, String name ) { return ctx.formParam(name) == null ? "" : ctx.formParam(name).strip(); }
 
-	private static Long cents ( String text ) {
+	static Long cents ( String text ) {
 
 		if ( text.isEmpty() ) return 0L;
 		try {

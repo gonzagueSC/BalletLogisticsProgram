@@ -236,6 +236,8 @@ public final class Web {
 		ParentPages.register(site);
 		FormPages.register(site); // these two before StudentPages: /students/forms and /students/seasons must not be taken for a student ID
 		Seasons.register(site);
+		Setup.register(site);
+		FamilyInvites.register(site); // before FamilyPages, whose /students/families/{family} would catch it
 		FamilyPages.register(site); // before StudentPages, likewise /students/families
 		BooksPages.register(site);
 		MedicalPages.register(site);
@@ -244,8 +246,9 @@ public final class Web {
 		site.config().routes.get("/theme.css", ServerMain.inStudio(site.studios(), site.baseDomain(), ctx -> {
 			ctx.contentType("text/css");
 			java.awt.Color accent = EntityMapper.get(ConfigEntity.class).studioAccent();
-			ctx.result(":root { --accent: " + String.format("#%02X%02X%02X", accent.getRed(), accent.getGreen(), accent.getBlue()) + "; }");
+			ctx.result(":root { --accent: " + String.format("#%02X%02X%02X", accent.getRed(), accent.getGreen(), accent.getBlue()) + "; }" + Logo.css(Uploads.store()));
 		}));
+		Logo.register(site);
 		KioskApi.register(site);
 		KioskPages.register(site); // before StudentPages: /students/pins must not be taken for a student ID
 		Absences.register(site); // before StudentPages, likewise /students/absences
@@ -377,6 +380,8 @@ public final class Web {
 
 	/** Where a page's frame comes from when it isn't an admin page (parents' pages set their own). */
 	static final String FRAME = "pointehq.frame";
+	/** Request attribute: where "Skip for now" under a form posts to (setup). */
+	static final String SKIP = "pointehq.skip";
 
 	private static void renderForm ( Context ctx, FormDialogs.Spec form, String back, Map<String, String> errors, String error, Map<String, String> sent ) {
 
@@ -396,6 +401,7 @@ public final class Web {
 		values.put("fields", fields);
 		values.put("error", error);
 		values.put("button", FormDialogs.buttonText(form));
+		values.put("skip", ctx.attribute(SKIP));
 		html(ctx, "form.jte", values);
 
 	}

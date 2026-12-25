@@ -1,5 +1,6 @@
 @param String studioName
 @param java.util.List<String> notices
+@param String demo = null
 <!doctype html>
 <html lang="${server.Words.lang()}">
 <head>
@@ -13,7 +14,8 @@
 </head>
 <body class="kiosk">
 @for(var notice : notices)<p class="kiosk-notice" role="status">${server.Words.say(notice)}</p>@endfor
-<main id="app" aria-live="polite" data-studio="${studioName}" data-lang="${server.Words.lang()}" data-words="${server.Words.kiosk()}">
+@if(demo != null)<p class="kiosk-notice" role="status">This is a try-out: type any name and PIN. Nothing is saved. <a href="/">Back to your studio</a></p>@endif
+<main id="app" data-demo="${demo}" aria-live="polite" data-studio="${studioName}" data-lang="${server.Words.lang()}" data-words="${server.Words.kiosk()}">
     <h1>${studioName}</h1>
     <p class="note">${server.Words.say("Loading…")}</p>
 </main>

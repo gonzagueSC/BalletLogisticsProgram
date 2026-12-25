@@ -73,3 +73,14 @@ Reviewed 2026-11-29 for the desktop app (v1.0.1) and the web plan in `MIGRATION_
 | 5 Pilot reports and the operator's page | ✅ | Staff and parents report from inside their studio; the text is encrypted with the studio's key; the page kept is checked to be a path on the site; the role is kept, never the name. Chat hears only that a report came in. The operator's page exists only with `OPS_PASSWORD`, only on the bare domain, with sign-in limits, a new session on sign-in and the form token on every action. Tested. |
 | 13 Deletion | ✅ | Only the top role can delete a studio or download all its data (both logged). The subscription is cancelled at once; the studio is read-only for 30 days and can be restored; then its key is destroyed first, then its data, row and Stripe customer. Backups keep only encrypted copies, unreadable once the key's own backups expire (7 days). Tested. |
 | 13 Privacy | ❗ | The privacy policy and terms on the public site are drafts; have them reviewed before launch (`docs/LAUNCH_CHECKLIST.md` section 7). Parents see their children's medical notes, as decided. |
+
+## Setup before payment (2026-12-24)
+
+| Section | Status | Notes |
+|---|---|---|
+| 5 Unpaid studios | ✅ | Checked in the one place every studio request passes, as a list of what's allowed: signed out, only the sign-in pages answer; signed in, pages can be read and setup, schedule and price forms saved. Students, invites, emails, card payments, kiosks, embeds and public pages are refused (402) until the first payment. The kiosk API answers 402. Tested, posts to unknown paths included. |
+| 4 From sign-up into the studio | ✅ | A random link that works once, for 2 minutes, only in the studio just made and only while it's unpaid. Kept in memory. Once the studio is paid, that session must set up two-step before anything else opens. Tested. |
+| 4 Emails before payment | ✅ | At most three reminders, to the address typed at sign-up (not verified). Sign-ups are limited per address, and names holding a web address are refused, so they can't carry a link to a stranger. Tested. |
+| 7 Logo | ✅ | JPG or PNG by its first bytes, at most 50 million pixels (read before opening), redrawn here as a PNG: the uploaded file itself is never kept or served. Admins & Settings only. It is public, as it's on the sign-in page. Tested. |
+| 7 Student lists | ✅ | Encrypted with the studio's key; only the top role sends one, only the signed-in operator downloads it (as an attachment, logged), and marking the students as moved over deletes it. Tested. |
+| 13 Deletion | ✅ | An unpaid studio is deleted 30 days after sign-up, and only once Stripe confirms its Checkout is closed; one that may have been paid stays. Tested. |

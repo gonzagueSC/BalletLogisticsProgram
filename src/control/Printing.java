@@ -464,7 +464,7 @@ public final class Printing {
 
 	public static PdfReport.Studio studio ( ConfigEntity config ) {
 
-		return new PdfReport.Studio(config.studioName(), config.studioAddress(), config.studioAccent(), config.studioLogo());
+		return new PdfReport.Studio(config.studioName(), config.studioAddress(), config.studioAccent(), config.logoImage());
 
 	}
 

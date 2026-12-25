@@ -72,7 +72,8 @@ final class EmbedPages {
 				view.add(new View.Block(embed[1], embed[2], shown ? List.of(new View.Fact("Status", "On"), new View.Fact("Paste into your website", code)) : List.of(new View.Fact("Status", "Off")),
 					   List.of(View.Action.post(shown ? "Turn off" : "Turn on", "/settings/embeds/" + embed[0])), List.of(), null, null));
 			}
-			Web.render(ctx, view);
+			Web.render(ctx, view.add(View.Block.facts("Links for your website", List.of(new View.Fact("Book a trial class", origin + "/trial"), new View.Fact("Family sign-in", origin + "/parent/login")), List.of()))
+				   .add(View.Block.note(null, "Put these behind a button or a menu link. The trial page offers classes from the levels that take trial students.", List.of(View.Action.link("Choose the levels", "/trials")))));
 		});
 		site.post("/settings/embeds/{embed}", ctx -> {
 			if ( !Web.allowed(ctx, PERM_ADMINS) ) return;

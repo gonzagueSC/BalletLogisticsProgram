@@ -87,7 +87,8 @@ Copy from `server/.env.example`:
       subscription or mark it unpaid (PointeHQ treats both as unpaid: banner, then read-only after 14 days).
 - [ ] Webhook endpoint for **your account**: `https://pointehq.com/stripe/webhook` (staging:
       `https://staging.pointehq.com/stripe/webhook`), events `checkout.session.completed`,
-      `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`,
+      `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+      `customer.subscription.created`, `customer.subscription.updated`,
       `customer.subscription.deleted`, `invoice.upcoming`. Its signing
       secret is `STRIPE_WEBHOOK_SECRET`.
 - [ ] Webhook endpoint for **connected accounts** (tuition, autopay, tickets, trials, masterclasses, intensives and

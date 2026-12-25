@@ -37,7 +37,7 @@ public final class PdfReport {
 	public static final String[] STYLES = { MINIMAL, BAND, CLASSIC };
 
 	/** The studio as it heads every report; logo may be null. */
-	public record Studio( String name, String address, Color accent, File logo ) { }
+	public record Studio( String name, String address, Color accent, byte[] logo ) { }
 
 	private static final Color INK = new Color(0x1F, 0x22, 0x30), SOFT = new Color(0x6B, 0x70, 0x80), RULE = new Color(0xDD, 0xDF, 0xE4),
 		   RED = new Color(0xB4, 0x23, 0x18);
@@ -411,10 +411,10 @@ public final class PdfReport {
 
 	}
 
-	private static PdfPCell logo ( File file, float size ) {
+	private static PdfPCell logo ( byte[] picture, float size ) {
 
 		try {
-			Image image = Image.getInstance(file.getPath());
+			Image image = Image.getInstance(picture);
 			image.scaleToFit(size, size);
 			PdfPCell cell = new PdfPCell(image, false);
 			cell.setBorder(Rectangle.NO_BORDER);
@@ -473,7 +473,7 @@ public final class PdfReport {
 			float x = document.left();
 			if ( band.logo() != null ) {
 				try {
-					Image image = Image.getInstance(band.logo().getPath());
+					Image image = Image.getInstance(band.logo());
 					image.scaleToFit(52, 52);
 					image.setAbsolutePosition(x, top - height / 2 - image.getScaledHeight() / 2);
 					canvas.addImage(image);

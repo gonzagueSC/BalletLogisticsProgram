@@ -62,11 +62,7 @@ final class AccountPages {
 				invitePage(ctx, problem);
 				return;
 			}
-			String link = site.origin(ctx) + invite(store, email, role, SignedIn.adminID()), studio = studioName();
-			Mail.queue(store, studio, new Mail.Message(email, Payments.studioEmail(store, ServerMain.studioKey(ctx)), "You're invited to " + studio + " on PointeHQ",
-				   "Hello,\n\n" + Session.adminName() + " invited you to help run " + studio + " on PointeHQ as " + roleName + ".\n\nChoose your username, name and password here (the link works once, for "
-				   + INVITE_DAYS + " days):\n" + link), null);
-			ServerMain.LOG.info("Admin invited: studio=" + ServerMain.studioKey(ctx) + " role=" + role + " by=" + SignedIn.adminID());
+			String link = sendInvite(site, ctx, email, roleName);
 			Web.render(ctx, new View("Invite sent", "/settings").add(View.Block.facts(null, List.of(new View.Fact("To", email), new View.Fact("Role", roleName),
 				   new View.Fact("Link", link)), List.of(View.Action.link("Done", "/settings").asMain())))
 				   .add(View.Block.note(null, "We've emailed the link. It's shown here once too, in case the email is slow or lands in spam: it works once, for " + INVITE_DAYS + " days.", List.of())));
@@ -241,6 +237,19 @@ final class AccountPages {
 		AdminRegistry admins = admins();
 		for ( String id : admins.getOrderedIDs() ) if ( username.equalsIgnoreCase(String.valueOf((Object) admins.getFieldValue(id, USERNAME))) ) return id;
 		return null;
+
+	}
+
+	/** Emails email a link to join with this role, from the signed-in admin (the caller checked they may give it); returns the link. */
+	static String sendInvite ( Web.Site site, Context ctx, String email, String roleName ) throws Exception {
+
+		PostgresStore store = Uploads.store();
+		String role = roles().getRoleID(roleName), link = site.origin(ctx) + invite(store, email, role, SignedIn.adminID()), studio = studioName();
+		Mail.queue(store, studio, new Mail.Message(email, Payments.studioEmail(store, ServerMain.studioKey(ctx)), "You're invited to " + studio + " on PointeHQ",
+			   "Hello,\n\n" + Session.adminName() + " invited you to help run " + studio + " on PointeHQ as " + roleName + ".\n\nChoose your username, name and password here (the link works once, for "
+			   + INVITE_DAYS + " days):\n" + link), null);
+		ServerMain.LOG.info("Admin invited: studio=" + ServerMain.studioKey(ctx) + " role=" + role + " by=" + SignedIn.adminID());
+		return link;
 
 	}
 

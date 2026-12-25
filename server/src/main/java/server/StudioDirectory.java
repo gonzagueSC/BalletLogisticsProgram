@@ -50,7 +50,7 @@ public final class StudioDirectory {
 
 	}
 
-	/** Active studios in the database; each one's data is kept as documents. */
+	/** The studios in the database that are open, or being set up before their first payment (Setup says what works then). */
 	static StudioDirectory inDatabase ( DataSource database, Keys keys ) {
 
 		return new StudioDirectory(key -> {
@@ -76,7 +76,7 @@ public final class StudioDirectory {
 
 	private static Long activeStudio ( DataSource database, String key ) {
 
-		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select id from studios where subdomain = ? and status = 'active'") ) {
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select id from studios s where subdomain = ? and (status = 'active' or status = 'pending' and exists (select 1 from studio_setup t where t.studio_id = s.id))") ) {
 			q.setString(1, key);
 			try ( ResultSet r = q.executeQuery() ) {
 				return r.next() ? r.getLong(1) : null;
@@ -111,7 +111,7 @@ public final class StudioDirectory {
 
 		if ( database == null ) return;
 		java.util.List<String> keys = new java.util.ArrayList<>();
-		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select subdomain from studios"); ResultSet r = q.executeQuery() ) {
+		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("select subdomain from studios where status = 'active'"); ResultSet r = q.executeQuery() ) {
 			while ( r.next() ) keys.add(r.getString(1));
 		}
 		for ( String key : keys ) {

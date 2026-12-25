@@ -67,6 +67,17 @@ public class ConfigEntity extends JSONObjectEntity {
 		return path == null || path.isBlank() || !new File(path).exists() ? null : new File(path);
 	}
 
+	/** The logo's picture for printouts, or null: the desktop's file, or on the server the one the studio uploaded. */
+	public byte[] logoImage () {
+		if ( Core.Databases.Studio.onServer() ) return Core.Databases.Studio.current().store().logo();
+		File logo = studioLogo();
+		try {
+			return logo == null ? null : java.nio.file.Files.readAllBytes(logo.toPath());
+		} catch ( IOException e ) {
+			return null; // a missing or unreadable logo shouldn't stop the report
+		}
+	}
+
 	public void setStudioLook ( String color, File logo ) throws IOException, AppWarning {
 		saveField(STUDIO_COLOR, color, true);
 		saveField(STUDIO_LOGO, logo == null ? "" : logo.getPath(), true);

@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/static/app.css">
     <link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="/static/icons/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="/theme.css">
+    <script src="/static/menu.js"></script>
     <script src="/static/app.js" defer></script>
 </head>
 <body class="${frame.who() != null ? "app" : "outside"}">
@@ -19,7 +20,7 @@
 @template.top(frame = frame)
 @endif
 @if(frame.notice() != null)
-<p class="notice" role="status">${say(frame.notice())}</p>
+<p class="notice" role="status">${say(frame.notice())}@if(frame.notice().equals(server.Setup.NOTICE)) <a class="button primary" href="/setup">Finish and pay</a>@endif</p>
 @endif
 <main>
     ${content}

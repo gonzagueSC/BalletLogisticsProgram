@@ -185,19 +185,17 @@ public final class FormScreens {
 			   .choice("Gender", GENDERS)
 			   .save(v -> {
 				   if ( v.get("Level").isBlank() ) throw new AppWarning("Add a level in System Settings before adding students.");
-				   if ( v.get("First Name").strip().contains(" ") || v.get("Last Name").strip().contains(" ") )
-					   throw new AppWarning("First and last names can’t contain spaces.");
 				   check(() -> InputValidator.isValidEmail(v.get("Email")), "Enter an email address like name@example.com.");
 				   check(() -> InputValidator.isValidPhoneNumber(v.get("Phone No.")), "Enter a US or Mexican phone number, like 801-555-1234, or N/A.");
 				   String birthDate = Chronos.getStandardizedDate(v.get("Date Of Birth")).toString();
-				   String name = v.get("First Name").strip() + " " + v.get("Last Name").strip();
+				   String first = FieldRules.name(v.get("First Name")), last = FieldRules.name(v.get("Last Name")), name = first + " " + last;
 
 				   StudentsRegistryEntity students = EntityMapper.get(StudentsRegistryEntity.class);
 				   if ( students.findID(name, birthDate) != null ) throw new AppWarning("This student is already registered.");
 
 				   Map<EntityField, String> student = new java.util.HashMap<>();
-				   student.put(DataConstants.FIRST_NAME, v.get("First Name").strip());
-				   student.put(DataConstants.LAST_NAME, v.get("Last Name").strip());
+				   student.put(DataConstants.FIRST_NAME, first);
+				   student.put(DataConstants.LAST_NAME, last);
 				   student.put(DataConstants.LEVEL, v.get("Level"));
 				   student.put(DataConstants.EMAIL, v.get("Email"));
 				   student.put(DataConstants.PHONE_NUMBER, v.get("Phone No."));
@@ -250,21 +248,18 @@ public final class FormScreens {
 				   .choice("Gender", genders(s.get(7))).value("Gender", s.get(7))
 				   .optional("Address", null).value("Address", s.get(9))
 				   .save(v -> {
-					   if ( v.get("First Name").strip().contains(" ") || v.get("Last Name").strip().contains(" ") )
-						   throw new AppWarning("First and last names can’t contain spaces.");
 					   check(() -> InputValidator.isValidEmail(v.get("Email")), "Enter an email address like name@example.com.");
 					   check(() -> InputValidator.isValidPhoneNumber(v.get("Phone No.")), "Enter a US or Mexican phone number, like 801-555-1234, or N/A.");
 					   String birthDate = Chronos.getStandardizedDate(v.get("Date Of Birth")).toString();
-					   s.info[0] = v.get("First Name").strip();
-					   s.info[1] = v.get("Last Name").strip();
+					   s.info[0] = FieldRules.name(v.get("First Name"));
+					   s.info[1] = FieldRules.name(v.get("Last Name"));
 					   s.info[3] = v.get("Email");
 					   s.info[4] = v.get("Phone No.").strip();
 					   s.info[6] = birthDate; // saved the way a new student's is (2012-03-14), whatever way it was typed
 					   s.info[7] = v.get("Gender").strip();
 					   s.info[9] = v.get("Address").isBlank() ? "-1" : v.get("Address").strip();
 					   s.save();
-					   String[] key = p[0].split(" ");
-					   if ( Main.Router != null ) Main.Router.showDynamicView(INDIVIDUAL_STUDENT_VIEW, s.info[0] + " " + s.info[1] + " " + key[2] + " " + key[3]); // desktop only
+					   if ( Main.Router != null ) Main.Router.showDynamicView(INDIVIDUAL_STUDENT_VIEW, s.info[0] + " " + s.info[1] + " " + s.info[6] + p[0].substring(p[0].lastIndexOf(' '))); // desktop only
 				   });
 
 

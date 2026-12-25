@@ -66,6 +66,7 @@ final class Accounts {
 	static Standing standing ( DataSource database, String key, Instant now ) {
 
 		Account account = account(database, key);
+		if ( account != null && "pending".equals(account.status()) ) return new Standing(false, Setup.NOTICE);
 		if ( account != null && account.deleteAfter() != null )
 			return new Standing(true, "This studio will be deleted on " + day(account.deleteAfter())
 				   + ". Until then it's read-only. An admin with the top role can cancel this under Settings > Delete studio.");

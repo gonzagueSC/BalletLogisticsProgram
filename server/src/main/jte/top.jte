@@ -4,7 +4,10 @@
 @param Frame frame
 !{var open = frame.group();}
 <aside class="side" aria-label="Menu">
-    <a class="studio" href="${frame.nav().getFirst().href()}">${frame.studioName()}</a>
+    <div class="side-head">
+        <a class="studio" href="${frame.nav().getFirst().href()}">${frame.studioName()}</a>
+        <button type="button" class="side-toggle side-small" data-menu-small aria-expanded="true"><span class="sr">${say("Menu")}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg></button>
+    </div>
     @if(frame.workspace() != null)
     <details class="workspace">
         <summary>Workspace: ${frame.workspace()}</summary>

@@ -9,7 +9,7 @@ let idle;
 const WORDS = JSON.parse(app.dataset.words || "{}"), SPANISH = app.dataset.lang === "es";
 function t(text, ...values) { return values.reduce((out, v, i) => out.replace(`{${i + 1}}`, v), WORDS[text] || text); }
 // The landing page's tour runs this same kiosk in demo mode: sample answers, nothing sent, stored or focused.
-const demo = "demo" in app.dataset;
+const demo = "demo" in app.dataset; // also /kiosk in a studio that isn't open yet
 const DEMO = { signin: { firstName: "Maya", token: "demo", checkedIn: false, classes: ["Ballet 3", "Pointe"] }, checkin: {}, checkout: {},
     me: { schedule: [], messages: [] }, today: { classes: [] } };
 
@@ -36,7 +36,10 @@ function localTime() {
 }
 
 async function api(path, body) {
-    if (demo) return DEMO[path.replace("/kiosk/api/", "")] || {};
+    if (demo) {
+        const answer = DEMO[path.replace("/kiosk/api/", "")] || {};
+        return body?.name && app.dataset.demo ? { ...answer, firstName: body.name.trim().split(/\s+/)[0], classes: app.dataset.demo.split("\n") } : answer; // a studio trying it sees its own classes
+    }
     const headers = { "Content-Type": "application/json" };
     if (localStorage.getItem(KEY)) headers["Authorization"] = "Kiosk " + localStorage.getItem(KEY);
     const reply = await fetch(path, { method: body === undefined ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) });

@@ -425,7 +425,7 @@ public final class MenuScreens {
 				   .grid(2, 3)
 				   .left(button("Log Out", ButtonStyle.NAVIGATION, Icons.LOG_OUT, load(ATTENDANCE_VIEW)));
 			if ( p.length == 0 ) return spec;
-			String first = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getDisplay(p[0]).split(" ")[0];
+			String first = Core.Databases.EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getFieldValue(p[0], Core.Utilities.DataConstants.FIRST_NAME);
 			return spec.title("Welcome, " + first + "!");
 		});
 

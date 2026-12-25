@@ -128,9 +128,9 @@
         <p class="section-kicker">Getting started</p>
         <h2 id="start">From sign-up to the first check-in</h2>
         <ol class="steps">
-            <li><h3>Pick your web address</h3><p>Sign up and pay by card. Your studio opens at its own address, like riverside.pointehq.com, and you sign in as its first admin.</p></li>
-            <li><h3>Bring your data, or start fresh</h3><p>Already on the PointeHQ desktop app? Upload your data folder and pick up where you left off. New here? Add your classes and students.</p></li>
-            <li><h3>Pair a kiosk and let families in</h3><p>Turn any tablet into the check-in kiosk with a code from Settings, and give parents their own sign-in to the parent portal.</p></li>
+            <li><h3>Pick your web address</h3><p>Your studio gets its own address, like riverside.pointehq.com. There's nothing to pay yet.</p></li>
+            <li><h3>Set it up and look around</h3><p>Add your logo, levels, rooms, teachers, prices and first class, then see how it all works before you pay.</p></li>
+            <li><h3>Open and let families in</h3><p>Pay by card and send us your student list: we move your students over. Then invite every family at once, and turn any tablet into the check-in kiosk.</p></li>
         </ol>
     </section>
     <section class="also" aria-labelledby="also">
@@ -191,11 +191,12 @@
 @elseif(page.equals("signup"))
     <section class="signup">
         <h1>Start your studio</h1>
-        <p class="lead">Your studio gets its own web address. Pay on the next page, then sign in and add your classes.</p>
+        <p class="lead">Your studio gets its own web address. Set it up first: your logo, classes and prices. You pay when you're ready to open.</p>
         <form method="post" action="/signup" class="form">
             <input type="hidden" name="csrf" value="${csrf}">
             @if(error != null)<p class="error" role="alert">${error}</p>@endif
             <div class="field"><label for="name">Studio name</label><input id="name" name="name" value="${sent.getOrDefault("name", "")}" maxlength="80" autocomplete="organization" required></div>
+            <div class="field"><label for="director">Your first name</label><input id="director" name="director" value="${sent.getOrDefault("director", "")}" maxlength="60" autocomplete="given-name" required></div>
             <div class="field"><label for="subdomain">Web address</label>
                 <div class="address"><input id="subdomain" name="subdomain" value="${sent.getOrDefault("subdomain", "")}" maxlength="40" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" autocapitalize="none" spellcheck="false" required aria-describedby="subdomain-hint"><span aria-hidden="true">.${baseDomain}</span></div>
                 <p class="note" id="subdomain-hint">Lowercase letters, numbers and hyphens, like riverside-ballet</p></div>
@@ -204,7 +205,7 @@
             <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" minlength="10" maxlength="200" autocomplete="new-password" required aria-describedby="password-hint">
                 <p class="note" id="password-hint">At least 10 characters</p></div>
             <div class="field"><label class="check"><input type="checkbox" name="terms" value="yes" required><span>For my studio, which I'm allowed to sign for, I agree to the <a href="/customer-agreement">Customer Agreement</a> and its <a href="/data-processing">Data Processing Addendum</a>, and I've read the <a href="/terms">Terms of Use</a> and the <a href="/privacy">Privacy Policy</a>.</span></label></div>
-            <button type="submit" class="primary">Continue to payment</button>
+            <button type="submit" class="primary">Set up my studio</button>
         </form>
     </section>
 @elseif(page.equals("welcome"))

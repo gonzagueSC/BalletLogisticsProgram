@@ -214,6 +214,14 @@ public final class ServerSecurityCheck {
 			   "Phone No.", "801-555-0101", "Date Of Birth", "04/05/2014", "Gender", "Female"));
 		check(added.status() == 302 && get("alpha", "/students?q=reyes", session).body().contains("Reyes, Mia"), "a student added on the web shows in the directory");
 		String mia = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).findID("Mia Reyes", "2014-04-05"));
+		Reply many = submit("alpha", "/students/new", session, Map.of("First Name", " María  José ", "Last Name", "De la Cruz", "Level", "Level 1", "Email", "mj@example.com",
+			   "Phone No.", "801-555-0101", "Date Of Birth", "04/06/2014", "Gender", "Female"));
+		String maria = studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).findID("María José De la Cruz", "2014-04-06"));
+		check(many.status() == 302 && maria != null && get("alpha", "/students/" + maria, session).body().contains("De la Cruz") && get("alpha", "/students/" + maria + "/tuition", session).status() == 200
+			   && submit("alpha", "/students/" + maria + "/profile", session, Map.of("Last Name", "De la Cruz Ortiz")).status() == 302
+			   && studios.find("alpha").run(() -> EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).findID("María José De la Cruz Ortiz", "2014-04-06")) != null,
+			   "first and last names may have several words: added, opened and renamed");
+		studios.find("alpha").run(() -> { EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent(maria).saveField(Core.Utilities.DataConstants.ACTIVITY_STATUS, "INACTIVE", true); return null; }); // out of the counts below
 		Reply blank = submit("alpha", "/students/new", session, Map.of("First Name", ""));
 		check(blank.status() == 422 && blank.body().contains("Enter a first name."), "a blank required field is refused under that field");
 		check(post("alpha", "/settings/new-level", session, "f0=Level+9").status() == 403, "a form without its token is refused");

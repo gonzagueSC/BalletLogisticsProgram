@@ -148,12 +148,15 @@ final class SettingsPages {
 		ConfigEntity config = EntityMapper.get(ConfigEntity.class);
 		boolean admins = Session.allows(PERM_ADMINS), finances = Session.allows(PERM_FINANCES);
 		view.add(View.Block.facts("Studio", List.of(new View.Fact("Name", config.studioName()), new View.Fact("Address", config.studioAddress()), new View.Fact("Tax ID", config.taxID().isEmpty() ? "Not set" : config.taxID()), new View.Fact("Report color", config.studioColor()),
-			   new View.Fact("Adult age", String.valueOf(config.adultAge()))), admins ? List.of(View.Action.link("Studio info", "/settings/studio-info"), View.Action.link("Adult age", "/settings/adult-age")) : List.of()));
+			   new View.Fact("Adult age", String.valueOf(config.adultAge()))), admins ? List.of(View.Action.link("Studio info", "/settings/studio-info"), View.Action.link("Logo", "/settings/logo"), View.Action.link("Adult age", "/settings/adult-age")) : List.of()));
 		List<View.Action> money = new ArrayList<>();
 		if ( finances ) money.add(View.Action.link("Prices and billing", Uploads.store() != null ? "/tuition/pricing" : "/settings/pricing"));
 		if ( finances && Uploads.store() != null ) money.add(View.Action.link("Punch cards", "/tuition/punch-cards"));
 		if ( admins ) money.addAll(List.of(View.Action.link("Card payments", "/settings/card-payments"), View.Action.link("PointeHQ subscription", "/settings/billing")));
-		if ( Session.allows(PERM_AUDITIONS) ) view.add(View.Block.note("Company ranks", "The ranks company dancers are placed in, highest first.", List.of(View.Action.link("Company ranks", "/settings/ranks"))));
+		Setup.Row setup = Setup.row(Uploads.store());
+		if ( setup != null && Session.allows(TOP_ROLE) ) view.add(View.Block.note("About your studio", "Whether you put on shows or have a company (it changes what the menu shows), and the language of our emails to you.",
+			   List.of(View.Action.link("About your studio", "/setup/about"))));
+		if ( Session.allows(PERM_AUDITIONS) && (setup == null || setup.company()) ) view.add(View.Block.note("Company ranks", "The ranks company dancers are placed in, highest first.", List.of(View.Action.link("Company ranks", "/settings/ranks"))));
 		if ( admins && Uploads.store() != null ) view.add(View.Block.note("Time zone and currency", "Today here is " + Core.Utilities.Chronos.today().format(StudentPages.DAY)
 			   + ", and amounts show in " + Zones.currency().toUpperCase(java.util.Locale.ROOT) + ".", List.of(View.Action.link("Time zone and currency", "/settings/locale"))));
 		if ( admins && Uploads.store() != null ) view.add(View.Block.note("Terms and strikes", "The studio's terms, like Fall 2026 (strikes reset each term and report cards are written per term), and the strike limit and reasons.",

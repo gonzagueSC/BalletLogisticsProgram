@@ -89,6 +89,7 @@ public final class ServerMain {
 				hourly("Waitlists", () -> Waitlists.hourly(inDatabase, origin));
 				hourly("Weekly emails", () -> WeeklyEmail.send(inDatabase, Core.Utilities.Chronos.today(), origin));
 				hourly("Paid-until reminders", () -> OpsPages.remind(database, keys, Core.Utilities.Chronos.today(), origin));
+				hourly("Unpaid sign-ups", () -> Setup.hourly(inDatabase, stripe, java.time.Instant.now(), origin));
 				hourly("The daily summary", () -> OpsPages.daily(database, java.time.ZonedDateTime.now(Core.Utilities.Chronos.zone())));
 			}, 1, 60, java.util.concurrent.TimeUnit.MINUTES);
 			Mail.Sender mail = Mail.Sender.fromEnvironment(env("BASE_DOMAIN", "pointehq.com"));
@@ -247,13 +248,19 @@ public final class ServerMain {
 			if ( refusedWhileReadOnly(ctx, directory, key) ) return;
 			String sessionAdmin = key.equals(sessionValue(ctx, STUDIO, null)) ? sessionValue(ctx, ADMIN, null) : null,
 			       sessionParent = key.equals(sessionValue(ctx, STUDIO, null)) ? sessionValue(ctx, PARENT, null) : null;
+			boolean unpaid = ctx.attribute(Setup.UNPAID) != null;
+			if ( sessionAdmin != null && !unpaid && sessionValue(ctx, Setup.FROM_SIGNUP, null) != null && !ctx.path().equals("/theme.css") && !ctx.path().equals("/logo") ) {
+				TwoStep.begin(ctx, key, sessionAdmin); // the studio opened since sign-up: from here on the second step is needed, as for everyone
+				ctx.redirect("/login/setup");
+				return;
+			}
 			synchronized ( studio ) { // see oneAtATime
 				studio.run(() -> {
 					AdminRegistry admins = EntityMapper.get(AdminRegistry.class);
 					String admin = sessionAdmin != null && admins.getOrderedIDs().contains(sessionAdmin) && admins.isActive(sessionAdmin) ? sessionAdmin : null;
-					OpsPages.seen(directory.database(), key, admin != null ? "a:" + admin : sessionParent != null ? "p:" + sessionParent : null); // counted for the operator, never named
+					if ( !unpaid ) OpsPages.seen(directory.database(), key, admin != null ? "a:" + admin : sessionParent != null ? "p:" + sessionParent : null); // counted for the operator, never named
 					return SignedIn.run(admin, () -> {
-						handler.handle(ctx);
+						if ( !unpaid || !Setup.stopped(ctx, admin) ) handler.handle(ctx);
 						return null;
 					});
 				});
@@ -283,6 +290,7 @@ public final class ServerMain {
 
 		Accounts.Standing standing = Accounts.standing(directory.database(), key, java.time.Instant.now());
 		ctx.attribute(NOTICE, standing.notice());
+		if ( Setup.NOTICE.equals(standing.notice()) ) ctx.attribute(Setup.UNPAID, true);
 		if ( !standing.readOnly() || !"POST".equals(ctx.req().getMethod()) || OPEN_WHILE_READ_ONLY.contains(ctx.path()) ) return false;
 		if ( ctx.path().startsWith("/parent/invite/") || ctx.path().startsWith("/reset/") || ctx.path().startsWith("/parent/children/") && ctx.path().endsWith("/pay") ) return false; // parents can still join and pay the studio
 		ctx.status(HttpStatus.PAYMENT_REQUIRED).result("Changes can't be saved right now: this studio's PointeHQ subscription needs attention.");
@@ -308,7 +316,7 @@ public final class ServerMain {
 
 		ctx.req().changeSessionId();
 		HttpSession session = ctx.req().getSession();
-		for ( String left : new String[]{ PARENT, TwoStep.PENDING, TwoStep.PENDING_AT, TwoStep.SECRET } ) session.removeAttribute(left); // one person per session
+		for ( String left : new String[]{ PARENT, TwoStep.PENDING, TwoStep.PENDING_AT, TwoStep.SECRET, Setup.FROM_SIGNUP } ) session.removeAttribute(left); // one person per session
 		session.setAttribute(STUDIO, studioKey(ctx));
 		session.setAttribute(ADMIN, admin);
 		session.setAttribute(CSRF, randomToken());

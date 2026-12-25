@@ -28,9 +28,15 @@ final class TodayPages {
 
 	static void home ( Context ctx ) throws Exception {
 
+		if ( Setup.waiting() ) {
+			ctx.redirect("/setup");
+			return;
+		}
 		LocalDate today = Core.Utilities.Chronos.today();
 		View view = new View(today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)), null);
 
+		View.Block start = Setup.checklist(ctx);
+		if ( start != null ) view.add(start);
 		List<View.Row> waiting = new ArrayList<>();
 		if ( Session.allows(PERM_BOOKINGS) ) waiting(ctx, waiting, EntityMapper.get(BookingsRegistry.class).pendingCount(), "room booking request", "room booking requests", "/bookings");
 		PostgresStore store = Uploads.store();

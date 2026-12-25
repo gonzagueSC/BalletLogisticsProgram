@@ -62,6 +62,18 @@ public final class PostgresStore implements Store {
 
 	}
 
+	@Override
+	public byte[] logo () {
+
+		try {
+			Long id = Logo.id(this);
+			return id == null ? null : Uploads.content(this, Uploads.find(this, id));
+		} catch ( java.sql.SQLException e ) {
+			throw new IllegalStateException("Couldn't read the studio's logo", e);
+		}
+
+	}
+
 	void removeStored ( String path ) throws java.sql.SQLException {
 
 		try ( Connection c = database.getConnection(); PreparedStatement q = c.prepareStatement("delete from documents where studio_id = ? and path = ?") ) {

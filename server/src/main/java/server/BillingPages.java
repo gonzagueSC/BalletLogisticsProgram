@@ -279,8 +279,11 @@ final class BillingPages {
 				return;
 			}
 			currentStatus(site, studio, subscription);
+			Setup.paid(site, studio);
 			ServerMain.LOG.info("Subscription started: studio id=" + studio);
-		} else if ( database != null && type.startsWith("customer.subscription.") )
+		} else if ( database != null && type.equals("checkout.session.async_payment_failed") && "subscription".equals(object.path("mode").asText()) )
+			Setup.bounced(site, object.path("client_reference_id").asLong(0), object.path("id").asText(), object.path("subscription").asText(null));
+		else if ( database != null && type.startsWith("customer.subscription.") )
 			currentStatus(site, object.path("metadata").path("studio").asLong(0), object.path("id").asText());
 		else if ( database != null && type.equals("invoice.upcoming") ) // newer Stripe API versions moved the subscription under parent
 			recount(site, object.hasNonNull("subscription") ? object.path("subscription").asText() : object.path("parent").path("subscription_details").path("subscription").asText(null));

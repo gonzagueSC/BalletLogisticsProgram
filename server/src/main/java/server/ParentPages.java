@@ -326,7 +326,7 @@ final class ParentPages {
 	static String signerKind ( Context ctx ) { return parents().selfOf(signedIn(ctx)).isEmpty() ? Signatures.PARENT : Signatures.STUDENT; }
 
 	/** Parents see tuition, and a new link replaces a parent's password, so inviting takes both Students and Finances. */
-	private static boolean inviter ( Context ctx ) { return Web.allowed(ctx, PERM_STUDENTS) && Web.allowed(ctx, PERM_FINANCES); }
+	static boolean inviter ( Context ctx ) { return Web.allowed(ctx, PERM_STUDENTS) && Web.allowed(ctx, PERM_FINANCES); }
 
 	private static StudentsRegistryEntity students () { return EntityMapper.get(StudentsRegistryEntity.class); }
 
@@ -713,18 +713,25 @@ final class ParentPages {
 	private static void showLink ( Web.Site site, Context ctx, String student, String email, String token ) throws Exception {
 
 		String link = site.origin(ctx) + "/parent/invite/" + token, studio = EntityMapper.get(ConfigEntity.class).studioName(), to = email.strip();
-		String subject = "Your " + studio + " account", body = "Hello,\n\nFollow this link to set up your " + studio + " account on PointeHQ: you choose your name and a password. "
-			   + "It works once, within " + ParentsRegistry.INVITE_DAYS + " days:\n\n" + link + "\n";
+		Mail.Message mail = invitation(to, null, studio, link);
 		PostgresStore store = Uploads.store();
 		boolean sent = store != null && Mail.isAddress(to);
-		if ( sent ) Mail.queue(store, studio, new Mail.Message(to, Payments.studioEmail(store, ServerMain.studioKey(ctx)), subject, body), null);
+		if ( sent ) Mail.queue(store, studio, invitation(to, Payments.studioEmail(store, ServerMain.studioKey(ctx)), studio, link), null);
 		List<View.Action> actions = sent ? List.of(View.Action.link("Done", "/students/" + student + "/parents").asMain())
-			   : List.of(View.Action.link("Email it", "mailto:" + URLEncoder.encode(to, StandardCharsets.UTF_8).replace("%40", "@") + "?subject=" + enc(subject) + "&body=" + enc(body)),
+			   : List.of(View.Action.link("Email it", "mailto:" + URLEncoder.encode(to, StandardCharsets.UTF_8).replace("%40", "@") + "?subject=" + enc(mail.subject()) + "&body=" + enc(mail.text())),
 				   View.Action.link("Done", "/students/" + student + "/parents"));
 		Web.render(ctx, new View(sent ? "Sign-in link emailed" : "Parent Sign-in Link", "/students/" + student + "/parents")
 			   .add(View.Block.facts(null, List.of(new View.Fact(sent ? "Emailed to" : "For", to), new View.Fact("Link", link)), actions))
 			   .add(View.Block.note(null, (sent ? "If the email doesn't arrive, copy the link now and send it another way: it's shown only once. " : "Copy the link now: it's shown only once. ")
 				   + "Following it, they set their name and a password (a new link also replaces a forgotten password).", List.of())));
+
+	}
+
+	/** The email with a parent's (or adult student's) sign-in link. */
+	static Mail.Message invitation ( String to, String replyTo, String studio, String link ) {
+
+		return new Mail.Message(to, replyTo, "Your " + studio + " account", "Hello,\n\nFollow this link to set up your " + studio + " account on PointeHQ: you choose your name and a password. "
+			   + "It works once, within " + ParentsRegistry.INVITE_DAYS + " days:\n\n" + link + "\n");
 
 	}
 

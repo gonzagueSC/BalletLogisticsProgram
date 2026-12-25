@@ -9,6 +9,7 @@
 @param List<FormField> fields
 @param String error
 @param String button
+@param String skip = null
 @template.layout(frame = frame, title = title, content = @`
     <div class="pagehead">
         @if(back != null)<a class="back" href="${back}" data-back>← ${say("Back")}</a>@endif
@@ -38,4 +39,5 @@
         @endfor
         <button type="submit" class="primary">${say(button)}</button>
     </form>
+    @if(skip != null)<form method="post" action="${skip}" class="skip"><input type="hidden" name="csrf" value="${frame.csrf()}"><button type="submit">${say("Skip for now")}</button></form>@endif
 `)

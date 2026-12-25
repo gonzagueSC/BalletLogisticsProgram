@@ -640,3 +640,17 @@ Confirmed	Confirmadas
 Declined	Rechazadas
 No hours logged yet.	Aún no hay horas registradas.
 Choose who volunteered, the day (within the last year), the hours (more than 0, up to 24) and what you did (up to 200 characters).	Elija quién fue voluntario, el día (dentro del último año), las horas (más de 0, hasta 24) y qué hizo (hasta 200 caracteres).
+# Emails to a studio's director: welcome and setup reminders
+Welcome to PointeHQ, {1}	Le damos la bienvenida a PointeHQ, {1}
+{1} is open on PointeHQ: {2}	{1} ya está abierto en PointeHQ: {2}
+{1} is ready on PointeHQ: {2}	{1} está listo en PointeHQ: {2}
+The first time you sign in, you'll set up two-step sign-in with an app on your phone.	La primera vez que inicie sesión, configurará el inicio de sesión en dos pasos con una aplicación en su teléfono.
+Your Today page lists what's left: inviting your teachers and staff, taking card payments, and sending us your student list. We move your students over for you.	Su página Today muestra lo que falta: invitar a sus maestros y personal, aceptar pagos con tarjeta y enviarnos su lista de alumnos. Nosotros pasamos a sus alumnos por usted.
+Questions? Reply to this email, or write to support@pointehq.com. A person answers.	¿Preguntas? Responda a este correo o escriba a support@pointehq.com. Le contesta una persona.
+Choose your username and password here (the link works once, for {1} days):	Elija aquí su usuario y contraseña (el enlace funciona una vez, durante {1} días):
+When you first sign in, a few short steps set up your studio: your logo, levels, rooms, teachers, prices and first class.	Al iniciar sesión por primera vez, unos pasos cortos preparan su estudio: su logotipo, niveles, salones, maestros, precios y primera clase.
+Your payment covers PointeHQ through {1}. We'll remind you before then. You can switch to paying by card any time under Settings > Billing; the time you've paid for stays free.	Su pago cubre PointeHQ hasta el {1}. Le avisaremos antes de esa fecha. Puede cambiar a pago con tarjeta cuando quiera en Settings > Billing; el tiempo que ya pagó no se vuelve a cobrar.
+Your studio is waiting: {1}	Su estudio le espera: {1}
+Your studio will be deleted soon: {1}	Su estudio se eliminará pronto: {1}
+Everything you set up for {1} is saved. Pick up where you left off here: {2}	Todo lo que preparó para {1} está guardado. Continúe donde se quedó aquí: {2}
+If you don't open your studio by {1}, we delete it and its web address becomes free again.	Si no abre su estudio antes del {1}, lo eliminamos y su dirección web vuelve a quedar libre.
