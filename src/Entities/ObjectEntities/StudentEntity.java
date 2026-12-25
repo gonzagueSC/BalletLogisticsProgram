@@ -116,6 +116,16 @@ public class StudentEntity extends JSONObjectEntity {
 		
 	}
 	
+	/** Also updates the registry's copy of the field, which lists, rosters and billing read. In bulk, the caller does that. */
+	@Override
+	public void saveField ( EntityField field, String valueToSave, boolean bulk ) throws IOException, AppWarning {
+		
+		super.saveField(field, valueToSave, bulk);
+		if ( !bulk && Arrays.asList(StudentsRegistryEntity.ENTITY_FIELDS).contains(field) )
+			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue(getID(), field, this.entityData.get(field.getName()), false);
+		
+	}
+	
 	/** Saves the screens' info array: logs each changed field and keeps the registry's copy in sync. */
 	public void saveInfo ( String[] info ) throws IOException, AppWarning, IllegalClassFormatException {
 		

@@ -70,9 +70,9 @@ final class TuitionPricing {
 	}
 
 	/** The student's plan, within how the studio bills: their own choice, or the studio's default. */
-	static String plan ( Settings s, String student ) {
+	static String plan ( Settings s, String student ) throws Exception {
 
-		Object saved = EntityMapper.get(StudentsRegistryEntity.class).getFieldValue(student, TUITION_PLAN);
+		Object saved = EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getFieldValue(TUITION_PLAN); // their own file: the registry's copy missed plans saved before it was kept in step
 		String own = saved == null ? "" : String.valueOf(saved).strip();
 		String plan = List.of(MONTHLY, QUARTERLY, DROP_IN, PunchCards.PLAN).stream().filter(p -> p.equalsIgnoreCase(own)).findFirst().orElse(s.defaultPlan());
 		if ( plan.equals(DROP_IN) || plan.equals(PunchCards.PLAN) ) return plan;

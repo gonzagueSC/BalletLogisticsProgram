@@ -1912,14 +1912,14 @@ final class PlatformCheck {
 		check(charged[0] == 0 && Math.round(charged[1] * 100) == Math.round(2000 * (1 - cleoDiscount / 100)) && charged[2] == 0,
 			   "a check-in the plan covers costs nothing, an extra one costs the drop-in price, and the next week is covered again");
 		studios.find("alpha").run(() -> {
-			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0002", TUITION_PLAN, "Drop-in", false);
+			EntityMapper.get(StudentsRegistryEntity.class).getStudent("STUDENT-0002").saveField(TUITION_PLAN, "Drop-in", false);
 			return null;
 		});
 		double dropIn = studios.find("alpha").run(() -> TuitionPricing.checkInPrice("STUDENT-0002", keep.name(), day));
 		check(dropIn == 20, "a drop-in student pays the drop-in price for every class");
 		studios.find("alpha").run(() -> {
 			for ( Rosters.SchoolClass c : mine ) if ( c != keep ) Rosters.enroll(store, c, cleo, true);
-			EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue("STUDENT-0002", TUITION_PLAN, "-1", false);
+			EntityMapper.get(StudentsRegistryEntity.class).getStudent("STUDENT-0002").saveField(TUITION_PLAN, "-1", false);
 			return null;
 		});
 
@@ -2432,7 +2432,9 @@ final class PlatformCheck {
 		Reply gone = post("alpha", "/students/" + typo + "/remove", admin, csrf);
 		check(gone.body().contains("were deleted") && get("alpha", "/students/" + typo, admin).status() == 404, "a student with nothing on record is deleted");
 		Reply kept = post("alpha", "/students/STUDENT-0002/remove", admin, csrf);
+		boolean listed = studios.find("alpha").run(() -> Rosters.activeLevels().containsKey("STUDENT-0002"));
 		boolean inactive = studios.find("alpha").run(() -> "INACTIVE".equals(String.valueOf((Object) EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent("STUDENT-0002").getFieldValue(ACTIVITY_STATUS))));
+		check(!listed, "an archived student leaves rosters and the billed count");
 		check(kept.body().contains("archived") && inactive && get("alpha", "/students/STUDENT-0002", admin).status() == 200, "a student with history is archived (marked Inactive) instead, with everything kept");
 		studios.find("alpha").run(() -> { EntityMapper.get(Entities.TopLevelEntities.StudentsRegistryEntity.class).getStudent("STUDENT-0002").saveField(ACTIVITY_STATUS, "ACTIVE", false); return null; });
 
@@ -3615,7 +3617,7 @@ final class PlatformCheck {
 
 	private static void plan ( Core.Databases.Studio studio, String student, String plan ) throws Exception {
 
-		studio.run(() -> { EntityMapper.get(StudentsRegistryEntity.class).changeRegisterValue(student, TUITION_PLAN, plan == null ? "-1" : plan, false); return null; });
+		studio.run(() -> { EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).saveField(TUITION_PLAN, plan == null ? "-1" : plan, false); return null; });
 
 	}
 
@@ -3655,10 +3657,12 @@ final class PlatformCheck {
 		var alpha = studios.find("alpha");
 		String cell = page + "/" + student + "/", className = alpha.run(() -> Rosters.byId(url.split("/")[3]).name());
 		java.util.function.Supplier<Double> balance = () -> { try { return alpha.run(() -> EntityMapper.get(TuitionEntriesRegistry.class).balance(student)); } catch ( Exception e ) { throw new RuntimeException(e); } };
-		String ownPlan = alpha.run(() -> EntityMapper.get(StudentsRegistryEntity.class).getFieldValue(student, TUITION_PLAN));
+		String ownPlan = alpha.run(() -> EntityMapper.get(StudentsRegistryEntity.class).getStudent(student).getFieldValue(TUITION_PLAN));
 		double ownPrice = alpha.run(() -> EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).classPrice());
 		alpha.run(() -> { EntityMapper.get(Entities.TopLevelEntities.ConfigEntity.class).setClassPrice(20); return null; });
-		plan(alpha, student, TuitionPricing.DROP_IN);
+		String planPage = "/students/" + student + "/plan";
+		check(post("alpha", planPage, admin, csrf + "&f0=" + enc("Drop-in") + "&f1=0").status() == 302 && alpha.run(() -> TuitionPricing.plan(TuitionPricing.settings(Uploads.store()), student)).equals(TuitionPricing.DROP_IN)
+			   && alpha.run(() -> TuitionPricing.checkInPrice(student, className, onDay)) == 20, "the plan chosen on a student's Plan and discount page is the one they're charged by");
 		boolean charged = true, returned = true;
 		for ( int i = 0; i < 3; i++ ) {
 			post("alpha", cell + "here", admin, csrf);
